@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router';
 import { cn } from '@/lib/cn';
+import { Toaster } from '@/components/ui/toaster';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 
@@ -41,6 +42,7 @@ export function Shell() {
           <Outlet />
         </main>
       </div>
+      <Toaster />
     </div>
   );
 }

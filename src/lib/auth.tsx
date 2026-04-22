@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AUTH_MODE, api, tokenStore } from './api';
+import { AUTH_MODE, api, passportTokenStore, tokenStore } from './api';
 import { clearFrecency, setFrecencyUser } from './page-frecency';
 
 /**
@@ -37,6 +37,14 @@ export type AuthUser = {
 type LoginPayload = { email: string; password: string };
 
 type LoginResponse = AuthUser & { api_token?: string };
+
+type PassportLoginResponse = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  token_type: string;
+  user: AuthUser;
+};
 
 type AuthContextValue = {
   user: AuthUser | null;
@@ -96,13 +104,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })
         .finally(finish);
     } else {
-      // Bearer mode: no round-trip needed; cached user is enough.
-      // Stale tokens fail on the next real request.
+      // Bearer / Passport: trust the cached user. A stale access token
+      // surfaces as a 401 on the next real request; in passport mode
+      // the api client silently refreshes via /api/v2/auth/refresh
+      // before giving up and emitting auth:expired.
       finish();
     }
 
     const onExpired = () => {
       if (AUTH_MODE === 'bearer') tokenStore.clear();
+      if (AUTH_MODE === 'passport') passportTokenStore.clear();
       sessionStorage.removeItem(USER_CACHE_KEY);
       setFrecencyUser(null);
       setUser(null);
@@ -121,6 +132,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!user,
       isBooting,
       async login(creds) {
+        if (AUTH_MODE === 'passport') {
+          const data = await api.post<PassportLoginResponse>('/api/v2/auth/login', creds);
+          if (!data.access_token || !data.refresh_token) {
+            throw new Error('Server did not return Passport tokens.');
+          }
+          passportTokenStore.set({
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token,
+            expiresAt: Date.now() + data.expires_in * 1000,
+          });
+          sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
+          setFrecencyUser(data.user.id);
+          setUser(data.user);
+          return;
+        }
+
         const payload =
           AUTH_MODE === 'cookie' ? { ...creds, client: 'web' } : creds;
         const data = await api.post<LoginResponse>('/api/login', payload);
@@ -143,12 +170,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // the current PAT (bearer mode) is invalidated. Ignore failures
         // — local cleanup must always run or the UI gets stuck.
         try {
-          await api.post('/api/logout');
+          await api.post(AUTH_MODE === 'passport' ? '/api/v2/auth/logout' : '/api/logout');
         } catch {
           /* server-side cleanup best-effort */
         }
 
         if (AUTH_MODE === 'bearer') tokenStore.clear();
+        if (AUTH_MODE === 'passport') passportTokenStore.clear();
         sessionStorage.removeItem(USER_CACHE_KEY);
         clearFrecency();
         setFrecencyUser(null);

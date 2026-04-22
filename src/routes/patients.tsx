@@ -25,6 +25,7 @@ import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filte
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatPhone, formatTableDate, initials } from '@/lib/format';
+import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
@@ -58,6 +59,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 export default function PatientsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { has } = usePermissions();
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -138,9 +140,16 @@ export default function PatientsPage() {
     ([name, id]) => ({ id: String(id), name }),
   );
   const membershipLabel = membershipOptions.find((o) => o.id === membershipFilter)?.name;
+  // Row/field gates come from the datatable response (PatientService::getPermissions).
+  // `!== false` defaults to allow when the key is absent — legacy responses
+  // that predate the flag shouldn't hide actions.
   const canViewContact = patients.data?.permissions?.contact !== false;
   const canEdit = patients.data?.permissions?.edit !== false;
   const canDelete = patients.data?.permissions?.delete !== false;
+  // Create is not in the per-row listing permissions — the backend store
+  // endpoint checks `patients_manage`. Mirror that with the user's own
+  // permission set so the button hides for read-only roles.
+  const canCreate = has('patients_manage');
 
   const clearFilters = () => {
     setSearchInput('');
@@ -170,14 +179,16 @@ export default function PatientsPage() {
             </span>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          <div className="hidden h-5 w-px bg-hairline mr-1 sm:block" aria-hidden />
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" />
-            <span className="hidden xs:inline sm:inline">Add patient</span>
-            <span className="xs:hidden sm:hidden">Add</span>
-          </Button>
-        </div>
+        {canCreate && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <div className="hidden h-5 w-px bg-hairline mr-1 sm:block" aria-hidden />
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" />
+              <span className="hidden xs:inline sm:inline">Add patient</span>
+              <span className="xs:hidden sm:hidden">Add</span>
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Command rail — same shape as Leads. Filter pills flow inline

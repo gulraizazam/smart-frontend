@@ -22,23 +22,23 @@
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
-export type AuthMode = 'cookie' | 'bearer';
+export type AuthMode = 'cookie' | 'bearer' | 'passport';
 
 /**
- * Resolves at module load. Default is `cookie` (Sanctum SPA mode);
- * set `VITE_AUTH_MODE=bearer` explicitly at build time to fall back
- * to the legacy bearer-in-sessionStorage flow (useful for the mobile
- * app client or for rolling back a cookie-mode deploy without a
- * backend change). Anything other than `bearer` resolves to `cookie`.
+ * Resolves at module load.
  *
- * The migration landed 2026-04-18 — see
- * memory/project_spa_auth_migration_trigger.md for rationale and the
- * dual-mode plumbing in backend (AuthController::login branches on
- * `client=web` to omit the token; `/api/logout` invalidates both
- * credentials).
+ *   cookie   — Sanctum SPA cookie session (default). No token in storage.
+ *   bearer   — legacy Sanctum PAT in sessionStorage.
+ *   passport — OAuth2 password grant via /api/v2/auth/login. Stores an
+ *              access token + refresh token; the client silently refreshes
+ *              on 401 before surfacing auth:expired. This is the mobile
+ *              app's target mode.
+ *
+ * Defaults to `cookie` unless VITE_AUTH_MODE is set explicitly.
  */
+const rawAuthMode = (import.meta.env.VITE_AUTH_MODE as string | undefined)?.toLowerCase();
 export const AUTH_MODE: AuthMode =
-  (import.meta.env.VITE_AUTH_MODE as string | undefined) === 'bearer' ? 'bearer' : 'cookie';
+  rawAuthMode === 'bearer' ? 'bearer' : rawAuthMode === 'passport' ? 'passport' : 'cookie';
 
 const TOKEN_KEY = 'cutera.token';
 
@@ -51,6 +51,39 @@ export const tokenStore = {
   },
   clear(): void {
     sessionStorage.removeItem(TOKEN_KEY);
+  },
+};
+
+const PASSPORT_ACCESS_KEY = 'cutera.passport.access';
+const PASSPORT_REFRESH_KEY = 'cutera.passport.refresh';
+const PASSPORT_EXPIRES_KEY = 'cutera.passport.expires';
+
+export type PassportTokens = {
+  accessToken: string;
+  refreshToken: string;
+  /** Absolute epoch-ms at which the access token expires. */
+  expiresAt: number;
+};
+
+export const passportTokenStore = {
+  get(): PassportTokens | null {
+    const accessToken = sessionStorage.getItem(PASSPORT_ACCESS_KEY);
+    const refreshToken = sessionStorage.getItem(PASSPORT_REFRESH_KEY);
+    const expiresAtRaw = sessionStorage.getItem(PASSPORT_EXPIRES_KEY);
+    if (!accessToken || !refreshToken || !expiresAtRaw) return null;
+    const expiresAt = Number.parseInt(expiresAtRaw, 10);
+    if (!Number.isFinite(expiresAt)) return null;
+    return { accessToken, refreshToken, expiresAt };
+  },
+  set(tokens: PassportTokens): void {
+    sessionStorage.setItem(PASSPORT_ACCESS_KEY, tokens.accessToken);
+    sessionStorage.setItem(PASSPORT_REFRESH_KEY, tokens.refreshToken);
+    sessionStorage.setItem(PASSPORT_EXPIRES_KEY, String(tokens.expiresAt));
+  },
+  clear(): void {
+    sessionStorage.removeItem(PASSPORT_ACCESS_KEY);
+    sessionStorage.removeItem(PASSPORT_REFRESH_KEY);
+    sessionStorage.removeItem(PASSPORT_EXPIRES_KEY);
   },
 };
 
@@ -135,10 +168,62 @@ function ensureCsrfCookie(): Promise<void> {
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+/**
+ * Single-flight refresh. Multiple 401s from concurrent requests will all
+ * await the same /api/v2/auth/refresh call; whichever finishes first
+ * updates the store, the others reuse the fresh access token.
+ */
+let passportRefreshPromise: Promise<PassportTokens | null> | null = null;
+
+async function refreshPassportTokens(): Promise<PassportTokens | null> {
+  const current = passportTokenStore.get();
+  if (!current) return null;
+
+  if (passportRefreshPromise) return passportRefreshPromise;
+
+  passportRefreshPromise = fetch(`${BASE_URL}/api/v2/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ refresh_token: current.refreshToken }),
+  })
+    .then(async (r) => {
+      if (!r.ok) return null;
+      const body = (await r.json()) as Envelope<{
+        access_token: string;
+        refresh_token: string;
+        expires_in: number;
+      }>;
+      if (!body.data?.access_token) return null;
+      const tokens: PassportTokens = {
+        accessToken: body.data.access_token,
+        refreshToken: body.data.refresh_token,
+        expiresAt: Date.now() + body.data.expires_in * 1000,
+      };
+      passportTokenStore.set(tokens);
+      return tokens;
+    })
+    .catch(() => null)
+    .finally(() => {
+      passportRefreshPromise = null;
+    });
+
+  return passportRefreshPromise;
+}
+
 async function request<T>(
   method: string,
   path: string,
   opts: RequestOptions = {},
+): Promise<T> {
+  return requestOnce<T>(method, path, opts, true);
+}
+
+async function requestOnce<T>(
+  method: string,
+  path: string,
+  opts: RequestOptions,
+  allowRefresh: boolean,
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -148,6 +233,9 @@ async function request<T>(
   if (AUTH_MODE === 'bearer') {
     const token = tokenStore.get();
     if (token) headers.Authorization = `Bearer ${token}`;
+  } else if (AUTH_MODE === 'passport') {
+    const tokens = passportTokenStore.get();
+    if (tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
   } else if (MUTATING_METHODS.has(method.toUpperCase())) {
     // Cookie mode: seed the CSRF cookie then forward its value as a
     // header on any write. Laravel's VerifyCsrfToken middleware expects
@@ -184,6 +272,13 @@ async function request<T>(
     json = (await res.json()) as Envelope<T>;
   } catch {
     // Non-JSON response — fall through to status-based error.
+  }
+
+  if (res.status === 401 && AUTH_MODE === 'passport' && allowRefresh) {
+    const refreshed = await refreshPassportTokens();
+    if (refreshed) {
+      return requestOnce<T>(method, path, opts, false);
+    }
   }
 
   if (res.status === 401) {

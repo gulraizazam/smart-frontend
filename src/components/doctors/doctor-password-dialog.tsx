@@ -1,0 +1,204 @@
+import { forwardRef, useEffect, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
+import { toast } from '@/lib/toast';
+import { cn } from '@/lib/cn';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import type { DoctorPasswordLookup } from './types';
+
+/**
+ * Change a doctor's password. Simpler than the users flow because the
+ * backend expects a **plain** integer id in the PATCH body — no
+ * encrypt/decrypt dance. The GET only exists to confirm the record is
+ * reachable and to show the doctor's name in the dialog.
+ *
+ *   GET   /api/doctors/password/{id}   → { id, name, email }
+ *   PATCH /api/doctors/password        { id, password, password_confirmation }
+ */
+
+const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+
+const schema = z
+  .object({
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .regex(PASSWORD_REGEX, 'Needs upper, lower, digit, and one symbol'),
+    password_confirmation: z.string().min(1, 'Please retype the password'),
+  })
+  .refine((v) => v.password === v.password_confirmation, {
+    message: "Passwords don't match",
+    path: ['password_confirmation'],
+  });
+
+type Values = z.infer<typeof schema>;
+
+interface DoctorPasswordDialogProps {
+  doctorId: number;
+  doctorName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function DoctorPasswordDialog({
+  doctorId,
+  doctorName,
+  open,
+  onOpenChange,
+}: DoctorPasswordDialogProps) {
+  const lookup = useQuery({
+    queryKey: ['doctors', 'password-lookup', doctorId],
+    queryFn: () => api.get<DoctorPasswordLookup>(`/api/doctors/password/${doctorId}`),
+    enabled: open,
+    staleTime: 30_000,
+  });
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { password: '', password_confirmation: '' },
+  });
+
+  useEffect(() => {
+    if (open) reset({ password: '', password_confirmation: '' });
+  }, [open, reset]);
+
+  const submit = useMutation({
+    mutationFn: (values: Values) =>
+      api.patch('/api/doctors/password', {
+        id: doctorId,
+        password: values.password,
+        password_confirmation: values.password_confirmation,
+      }),
+    onSuccess: () => {
+      toast.success('Password changed');
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      toast.error((err as Error).message || 'Could not change password');
+    },
+  });
+
+  const onSubmit = async (values: Values) => {
+    try {
+      await submit.mutateAsync(values);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        for (const [field, messages] of Object.entries(err.fieldErrors)) {
+          if (field === 'password' || field === 'password_confirmation') {
+            setError(field, { message: messages[0] });
+          }
+        }
+      }
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Change password</DialogTitle>
+          <DialogDescription>
+            Set a new password for{' '}
+            <span className="font-medium text-fg">{doctorName}</span>.
+          </DialogDescription>
+        </DialogHeader>
+
+        {lookup.isLoading ? (
+          <div className="flex items-center justify-center py-6 text-fg-muted text-[13px]">
+            <Loader2 className="size-4 animate-spin mr-2" /> Preparing…
+          </div>
+        ) : lookup.error ? (
+          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            {(lookup.error as Error).message}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+            <div className="space-y-1">
+              <Label className="text-[11.5px]">New password</Label>
+              <PasswordInput {...register('password')} autoComplete="new-password" className="h-9" />
+              {errors.password && (
+                <p role="alert" className="text-[11px] text-danger">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11.5px]">Confirm password</Label>
+              <PasswordInput
+                {...register('password_confirmation')}
+                autoComplete="new-password"
+                className="h-9"
+              />
+              {errors.password_confirmation && (
+                <p role="alert" className="text-[11px] text-danger">
+                  {errors.password_confirmation.message}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                Save password
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const PasswordInput = forwardRef<
+  HTMLInputElement,
+  Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>
+>(({ className, ...props }, ref) => {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        type={visible ? 'text' : 'password'}
+        className={cn(
+          'flex h-10 w-full rounded-lg bg-elevated pl-3 pr-10 py-2 text-sm text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle transition-colors',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-0',
+          'disabled:cursor-not-allowed disabled:opacity-50',
+          className,
+        )}
+        {...props}
+      />
+      <button
+        type="button"
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-pressed={visible}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setVisible((v) => !v)}
+        className="absolute inset-y-0 right-0 inline-flex w-9 items-center justify-center rounded-r-lg text-fg-subtle transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+      >
+        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
+  );
+});
+PasswordInput.displayName = 'PasswordInput';

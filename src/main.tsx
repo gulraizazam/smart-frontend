@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { RouterProvider, createBrowserRouter, Navigate } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { Provider as ReduxProvider } from 'react-redux';
+import { store } from '@/store';
 import { queryClient } from '@/lib/query-client';
 import { AuthProvider } from '@/lib/auth';
 import { RequireAuth } from '@/lib/require-auth';
@@ -18,6 +20,19 @@ import BundlesPage from '@/routes/bundles';
 import DiscountsPage from '@/routes/discounts';
 import PlansPage from '@/routes/plans';
 import PlanLogPage from '@/routes/plan-log';
+import UsersPage from '@/routes/users';
+import RolesPage from '@/routes/roles';
+import RoleEditPage from '@/routes/role-edit';
+import PermissionsPage from '@/routes/permissions';
+import DoctorsPage from '@/routes/doctors';
+import UserTypesPage from '@/routes/user-types';
+import HrEmployeesPage from '@/routes/hr-employees';
+import HrEmployeeEditPage from '@/routes/hr-employee-edit';
+import HrEmployeeDetailPage from '@/routes/hr-employee-detail';
+import HrLeavesPage from '@/routes/hr-leaves';
+import HrLeaveTypesPage from '@/routes/hr-leave-types';
+import HrDesignationsPage from '@/routes/hr-designations';
+import HrDepartmentsPage from '@/routes/hr-departments';
 import DesignSystemPage from '@/routes/design';
 import ComingSoonPage from '@/routes/coming-soon';
 import './styles/globals.css';
@@ -47,6 +62,22 @@ const router = createBrowserRouter([
       { path: 'discounts', element: <DiscountsPage /> },
       { path: 'plans', element: <PlansPage /> },
       { path: 'plans/log/:id', element: <PlanLogPage /> },
+      { path: 'users', element: <UsersPage /> },
+      { path: 'roles', element: <RolesPage /> },
+      { path: 'roles/new', element: <RoleEditPage mode="create" /> },
+      { path: 'roles/:id/edit', element: <RoleEditPage mode="edit" /> },
+      { path: 'roles/:id/duplicate', element: <RoleEditPage mode="duplicate" /> },
+      { path: 'permissions', element: <PermissionsPage /> },
+      { path: 'doctors', element: <DoctorsPage /> },
+      { path: 'user-types', element: <UserTypesPage /> },
+      { path: 'hr/employees', element: <HrEmployeesPage /> },
+      { path: 'hr/employees/new', element: <HrEmployeeEditPage mode="create" /> },
+      { path: 'hr/employees/:id', element: <HrEmployeeDetailPage /> },
+      { path: 'hr/employees/:id/edit', element: <HrEmployeeEditPage mode="edit" /> },
+      { path: 'hr/leave-applications', element: <HrLeavesPage /> },
+      { path: 'hr/leave-types', element: <HrLeaveTypesPage /> },
+      { path: 'hr/designations', element: <HrDesignationsPage /> },
+      { path: 'hr/departments', element: <HrDepartmentsPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them
@@ -59,10 +90,12 @@ const router = createBrowserRouter([
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </QueryClientProvider>
+    <ReduxProvider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </ReduxProvider>
   </React.StrictMode>,
 );

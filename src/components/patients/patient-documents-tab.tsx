@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Loader2, Pencil, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -58,6 +59,12 @@ type DocItem = {
 
 export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
   const qc = useQueryClient();
+  const { has } = usePermissions();
+  // Legacy gates (patients_document_*) mirror the PatientsController
+  // document endpoints. Hide affordances the server will reject.
+  const canUpload = has('patients_document_create');
+  const canEditDoc = has('patients_document_edit');
+  const canDeleteDoc = has('patients_document_destroy');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState<DocumentType | null>(null);
@@ -125,6 +132,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
   return (
     <div className="space-y-4">
       {/* Upload panel ----------------------------------------------------- */}
+      {canUpload && (
       <div className="rounded-xl bg-elevated p-4 ring-1 ring-inset ring-hairline">
         <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
           Upload document
@@ -263,6 +271,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
           </p>
         )}
       </div>
+      )}
 
       {/* Documents list --------------------------------------------------- */}
       {docs.isLoading ? (
@@ -313,26 +322,30 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
                   Open
                 </a>
               )}
-              <button
-                type="button"
-                aria-label={`Edit ${d.name ?? 'document'}`}
-                onClick={() => setEditingDoc(d)}
-                className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-elevated hover:text-fg"
-              >
-                <Pencil className="size-3.5" aria-hidden />
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete ${d.name ?? 'document'}`}
-                onClick={() => {
-                  if (window.confirm(`Delete "${d.name ?? `Document #${d.id}`}"?`)) {
-                    remove.mutate(d.id);
-                  }
-                }}
-                className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-elevated hover:text-danger"
-              >
-                <Trash2 className="size-3.5" aria-hidden />
-              </button>
+              {canEditDoc && (
+                <button
+                  type="button"
+                  aria-label={`Edit ${d.name ?? 'document'}`}
+                  onClick={() => setEditingDoc(d)}
+                  className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-elevated hover:text-fg"
+                >
+                  <Pencil className="size-3.5" aria-hidden />
+                </button>
+              )}
+              {canDeleteDoc && (
+                <button
+                  type="button"
+                  aria-label={`Delete ${d.name ?? 'document'}`}
+                  onClick={() => {
+                    if (window.confirm(`Delete "${d.name ?? `Document #${d.id}`}"?`)) {
+                      remove.mutate(d.id);
+                    }
+                  }}
+                  className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-elevated hover:text-danger"
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                </button>
+              )}
             </li>
           ))}
         </ul>

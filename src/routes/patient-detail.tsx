@@ -26,6 +26,7 @@ import {
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatPhone, formatTableDate, initials } from '@/lib/format';
+import { usePermissions } from '@/lib/permissions';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,15 +45,18 @@ import {
 import type { PatientDetailResponse } from '@/components/patients/types';
 import { PatientPlansInner } from '@/components/plans/patient-plans-inner';
 
+// Tab permission map mirrors PatientsController::cardV2 — each section
+// is guarded by its own gate on the backend, so we hide tabs the user
+// can't enter. Keep keys in sync with the legacy admin.
 const TABS = [
-  { id: 'profile', label: 'Profile', icon: User },
-  { id: 'consultations', label: 'Consultations', icon: Stethoscope },
-  { id: 'treatments', label: 'Treatments', icon: Syringe },
-  { id: 'plans', label: 'Plans', icon: ClipboardList },
-  { id: 'invoices', label: 'Invoices', icon: Receipt },
-  { id: 'refunds', label: 'Refunds', icon: CreditCard },
-  { id: 'documents', label: 'Documents', icon: FileText },
-  { id: 'activity', label: 'Activity', icon: History },
+  { id: 'profile',       label: 'Profile',       icon: User,           gate: 'patients_manage' },
+  { id: 'consultations', label: 'Consultations', icon: Stethoscope,    gate: 'consultations_manage' },
+  { id: 'treatments',    label: 'Treatments',    icon: Syringe,        gate: 'treatments_manage' },
+  { id: 'plans',         label: 'Plans',         icon: ClipboardList,  gate: 'plans_manage' },
+  { id: 'invoices',      label: 'Invoices',      icon: Receipt,        gate: 'invoices_manage' },
+  { id: 'refunds',       label: 'Refunds',       icon: CreditCard,     gate: 'refunds_manage' },
+  { id: 'documents',     label: 'Documents',     icon: FileText,       gate: 'patients_document_manage' },
+  { id: 'activity',      label: 'Activity',      icon: History,        gate: 'patients_manage' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -61,8 +65,14 @@ export default function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { has } = usePermissions();
+  const visibleTabs = TABS.filter((t) => has(t.gate));
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = (searchParams.get('tab') as TabId) || 'profile';
+  const rawTab = searchParams.get('tab') as TabId | null;
+  // Fall back to the first visible tab if the user lands on a URL pointing
+  // at a section they can't view (or no tab at all).
+  const fallbackTab: TabId = visibleTabs[0]?.id ?? 'profile';
+  const tab: TabId = rawTab && visibleTabs.some((t) => t.id === rawTab) ? rawTab : fallbackTab;
   const setTab = (next: TabId) => setSearchParams({ tab: next }, { replace: true });
 
   const [editOpen, setEditOpen] = useState(false);
@@ -192,7 +202,7 @@ export default function PatientDetailPage() {
           aria-label="Patient sections"
           className="flex overflow-x-auto border-t border-hairline bg-surface/50 px-2"
         >
-          {TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
             return (
@@ -358,14 +368,16 @@ function ProfileTab({
           ) : (
             <>
               <div className="mt-3 text-[13px] text-white/70">No active membership.</div>
-              <Button
-                variant="accent"
-                size="sm"
-                onClick={onAssignMembership}
-                className="mt-3 w-full justify-center"
-              >
-                <Plus className="size-3.5" /> Assign membership
-              </Button>
+              {permissions.edit !== false && (
+                <Button
+                  variant="accent"
+                  size="sm"
+                  onClick={onAssignMembership}
+                  className="mt-3 w-full justify-center"
+                >
+                  <Plus className="size-3.5" /> Assign membership
+                </Button>
+              )}
             </>
           )}
         </Card>
@@ -373,9 +385,11 @@ function ProfileTab({
         <Card className="p-4">
           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">Quick actions</div>
           <div className="mt-2 grid grid-cols-1 gap-1.5">
-            <Button variant="secondary" size="sm" className="justify-start" onClick={onAssignVoucher}>
-              <Gift className="size-3.5" /> Assign voucher
-            </Button>
+            {permissions.edit !== false && (
+              <Button variant="secondary" size="sm" className="justify-start" onClick={onAssignVoucher}>
+                <Gift className="size-3.5" /> Assign voucher
+              </Button>
+            )}
             <Button variant="secondary" size="sm" className="justify-start" asChild>
               <a href={`/admin/patients/${patient.id}/card`} target="_blank" rel="noopener noreferrer">
                 <ScrollText className="size-3.5" /> Open in legacy admin

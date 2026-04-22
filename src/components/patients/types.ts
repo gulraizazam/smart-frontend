@@ -69,6 +69,13 @@ export type PatientDetailPermissions = {
   manage?: boolean;
   contact?: boolean;          // Gates phone visibility
   add_referrals?: boolean;
+  // Document sub-module — mirrored from legacy `patients_document_*` gates.
+  // Usually sourced from user.permissions (see lib/permissions.ts) rather
+  // than from this response; kept optional so future responses can inline.
+  document_manage?: boolean;
+  document_create?: boolean;
+  document_edit?: boolean;
+  document_destroy?: boolean;
 };
 
 export type PatientDetailResponse = {
