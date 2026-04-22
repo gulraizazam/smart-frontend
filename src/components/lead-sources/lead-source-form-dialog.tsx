@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 
 const schema = z.object({
   name: z.string().min(1, 'Lead source name is required').max(255),
@@ -116,15 +117,8 @@ export function LeadSourceFormDialog({ mode, sourceId, open, onOpenChange }: Pro
 
           <div>
             <Label>Status</Label>
-            <div className="flex gap-4 pt-1 text-[13px]">
-              <label className="inline-flex items-center gap-2">
-                <input type="radio" value="1" disabled={loading} {...register('active')} />
-                Active
-              </label>
-              <label className="inline-flex items-center gap-2">
-                <input type="radio" value="0" disabled={loading} {...register('active')} />
-                Inactive
-              </label>
+            <div className="pt-1">
+              <Switch disabled={loading} {...register('active')} />
             </div>
           </div>
 

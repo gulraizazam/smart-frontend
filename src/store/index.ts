@@ -10,6 +10,11 @@ import hrLeavesReducer from './hr-leaves-slice';
 import hrLeaveTypesReducer from './hr-leave-types-slice';
 import hrDesignationsReducer from './hr-designations-slice';
 import hrDepartmentsReducer from './hr-departments-slice';
+import hrLeaveBalancesReducer from './hr-leave-balances-slice';
+import hrRecruitmentReducer from './hr-recruitment-slice';
+import businessClosuresReducer from './business-closures-slice';
+import settingsReducer from './settings-slice';
+import paymentModesReducer from './payment-modes-slice';
 
 /**
  * Single app-wide Redux store. Currently only the `users` slice lives
@@ -31,6 +36,11 @@ export const store = configureStore({
     hrLeaveTypes: hrLeaveTypesReducer,
     hrDesignations: hrDesignationsReducer,
     hrDepartments: hrDepartmentsReducer,
+    hrLeaveBalances: hrLeaveBalancesReducer,
+    hrRecruitment: hrRecruitmentReducer,
+    businessClosures: businessClosuresReducer,
+    settings: settingsReducer,
+    paymentModes: paymentModesReducer,
   },
 });
 

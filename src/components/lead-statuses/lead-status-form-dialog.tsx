@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 
 /**
  * Unified create + edit form for lead statuses.
@@ -241,15 +242,8 @@ export function LeadStatusFormDialog({ mode, statusId, open, onOpenChange }: Pro
 
           <div>
             <Label>Status</Label>
-            <div className="flex gap-4 pt-1 text-[13px]">
-              <label className="inline-flex items-center gap-2">
-                <input type="radio" value="1" disabled={loading} {...register('active')} />
-                Active
-              </label>
-              <label className="inline-flex items-center gap-2">
-                <input type="radio" value="0" disabled={loading} {...register('active')} />
-                Inactive
-              </label>
+            <div className="pt-1">
+              <Switch disabled={loading} {...register('active')} />
             </div>
           </div>
 

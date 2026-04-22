@@ -44,6 +44,55 @@ export type LeaveDatatableResponse = {
   };
 };
 
+/* ------------------------------------------------------------------ *
+ * New REST endpoints (preferred going forward):
+ *
+ *   GET  /api/hr/leave-applications          → LeavesIndexResponse (paginated)
+ *   GET  /api/hr/leave-applications/summary  → LeavesSummary
+ *   GET  /api/hr/leave-applications/calendar → LeavesCalendarResponse
+ *   GET  /api/hr/leave-applications/export   → CSV stream
+ *   POST /api/hr/leave-applications          → LeaveDetail  (HR on-behalf)
+ *
+ * The `index` response reuses the full LeaveDetail shape per row, which is
+ * richer than the legacy datatable row — we get reviewer, hours, shift
+ * snapshot, etc., without re-fetching.
+ * ------------------------------------------------------------------ */
+
+export type LeavesIndexResponse = {
+  items: LeaveDetail[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+};
+
+export type LeavesSummary = {
+  pending: number;
+  approved: number;
+  rejected: number;
+  cancelled: number;
+  total: number;
+};
+
+export type LeavesCalendarItem = {
+  id: number;
+  user_id: number;
+  user_name: string;
+  leave_type: string;
+  status: 'pending' | 'approved';
+  start_date: string;
+  end_date: string;
+  total_days: number;
+};
+
+export type LeavesCalendarResponse = {
+  month: number;
+  year: number;
+  items: LeavesCalendarItem[];
+};
+
 export type LeaveDetail = {
   id: number;
   employee: { id: number; name: string; designation?: string | null } | null;

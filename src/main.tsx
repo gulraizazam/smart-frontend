@@ -26,6 +26,7 @@ import RoleEditPage from '@/routes/role-edit';
 import PermissionsPage from '@/routes/permissions';
 import DoctorsPage from '@/routes/doctors';
 import UserTypesPage from '@/routes/user-types';
+import HrDashboardPage from '@/routes/hr-dashboard';
 import HrEmployeesPage from '@/routes/hr-employees';
 import HrEmployeeEditPage from '@/routes/hr-employee-edit';
 import HrEmployeeDetailPage from '@/routes/hr-employee-detail';
@@ -33,6 +34,14 @@ import HrLeavesPage from '@/routes/hr-leaves';
 import HrLeaveTypesPage from '@/routes/hr-leave-types';
 import HrDesignationsPage from '@/routes/hr-designations';
 import HrDepartmentsPage from '@/routes/hr-departments';
+import HrLeaveBalancesPage from '@/routes/hr-leave-balances';
+import HrRecruitmentPage from '@/routes/hr-recruitment';
+import BusinessClosuresPage from '@/routes/business-closures';
+import GlobalSettingsPage from '@/routes/settings-global';
+import BusinessWorkingDaysPage from '@/routes/business-working-days';
+import OperatorSettingsPage from '@/routes/operator-settings';
+import PaymentModesPage from '@/routes/payment-modes';
+import RegionsPage from '@/routes/regions';
 import DesignSystemPage from '@/routes/design';
 import ComingSoonPage from '@/routes/coming-soon';
 import './styles/globals.css';
@@ -70,6 +79,7 @@ const router = createBrowserRouter([
       { path: 'permissions', element: <PermissionsPage /> },
       { path: 'doctors', element: <DoctorsPage /> },
       { path: 'user-types', element: <UserTypesPage /> },
+      { path: 'hr/dashboard', element: <HrDashboardPage /> },
       { path: 'hr/employees', element: <HrEmployeesPage /> },
       { path: 'hr/employees/new', element: <HrEmployeeEditPage mode="create" /> },
       { path: 'hr/employees/:id', element: <HrEmployeeDetailPage /> },
@@ -78,6 +88,14 @@ const router = createBrowserRouter([
       { path: 'hr/leave-types', element: <HrLeaveTypesPage /> },
       { path: 'hr/designations', element: <HrDesignationsPage /> },
       { path: 'hr/departments', element: <HrDepartmentsPage /> },
+      { path: 'hr/leave-balances', element: <HrLeaveBalancesPage /> },
+      { path: 'hr/recruitment', element: <HrRecruitmentPage /> },
+      { path: 'business-closures', element: <BusinessClosuresPage /> },
+      { path: 'settings', element: <GlobalSettingsPage /> },
+      { path: 'business-working-days', element: <BusinessWorkingDaysPage /> },
+      { path: 'settings/operators', element: <OperatorSettingsPage /> },
+      { path: 'payment-modes', element: <PaymentModesPage /> },
+      { path: 'settings/regions', element: <RegionsPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them

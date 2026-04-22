@@ -21,20 +21,29 @@ export type HrLeavesDialog =
   | { kind: 'reject'; applicationId: number; employeeName: string }
   | { kind: 'cancel'; applicationId: number; employeeName: string; status: HrLeaveStatus };
 
+export type HrLeavesView = 'list' | 'calendar';
+
 type State = {
+  view: HrLeavesView;
   filters: HrLeavesFilters;
   page: number;
   perPage: number;
   sort: HrLeavesSort;
   dialog: HrLeavesDialog;
+  calendarMonth: number;
+  calendarYear: number;
 };
 
+const now = new Date();
 const INITIAL: State = {
+  view: 'list',
   filters: { employeeName: '', status: '', leaveTypeId: '', dateFrom: '', dateTo: '' },
   page: 1,
   perPage: 25,
   sort: { field: 'created_at', dir: 'desc' },
   dialog: { kind: 'none' },
+  calendarMonth: now.getMonth() + 1,
+  calendarYear: now.getFullYear(),
 };
 
 const slice = createSlice({
@@ -67,6 +76,16 @@ const slice = createSlice({
     setSort(state, action: PayloadAction<HrLeavesSort>) {
       state.sort = action.payload;
     },
+    setView(state, action: PayloadAction<HrLeavesView>) {
+      state.view = action.payload;
+    },
+    setCalendarMonth(
+      state,
+      action: PayloadAction<{ month: number; year: number }>,
+    ) {
+      state.calendarMonth = action.payload.month;
+      state.calendarYear = action.payload.year;
+    },
     openDialog(state, action: PayloadAction<HrLeavesDialog>) {
       state.dialog = action.payload;
     },
@@ -83,6 +102,8 @@ export const {
   setPage,
   setPerPage,
   setSort,
+  setView,
+  setCalendarMonth,
   openDialog,
   closeDialog,
 } = slice.actions;

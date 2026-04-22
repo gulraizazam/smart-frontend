@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 
 /**
  * Discount create/edit dialog. Supports all three backend types:
@@ -480,8 +481,19 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
 
             <div className="sm:col-span-2">
               <label className="inline-flex items-center gap-2 text-[13px]">
-                <input type="checkbox" disabled={loading} className="size-4 rounded border-hairline" {...register('active')} />
-                Active
+                <span className="text-fg-muted">Status</span>
+                <Controller
+                  control={control}
+                  name="active"
+                  render={({ field }) => (
+                    <Switch
+                      disabled={loading}
+                      value={field.value ? '1' : '0'}
+                      onChange={(e) => field.onChange(e.currentTarget.value === '1')}
+                      onBlur={field.onBlur}
+                    />
+                  )}
+                />
               </label>
             </div>
           </div>
