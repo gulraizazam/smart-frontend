@@ -93,7 +93,7 @@ export default function PlanLogPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant="secondary" size="sm">
           <Link to="/plans">

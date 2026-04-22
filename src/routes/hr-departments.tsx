@@ -89,7 +89,7 @@ export default function HrDepartmentsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Departments</h1>

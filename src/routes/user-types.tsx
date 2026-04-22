@@ -127,7 +127,7 @@ export default function UserTypesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">User Types</h1>
