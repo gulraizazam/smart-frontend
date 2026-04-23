@@ -8,8 +8,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PaymentMode } from './types';
@@ -68,19 +67,11 @@ export function PaymentModesSortDialog({ open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !saveSort.isPending && onOpenChange(o)}>
       <DialogContent className="max-w-lg p-0 overflow-hidden">
-        <DialogHeader className="bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10 px-5 pt-5 pb-4 space-y-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-accent-cyan text-white shadow-sm">
-              <ArrowUpDown className="size-4" />
-            </span>
-            <div>
-              <DialogTitle className="text-[15px]">Reorder payment modes</DialogTitle>
-              <p className="text-[11.5px] text-fg-subtle">
-                Order here controls the dropdown sequence everywhere payment modes appear.
-              </p>
-            </div>
-          </div>
-        </DialogHeader>
+        <DialogHero
+          icon={ArrowUpDown}
+          title="Reorder payment modes"
+          description="Order here controls the dropdown sequence everywhere payment modes appear."
+        />
 
         <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
           {list.isLoading && (

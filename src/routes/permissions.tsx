@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -37,10 +36,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { PermissionFormDialog } from '@/components/permissions/permission-form-dialog';
 import type {
@@ -432,42 +429,41 @@ export default function PermissionsPage() {
         open={dialog.kind === 'delete'}
         onOpenChange={(o) => !o && dispatch(closeDialog())}
       >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete permission?
-            </DialogTitle>
-            <DialogDescription>
-              {dialog.kind === 'delete' && (
-                <>
-                  <code className="rounded bg-surface px-1 py-0.5 font-mono text-[12px]">
-                    {dialog.name}
-                  </code>{' '}
-                  will be removed
-                  {dialog.isParent && (
-                    <>
-                      {' '}
-                      <span className="font-medium text-danger">along with every child permission under it</span>
-                    </>
-                  )}
-                  . Roles that reference this permission will lose it.{' '}
-                </>
-              )}
-              <span className="font-medium text-danger">This cannot be undone.</span>
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete permission?"
+            description={
+              <>
+                {dialog.kind === 'delete' && (
+                  <>
+                    <code className="rounded bg-surface px-1 py-0.5 font-mono text-[12px]">
+                      {dialog.name}
+                    </code>{' '}
+                    will be removed
+                    {dialog.isParent && (
+                      <>
+                        {' '}
+                        <span className="font-medium text-danger">along with every child permission under it</span>
+                      </>
+                    )}
+                    . Roles that reference this permission will lose it.{' '}
+                  </>
+                )}
+                <span className="font-medium text-danger">This cannot be undone.</span>
+              </>
+            }
+          />
           {deleteMut.error && (
             <div
               role="alert"
-              className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
             >
               {(deleteMut.error as ApiError).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               variant="secondary"
               size="sm"

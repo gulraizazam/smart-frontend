@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CalendarRange, ChevronsUpDown, Loader2, Search, X } from 'lucide-react';
+import { CalendarRange, ChevronsUpDown, Loader2, Search, Tag, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -11,8 +11,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -350,12 +349,14 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl p-5">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-xl p-0 overflow-hidden">
+        <DialogHero
+          icon={Tag}
+          title={title}
+          description="Fixed, percentage, or buy-N-get-M pricing rules."
+        />
 
-        <form onSubmit={onSubmit} className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
+        <form onSubmit={onSubmit} className="space-y-3 max-h-[70vh] overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="disc-name">
@@ -512,7 +513,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

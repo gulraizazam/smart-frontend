@@ -11,8 +11,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -99,21 +98,11 @@ export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange 
   return (
     <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
       <DialogContent className="max-w-lg p-0 overflow-hidden">
-        <DialogHeader className="bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10 px-5 pt-5 pb-4 space-y-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-accent-cyan text-white shadow-sm">
-              <CreditCard className="size-4" />
-            </span>
-            <div>
-              <DialogTitle className="text-[15px]">
-                {mode === 'create' ? 'Add payment mode' : 'Edit payment mode'}
-              </DialogTitle>
-              <p className="text-[11.5px] text-fg-subtle">
-                Set the display name and the category it maps to in reports.
-              </p>
-            </div>
-          </div>
-        </DialogHeader>
+        <DialogHero
+          icon={CreditCard}
+          title={mode === 'create' ? 'Add payment mode' : 'Edit payment mode'}
+          description="Set the display name and the category it maps to in reports."
+        />
 
         <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="px-5 py-4 space-y-3">
           {mode === 'edit' && existing.isLoading ? (

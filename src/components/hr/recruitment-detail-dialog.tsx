@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import {
-  AlertTriangle,
   BriefcaseBusiness,
   Building2,
   CalendarDays,
@@ -33,10 +32,8 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import {
   DropdownMenu,
@@ -121,58 +118,60 @@ export function RecruitmentDetailDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden">
-        {/* Header hero */}
-        <DialogHeader className="bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10 px-5 pt-5 pb-4 space-y-0">
-          <DialogTitle className="sr-only">Candidate details</DialogTitle>
-          {detail.isLoading && (
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-12 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-5 w-48" />
-                <Skeleton className="h-3 w-32" />
-              </div>
+        <DialogHero
+          icon={UserCircle2}
+          title={c?.name ?? 'Candidate details'}
+          description="Review the candidate's profile, interviews, and decision history."
+        />
+
+        {detail.isLoading && (
+          <div className="flex items-center gap-3 px-5 pt-4">
+            <Skeleton className="size-12 rounded-full" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-3 w-32" />
             </div>
-          )}
-          {c && (
-            <div className="flex items-start gap-3">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-cyan text-white text-[14px] font-semibold shadow-sm">
-                {initials(c.name)}
+          </div>
+        )}
+        {c && (
+          <div className="flex items-start gap-3 border-b border-hairline bg-surface/30 px-5 py-3">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-cyan text-white text-[14px] font-semibold shadow-sm">
+              {initials(c.name)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h2 className="truncate text-[16px] font-semibold text-fg">{c.name}</h2>
+                <StatusControl
+                  current={c.status}
+                  label={c.status_label}
+                  canUpdate={canStatusUpdate && !isConverted}
+                  pending={statusMut.isPending}
+                  onChange={(s) => statusMut.mutate(s)}
+                />
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h2 className="truncate text-[16px] font-semibold text-fg">{c.name}</h2>
-                  <StatusControl
-                    current={c.status}
-                    label={c.status_label}
-                    canUpdate={canStatusUpdate && !isConverted}
-                    pending={statusMut.isPending}
-                    onChange={(s) => statusMut.mutate(s)}
-                  />
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-fg-subtle">
-                  {c.designation && (
-                    <span className="inline-flex items-center gap-1">
-                      <BriefcaseBusiness className="size-3" /> {c.designation.name}
-                    </span>
-                  )}
-                  {c.location && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3" /> {c.location.name}
-                    </span>
-                  )}
-                  {c.city && (
-                    <span className="inline-flex items-center gap-1">
-                      <Building2 className="size-3" /> {c.city.name}
-                    </span>
-                  )}
-                  <span className="inline-flex items-center gap-1 text-fg-subtle/80">
-                    <Hash className="size-3" /> {c.id}
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-fg-subtle">
+                {c.designation && (
+                  <span className="inline-flex items-center gap-1">
+                    <BriefcaseBusiness className="size-3" /> {c.designation.name}
                   </span>
-                </div>
+                )}
+                {c.location && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3" /> {c.location.name}
+                  </span>
+                )}
+                {c.city && (
+                  <span className="inline-flex items-center gap-1">
+                    <Building2 className="size-3" /> {c.city.name}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 text-fg-subtle/80">
+                  <Hash className="size-3" /> {c.id}
+                </span>
               </div>
             </div>
-          )}
-        </DialogHeader>
+          </div>
+        )}
 
         {detail.error && (
           <div className="mx-5 my-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
@@ -369,29 +368,28 @@ export function RecruitmentDetailDialog({
           !o && !deleteInterview.isPending && setInterviewDialog({ kind: 'none' })
         }
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md p-0 overflow-hidden">
           {interviewDialog.kind === 'delete' && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                    <AlertTriangle className="size-4" />
-                  </span>
-                  Delete interview?
-                </DialogTitle>
-                <DialogDescription>
-                  Interview with{' '}
-                  <span className="font-medium text-fg">
-                    {interviewDialog.interview.interviewer?.name ?? 'TBD'}
-                  </span>{' '}
-                  on{' '}
-                  {interviewDialog.interview.interview_date
-                    ? new Date(interviewDialog.interview.interview_date).toLocaleString()
-                    : '—'}{' '}
-                  will be removed.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
+              <DialogHero
+                icon={Trash2}
+                tone="danger"
+                title="Delete interview?"
+                description={
+                  <>
+                    Interview with{' '}
+                    <span className="font-medium text-fg">
+                      {interviewDialog.interview.interviewer?.name ?? 'TBD'}
+                    </span>{' '}
+                    on{' '}
+                    {interviewDialog.interview.interview_date
+                      ? new Date(interviewDialog.interview.interview_date).toLocaleString()
+                      : '—'}{' '}
+                    will be removed.
+                  </>
+                }
+              />
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button
                   variant="secondary"
                   size="sm"

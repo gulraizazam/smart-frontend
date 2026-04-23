@@ -12,8 +12,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -95,21 +94,11 @@ export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Pro
   return (
     <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
       <DialogContent className="max-w-lg p-0 overflow-hidden">
-        <DialogHeader className="bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10 px-5 pt-5 pb-4 space-y-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-accent-cyan text-white shadow-sm">
-              <CalendarCheck className="size-4" />
-            </span>
-            <div>
-              <DialogTitle className="text-[15px]">
-                {mode === 'create' ? 'Add exception' : 'Edit exception'}
-              </DialogTitle>
-              <p className="text-[11.5px] text-fg-subtle">
-                Override the weekly pattern on a specific date.
-              </p>
-            </div>
-          </div>
-        </DialogHeader>
+        <DialogHero
+          icon={CalendarCheck}
+          title={mode === 'create' ? 'Add exception' : 'Edit exception'}
+          description="Override the weekly pattern on a specific date."
+        />
 
         <form
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

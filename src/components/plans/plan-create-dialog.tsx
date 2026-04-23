@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Lock, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Lock, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import {
   addBundleRow,
   addServiceRow,
@@ -27,8 +27,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -437,13 +436,14 @@ export function PlanCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-4xl" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? `Edit plan #${editData.data?.package.name ?? editPackageId}` : subtype === 'bundle' ? 'New bundle' : 'New plan'}
-          </DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-4xl p-0 overflow-hidden" aria-describedby={undefined}>
+        <DialogHero
+          icon={ClipboardList}
+          title={isEdit ? `Edit plan #${editData.data?.package.name ?? editPackageId}` : subtype === 'bundle' ? 'New bundle' : 'New plan'}
+          description="Stage services, discounts, and payments, then commit as one plan."
+        />
 
+        <div className="px-5 py-4">
         {settled && (
           <div
             role="alert"
@@ -768,8 +768,9 @@ export function PlanCreateDialog({
             )}
           </div>
         )}
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={handleClose} disabled={save.isPending}>
             Cancel
           </Button>

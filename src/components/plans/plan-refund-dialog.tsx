@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2, RotateCcw } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -109,15 +108,18 @@ export function PlanRefundDialog({ planId, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !save.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-lg" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>Refund / Settle</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-lg p-0 overflow-hidden" aria-describedby={undefined}>
+        <DialogHero
+          icon={RotateCcw}
+          tone="warning"
+          title="Refund / Settle"
+          description="Refund cash and optionally settle to lock the plan."
+        />
 
         {data.isLoading ? (
-          <Skeleton className="h-40 w-full" />
+          <div className="px-5 py-4"><Skeleton className="h-40 w-full" /></div>
         ) : d ? (
-          <div className="space-y-3">
+          <div className="max-h-[65vh] overflow-y-auto px-5 py-4 space-y-3">
             {/* Context */}
             <div className="rounded-lg bg-surface p-3 text-[12.5px]">
               <div className="text-fg-subtle">
@@ -215,7 +217,7 @@ export function PlanRefundDialog({ planId, open, onOpenChange }: Props) {
           </div>
         ) : null}
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancel
           </Button>

@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import { api, ApiError, AUTH_MODE, tokenStore } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -11,10 +11,8 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
@@ -124,24 +122,23 @@ export function UserPasswordDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Change password</DialogTitle>
-            <DialogDescription>
-              Set a new password for <span className="font-medium text-fg">{userName}</span>.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-sm p-0 overflow-hidden">
+          <DialogHero
+            icon={KeyRound}
+            title="Change password"
+            description={<>Set a new password for <span className="font-medium text-fg">{userName}</span>.</>}
+          />
 
           {idQuery.isLoading ? (
-            <div className="flex items-center justify-center py-6 text-fg-muted text-[13px]">
+            <div className="flex items-center justify-center px-5 py-6 text-fg-muted text-[13px]">
               <Loader2 className="size-4 animate-spin mr-2" /> Preparing…
             </div>
           ) : idQuery.error ? (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(idQuery.error as Error).message}
             </div>
           ) : (
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+            <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
               {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
                 <div
                   role="alert"
@@ -176,7 +173,7 @@ export function UserPasswordDialog({
                   </p>
                 )}
               </div>
-              <DialogFooter>
+              <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button
                   type="button"
                   variant="secondary"

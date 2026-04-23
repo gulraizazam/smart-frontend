@@ -3,17 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { Loader2, UserCheck } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -141,15 +139,14 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
 
   return (
     <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Convert to employee</DialogTitle>
-          <DialogDescription>
-            Creates a user account + employee record. The candidate's status will be set to Hired.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-xl p-0 overflow-hidden">
+        <DialogHero
+          icon={UserCheck}
+          title="Convert to employee"
+          description="Creates a user account + employee record. The candidate's status will be set to Hired."
+        />
 
-        <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-3">
+        <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Name" error={errors.name?.message} required>
               <Input {...register('name')} />
@@ -204,7 +201,7 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
             </Field>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               type="button"
               variant="secondary"

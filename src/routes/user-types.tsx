@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   ArrowDown,
   ArrowUp,
@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  Loader2,
   Pencil,
   Plus,
   Search,
@@ -14,9 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
@@ -51,8 +53,12 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function UserTypesPage() {
   const dispatch = useAppDispatch();
+  const qc = useQueryClient();
   const { filters, page, perPage, sort, dialog } = useAppSelector((s) => s.userTypes);
   const { has } = usePermissions();
+
+  const canActivate = has('user_types_active');
+  const canInactivate = has('user_types_inactive');
 
   const [searchInput, setSearchInput] = useState(filters.name);
   useEffect(() => {
@@ -110,6 +116,16 @@ export default function UserTypesPage() {
 
   const canCreate = has('user_types_create');
   const canEdit = perms.edit !== false && has('user_types_edit');
+
+  const statusMut = useMutation({
+    mutationFn: ({ id, next }: { id: number; next: 0 | 1 }) =>
+      api.patch(next === 1 ? `/api/user_types/active/${id}` : `/api/user_types/inactive/${id}`),
+    onSuccess: () => {
+      toast.success('Status updated.');
+      qc.invalidateQueries({ queryKey: ['user-types'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
+  });
 
   const hasFilters = !!filters.name || !!filters.type;
 
@@ -213,7 +229,12 @@ export default function UserTypesPage() {
                 </TableRow>
               ))}
             {!query.isLoading &&
-              rows.map((ut) => (
+              rows.map((ut) => {
+                const isActive = !!ut.active;
+                const canToggleActive = isActive ? canInactivate : canActivate;
+                const toggling =
+                  statusMut.isPending && statusMut.variables?.id === ut.id;
+                return (
                 <TableRow key={ut.id} className="group">
                   <TableCell className="py-2.5 pl-4">
                     <div className="flex items-center gap-2.5">
@@ -242,11 +263,26 @@ export default function UserTypesPage() {
                     <Badge variant="brand">{ut.type}</Badge>
                   </TableCell>
                   <TableCell className="py-2.5">
-                    {ut.active ? (
-                      <Badge variant="success" dot>Active</Badge>
-                    ) : (
-                      <Badge variant="danger" dot>Inactive</Badge>
-                    )}
+                    <button
+                      type="button"
+                      disabled={!canToggleActive || toggling}
+                      onClick={() =>
+                        statusMut.mutate({ id: ut.id, next: isActive ? 0 : 1 })
+                      }
+                      title={
+                        canToggleActive
+                          ? isActive
+                            ? 'Click to deactivate'
+                            : 'Click to activate'
+                          : undefined
+                      }
+                      className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+                    >
+                      <Badge variant={isActive ? 'success' : 'neutral'} dot>
+                        {isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                      {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
+                    </button>
                   </TableCell>
                   <TableCell className="py-2.5 hidden md:table-cell text-[12.5px] text-fg-muted">
                     {ut.created_at ?? '—'}
@@ -265,7 +301,8 @@ export default function UserTypesPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
           </TableBody>
         </Table>
 

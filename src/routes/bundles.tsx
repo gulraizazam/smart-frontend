@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   ListOrdered,
@@ -34,10 +33,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { BundleFormDialog } from '@/components/bundles/bundle-form-dialog';
 import { BundleSortDialog } from '@/components/bundles/bundle-sort-dialog';
@@ -415,29 +412,21 @@ export default function BundlesPage() {
       <BundleSortDialog open={sortOpen} onOpenChange={setSortOpen} />
 
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete bundle?
-            </DialogTitle>
-            <DialogDescription>
-              {deleteTarget && (
-                <>
-                  This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>.
-                  The server blocks deletion if any package or appointment still references this bundle.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete bundle?"
+            description={deleteTarget
+              ? <>This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>. The server blocks deletion if any package or appointment still references this bundle.</>
+              : undefined}
+          />
           {deleteRow.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(deleteRow.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteRow.isPending}>
               Cancel
             </Button>

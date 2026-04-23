@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
@@ -28,10 +27,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { RegionFormDialog } from '@/components/regions/region-form-dialog';
 import { RegionsSortDialog } from '@/components/regions/regions-sort-dialog';
@@ -337,27 +334,21 @@ export default function RegionsPage() {
         open={dialog.kind === 'delete'}
         onOpenChange={(o) => !o && !deleteMut.isPending && setDialog({ kind: 'none' })}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md p-0 overflow-hidden">
           {dialog.kind === 'delete' && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                    <AlertTriangle className="size-4" />
-                  </span>
-                  Delete region?
-                </DialogTitle>
-                <DialogDescription>
-                  <span className="font-medium text-fg">{dialog.name}</span> will be deleted. If it
-                  has cities or locations linked, you'll need to migrate them first.
-                </DialogDescription>
-              </DialogHeader>
+              <DialogHero
+                icon={Trash2}
+                tone="danger"
+                title="Delete region?"
+                description={<><span className="font-medium text-fg">{dialog.name}</span> will be deleted. If it has cities or locations linked, you'll need to migrate them first.</>}
+              />
               {deleteMut.error && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
                   {(deleteMut.error as ApiError).message}
                 </div>
               )}
-              <DialogFooter>
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button variant="secondary" size="sm" onClick={() => setDialog({ kind: 'none' })} disabled={deleteMut.isPending}>
                   Cancel
                 </Button>

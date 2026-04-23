@@ -3,15 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -294,11 +293,14 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
         onOpenChange(o);
       }}
     >
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={Sparkles}
+          title={title}
+          description="Service catalog entry: parent category or a child service under a parent."
+        />
 
+        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
         {impactRows ? (
           <BundleImpactStep
             rows={impactRows}
@@ -474,7 +476,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
               </div>
             )}
 
-            <DialogFooter>
+            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
               <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
@@ -485,6 +487,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
             </DialogFooter>
           </form>
         )}
+        </div>
       </DialogContent>
     </Dialog>
   );

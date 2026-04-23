@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { Loader2, User } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
@@ -11,8 +11,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -246,17 +245,19 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-5">
-        <DialogHeader className="mb-3">
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={User}
+          title={title}
+          description="Staff account with role-based permissions and centre scoping."
+        />
 
         {isLookupLoading ? (
-          <div className="flex items-center justify-center py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+          <form onSubmit={handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
             {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
               <div
                 role="alert"
@@ -376,7 +377,7 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
               </Field>
             </div>
 
-            <DialogFooter className="mt-4">
+            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
               <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>

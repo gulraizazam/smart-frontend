@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   Archive,
   Check,
   ChevronLeft,
@@ -42,9 +41,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
+  DialogHero,
   DialogSheet,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -818,21 +816,13 @@ export default function LeadsPage() {
           the user can close, set the Received filter manually (up to 31
           days), and click Export again. No "export everything" escape. */}
       <Dialog open={exportGuardOpen} onOpenChange={setExportGuardOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-accent-cyan/10 text-accent-cyan-hover">
-                <Download className="size-4" />
-              </span>
-              Pick a date range to export
-            </DialogTitle>
-            <DialogDescription>
-              Exports are limited to {EXPORT_MAX_DAYS} days per download.
-              Choose a quick range below, or set a custom Received range of
-              up to {EXPORT_MAX_DAYS} days from the filters.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid grid-cols-3 gap-2 pt-1">
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Download}
+            title="Pick a date range to export"
+            description={`Exports are limited to ${EXPORT_MAX_DAYS} days per download. Choose a quick range below, or set a custom Received range of up to ${EXPORT_MAX_DAYS} days from the filters.`}
+          />
+          <div className="grid grid-cols-3 gap-2 px-5 pt-4">
             {(
               [
                 { key: 'today', label: 'Today', days: 1 },
@@ -864,7 +854,7 @@ export default function LeadsPage() {
               </Button>
             ))}
           </div>
-          <DialogFooter>
+          <DialogFooter className="mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               variant="secondary"
               size="sm"
@@ -1458,25 +1448,19 @@ function LeadDrawer({
 
       {/* Move-to-junk confirm dialog */}
       <Dialog open={confirmJunk} onOpenChange={setConfirmJunk}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Move to junk?
-            </DialogTitle>
-            <DialogDescription>
-              This lead will be marked as Junk and removed from the active list.
-              You can restore it later from the Junk tab.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-sm p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="warning"
+            title="Move to junk?"
+            description="This lead will be marked as Junk and removed from the active list. You can restore it later from the Junk tab."
+          />
           {moveToJunk.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(moveToJunk.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setConfirmJunk(false)} disabled={moveToJunk.isPending}>
               Cancel
             </Button>
@@ -1492,31 +1476,30 @@ function LeadDrawer({
           irreversibility unambiguous and steers agents toward junk
           when they only need a soft remove. */}
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete lead permanently?
-            </DialogTitle>
-            <DialogDescription>
-              This permanently removes{' '}
-              <span className="font-medium text-fg">{lead?.name || `#${id}`}</span>{' '}
-              along with its inquiries, comments, and history.{' '}
-              <span className="font-medium text-danger">This cannot be undone.</span>{' '}
-              If you only want to mark it as not-useful, use <em>Move to junk</em> instead.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-sm p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete lead permanently?"
+            description={
+              <>
+                This permanently removes{' '}
+                <span className="font-medium text-fg">{lead?.name || `#${id}`}</span>{' '}
+                along with its inquiries, comments, and history.{' '}
+                <span className="font-medium text-danger">This cannot be undone.</span>{' '}
+                If you only want to mark it as not-useful, use <em>Move to junk</em> instead.
+              </>
+            }
+          />
           {deleteLead.error && (
             <div
               role="alert"
-              className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
             >
               {(deleteLead.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               variant="secondary"
               size="sm"

@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { FileText, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 
 type Props = {
@@ -28,17 +26,14 @@ export function ServiceInstructionsDialog({ serviceId, serviceName, open, onOpen
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="truncate">
-            Service instructions{serviceName ? ` — ${serviceName}` : ''}
-          </DialogTitle>
-          <DialogDescription>
-            Usage, prep, and after-care notes configured on this service.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={FileText}
+          title={`Service instructions${serviceName ? ` — ${serviceName}` : ''}`}
+          description="Usage, prep, and after-care notes configured on this service."
+        />
 
-        <div className="max-h-[60vh] overflow-y-auto rounded-lg bg-surface p-4 ring-1 ring-inset ring-hairline">
+        <div className="max-h-[60vh] overflow-y-auto mx-5 my-4 rounded-lg bg-surface p-4 ring-1 ring-inset ring-hairline">
           {detail.isLoading && (
             <div className="flex items-center justify-center py-10 text-fg-subtle">
               <Loader2 className="mr-2 size-4 animate-spin" />

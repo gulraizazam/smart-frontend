@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -21,6 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { toast } from '@/lib/toast';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -43,10 +43,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { PatientFormDialog } from '@/components/patients/patient-form-dialog';
 import type { PatientDatatableResponse } from '@/components/patients/types';
@@ -146,6 +144,8 @@ export default function PatientsPage() {
   const canViewContact = patients.data?.permissions?.contact !== false;
   const canEdit = patients.data?.permissions?.edit !== false;
   const canDelete = patients.data?.permissions?.delete !== false;
+  const canActivate = patients.data?.permissions?.active !== false && has('patients_active');
+  const canInactivate = patients.data?.permissions?.inactive !== false && has('patients_inactive');
   // Create is not in the per-row listing permissions — the backend store
   // endpoint checks `patients_manage`. Mirror that with the user's own
   // permission set so the button hides for read-only roles.
@@ -166,6 +166,18 @@ export default function PatientsPage() {
       setDeleteTarget(null);
       qc.invalidateQueries({ queryKey: ['patients', 'datatable'] });
     },
+  });
+
+  // Row-level Activate/Deactivate — legacy datatable module still uses the
+  // POST `/status` envelope (mirrors /patients/{id} patient-detail page).
+  const statusMut = useMutation({
+    mutationFn: ({ id, next }: { id: number; next: 0 | 1 }) =>
+      api.post('/api/patients/status', { id, status: next }),
+    onSuccess: () => {
+      toast.success('Status updated.');
+      qc.invalidateQueries({ queryKey: ['patients', 'datatable'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
   });
 
   return (
@@ -322,12 +334,35 @@ export default function PatientsPage() {
                       <span className="text-fg-subtle italic">hidden</span>
                     )}
                   </TableCell>
-                  <TableCell className="py-2.5">
-                    {p.active ? (
-                      <Badge variant="success" dot>Active</Badge>
-                    ) : (
-                      <Badge variant="danger" dot>Inactive</Badge>
-                    )}
+                  <TableCell className="py-2.5" onClick={(e) => e.stopPropagation()}>
+                    {(() => {
+                      const isActive = !!p.active;
+                      const canToggleActive = isActive ? canInactivate : canActivate;
+                      const toggling =
+                        statusMut.isPending && statusMut.variables?.id === p.id;
+                      return (
+                        <button
+                          type="button"
+                          disabled={!canToggleActive || toggling}
+                          onClick={() =>
+                            statusMut.mutate({ id: p.id, next: isActive ? 0 : 1 })
+                          }
+                          title={
+                            canToggleActive
+                              ? isActive
+                                ? 'Click to deactivate'
+                                : 'Click to activate'
+                              : undefined
+                          }
+                          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+                        >
+                          <Badge variant={isActive ? 'success' : 'neutral'} dot>
+                            {isActive ? 'Active' : 'Inactive'}
+                          </Badge>
+                          {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
+                        </button>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell">
                     {p.membership?.code ? (
@@ -382,11 +417,35 @@ export default function PatientsPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <div className="truncate text-[14px] font-medium text-fg">{p.name || 'Unnamed patient'}</div>
-                  {p.active ? (
-                    <Badge variant="success" dot>Active</Badge>
-                  ) : (
-                    <Badge variant="danger" dot>Inactive</Badge>
-                  )}
+                  {(() => {
+                    const isActive = !!p.active;
+                    const canToggleActive = isActive ? canInactivate : canActivate;
+                    const toggling =
+                      statusMut.isPending && statusMut.variables?.id === p.id;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!canToggleActive || toggling}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          statusMut.mutate({ id: p.id, next: isActive ? 0 : 1 });
+                        }}
+                        title={
+                          canToggleActive
+                            ? isActive
+                              ? 'Click to deactivate'
+                              : 'Click to activate'
+                            : undefined
+                        }
+                        className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+                      >
+                        <Badge variant={isActive ? 'success' : 'neutral'} dot>
+                          {isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                        {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
+                      </button>
+                    );
+                  })()}
                 </div>
                 <div className="mt-0.5 flex items-center gap-2 text-[12px] text-fg-subtle">
                   <span className="nums-tabular">C-{p.id}</span>
@@ -469,26 +528,25 @@ export default function PatientsPage() {
 
       {/* Delete confirm — server may reject with a list of blocking child records */}
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete patient?
-            </DialogTitle>
-            <DialogDescription>
-              {deleteTarget?.name && <span className="font-medium text-fg">{deleteTarget.name}</span>} will be soft-deleted.{' '}
-              <span className="font-medium text-danger">This cannot be undone.</span>{' '}
-              The server will reject this if related leads or appointments exist — you'll see the reason here.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete patient?"
+            description={
+              <>
+                {deleteTarget?.name && <span className="font-medium text-fg">{deleteTarget.name}</span>} will be soft-deleted.{' '}
+                <span className="font-medium text-danger">This cannot be undone.</span>{' '}
+                The server will reject this if related leads or appointments exist — you'll see the reason here.
+              </>
+            }
+          />
           {deleteMut.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(deleteMut.error as ApiError).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteMut.isPending}>
               Cancel
             </Button>

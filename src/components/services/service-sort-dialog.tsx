@@ -17,17 +17,15 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, ChevronRight, GripVertical, Loader2 } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, ChevronRight, GripVertical, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -140,15 +138,14 @@ export function ServiceSortDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Reorder services</DialogTitle>
-          <DialogDescription>
-            Drag parent categories to reorder them; expand a parent to reorder its services.
-            Changing a service's parent is done from the edit dialog, not here.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={ArrowUpDown}
+          title="Reorder services"
+          description="Drag parent categories to reorder them; expand a parent to reorder its services. Changing a service's parent is done from the edit dialog, not here."
+        />
 
+        <div className="px-5 py-4 space-y-3">
         <div className="max-h-[60vh] overflow-y-auto rounded-lg ring-1 ring-inset ring-hairline">
           {tree.isLoading && (
             <div className="space-y-2 p-3">
@@ -187,8 +184,9 @@ export function ServiceSortDialog({ open, onOpenChange }: Props) {
             Couldn’t save order: {(save.error as Error).message}
           </div>
         )}
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   CalendarCheck,
   CalendarDays,
   CalendarX,
@@ -25,10 +24,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { ExceptionFormDialog } from '@/components/business-working-days/exception-form-dialog';
 import {
@@ -315,30 +312,21 @@ export default function BusinessWorkingDaysPage() {
         open={dialog.kind === 'delete'}
         onOpenChange={(o) => !o && !deleteException.isPending && setDialog({ kind: 'none' })}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md p-0 overflow-hidden">
           {dialog.kind === 'delete' && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                    <AlertTriangle className="size-4" />
-                  </span>
-                  Delete exception?
-                </DialogTitle>
-                <DialogDescription>
-                  The override for{' '}
-                  <span className="font-medium text-fg">
-                    {dialog.exception.exception_date_formatted}
-                  </span>{' '}
-                  will be removed. That date will fall back to the weekly pattern.
-                </DialogDescription>
-              </DialogHeader>
+              <DialogHero
+                icon={Trash2}
+                tone="danger"
+                title="Delete exception?"
+                description={<>The override for <span className="font-medium text-fg">{dialog.exception.exception_date_formatted}</span> will be removed. That date will fall back to the weekly pattern.</>}
+              />
               {deleteException.error && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
                   {(deleteException.error as ApiError).message}
                 </div>
               )}
-              <DialogFooter>
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button variant="secondary" size="sm" onClick={() => setDialog({ kind: 'none' })} disabled={deleteException.isPending}>
                   Cancel
                 </Button>

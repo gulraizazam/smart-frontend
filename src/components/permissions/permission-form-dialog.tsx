@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Shield } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -12,8 +12,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -174,19 +173,19 @@ export function PermissionFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader className="mb-2">
-          <DialogTitle>
-            {mode === 'create' ? 'Add a permission' : 'Edit permission'}
-          </DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-lg p-0 overflow-hidden">
+        <DialogHero
+          icon={Shield}
+          title={mode === 'create' ? 'Add a permission' : 'Edit permission'}
+          description="Granular capability keys assignable to roles."
+        />
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+          <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
             <Field label="Name" required error={errors.name?.message} hint="Machine-readable key, e.g. leads_create">
               <Input {...register('name')} autoComplete="off" className="h-9 font-mono" />
             </Field>
@@ -206,7 +205,7 @@ export function PermissionFormDialog({
               <Switch {...register('status')} />
             </Field>
 
-            <DialogFooter className="mt-4">
+            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
               <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>

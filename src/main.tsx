@@ -42,6 +42,16 @@ import BusinessWorkingDaysPage from '@/routes/business-working-days';
 import OperatorSettingsPage from '@/routes/operator-settings';
 import PaymentModesPage from '@/routes/payment-modes';
 import RegionsPage from '@/routes/regions';
+import CitiesPage from '@/routes/cities';
+import TownsPage from '@/routes/towns';
+import CentresPage from '@/routes/centres';
+import AppointmentStatusesPage from '@/routes/appointment-statuses';
+import MachineTypesPage from '@/routes/machine-types';
+import ResourcesPage from '@/routes/resources';
+import CentreTargetsPage from '@/routes/centre-targets';
+import InvoicesPage from '@/routes/invoices';
+import SMSTemplatesPage from '@/routes/sms-templates';
+import PackagesPage from '@/routes/packages';
 import DesignSystemPage from '@/routes/design';
 import ComingSoonPage from '@/routes/coming-soon';
 import './styles/globals.css';
@@ -96,6 +106,16 @@ const router = createBrowserRouter([
       { path: 'settings/operators', element: <OperatorSettingsPage /> },
       { path: 'payment-modes', element: <PaymentModesPage /> },
       { path: 'settings/regions', element: <RegionsPage /> },
+      { path: 'settings/cities', element: <CitiesPage /> },
+      { path: 'settings/towns', element: <TownsPage /> },
+      { path: 'settings/centres', element: <CentresPage /> },
+      { path: 'settings/appointment-statuses', element: <AppointmentStatusesPage /> },
+      { path: 'settings/machine-types', element: <MachineTypesPage /> },
+      { path: 'settings/resources', element: <ResourcesPage /> },
+      { path: 'centre-targets', element: <CentreTargetsPage /> },
+      { path: 'invoices', element: <InvoicesPage /> },
+      { path: 'settings/sms', element: <SMSTemplatesPage /> },
+      { path: 'packages', element: <PackagesPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -37,10 +36,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { ServiceFormDialog } from '@/components/services/service-form-dialog';
 import { ServiceSortDialog } from '@/components/services/service-sort-dialog';
@@ -581,31 +578,21 @@ export default function ServicesPage() {
       />
 
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete service?
-            </DialogTitle>
-            <DialogDescription>
-              {deleteTarget && (
-                <>
-                  This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>.{' '}
-                  <span className="font-medium text-danger">This cannot be undone.</span>{' '}
-                  The server blocks deletion if any child services, packages, discounts, doctor allocations,
-                  appointments, staff targets, or paid invoices reference this service.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete service?"
+            description={deleteTarget
+              ? <>This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>. <span className="font-medium text-danger">This cannot be undone.</span> The server blocks deletion if any child services, packages, discounts, doctor allocations, appointments, staff targets, or paid invoices reference this service.</>
+              : undefined}
+          />
           {deleteRow.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(deleteRow.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteRow.isPending}>
               Cancel
             </Button>
@@ -625,26 +612,25 @@ export default function ServicesPage() {
       {/* Bulk-delete confirmation. Message pluralises and shows the count
           so the user can eyeball "did I accidentally select too many?". */}
       <Dialog open={bulkConfirmOpen} onOpenChange={(o) => !o && setBulkConfirmOpen(false)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete {selectedIds.size} service{selectedIds.size === 1 ? '' : 's'}?
-            </DialogTitle>
-            <DialogDescription>
-              This will permanently remove {selectedIds.size} service{selectedIds.size === 1 ? '' : 's'}.{' '}
-              <span className="font-medium text-danger">This cannot be undone.</span>{' '}
-              Services that can't be deleted (because they're referenced by packages, appointments, invoices, etc.) are skipped silently — the rest are removed.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title={`Delete ${selectedIds.size} service${selectedIds.size === 1 ? '' : 's'}?`}
+            description={
+              <>
+                This will permanently remove {selectedIds.size} service{selectedIds.size === 1 ? '' : 's'}.{' '}
+                <span className="font-medium text-danger">This cannot be undone.</span>{' '}
+                Services that can't be deleted (because they're referenced by packages, appointments, invoices, etc.) are skipped silently — the rest are removed.
+              </>
+            }
+          />
           {bulkDelete.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(bulkDelete.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setBulkConfirmOpen(false)} disabled={bulkDelete.isPending}>
               Cancel
             </Button>

@@ -85,7 +85,7 @@ export const NAV: NavItem[] = [
       items: [
         { label: 'Services', to: '/services', implemented: true },
         { label: 'Bundles', to: '/bundles', implemented: true },
-        { label: 'Packages', to: '/packages' },
+        { label: 'Packages', to: '/packages', implemented: true },
         { label: 'Plans', to: '/plans', implemented: true },
         { label: 'Discounts', to: '/discounts', implemented: true },
         { label: 'Voucher Types', to: '/voucher-types' },
@@ -102,7 +102,7 @@ export const NAV: NavItem[] = [
       label: 'Finance',
       icon: Wallet,
       items: [
-        { label: 'Invoices', to: '/invoices' },
+        { label: 'Invoices', to: '/invoices', implemented: true },
         { label: 'Refunds', to: '/refunds' },
         { label: 'Advances', to: '/advances' },
         { label: 'Payment Modes', to: '/payment-modes', implemented: true },
@@ -198,7 +198,7 @@ export const NAV: NavItem[] = [
             { label: 'Permissions', to: '/permissions', implemented: true },
             { label: 'User Types', to: '/user-types', implemented: true },
             { label: 'Doctors', to: '/doctors', implemented: true },
-            { label: 'Centre Targets', to: '/centre-targets' },
+            { label: 'Centre Targets', to: '/centre-targets', implemented: true },
           ],
         },
       ],
@@ -217,7 +217,7 @@ export const NAV: NavItem[] = [
           items: [
             { label: 'Global Settings', to: '/settings', implemented: true },
             { label: 'Operator Settings', to: '/settings/operators', implemented: true },
-            { label: 'SMS Templates', to: '/settings/sms' },
+            { label: 'SMS Templates', to: '/settings/sms', implemented: true },
             { label: 'Google Reviews', to: '/settings/google-reviews' },
           ],
         },
@@ -226,9 +226,9 @@ export const NAV: NavItem[] = [
           label: 'Locations',
           items: [
             { label: 'Regions', to: '/settings/regions', implemented: true },
-            { label: 'Cities', to: '/settings/cities' },
-            { label: 'Towns', to: '/settings/towns' },
-            { label: 'Centres', to: '/settings/locations' },
+            { label: 'Cities', to: '/settings/cities', implemented: true },
+            { label: 'Towns', to: '/settings/towns', implemented: true },
+            { label: 'Centres', to: '/settings/centres', implemented: true },
           ],
         },
         {
@@ -237,9 +237,9 @@ export const NAV: NavItem[] = [
           items: [
             { label: 'Lead Sources', to: '/settings/lead-sources', implemented: true },
             { label: 'Lead Statuses', to: '/settings/lead-statuses', implemented: true },
-            { label: 'Appointment Statuses', to: '/settings/appointment-statuses' },
-            { label: 'Machine Type', to: '/settings/machine-types' },
-            { label: 'Resource', to: '/settings/resources' },
+            { label: 'Appointment Statuses', to: '/settings/appointment-statuses', implemented: true },
+            { label: 'Machine Type', to: '/settings/machine-types', implemented: true },
+            { label: 'Resource', to: '/settings/resources', implemented: true },
           ],
         },
         {

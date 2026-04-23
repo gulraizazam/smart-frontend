@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { CalendarClock, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -11,10 +11,8 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -187,16 +185,14 @@ export function LeaveBalanceAllocateDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !submit.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Allocate leave balance</DialogTitle>
-          <DialogDescription>
-            Upserts the balance for this employee / leave type / fiscal year. If a row
-            already exists, it's updated in place.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogHero
+          icon={CalendarClock}
+          title="Allocate leave balance"
+          description="Upserts the balance for this employee / leave type / fiscal year."
+        />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
           <Field label="Employee" required error={errors.user_id?.message}>
             <Select {...register('user_id')} className="h-9" disabled={matrix.isLoading}>
               <option value="">Select an employee</option>
@@ -240,7 +236,7 @@ export function LeaveBalanceAllocateDialog({
             <Input {...register('fiscal_year')} className="h-9 nums-tabular" />
           </Field>
 
-          <DialogFooter className="mt-4">
+          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               type="button"
               variant="secondary"

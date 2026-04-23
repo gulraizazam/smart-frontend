@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { MessageSquare } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,8 +8,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 
 /**
@@ -44,12 +44,14 @@ export function PlanSmsLogsDialog({ planId, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>Plan SMS logs{planId ? ` — #${planId}` : ''}</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden" aria-describedby={undefined}>
+        <DialogHero
+          icon={MessageSquare}
+          title={`Plan SMS logs${planId ? ` — #${planId}` : ''}`}
+          description="Delivery history for outbound SMS on this plan."
+        />
 
-        <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+        <div className="max-h-[60vh] space-y-2 overflow-y-auto px-5 py-4">
           {logs.isLoading && <Skeleton className="h-40 w-full" />}
           {logs.error && (
             <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
@@ -78,7 +80,7 @@ export function PlanSmsLogsDialog({ planId, open, onOpenChange }: Props) {
           ))}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>

@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Gift, Loader2, Ticket, UserPlus2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -59,15 +57,14 @@ export function AssignMembershipDialog({ patientId, open, onOpenChange }: BasePr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Assign membership</DialogTitle>
-          <DialogDescription>
-            Enter a membership code to assign it to this patient. Server will reject if the
-            patient already has an active membership.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-sm p-0 overflow-hidden">
+        <DialogHero
+          icon={Gift}
+          title="Assign membership"
+          description="Enter a membership code to assign it to this patient. Server will reject if the patient already has an active membership."
+        />
 
+        <div className="px-5 py-4 space-y-3">
         {submit.error && (
           <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
             {(submit.error as ApiError).message}
@@ -84,8 +81,9 @@ export function AssignMembershipDialog({ patientId, open, onOpenChange }: BasePr
             autoFocus
           />
         </div>
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={submit.isPending}>
             Cancel
           </Button>
@@ -122,12 +120,14 @@ export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChan
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Assign voucher</DialogTitle>
-          <DialogDescription>Pick a voucher and the amount to credit.</DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-sm p-0 overflow-hidden">
+        <DialogHero
+          icon={Ticket}
+          title="Assign voucher"
+          description="Pick a voucher and the amount to credit."
+        />
 
+        <div className="px-5 py-4 space-y-3">
         {submit.error && (
           <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
             {(submit.error as ApiError).message}
@@ -172,8 +172,9 @@ export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChan
             />
           </div>
         </div>
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={submit.isPending}>
             Cancel
           </Button>
@@ -224,15 +225,14 @@ export function AddReferralDialog({ patientId, open, onOpenChange }: BaseProps) 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Add Gold referral</DialogTitle>
-          <DialogDescription>
-            Referrals are only valid for active Gold memberships. Each code allows up to two
-            referrals.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-sm p-0 overflow-hidden">
+        <DialogHero
+          icon={UserPlus2}
+          title="Add Gold referral"
+          description="Referrals are only valid for active Gold memberships. Each code allows up to two referrals."
+        />
 
+        <div className="px-5 py-4 space-y-3">
         {submit.error && (
           <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
             {(submit.error as ApiError).message}
@@ -266,8 +266,9 @@ export function AddReferralDialog({ patientId, open, onOpenChange }: BaseProps) 
             </p>
           )}
         </div>
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={submit.isPending}>
             Cancel
           </Button>

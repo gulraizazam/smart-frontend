@@ -20,8 +20,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -203,21 +202,11 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
   return (
     <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden">
-        <DialogHeader className="bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10 px-5 pt-5 pb-4 space-y-1">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-accent-cyan text-white shadow-sm">
-              <CalendarDays className="size-4" />
-            </span>
-            <div>
-              <DialogTitle className="text-[15px]">
-                {mode === 'create' ? 'Schedule interview' : 'Edit interview'}
-              </DialogTitle>
-              <p className="text-[11.5px] text-fg-subtle">
-                Any star rating promotes the candidate from Scheduled → In Review on save.
-              </p>
-            </div>
-          </div>
-        </DialogHeader>
+        <DialogHero
+          icon={CalendarDays}
+          title={mode === 'create' ? 'Schedule interview' : 'Edit interview'}
+          description="Any star rating promotes the candidate from Scheduled → In Review on save."
+        />
 
         <form
           onSubmit={handleSubmit((v) => mutation.mutate(v as unknown as Parsed))}

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Calendar, Clock, Loader2, Paperclip, X } from 'lucide-react';
+import { Calendar, Clock, Loader2, Paperclip, UserPlus, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -11,10 +11,8 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -212,19 +210,18 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
 
   return (
     <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{mode === 'create' ? 'Add candidate' : 'Edit candidate'}</DialogTitle>
-          <DialogDescription>
-            {mode === 'create'
-              ? 'New candidates are created with a first interview already scheduled.'
-              : 'Update candidate details. Leave CV empty to keep the existing file.'}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={UserPlus}
+          title={mode === 'create' ? 'Add candidate' : 'Edit candidate'}
+          description={mode === 'create'
+            ? 'New candidates are created with a first interview already scheduled.'
+            : 'Update candidate details. Leave CV empty to keep the existing file.'}
+        />
 
         <form
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
-          className="space-y-3"
+          className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Name" error={errors.name?.message} required>
@@ -334,7 +331,7 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               type="button"
               variant="secondary"

@@ -11,10 +11,8 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -170,18 +168,14 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !submit.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Users className="size-4 text-accent-cyan" /> Bulk allocate
-          </DialogTitle>
-          <DialogDescription>
-            Apply the same leave-type allocation to many employees in one go. Existing balances
-            at the same key are overwritten.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={Users}
+          title="Bulk allocate"
+          description="Apply the same leave-type allocation to many employees in one go. Existing balances at the same key are overwritten."
+        />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
           <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
             <Field label="Leave type" required error={errors.leave_type_id?.message}>
               <Select {...register('leave_type_id')} className="h-9" disabled={leaveTypesQuery.isLoading}>
@@ -274,7 +268,7 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
             </div>
           </div>
 
-          <DialogFooter className="mt-4">
+          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               type="button"
               variant="secondary"

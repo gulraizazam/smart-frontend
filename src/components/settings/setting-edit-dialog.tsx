@@ -9,8 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -133,27 +132,17 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
       <DialogContent className="max-w-xl p-0 overflow-hidden">
-        <DialogHeader className="bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10 px-5 pt-5 pb-4 space-y-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-accent-cyan text-white shadow-sm">
-              <Settings2 className="size-4" />
-            </span>
-            <div>
-              <DialogTitle className="text-[15px]">
-                {edit.data?.name ?? 'Edit setting'}
-              </DialogTitle>
-              <p className="text-[11.5px] text-fg-subtle">
-                {edit.data?.slug ? (
-                  <code className="rounded bg-surface/60 px-1 py-0.5 font-mono text-[10.5px]">
-                    {edit.data.slug}
-                  </code>
-                ) : (
-                  'Configure this setting'
-                )}
-              </p>
-            </div>
-          </div>
-        </DialogHeader>
+        <DialogHero
+          icon={Settings2}
+          title={edit.data?.name ?? 'Edit setting'}
+          description={edit.data?.slug ? (
+            <code className="rounded bg-surface/60 px-1 py-0.5 font-mono text-[10.5px]">
+              {edit.data.slug}
+            </code>
+          ) : (
+            'Configure this setting'
+          )}
+        />
 
         <form
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

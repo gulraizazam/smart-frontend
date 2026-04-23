@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -39,10 +38,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { LeaveDetailDialog } from '@/components/hr/leave-detail-dialog';
 import { LeaveRejectDialog } from '@/components/hr/leave-reject-dialog';
@@ -577,30 +574,28 @@ export default function HrLeavesPage() {
         open={dialog.kind === 'cancel'}
         onOpenChange={(o) => !o && !cancelMut.isPending && dispatch(closeDialog())}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md p-0 overflow-hidden">
           {dialog.kind === 'cancel' && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-warning-soft text-warning">
-                    <AlertTriangle className="size-4" />
-                  </span>
-                  Cancel leave?
-                </DialogTitle>
-                <DialogDescription>
-                  <span className="font-medium text-fg">{dialog.employeeName}</span>'s leave will be marked
-                  cancelled.{' '}
-                  {dialog.status === 'approved' && (
-                    <>The leave balance consumed by this application will be restored.</>
-                  )}
-                </DialogDescription>
-              </DialogHeader>
+              <DialogHero
+                icon={XCircle}
+                tone="warning"
+                title="Cancel leave?"
+                description={
+                  <>
+                    <span className="font-medium text-fg">{dialog.employeeName}</span>'s leave will be marked cancelled.{' '}
+                    {dialog.status === 'approved' && (
+                      <>The leave balance consumed by this application will be restored.</>
+                    )}
+                  </>
+                }
+              />
               {cancelMut.error && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
                   {(cancelMut.error as ApiError).message}
                 </div>
               )}
-              <DialogFooter>
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={cancelMut.isPending}>
                   Keep leave
                 </Button>

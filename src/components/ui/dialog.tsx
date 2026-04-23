@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 export const Dialog = DialogPrimitive.Root;
@@ -89,6 +89,75 @@ export const DialogDescription = forwardRef<
   <DialogPrimitive.Description ref={ref} className={cn('text-[13px] text-fg-muted', className)} {...props} />
 ));
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
+
+/**
+ * DialogHero — the shared modal header used across every dialog in the
+ * app. Icon tile on the left, title on top, subtle description below. A
+ * gradient band gives each dialog a calm, consistent sense of place.
+ *
+ * Pair with `<DialogContent className="max-w-… p-0 overflow-hidden">` so
+ * the hero's internal padding controls the top chrome and the dialog
+ * body can supply its own padding (usually `px-5 py-4`). That matches
+ * the pattern established by the centres/cities/towns form dialogs.
+ *
+ * Tones:
+ *   - brand (default): cyan/blue gradient, cyan tile — neutral + data
+ *   - danger: red wash, red tile — destructive confirms (delete, etc.)
+ *   - warning: amber wash — reversible-but-load-bearing confirms
+ *     (deactivate, force-close a session, etc.)
+ */
+export type DialogHeroTone = 'brand' | 'danger' | 'warning';
+
+const HERO_TONE_STYLES: Record<DialogHeroTone, { bg: string; tile: string }> = {
+  brand: {
+    bg: 'bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10',
+    tile: 'bg-accent-cyan text-white',
+  },
+  danger: {
+    bg: 'bg-gradient-to-br from-danger-soft to-danger/5',
+    tile: 'bg-danger text-white',
+  },
+  warning: {
+    bg: 'bg-gradient-to-br from-warning-soft to-warning/5',
+    tile: 'bg-warning text-white',
+  },
+};
+
+export function DialogHero({
+  icon: Icon,
+  title,
+  description,
+  tone = 'brand',
+  className,
+}: {
+  icon: LucideIcon;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  tone?: DialogHeroTone;
+  className?: string;
+}) {
+  const styles = HERO_TONE_STYLES[tone];
+  return (
+    <DialogHeader className={cn(styles.bg, 'px-5 pt-5 pb-4 space-y-0', className)}>
+      <div className="flex items-center gap-2.5">
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-lg shadow-sm',
+            styles.tile,
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <DialogTitle className="text-[15px]">{title}</DialogTitle>
+          {description && (
+            <p className="text-[11.5px] text-fg-subtle">{description}</p>
+          )}
+        </div>
+      </div>
+    </DialogHeader>
+  );
+}
 
 /* Side-anchored variant — used for the lead detail drawer. The `data-side`
    attribute is consumed by global CSS in styles/globals.css to drive the

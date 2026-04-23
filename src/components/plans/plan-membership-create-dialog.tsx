@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Loader2, Search } from 'lucide-react';
+import { AlertTriangle, Gift, Loader2, Search } from 'lucide-react';
 import {
   fetchAppointmentsForPlan,
   fetchMembershipTypes,
@@ -17,8 +17,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -175,15 +174,17 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>Assign membership</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden" aria-describedby={undefined}>
+        <DialogHero
+          icon={Gift}
+          title="Assign membership"
+          description="Pick a patient, centre, membership type, and unassigned code."
+        />
 
         {formData.isLoading ? (
-          <Skeleton className="h-60 w-full" />
+          <div className="px-5 py-4"><Skeleton className="h-60 w-full" /></div>
         ) : (
-          <div className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
+          <div className="max-h-[70vh] space-y-3 overflow-y-auto px-5 py-4">
             {/* Patient / centre / appointment */}
             <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div>
@@ -366,7 +367,7 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={handleClose} disabled={save.isPending}>
             Cancel
           </Button>

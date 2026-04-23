@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileText, History, MessageSquare, Pencil, RotateCcw, UserCog } from 'lucide-react';
+import { ClipboardList, FileText, History, MessageSquare, Pencil, RotateCcw, UserCog } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { PlanSmsLogsDialog } from './plan-sms-logs-dialog';
 import { PlanCashEditDialog, type PlanCashEditPermissions } from './plan-cash-edit-dialog';
@@ -183,25 +182,29 @@ export function PlanDetailDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-5xl" aria-describedby={undefined}>
-          <DialogHeader>
-            <DialogTitle className="flex flex-wrap items-center gap-2">
-              <span>Plan #{pkg?.name ?? planId}</span>
-              {pkg?.plan_type && (
-                <Badge variant={pkg.plan_type === 'membership' ? 'brand' : pkg.plan_type === 'bundle' ? 'warning' : 'neutral'}>
-                  {String(pkg.plan_type)}
-                </Badge>
-              )}
-              {pkg?.is_refund ? <Badge variant="danger">Refunded</Badge> : null}
-              {d?.membership && (
-                <Badge variant="brand" title={d.membership}>
-                  <span className="truncate max-w-[200px]">{d.membership}</span>
-                </Badge>
-              )}
-            </DialogTitle>
-          </DialogHeader>
+        <DialogContent className="max-w-5xl p-0 overflow-hidden" aria-describedby={undefined}>
+          <DialogHero
+            icon={ClipboardList}
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                <span>Plan #{pkg?.name ?? planId}</span>
+                {pkg?.plan_type && (
+                  <Badge variant={pkg.plan_type === 'membership' ? 'brand' : pkg.plan_type === 'bundle' ? 'warning' : 'neutral'}>
+                    {String(pkg.plan_type)}
+                  </Badge>
+                )}
+                {pkg?.is_refund ? <Badge variant="danger">Refunded</Badge> : null}
+                {d?.membership && (
+                  <Badge variant="brand" title={d.membership}>
+                    <span className="truncate max-w-[200px]">{d.membership}</span>
+                  </Badge>
+                )}
+              </span>
+            }
+            description="Services, payments, and refunds for this plan."
+          />
 
-          <div className="max-h-[68vh] space-y-4 overflow-y-auto pr-1">
+          <div className="max-h-[68vh] space-y-4 overflow-y-auto px-5 py-4">
             {detail.isLoading && <Skeleton className="h-40 w-full" />}
             {detail.error && (
               <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
@@ -381,7 +384,7 @@ export function PlanDetailDialog({
             )}
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-between">
+          <DialogFooter className="gap-2 border-t border-hairline bg-surface/30 px-5 py-3 sm:justify-between">
             <div className="flex flex-wrap gap-2">
               {canViewSmsLogs && planId && (
                 <Button type="button" variant="secondary" size="sm" onClick={() => setSmsOpen(true)}>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -33,12 +33,11 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { LeadStatusFormDialog } from '@/components/lead-statuses/lead-status-form-dialog';
+import { LeadStatusesSortDialog } from '@/components/lead-statuses/lead-statuses-sort-dialog';
 
 /** LeadStatusResource → datatable row shape. Booleans and parent_id are
  *  pre-transformed for display ("Yes"/"No" and parent name). The edit
@@ -91,6 +90,8 @@ export default function LeadStatusesPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LeadStatusRow | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<LeadStatusRow | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -123,7 +124,10 @@ export default function LeadStatusesPage() {
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
       api.post('/api/lead_statuses/status', { id, status: active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['lead-statuses', 'datatable'] }),
+    onSuccess: () => {
+      setToggleTarget(null);
+      qc.invalidateQueries({ queryKey: ['lead-statuses', 'datatable'] });
+    },
   });
 
   const deleteRow = useMutation({
@@ -157,7 +161,10 @@ export default function LeadStatusesPage() {
             </span>
           )}
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)}>
+            <ArrowUpDown className="size-3.5" /> Reorder
+          </Button>
           <Button size="sm" onClick={() => setAddOpen(true)}>
             <Plus className="size-3.5" />
             <span className="hidden xs:inline sm:inline">Add status</span>
@@ -255,7 +262,7 @@ export default function LeadStatusesPage() {
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
                           label={row.active ? 'Deactivate' : 'Activate'}
-                          onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                          onClick={() => setToggleTarget(row)}
                         />
                       )}
                       {perms.edit !== false && (
@@ -292,7 +299,7 @@ export default function LeadStatusesPage() {
                   <RowIconAction
                     icon={row.active ? PowerOff : Power}
                     label={row.active ? 'Deactivate' : 'Activate'}
-                    onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                    onClick={() => setToggleTarget(row)}
                   />
                   <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
                   <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
@@ -364,6 +371,7 @@ export default function LeadStatusesPage() {
         )}
       </Card>
 
+      <LeadStatusesSortDialog open={sortOpen} onOpenChange={setSortOpen} />
       <LeadStatusFormDialog mode="create" open={addOpen} onOpenChange={setAddOpen} />
       <LeadStatusFormDialog
         mode="edit"
@@ -372,30 +380,73 @@ export default function LeadStatusesPage() {
         onOpenChange={(o) => !o && setEditId(null)}
       />
 
-      <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete lead status?
-            </DialogTitle>
-            <DialogDescription>
-              {deleteTarget && (
+      <Dialog
+        open={toggleTarget !== null}
+        onOpenChange={(o) => !o && !toggleStatus.isPending && setToggleTarget(null)}
+      >
+        <DialogContent className="max-w-sm p-0 overflow-hidden">
+          <DialogHero
+            icon={toggleTarget?.active ? PowerOff : Power}
+            tone={toggleTarget?.active ? 'warning' : 'brand'}
+            title={toggleTarget?.active ? 'Deactivate lead status?' : 'Activate lead status?'}
+            description={toggleTarget
+              ? (
                 <>
-                  This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>.
-                  The server blocks deletion if any child statuses reference this one as their parent.
+                  <span className="font-medium text-fg">{toggleTarget.name}</span>{' '}
+                  will be {toggleTarget.active ? 'deactivated' : 'activated'}.
+                  {toggleTarget.active
+                    ? ' Existing leads keep their current status, but operators will no longer be able to assign it to new leads.'
+                    : ' Operators will be able to assign it to leads again.'}
                 </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
+              )
+              : undefined}
+          />
+          {toggleStatus.error && (
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+              {(toggleStatus.error as Error).message}
+            </div>
+          )}
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setToggleTarget(null)}
+              disabled={toggleStatus.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={toggleTarget?.active ? 'danger' : 'primary'}
+              size="sm"
+              onClick={() =>
+                toggleTarget &&
+                toggleStatus.mutate({ id: toggleTarget.id, active: toggleTarget.active ? 0 : 1 })
+              }
+              disabled={toggleStatus.isPending}
+            >
+              {toggleStatus.isPending && <Loader2 className="size-4 animate-spin" />}
+              {toggleTarget?.active ? 'Deactivate' : 'Activate'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete lead status?"
+            description={deleteTarget
+              ? <>This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>. The server blocks deletion if any child statuses reference this one as their parent.</>
+              : undefined}
+          />
           {deleteRow.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(deleteRow.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteRow.isPending}>
               Cancel
             </Button>

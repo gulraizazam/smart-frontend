@@ -21,8 +21,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -156,22 +155,18 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden">
-        <DialogHeader className="bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10 px-5 pt-5 pb-4 space-y-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-accent-cyan text-white shadow-sm">
-                <Settings2 className="size-4" />
-              </span>
-              <div>
-                <DialogTitle className="text-[15px]">
-                  {detail.data?.operator_name || 'Operator settings'}
-                </DialogTitle>
-                <p className="text-[11.5px] text-fg-subtle">
-                  Leave password blank to keep the existing credentials.
-                </p>
-              </div>
-            </div>
-            {templateList.length > 0 && (
+        <DialogHero
+          icon={Settings2}
+          title={detail.data?.operator_name || 'Operator settings'}
+          description="Leave password blank to keep the existing credentials."
+        />
+
+        <form
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+          className="max-h-[calc(100vh-220px)] overflow-y-auto px-5 py-4 space-y-4"
+        >
+          {templateList.length > 0 && (
+            <div className="flex justify-end">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="secondary" size="sm">
@@ -186,14 +181,8 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-            )}
-          </div>
-        </DialogHeader>
-
-        <form
-          onSubmit={handleSubmit((v) => mutation.mutate(v))}
-          className="max-h-[calc(100vh-220px)] overflow-y-auto px-5 py-4 space-y-4"
-        >
+            </div>
+          )}
           {detail.isLoading ? (
             <div className="space-y-3">
               <Skeleton className="h-9 w-full" />

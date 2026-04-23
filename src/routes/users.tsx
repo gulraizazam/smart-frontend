@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -52,10 +51,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { UserFormDialog } from '@/components/users/user-form-dialog';
 import { UserPasswordDialog } from '@/components/users/user-password-dialog';
@@ -694,43 +691,31 @@ export default function UsersPage() {
         open={dialog.kind === 'status'}
         onOpenChange={(o) => !o && !statusMut.isPending && dispatch(closeDialog())}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md p-0 overflow-hidden">
           {dialog.kind === 'status' && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      'flex size-8 items-center justify-center rounded-full',
-                      dialog.nextStatus === 1
-                        ? 'bg-success-soft text-success'
-                        : 'bg-warning-soft text-warning',
-                    )}
-                  >
-                    {dialog.nextStatus === 1 ? (
-                      <Power className="size-4" />
-                    ) : (
-                      <PowerOff className="size-4" />
-                    )}
-                  </span>
-                  {dialog.nextStatus === 1 ? 'Activate user?' : 'Deactivate user?'}
-                </DialogTitle>
-                <DialogDescription>
-                  <span className="font-medium text-fg">{dialog.name}</span>{' '}
-                  {dialog.nextStatus === 1
-                    ? 'will be able to sign in and access the admin again.'
-                    : "won't be able to sign in until reactivated."}
-                </DialogDescription>
-              </DialogHeader>
+              <DialogHero
+                icon={dialog.nextStatus === 1 ? Power : PowerOff}
+                tone={dialog.nextStatus === 1 ? 'brand' : 'warning'}
+                title={dialog.nextStatus === 1 ? 'Activate user?' : 'Deactivate user?'}
+                description={
+                  <>
+                    <span className="font-medium text-fg">{dialog.name}</span>{' '}
+                    {dialog.nextStatus === 1
+                      ? 'will be able to sign in and access the admin again.'
+                      : "won't be able to sign in until reactivated."}
+                  </>
+                }
+              />
               {statusMut.error && (
                 <div
                   role="alert"
-                  className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+                  className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
                 >
                   {(statusMut.error as ApiError).message}
                 </div>
               )}
-              <DialogFooter>
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -760,32 +745,29 @@ export default function UsersPage() {
         open={dialog.kind === 'delete'}
         onOpenChange={(o) => !o && dispatch(closeDialog())}
       >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete user?
-            </DialogTitle>
-            <DialogDescription>
-              {dialog.kind === 'delete' && (
-                <>
-                  <span className="font-medium text-fg">{dialog.name}</span> will be soft-deleted.{' '}
-                </>
-              )}
-              <span className="font-medium text-danger">This cannot be undone.</span>
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete user?"
+            description={
+              <>
+                {dialog.kind === 'delete' && (
+                  <><span className="font-medium text-fg">{dialog.name}</span> will be soft-deleted. </>
+                )}
+                <span className="font-medium text-danger">This cannot be undone.</span>
+              </>
+            }
+          />
           {deleteMut.error && (
             <div
               role="alert"
-              className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
             >
               {(deleteMut.error as ApiError).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               variant="secondary"
               size="sm"
