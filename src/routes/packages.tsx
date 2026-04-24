@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
+  CalendarClock,
+  CalendarRange,
   ChevronLeft,
   ChevronRight,
   ListOrdered,
@@ -15,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { PopoverClose } from '@/components/ui/popover';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -92,6 +95,8 @@ export default function PackagesPage() {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [validFrom, setValidFrom] = useState('');
+  const [validTill, setValidTill] = useState('');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [addOpen, setAddOpen] = useState(false);
@@ -106,10 +111,10 @@ export default function PackagesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, statusFilter, perPage]);
+  }, [debouncedSearch, statusFilter, validFrom, validTill, perPage]);
 
   const list = useQuery({
-    queryKey: ['packages', 'datatable', page, perPage, debouncedSearch, statusFilter],
+    queryKey: ['packages', 'datatable', page, perPage, debouncedSearch, statusFilter, validFrom, validTill],
     placeholderData: keepPreviousData,
     queryFn: () =>
       api.post<DatatableResponse>(
@@ -120,6 +125,8 @@ export default function PackagesPage() {
             search: {
               name: debouncedSearch || undefined,
               status: statusFilter || undefined,
+              startdate: validFrom || undefined,
+              enddate: validTill || undefined,
             },
           },
         },
@@ -146,11 +153,13 @@ export default function PackagesPage() {
   const total = meta?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const perms = list.data?.permissions ?? {};
-  const hasFilters = !!(debouncedSearch || statusFilter);
+  const hasFilters = !!(debouncedSearch || statusFilter || validFrom || validTill);
 
   const clearFilters = () => {
     setSearchInput('');
     setStatusFilter('');
+    setValidFrom('');
+    setValidTill('');
   };
 
   return (
@@ -205,6 +214,32 @@ export default function PackagesPage() {
               ]}
               value={statusFilter}
               onChange={setStatusFilter}
+            />
+          }
+        />
+        <FilterPill
+          icon={CalendarClock}
+          label="Valid from"
+          value={formatSingleDate(validFrom)}
+          onClear={() => setValidFrom('')}
+          popover={
+            <SingleDateEditor
+              title="Starts on or after"
+              value={validFrom}
+              onApply={setValidFrom}
+            />
+          }
+        />
+        <FilterPill
+          icon={CalendarRange}
+          label="Valid till"
+          value={formatSingleDate(validTill)}
+          onClear={() => setValidTill('')}
+          popover={
+            <SingleDateEditor
+              title="Ends on or before"
+              value={validTill}
+              onApply={setValidTill}
             />
           }
         />
@@ -442,6 +477,63 @@ export default function PackagesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function formatSingleDate(value: string): string | undefined {
+  if (!value) return undefined;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return undefined;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
+}
+
+function SingleDateEditor({
+  title,
+  value,
+  onApply,
+}: {
+  title: string;
+  value: string;
+  onApply: (v: string) => void;
+}) {
+  const [local, setLocal] = useState(value);
+  useEffect(() => setLocal(value), [value]);
+  return (
+    <div className="flex flex-col">
+      <div className="border-b border-hairline px-3 py-2 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+        {title}
+      </div>
+      <div className="flex flex-col gap-2 p-3">
+        <input
+          type="date"
+          value={local}
+          onChange={(e) => setLocal(e.target.value)}
+          className="h-9 rounded-lg bg-surface px-2.5 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-accent-cyan/50"
+        />
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setLocal('');
+              onApply('');
+            }}
+            className="text-[12px] font-medium text-fg-subtle transition-colors hover:text-fg"
+          >
+            Clear
+          </button>
+          <PopoverClose asChild>
+            <button
+              type="button"
+              disabled={!local}
+              onClick={() => onApply(local)}
+              className="rounded-md bg-accent-cyan px-3 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-accent-cyan-hover disabled:opacity-50 disabled:pointer-events-none"
+            >
+              Apply
+            </button>
+          </PopoverClose>
+        </div>
+      </div>
     </div>
   );
 }
