@@ -166,3 +166,15 @@
   to   { transform: scaleX(0); }
 }
 [data-radix-dialog-content][data-side="right"][data-state="closed"] { animation: slide-out-right 200ms cubic-bezier(0.32, 0.72, 0, 1); }
+
+/* Management Dashboard · Today's Activities · inline highlight spans
+   produced by ActivityLogRenderer::render (legacy) and ::renderCompact.
+   Tone of the money (highlight-green) tracks the row's data-amount-tone
+   so refunds read rose and payments read emerald without re-showing the
+   amount as a separate pill. */
+.md-activity-row .highlight-orange { font-weight: 600; color: #0f172a; }
+.md-activity-row .highlight         { color: #475569; }
+.md-activity-row .highlight-purple  { color: #7c3aed; font-weight: 500; }
+.md-activity-row .highlight-green   { font-weight: 600; color: #047857; }
+.md-activity-row[data-amount-tone="out"]     .highlight-green { color: #be123c; }
+.md-activity-row[data-amount-tone="neutral"] .highlight-green { color: #475569; font-weight: 500; }

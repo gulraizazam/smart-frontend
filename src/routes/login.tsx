@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
+import { Clock, Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { TurnstileChallenge } from '@/components/auth/turnstile';
 
 const schema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -17,13 +18,39 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+type LockoutState = {
+  kind: 'throttle' | 'account';
+  /** Absolute epoch-ms at which the user can retry. */
+  retryAt: number;
+};
+
 export default function LoginPage() {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPwd, setShowPwd] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [lockout, setLockout] = useState<LockoutState | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [captcha, setCaptcha] = useState<{ siteKey: string; token: string | null } | null>(null);
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/';
+
+  // Tick the clock once per second while a lockout is active so the
+  // countdown re-renders. Cleared as soon as the retry window elapses so
+  // we're not churning state when idle.
+  useEffect(() => {
+    if (!lockout) return;
+    const id = window.setInterval(() => {
+      const next = Date.now();
+      setNow(next);
+      if (next >= lockout.retryAt) {
+        setLockout(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [lockout]);
+
+  const secondsLeft = lockout ? Math.max(0, Math.ceil((lockout.retryAt - now) / 1000)) : 0;
 
   const {
     register,
@@ -39,11 +66,39 @@ export default function LoginPage() {
 
   const onSubmit = async (values: FormValues) => {
     setServerError(null);
+    setLockout(null);
     try {
-      await login(values);
+      await login({
+        ...values,
+        captchaToken: captcha?.token ?? undefined,
+      });
+      setCaptcha(null);
       navigate(from, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
+        // 429 = IP/email throttle (cache-keyed, short window).
+        // 423 = DB-backed per-account lockout (longer window).
+        // Both carry a Retry-After header — render a live countdown
+        // instead of the opaque "Too Many Attempts." default.
+        if ((err.status === 429 || err.status === 423) && err.retryAfterSeconds !== null) {
+          setLockout({
+            kind: err.status === 423 ? 'account' : 'throttle',
+            retryAt: Date.now() + err.retryAfterSeconds * 1000,
+          });
+          setNow(Date.now());
+          return;
+        }
+
+        // Backend signalled the captcha gate has tripped for this IP.
+        // Mount the Turnstile widget with the provided site key; the
+        // user must solve it before the next submit will be accepted.
+        const maybeCaptcha = err.errors as { captcha_required?: boolean; site_key?: string };
+        if (maybeCaptcha.captcha_required && typeof maybeCaptcha.site_key === 'string') {
+          setCaptcha({ siteKey: maybeCaptcha.site_key, token: null });
+          setServerError('Please complete the verification below and try again.');
+          return;
+        }
+
         const fields = err.fieldErrors;
         let surfaced = false;
         for (const [name, messages] of Object.entries(fields)) {
@@ -58,6 +113,17 @@ export default function LoginPage() {
       }
     }
   };
+
+  const handleCaptchaToken = useCallback((token: string) => {
+    setCaptcha((prev) => (prev ? { ...prev, token } : prev));
+  }, []);
+
+  const handleCaptchaExpire = useCallback(() => {
+    setCaptcha((prev) => (prev ? { ...prev, token: null } : prev));
+  }, []);
+
+  const captchaPending = captcha !== null && !captcha.token;
+  const submitDisabled = isSubmitting || secondsLeft > 0 || captchaPending;
 
   return (
     <div className="grid h-full grid-cols-1 lg:grid-cols-2">
@@ -164,15 +230,46 @@ export default function LoginPage() {
               )}
             </div>
 
-            {serverError && (
+            {lockout && secondsLeft > 0 && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20"
+              >
+                <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <div>
+                  {/* Deliberately generic — we do NOT tell the user */}
+                  {/* whether this is an IP throttle or a per-account */}
+                  {/* lockout, so the error does not confirm whether the */}
+                  {/* targeted account exists. */}
+                  <div className="font-medium">Too many attempts.</div>
+                  <div className="text-[12px] text-danger/80">
+                    Try again in {formatCountdown(secondsLeft)}.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {serverError && !lockout && (
               <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20">
                 {serverError}
               </div>
             )}
 
-            <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+            {captcha && (
+              <TurnstileChallenge
+                siteKey={captcha.siteKey}
+                onToken={handleCaptchaToken}
+                onExpire={handleCaptchaExpire}
+              />
+            )}
+
+            <Button type="submit" size="lg" className="w-full" disabled={submitDisabled}>
               {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-              {isSubmitting ? 'Signing in…' : 'Sign in'}
+              {isSubmitting
+                ? 'Signing in…'
+                : secondsLeft > 0
+                  ? `Try again in ${formatCountdown(secondsLeft)}`
+                  : 'Sign in'}
             </Button>
           </form>
 
@@ -183,4 +280,11 @@ export default function LoginPage() {
       </main>
     </div>
   );
+}
+
+function formatCountdown(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return secs === 0 ? `${mins}m` : `${mins}m ${secs}s`;
 }

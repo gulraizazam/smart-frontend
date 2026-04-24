@@ -34,7 +34,13 @@ export type AuthUser = {
   [key: string]: unknown;
 };
 
-type LoginPayload = { email: string; password: string };
+/**
+ * `captchaToken` — optional Cloudflare Turnstile response from the
+ * `LoginCaptchaGate`. Forwarded to the backend as `cf-turnstile-response`
+ * only when present, so login calls that predate a challenge don't carry
+ * the field and the backend treats its absence as "no captcha attempted".
+ */
+type LoginPayload = { email: string; password: string; captchaToken?: string };
 
 type LoginResponse = AuthUser & { api_token?: string };
 
@@ -132,8 +138,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!user,
       isBooting,
       async login(creds) {
+        // Split the captcha token off so it goes onto the wire under
+        // the header name Cloudflare Turnstile expects
+        // (`cf-turnstile-response`), not as `captchaToken`.
+        const { captchaToken, ...credPart } = creds;
+        const captchaField = captchaToken ? { 'cf-turnstile-response': captchaToken } : {};
+
         if (AUTH_MODE === 'passport') {
-          const data = await api.post<PassportLoginResponse>('/api/v2/auth/login', creds);
+          const data = await api.post<PassportLoginResponse>('/api/v2/auth/login', {
+            ...credPart,
+            ...captchaField,
+          });
           if (!data.access_token || !data.refresh_token) {
             throw new Error('Server did not return Passport tokens.');
           }
@@ -149,7 +164,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         const payload =
-          AUTH_MODE === 'cookie' ? { ...creds, client: 'web' } : creds;
+          AUTH_MODE === 'cookie'
+            ? { ...credPart, ...captchaField, client: 'web' }
+            : { ...credPart, ...captchaField };
         const data = await api.post<LoginResponse>('/api/login', payload);
 
         if (AUTH_MODE === 'bearer') {
