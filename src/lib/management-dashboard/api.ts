@@ -1,0 +1,188 @@
+/**
+ * Management Dashboard API client. Thin wrappers around the shared `api.get`
+ * that construct branches[]= + range=custom&from=&to= params and hit
+ * /api/management-dashboard/* (see routes/api/dashboard.php). Always
+ * sending `range=custom` lets the backend use the dates we picked
+ * client-side instead of re-deriving a preset in its own timezone.
+ */
+
+import { api } from '@/lib/api';
+import type {
+  ArrivalRateResponse,
+  AvgValueResponse,
+  BranchDoctorFeedbackResponse,
+  AtRiskListResponse,
+  AtRiskSummary,
+  BranchDoctorRetentionResponse,
+  RetentionTrendResponse,
+  RiskType,
+  ValueTier,
+  BranchFeedbackResponse,
+  BranchRow,
+  FilterBranchesResponse,
+  GenderRevenueResponse,
+  LeadDeepDiveResponse,
+  NewReturningRow,
+  OverviewResponse,
+  PatientsResponse,
+  PeopleResponse,
+  ServiceCategoryTrendResponse,
+  ServiceInterestRow,
+  TodayActivitiesResponse,
+  UtilizationHeatmapResponse,
+  UtilizationResponse,
+  UtilizationTrendByBranchResponse,
+  UtilizationTrendResponse,
+} from './types';
+
+export type FilterParams = {
+  from: string;
+  to: string;
+  branches?: number[];
+};
+
+function buildQuery(params: Record<string, unknown>): string {
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(params)) {
+    if (v === null || v === undefined || v === '') continue;
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        parts.push(`${encodeURIComponent(k)}[]=${encodeURIComponent(String(item))}`);
+      }
+    } else {
+      parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+    }
+  }
+  return parts.length ? `?${parts.join('&')}` : '';
+}
+
+function filterQuery(f: FilterParams, extra: Record<string, unknown> = {}): string {
+  const q: Record<string, unknown> = {
+    range: 'custom',
+    from: f.from,
+    to: f.to,
+    ...extra,
+  };
+  if (f.branches && f.branches.length > 0) q.branches = f.branches;
+  return buildQuery(q);
+}
+
+const BASE = '/api/management-dashboard';
+
+export const mdApi = {
+  filterBranches: () => api.get<FilterBranchesResponse>(`${BASE}/filter-branches`),
+
+  overview: (f: FilterParams) => api.get<OverviewResponse>(`${BASE}/overview${filterQuery(f)}`),
+
+  branches: (f: FilterParams) =>
+    api.get<{ rows: BranchRow[] }>(`${BASE}/branches${filterQuery(f)}`),
+
+  branchFeedback: (f: FilterParams) =>
+    api.get<BranchFeedbackResponse>(`${BASE}/branch-feedback${filterQuery(f)}`),
+
+  branchDoctorFeedback: (f: FilterParams, branchId: number) =>
+    api.get<BranchDoctorFeedbackResponse>(
+      `${BASE}/branch-doctor-feedback${filterQuery(f, { branch_id: branchId })}`,
+    ),
+
+  branchDoctorRetention: (branchId: number) =>
+    api.get<BranchDoctorRetentionResponse>(
+      `${BASE}/branch-doctor-retention${buildQuery({ branch_id: branchId })}`,
+    ),
+
+  retentionTrend: (months = 6, branches: number[] = []) =>
+    api.get<RetentionTrendResponse>(
+      `${BASE}/retention-trend${buildQuery({ months, branches })}`,
+    ),
+
+  atRiskSummary: (branches: number[] = []) =>
+    api.get<AtRiskSummary>(`${BASE}/at-risk-summary${buildQuery({ branches })}`),
+
+  atRiskList: (
+    branchId: number,
+    opts: {
+      riskTypes?: RiskType[];
+      valueTiers?: ValueTier[];
+      limit?: number;
+      offset?: number;
+    } = {},
+  ) =>
+    api.get<AtRiskListResponse>(
+      `${BASE}/at-risk-list${buildQuery({
+        branch_id: branchId,
+        risk_types: opts.riskTypes && opts.riskTypes.length > 0 ? opts.riskTypes.join(',') : undefined,
+        value_tiers: opts.valueTiers && opts.valueTiers.length > 0 ? opts.valueTiers.join(',') : undefined,
+        limit: opts.limit ?? 50,
+        offset: opts.offset ?? 0,
+      })}`,
+    ),
+
+  arrivalRate: (
+    f: FilterParams,
+    type: 'consultation' | 'treatment',
+    groupBy: 'branch' | 'category',
+  ) =>
+    api.get<ArrivalRateResponse>(
+      `${BASE}/arrival-rate${filterQuery(f, { type, group_by: groupBy })}`,
+    ),
+
+  newReturning: (f: FilterParams) =>
+    api.get<{ rows: NewReturningRow[] }>(`${BASE}/new-returning${filterQuery(f)}`),
+
+  serviceCategoryTrend: (f: FilterParams, months = 6) =>
+    api.get<ServiceCategoryTrendResponse>(
+      `${BASE}/service-category-trend${filterQuery(f, { months })}`,
+    ),
+
+  serviceSalesTrend: (f: FilterParams, months = 6) =>
+    api.get<ServiceCategoryTrendResponse>(
+      `${BASE}/service-sales-trend${filterQuery(f, { months })}`,
+    ),
+
+  avgTransactionValue: (branches: number[] = []) =>
+    api.get<AvgValueResponse>(`${BASE}/avg-transaction-value${buildQuery({ branches })}`),
+
+  avgConversionValue: (branches: number[] = []) =>
+    api.get<AvgValueResponse>(`${BASE}/avg-conversion-value${buildQuery({ branches })}`),
+
+  leadGenderFunnel: (f: FilterParams) =>
+    api.get<LeadDeepDiveResponse>(`${BASE}/lead-gender-funnel${filterQuery(f)}`),
+
+  leadServiceInterest: (f: FilterParams) =>
+    api.get<{ rows: ServiceInterestRow[] }>(`${BASE}/lead-service-interest${filterQuery(f)}`),
+
+  genderRevenue: (f: FilterParams) =>
+    api.get<GenderRevenueResponse>(`${BASE}/gender-revenue${filterQuery(f)}`),
+
+  todayActivities: (branches: number[] = [], limit = 50, cursor?: string | null) =>
+    api.get<TodayActivitiesResponse>(
+      `${BASE}/today-activities${buildQuery({ branches, limit, cursor })}`,
+    ),
+
+  patients: (f: FilterParams, cohortMonths = 12, extendedWindows = false) =>
+    api.get<PatientsResponse>(
+      `${BASE}/patients${filterQuery(f, {
+        cohort_months: cohortMonths,
+        extended_windows: extendedWindows ? 1 : 0,
+      })}`,
+    ),
+
+  people: (f: FilterParams, role: string) =>
+    api.get<PeopleResponse>(`${BASE}/people${filterQuery(f, { role })}`),
+
+  utilization: (f: FilterParams) =>
+    api.get<UtilizationResponse>(`${BASE}/utilization${filterQuery(f)}`),
+
+  utilizationHeatmap: (f: FilterParams) =>
+    api.get<UtilizationHeatmapResponse>(`${BASE}/utilization-heatmap${filterQuery(f)}`),
+
+  utilizationTrend: (months = 6) =>
+    api.get<UtilizationTrendResponse>(
+      `${BASE}/utilization-trend${buildQuery({ months })}`,
+    ),
+
+  utilizationTrendByBranch: (months = 6) =>
+    api.get<UtilizationTrendByBranchResponse>(
+      `${BASE}/utilization-trend-by-branch${buildQuery({ months })}`,
+    ),
+};

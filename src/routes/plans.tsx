@@ -58,12 +58,14 @@ type PlanRow = {
   id: number;
   patient_id: number;
   name: string;
+  phone: string | null;
   package_id: string;
   plan_name: string;
   location_id: string;
   location_name: string;
   city_name: string;
   session_count: number;
+  consumed_count: number;
   total: string;
   total_raw: number;
   cash_receive: string;
@@ -76,8 +78,22 @@ type PlanRow = {
   status: 'Active' | 'Inactive';
   date: string;
   created_at: string;
+  /** ISO timestamp of latest payment / bundle update / service consumption. */
+  latest_activity: string | null;
+  /** True when plan has unused sessions and patient has no future booking at the branch. */
+  is_at_risk: boolean;
   membership_info: string | null;
   plan_type: 'plan' | 'bundle' | 'membership';
+};
+
+type DatatableTotals = {
+  plan_count: number;
+  total_value: number;
+  total_received: number;
+  total_refunded: number;
+  total_outstanding: number;
+  total_sessions: number;
+  total_consumed: number;
 };
 
 type DatatableResponse = {
@@ -106,8 +122,12 @@ type DatatableResponse = {
     perpage: number;
     total: number;
     sort: string;
+    totals?: DatatableTotals;
   };
 };
+
+type SortField = 'created_at' | 'latest_activity' | 'total' | 'session_count' | 'consumed_count';
+type SortDir = 'asc' | 'desc';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -129,6 +149,12 @@ export default function PlansPage() {
   const [createSubtype, setCreateSubtype] = useState<'plan' | 'bundle' | 'membership' | null>(null);
   const [editPackageId, setEditPackageId] = useState<number | null>(null);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [sortField, setSortField] = useState<SortField>('created_at');
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
+  const [presetHasBalance, setPresetHasBalance] = useState(false);
+  const [presetStale90d, setPresetStale90d] = useState(false);
+  const [presetUnused, setPresetUnused] = useState(false);
+  const [presetMostlyDone, setPresetMostlyDone] = useState(false);
 
   const createdAt = createdFrom && createdTo ? `${createdFrom} - ${createdTo}` : '';
 
@@ -140,22 +166,40 @@ export default function PlansPage() {
   useEffect(() => {
     setPage(1);
     setSelected(new Set());
-  }, [debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt, perPage]);
+  }, [debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt, perPage, presetHasBalance, presetStale90d, presetUnused, presetMostlyDone]);
 
   const list = useQuery({
-    queryKey: ['plans', 'global', 'datatable', page, perPage, debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt],
+    queryKey: ['plans', 'global', 'datatable', page, perPage, debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt, sortField, sortDir, presetHasBalance, presetStale90d, presetUnused, presetMostlyDone],
     placeholderData: keepPreviousData,
     queryFn: () =>
       api.post<DatatableResponse>(
         '/api/plans-optimized/global/datatable',
         {
           pagination: { page, perpage: perPage },
+          sort: { field: sortField, sort: sortDir },
           query: {
             search: {
-              // Server accepts patient_name (LIKE) and package_id (exact).
-              // If the user typed a numeric string, search both.
-              patient_name: debouncedSearch && !/^\d+$/.test(debouncedSearch) ? debouncedSearch : undefined,
-              package_id: debouncedSearch && /^\d+$/.test(debouncedSearch) ? debouncedSearch : undefined,
+              // Preset chips sit inside `search` because the backend's
+              // PlanDatatableRequest::filters() reads `query.search`
+              // preferentially; top-level keys on `query` are ignored
+              // when search is present.
+              has_balance: presetHasBalance ? 1 : undefined,
+              stale_90d: presetStale90d ? 1 : undefined,
+              unused_inventory: presetUnused ? 1 : undefined,
+              mostly_done: presetMostlyDone ? 1 : undefined,
+              // Server accepts patient_name (LIKE on name + phone) and
+              // package_id (exact). Short numeric strings (≤6 digits)
+              // look like package IDs; longer numerics are almost always
+              // phone numbers, so route them through patient_name where
+              // the backend will LIKE-match against the phone column.
+              patient_name:
+                debouncedSearch && (!/^\d+$/.test(debouncedSearch) || debouncedSearch.length > 6)
+                  ? debouncedSearch
+                  : undefined,
+              package_id:
+                debouncedSearch && /^\d+$/.test(debouncedSearch) && debouncedSearch.length <= 6
+                  ? debouncedSearch
+                  : undefined,
               status: statusFilter || undefined,
               plan_type: typeFilter || undefined,
               location_id: locationFilter || undefined,
@@ -201,7 +245,17 @@ export default function PlansPage() {
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const perms = list.data?.permissions ?? {};
   const locationOptions = list.data?.filter_values?.locations ?? {};
-  const hasFilters = !!(debouncedSearch || statusFilter || typeFilter || locationFilter || createdAt);
+  const hasFilters = !!(
+    debouncedSearch
+    || statusFilter
+    || typeFilter
+    || locationFilter
+    || createdAt
+    || presetHasBalance
+    || presetStale90d
+    || presetUnused
+    || presetMostlyDone
+  );
 
   const visibleIds = useMemo(() => rows.map((r) => r.id), [rows]);
   const allSelectedOnPage = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
@@ -235,6 +289,10 @@ export default function PlansPage() {
     setLocationFilter('');
     setCreatedFrom('');
     setCreatedTo('');
+    setPresetHasBalance(false);
+    setPresetStale90d(false);
+    setPresetUnused(false);
+    setPresetMostlyDone(false);
   };
 
   const typeTone = (t: PlanRow['plan_type']) =>
@@ -313,7 +371,7 @@ export default function PlansPage() {
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by patient name or plan ID…"
+            placeholder="Search by patient name, phone, or plan ID…"
             aria-label="Search plans"
             className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
@@ -413,6 +471,44 @@ export default function PlansPage() {
         )}
       </div>
 
+      {/* Quick-filter preset chips — saved scans ops would otherwise
+          rebuild manually. Additive: toggling several narrows the set
+          (e.g. "Stale 90d+ × Has balance" = ignored plans with money
+          still owed). */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        <PresetChip
+          label="Has balance"
+          active={presetHasBalance}
+          onToggle={() => setPresetHasBalance((v) => !v)}
+          tone="amber"
+          title="Outstanding balance — patient still owes money on the plan"
+        />
+        <PresetChip
+          label="Stale 90d+"
+          active={presetStale90d}
+          onToggle={() => setPresetStale90d((v) => !v)}
+          tone="rose"
+          title="No payment or session activity in the last 90 days"
+        />
+        <PresetChip
+          label="Unused inventory"
+          active={presetUnused}
+          onToggle={() => setPresetUnused((v) => !v)}
+          tone="slate"
+          title="Sessions remain but none consumed yet — fresh purchases that never started"
+        />
+        <PresetChip
+          label="Mostly done"
+          active={presetMostlyDone}
+          onToggle={() => setPresetMostlyDone((v) => !v)}
+          tone="emerald"
+          title="80%+ consumed — upsell candidates, ready for the next plan"
+        />
+      </div>
+
       <Card className="overflow-hidden">
         <div className="hidden md:block">
           <Table>
@@ -432,13 +528,59 @@ export default function PlansPage() {
                     />
                   </TableHead>
                 )}
-                <TableHead className="w-[100px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Plan #</TableHead>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient & plan</TableHead>
-                <TableHead className="hidden w-[160px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Centre</TableHead>
-                <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
-                <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Total</TableHead>
+                <TableHead className="w-[100px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <SortableHeaderLabel
+                    field="created_at"
+                    label="Plan #"
+                    activeField={sortField}
+                    activeDir={sortDir}
+                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
+                  />
+                </TableHead>
+                <TableHead className="min-w-[220px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient & plan</TableHead>
+                <TableHead
+                  className="w-[80px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle"
+                  title="Plan has unused sessions and no future booking at the branch"
+                >
+                  At-risk
+                </TableHead>
+                <TableHead className="hidden w-[160px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Centre</TableHead>
+                <TableHead
+                  className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right md:table-cell"
+                  title="Consumed sessions / total sessions on this plan"
+                >
+                  <SortableHeaderLabel
+                    field="consumed_count"
+                    label="Sessions"
+                    align="right"
+                    activeField={sortField}
+                    activeDir={sortDir}
+                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
+                  />
+                </TableHead>
+                <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">
+                  <SortableHeaderLabel
+                    field="total"
+                    label="Total"
+                    align="right"
+                    activeField={sortField}
+                    activeDir={sortDir}
+                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
+                  />
+                </TableHead>
                 <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Balance</TableHead>
-                <TableHead className="w-[110px] pl-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+                <TableHead
+                  className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell"
+                  title="Latest payment, bundle update, or session consumed"
+                >
+                  <SortableHeaderLabel
+                    field="latest_activity"
+                    label="Last activity"
+                    activeField={sortField}
+                    activeDir={sortDir}
+                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
+                  />
+                </TableHead>
                 <TableHead className="w-[130px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
@@ -448,11 +590,12 @@ export default function PlansPage() {
                   {perms.delete !== false && <TableCell className="pl-4"><Skeleton className="size-3.5" /></TableCell>}
                   <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-16" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-full max-w-[280px]" /></TableCell>
-                  <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
+                  <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="ml-auto h-4 w-12" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
+                  <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
                   <TableCell />
                 </TableRow>
               ))}
@@ -462,7 +605,13 @@ export default function PlansPage() {
                 return (
                   <TableRow
                     key={row.id}
-                    className={cn('group cursor-pointer', isSelected && 'bg-surface')}
+                    className={cn(
+                      'group cursor-pointer',
+                      isSelected && 'bg-surface',
+                      // Inactive plans recede so the active rows pop —
+                      // ops attention should land on what's still live.
+                      !row.active && 'opacity-60',
+                    )}
                     onClick={() => setDetailId(row.id)}
                   >
                     {perms.delete !== false && (
@@ -479,21 +628,35 @@ export default function PlansPage() {
                     <TableCell className="py-2.5 pl-4 nums-tabular text-[12.5px] text-fg-muted">
                       #{row.package_id}
                     </TableCell>
+                    <TableCell className="py-2 min-w-[200px]">
+                      <PatientCell
+                        name={row.name}
+                        planName={row.plan_name}
+                        membershipInfo={row.membership_info}
+                        phone={row.phone}
+                      />
+                    </TableCell>
                     <TableCell className="py-2.5">
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
-                        <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle">
-                          {row.plan_name}
-                          {row.membership_info && <> · <span className="text-brand-blue">{row.membership_info}</span></>}
-                        </div>
-                      </div>
+                      {row.is_at_risk ? (
+                        <span
+                          className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                          title="Unused sessions and no future booking — operationally at risk"
+                        >
+                          At-risk
+                        </span>
+                      ) : (
+                        <span className="text-[11.5px] text-fg-subtle/60">—</span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted xl:table-cell">
                       <div className="truncate">{row.city_name}</div>
                       <div className="truncate text-[11px] text-fg-subtle">{row.location_name}</div>
                     </TableCell>
-                    <TableCell className="py-2.5">
-                      <Badge variant={typeTone(row.plan_type)}>{row.plan_type}</Badge>
+                    <TableCell
+                      className="hidden py-2.5 text-right nums-tabular text-[12px] md:table-cell"
+                      title={`${row.consumed_count} of ${row.session_count} sessions consumed`}
+                    >
+                      <SessionsCell consumed={row.consumed_count} total={row.session_count} />
                     </TableCell>
                     <TableCell className="py-2.5 text-right nums-tabular text-[13px] font-medium text-fg">
                       {row.total}
@@ -506,12 +669,8 @@ export default function PlansPage() {
                     >
                       {row.balance}
                     </TableCell>
-                    <TableCell className="py-2.5 pl-2">
-                      {row.active ? (
-                        <Badge variant="success" dot>Active</Badge>
-                      ) : (
-                        <Badge variant="neutral" dot>Inactive</Badge>
-                      )}
+                    <TableCell className="hidden py-2.5 md:table-cell">
+                      <LastActivityCell iso={row.latest_activity} />
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-0.5">
@@ -545,6 +704,9 @@ export default function PlansPage() {
               })}
             </TableBody>
           </Table>
+          {list.data?.meta?.totals && (list.data.meta.totals.plan_count > 0) && (
+            <FooterTotalsRow totals={list.data.meta.totals} />
+          )}
         </div>
 
         <div className="divide-y divide-hairline/70 md:hidden">
@@ -747,6 +909,272 @@ function NewMenuItem({
       <Icon className="size-3.5 text-fg-subtle" />
       <span>{label}</span>
     </button>
+  );
+}
+
+/**
+ * Patient cell — compact two-line layout so the column doesn't feel
+ * crowded even at narrow viewport widths. Membership info drops in as
+ * a small badge instead of inline text. Empty/dash plan names are
+ * suppressed so rows never render "— · No Membership".
+ */
+function PatientCell({
+  name,
+  planName,
+  membershipInfo,
+  phone,
+}: {
+  name: string;
+  planName: string;
+  membershipInfo: string | null;
+  phone: string | null;
+}) {
+  const trimmedPlan = (planName ?? '').trim();
+  const showPlanName = trimmedPlan !== '' && trimmedPlan !== '-';
+  const trimmedMembership = (membershipInfo ?? '').trim();
+  const showMembership =
+    trimmedMembership !== '' && trimmedMembership !== 'No Membership';
+  return (
+    <div className="min-w-0">
+      <div className="truncate text-[13px] font-medium text-fg" title={name}>
+        {name}
+      </div>
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-fg-subtle">
+        {phone && (
+          <a
+            href={`tel:${phone}`}
+            onClick={(e) => e.stopPropagation()}
+            className="tabular-nums hover:text-fg"
+          >
+            {phone}
+          </a>
+        )}
+        {showPlanName && (
+          <>
+            {phone && <span className="text-fg-subtle/40">·</span>}
+            <span className="truncate" title={trimmedPlan}>
+              {trimmedPlan}
+            </span>
+          </>
+        )}
+        {showMembership && (
+          <span
+            className="whitespace-nowrap rounded-sm bg-indigo-50 px-1 py-[1px] text-[9.5px] font-medium text-indigo-700 ring-1 ring-indigo-100"
+            title={trimmedMembership}
+          >
+            {trimmedMembership}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Quick-filter preset chip. Toggles a boolean filter on the server
+ * (has_balance / stale_90d / unused_inventory / mostly_done). When
+ * active, renders with a filled accent; inactive chips are outlined.
+ */
+function PresetChip({
+  label,
+  active,
+  onToggle,
+  tone = 'slate',
+  title,
+}: {
+  label: string;
+  active: boolean;
+  onToggle: () => void;
+  tone?: 'slate' | 'amber' | 'rose' | 'emerald';
+  title?: string;
+}) {
+  const toneActive =
+    tone === 'amber'
+      ? 'bg-amber-100 text-amber-800 ring-amber-300'
+      : tone === 'rose'
+        ? 'bg-rose-100 text-rose-800 ring-rose-300'
+        : tone === 'emerald'
+          ? 'bg-emerald-100 text-emerald-800 ring-emerald-300'
+          : 'bg-slate-200 text-slate-800 ring-slate-300';
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={title}
+      className={cn(
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium transition',
+        active
+          ? cn('ring-1', toneActive)
+          : 'bg-elevated text-fg-subtle ring-1 ring-hairline hover:ring-slate-300 hover:text-fg',
+      )}
+    >
+      {label}
+      {active && <span className="text-[10px] opacity-70">✕</span>}
+    </button>
+  );
+}
+
+/**
+ * Sortable header label — click toggles direction, second click on a
+ * different field switches to that field at desc. Indicator arrow only
+ * shows on the active field.
+ */
+function SortableHeaderLabel({
+  field,
+  label,
+  align = 'left',
+  activeField,
+  activeDir,
+  onSort,
+}: {
+  field: SortField;
+  label: string;
+  align?: 'left' | 'right';
+  activeField: SortField;
+  activeDir: SortDir;
+  onSort: (f: SortField, d: SortDir) => void;
+}) {
+  const isActive = activeField === field;
+  const handleClick = () => {
+    if (isActive) {
+      onSort(field, activeDir === 'asc' ? 'desc' : 'asc');
+    } else {
+      onSort(field, 'desc');
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className={cn(
+        'inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle hover:text-fg',
+        align === 'right' && 'flex-row-reverse',
+      )}
+      title={`Sort by ${label}`}
+    >
+      <span>{label}</span>
+      {isActive && (
+        <span aria-hidden className="text-[9px]">
+          {activeDir === 'asc' ? '▲' : '▼'}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * Last-activity cell — shows the date of the most recent payment,
+ * bundle update, or session consumption. Coloured by recency band so
+ * stale plans stand out:
+ *   • green/none  ≤30d (active)
+ *   • amber       31–90d (cooling)
+ *   • rose        >90d (cold — at-risk signal)
+ */
+function LastActivityCell({ iso }: { iso: string | null }) {
+  if (!iso) {
+    return <span className="text-[11.5px] text-fg-subtle/60">—</span>;
+  }
+  const ms = Date.now() - new Date(iso).getTime();
+  const days = Math.max(0, Math.floor(ms / 86400000));
+  const tone =
+    days <= 30
+      ? 'text-fg-muted'
+      : days <= 90
+        ? 'text-amber-600'
+        : 'text-rose-600';
+  const dateStr = new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' });
+  return (
+    <div className={cn('text-[11.5px] tabular-nums', tone)} title={`Last activity: ${dateStr} (${days}d ago)`}>
+      <div>{dateStr}</div>
+      <div className="text-[10.5px] opacity-80">{days}d ago</div>
+    </div>
+  );
+}
+
+/**
+ * Footer totals strip — sums across the FILTERED query (not just the
+ * visible page) so the operator gets a magnitude check that respects
+ * the current scan. Renders as a compact pill-bar below the table to
+ * stay out of the way until you look for it.
+ */
+function FooterTotalsRow({ totals }: { totals: DatatableTotals }) {
+  const sessionsPct = totals.total_sessions > 0
+    ? Math.round((totals.total_consumed / totals.total_sessions) * 100)
+    : 0;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-hairline bg-slate-50/60 px-4 py-2 text-[11.5px]">
+      <span className="text-fg-subtle">
+        <span className="font-semibold text-fg tabular-nums">{totals.plan_count.toLocaleString()}</span> plans
+      </span>
+      <span className="text-fg-subtle">·</span>
+      <span className="text-fg-subtle">
+        Total <span className="font-semibold text-fg tabular-nums">{fmtPKRCompact(totals.total_value)}</span>
+      </span>
+      <span className="text-fg-subtle">·</span>
+      <span className="text-fg-subtle">
+        Received <span className="font-semibold text-emerald-700 tabular-nums">{fmtPKRCompact(totals.total_received)}</span>
+      </span>
+      <span className="text-fg-subtle">·</span>
+      <span className="text-fg-subtle">
+        Outstanding{' '}
+        <span
+          className={cn(
+            'font-semibold tabular-nums',
+            totals.total_outstanding > 0 ? 'text-warning' : 'text-fg-subtle',
+          )}
+        >
+          {fmtPKRCompact(totals.total_outstanding)}
+        </span>
+      </span>
+      <span className="text-fg-subtle">·</span>
+      <span className="text-fg-subtle">
+        Sessions{' '}
+        <span className="font-semibold text-fg tabular-nums">
+          {totals.total_consumed.toLocaleString()} / {totals.total_sessions.toLocaleString()}
+        </span>{' '}
+        <span className="text-fg-subtle">({sessionsPct}%)</span>
+      </span>
+    </div>
+  );
+}
+
+/** Compact PKR formatter for the totals pill. */
+function fmtPKRCompact(n: number): string {
+  if (!n || n <= 0) return 'PKR 0';
+  if (n >= 1e6) return `PKR ${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `PKR ${(n / 1e3).toFixed(1)}K`;
+  return `PKR ${Math.round(n).toLocaleString()}`;
+}
+
+/**
+ * Sessions cell — "consumed / total" with a thin progress bar so plan
+ * exhaustion is scannable at a glance. Coloured by completion band:
+ *   • green  ≥80% consumed (mostly done — upsell candidate)
+ *   • amber  20–80% (mid-plan, on track)
+ *   • rose   <20% with sessions left (barely touched — abandonment risk)
+ *   • slate  zero sessions / no data
+ */
+function SessionsCell({ consumed, total }: { consumed: number; total: number }) {
+  if (total === 0) {
+    return <span className="text-fg-subtle/60">—</span>;
+  }
+  const pct = Math.round((consumed / total) * 100);
+  const tone =
+    pct >= 80
+      ? 'bg-emerald-500'
+      : pct >= 20
+        ? 'bg-amber-500'
+        : 'bg-rose-400';
+  return (
+    <div className="inline-flex flex-col items-end gap-0.5">
+      <span className="text-fg-muted">
+        <span className="font-medium text-fg">{consumed}</span>
+        <span className="text-fg-subtle"> / {total}</span>
+      </span>
+      <span className="block h-[3px] w-12 overflow-hidden rounded-full bg-surface">
+        <span className={cn('block h-full rounded-full', tone)} style={{ width: `${pct}%` }} />
+      </span>
+    </div>
   );
 }
 

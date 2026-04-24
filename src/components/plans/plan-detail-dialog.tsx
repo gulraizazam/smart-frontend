@@ -23,7 +23,8 @@ import { PlanRefundDialog } from './plan-refund-dialog';
  * Layout mirrors the Blade display modal:
  *   - Summary strip (patient, centre, membership, totals)
  *   - Services table: Service, Type, Regular, Discount (name + value),
- *                     Subtotal, Tax, Total, Consumed, Consumed At, Sold By
+ *                     Pre-Tax (post-discount = Total − Tax), Tax, Total,
+ *                     Consumed, Consumed At, Sold By
  *   - Payment history
  *   - Footer actions: SMS logs, Print/PDF, Close
  *
@@ -168,9 +169,27 @@ export function PlanDetailDialog({
     return [...byServiceId.values()];
   }, [d]);
 
-  const cashIn = advances.filter((a) => a.cash_flow === 'in').reduce((s, a) => s + Number(a.cash_amount || 0), 0);
-  const cashOut = advances.filter((a) => a.cash_flow === 'out').reduce((s, a) => s + Number(a.cash_amount || 0), 0);
-  const balance = Number(d?.grand_total || 0) - cashIn + cashOut;
+  // Standard cash-flow filter (mirrors RevenueConcentrationMetric):
+  //   revenueIn  = cash_flow='in' minus tax/adjustment/cancel bookkeeping
+  //   refundsOut = cash_flow='out' AND is_refund — only real money returned
+  //
+  // Without this filter, the cashOut total includes service-settlement
+  // entries (consumed-against-prepayment ledger rows with is_refund=0).
+  // Treating those as refunds inflated the balance — a fully-paid plan
+  // with 2 of 6 sessions consumed read as "owes 29,994" instead of "0".
+  const revenueIn = advances
+    .filter((a) => a.cash_flow === 'in' && !a.is_adjustment && !a.is_cancel)
+    .reduce((s, a) => s + Number(a.cash_amount || 0), 0);
+  const refundsOut = advances
+    .filter((a) => a.cash_flow === 'out' && a.is_refund)
+    .reduce((s, a) => s + Number(a.cash_amount || 0), 0);
+  // "Settled / refunded" tile keeps its existing union semantic so the
+  // legacy display matches the legacy view, but balance uses the strict
+  // refund-only number.
+  const cashOutDisplay = advances
+    .filter((a) => a.cash_flow === 'out')
+    .reduce((s, a) => s + Number(a.cash_amount || 0), 0);
+  const balance = Number(d?.grand_total || 0) - revenueIn + refundsOut;
 
   const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -217,11 +236,20 @@ export function PlanDetailDialog({
                 <section className="grid grid-cols-2 gap-3 rounded-lg bg-surface p-3 text-[12.5px] sm:grid-cols-4">
                   <SummaryCell label="Patient" value={pkg.user?.name ?? '—'} />
                   <SummaryCell label="Centre" value={pkg.location?.name ?? '—'} />
-                  <SummaryCell label="Sessions" value={pkg.session_count != null ? String(pkg.session_count) : '—'} />
+                  <SummaryCell
+                    label="Sessions"
+                    value={
+                      flatServices.length > 0
+                        ? `${flatServices.filter((s) => s.is_consumed).length} / ${flatServices.length}`
+                        : pkg.session_count != null
+                          ? String(pkg.session_count)
+                          : '—'
+                    }
+                  />
                   <SummaryCell label="Plan name" value={pkg.plan_name ?? '—'} />
                   <SummaryCell label="Total" value={fmt(Number(d.grand_total))} highlight />
-                  <SummaryCell label="Cash received" value={fmt(cashIn)} tone="success" />
-                  <SummaryCell label="Settled / refunded" value={fmt(cashOut)} tone="warning" />
+                  <SummaryCell label="Cash received" value={fmt(revenueIn)} tone="success" />
+                  <SummaryCell label="Settled / refunded" value={fmt(cashOutDisplay)} tone="warning" />
                   <SummaryCell label="Balance" value={fmt(balance)} tone={balance > 0 ? 'warning' : 'default'} />
                 </section>
 
@@ -243,7 +271,12 @@ export function PlanDetailDialog({
                             <Th className="w-[90px]">Type</Th>
                             <Th className="w-[90px] text-right">Regular</Th>
                             <Th className="w-[150px]">Discount</Th>
-                            <Th className="w-[90px] text-right">Subtotal</Th>
+                            <Th
+                              className="w-[90px] text-right"
+                              title="Post-discount, pre-tax — equals Total minus Tax"
+                            >
+                              Pre-Tax
+                            </Th>
                             <Th className="w-[80px] text-right">Tax</Th>
                             <Th className="w-[100px] text-right">Total</Th>
                             <Th className="w-[100px]">Consumed</Th>
@@ -271,10 +304,15 @@ export function PlanDetailDialog({
                                 <Td>
                                   {s.bundleDiscount?.name ? (
                                     <div className="min-w-0">
-                                      <div className="truncate text-fg">{s.bundleDiscount.name}</div>
                                       {discountDelta > 0 && (
-                                        <div className="text-[11px] text-success nums-tabular">−{fmt(discountDelta)}</div>
+                                        <div className="nums-tabular text-success">−{fmt(discountDelta)}</div>
                                       )}
+                                      <div
+                                        className="truncate text-[11px] text-fg-subtle"
+                                        title={s.bundleDiscount.name}
+                                      >
+                                        {s.bundleDiscount.name}
+                                      </div>
                                     </div>
                                   ) : discountDelta > 0 ? (
                                     <span className="nums-tabular text-success">−{fmt(discountDelta)}</span>
@@ -282,7 +320,9 @@ export function PlanDetailDialog({
                                     <span className="text-fg-subtle">—</span>
                                   )}
                                 </Td>
-                                <Td className="text-right nums-tabular">{fmt(Number(s.actual_price ?? s.price))}</Td>
+                                <Td className="text-right nums-tabular">
+                                  {fmt(Number(s.tax_including_price ?? s.price) - Number(s.tax_price ?? 0))}
+                                </Td>
                                 <Td className="text-right nums-tabular text-fg-muted">
                                   {s.tax_percentage ? `${fmt(Number(s.tax_price))}` : '—'}
                                 </Td>
@@ -487,9 +527,18 @@ function SummaryCell({
   );
 }
 
-function Th({ children, className }: { children: React.ReactNode; className?: string }) {
+function Th({
+  children,
+  className,
+  title,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  title?: string;
+}) {
   return (
     <th
+      title={title}
       className={cn(
         'sticky top-0 border-b border-hairline px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-fg-subtle',
         className,

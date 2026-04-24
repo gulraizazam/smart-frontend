@@ -98,12 +98,26 @@ type Envelope<T> = {
 export class ApiError extends Error {
   public readonly status: number;
   public readonly errors: Record<string, string[]> | string[] | [];
+  /**
+   * Seconds until the operation can be retried, parsed from the
+   * `Retry-After` response header. Present on 429 (throttle) and on
+   * 423 (per-account lockout) responses from the login endpoint. Null
+   * when the header is absent or malformed — callers should treat null
+   * as "retry timing unknown, fall back to a generic message".
+   */
+  public readonly retryAfterSeconds: number | null;
 
-  constructor(message: string, status: number, errors: ApiError['errors'] = []) {
+  constructor(
+    message: string,
+    status: number,
+    errors: ApiError['errors'] = [],
+    retryAfterSeconds: number | null = null,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 
   /** Field-keyed validation errors (422). */
@@ -113,6 +127,22 @@ export class ApiError extends Error {
     }
     return {};
   }
+}
+
+/**
+ * Parse a `Retry-After` header value. The HTTP spec allows either an
+ * integer of seconds OR an HTTP-date. We support both. Returns null on
+ * missing / unparseable values so callers can drop to a generic message.
+ */
+function parseRetryAfter(value: string | null): number | null {
+  if (!value) return null;
+  const asInt = Number.parseInt(value, 10);
+  if (Number.isFinite(asInt) && asInt >= 0) return asInt;
+  const asDate = Date.parse(value);
+  if (Number.isFinite(asDate)) {
+    return Math.max(0, Math.ceil((asDate - Date.now()) / 1000));
+  }
+  return null;
 }
 
 type RequestOptions = Omit<RequestInit, 'body' | 'method' | 'headers'> & {
@@ -299,7 +329,8 @@ async function requestOnce<T>(
 
   if (!res.ok || envelopeFailure) {
     const message = json?.message ?? `Request failed (${res.status})`;
-    throw new ApiError(message, res.status, json?.errors ?? []);
+    const retryAfterSeconds = parseRetryAfter(res.headers.get('Retry-After'));
+    throw new ApiError(message, res.status, json?.errors ?? [], retryAfterSeconds);
   }
 
   if (opts.raw) {

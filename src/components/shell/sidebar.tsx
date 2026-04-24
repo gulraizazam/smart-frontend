@@ -145,6 +145,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                   to={item.to}
                   end
                   onClick={() => {
+                    if (collapsed) onCollapsedChange(false);
                     if (item.implemented !== false) recordVisit(item.to);
                     onMobileClose();
                   }}
