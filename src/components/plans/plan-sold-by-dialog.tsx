@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Loader2, UserCog } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -78,15 +77,17 @@ export function PlanSoldByDialog({ packageId, packageServiceId, locationId, open
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !save.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-md" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>Reassign sold by</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-md p-0 overflow-hidden" aria-describedby={undefined}>
+        <DialogHero
+          icon={UserCog}
+          title="Reassign sold by"
+          description="Change which user is credited with the sale of this service line."
+        />
 
         {data.isLoading ? (
-          <Skeleton className="h-20 w-full" />
+          <div className="px-5 py-4"><Skeleton className="h-20 w-full" /></div>
         ) : (
-          <div className="space-y-3">
+          <div className="px-5 py-4 space-y-3">
             <div>
               <Label htmlFor="sold-by">Sold by</Label>
               <Select
@@ -110,7 +111,7 @@ export function PlanSoldByDialog({ packageId, packageServiceId, locationId, open
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={save.isPending}>
             Cancel
           </Button>

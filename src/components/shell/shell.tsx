@@ -10,7 +10,13 @@ const COLLAPSED_KEY = 'cutera.sidebar.collapsed';
 /* Sidebar collapse state lives here — both the fixed-position aside and
    the main content's left offset need to read it so they stay in sync.
    Previously the Sidebar owned it internally and the content area
-   hard-coded 260px, which left a huge empty gutter when collapsed. */
+   hard-coded 260px, which left a huge empty gutter when collapsed.
+
+   Layout model: the Sidebar is `position: fixed` (its own scroll
+   container for the menu). The shell itself does NOT create a height-
+   constrained inner scroll — the body is the single vertical scroll
+   container for page content. The Topbar uses `position: sticky` so it
+   pins to the top of the viewport as the body scrolls. */
 export function Shell() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -23,7 +29,7 @@ export function Shell() {
   }, [collapsed]);
 
   return (
-    <div className="flex h-full bg-surface">
+    <div className="min-h-full bg-surface">
       <Sidebar
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
@@ -33,12 +39,12 @@ export function Shell() {
 
       <div
         className={cn(
-          'flex min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out',
+          'flex min-h-full flex-col transition-[padding-left] duration-200 ease-out',
           collapsed ? 'lg:pl-[68px]' : 'lg:pl-[260px]',
         )}
       >
         <Topbar onMobileMenuOpen={() => setMobileOpen(true)} />
-        <main className="flex-1 overflow-x-hidden">
+        <main className="flex-1">
           <Outlet />
         </main>
       </div>

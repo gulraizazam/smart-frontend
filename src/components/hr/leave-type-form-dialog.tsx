@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { CalendarOff, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -12,8 +12,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -108,11 +107,13 @@ export function LeaveTypeFormDialog({ mode, leaveTypeId, open, onOpenChange }: P
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !submit.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-md">
-        <DialogHeader className="mb-2">
-          <DialogTitle>{mode === 'create' ? 'Add leave type' : 'Edit leave type'}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+      <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogHero
+          icon={CalendarOff}
+          title={mode === 'create' ? 'Add leave type' : 'Edit leave type'}
+          description="Categories employees can pick from when requesting time off."
+        />
+        <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
           <Field label="Name" required error={errors.name?.message}>
             <Input {...register('name')} autoComplete="off" className="h-9" />
           </Field>
@@ -122,7 +123,7 @@ export function LeaveTypeFormDialog({ mode, leaveTypeId, open, onOpenChange }: P
           <Field label="Status" error={errors.active?.message}>
             <Switch {...register('active')} />
           </Field>
-          <DialogFooter className="mt-4">
+          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
               Cancel
             </Button>

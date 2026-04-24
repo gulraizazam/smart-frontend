@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Loader2, X as Cancel } from 'lucide-react';
+import { CalendarDays, Check, Loader2, X as Cancel } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
@@ -8,10 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import type { LeaveDetail } from './leave-types';
@@ -81,27 +79,23 @@ export function LeaveDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            Leave application
-            {d && <StatusBadge status={d.status} />}
-          </DialogTitle>
-          <DialogDescription>
-            {d?.employee?.name
-              ? `Filed by ${d.employee.name}${d.employee.designation ? ` · ${d.employee.designation}` : ''}`
-              : 'Loading…'}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-xl p-0 overflow-hidden">
+        <DialogHero
+          icon={CalendarDays}
+          title={<span className="inline-flex items-center gap-2">Leave application{d && <StatusBadge status={d.status} />}</span>}
+          description={d?.employee?.name
+            ? `Filed by ${d.employee.name}${d.employee.designation ? ` · ${d.employee.designation}` : ''}`
+            : 'Loading…'}
+        />
 
         {detail.isLoading ? (
-          <div className="flex items-center justify-center py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : !d ? (
-          <div className="py-4 text-[12.5px] text-fg-muted">Not found.</div>
+          <div className="px-5 py-4 text-[12.5px] text-fg-muted">Not found.</div>
         ) : (
-          <div className="space-y-4">
+          <div className="max-h-[65vh] overflow-y-auto px-5 py-4 space-y-4">
             <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-2 text-[13px]">
               <Row label="Leave type">{d.leave_type?.name ?? '—'}</Row>
               <Row label="Duration">
@@ -161,7 +155,7 @@ export function LeaveDetailDialog({
           </div>
         )}
 
-        <DialogFooter className="flex-wrap gap-2">
+        <DialogFooter className="flex-wrap gap-2 border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>

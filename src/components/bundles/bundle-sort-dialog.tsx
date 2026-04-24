@@ -17,17 +17,15 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Loader2 } from 'lucide-react';
+import { ArrowUpDown, GripVertical, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -89,15 +87,14 @@ export function BundleSortDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Reorder bundles</DialogTitle>
-          <DialogDescription>
-            Drag to reorder. The new order applies to every screen that
-            lists bundles in their default sequence.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-xl p-0 overflow-hidden">
+        <DialogHero
+          icon={ArrowUpDown}
+          title="Reorder bundles"
+          description="Drag to reorder. The new order applies to every screen that lists bundles in their default sequence."
+        />
 
+        <div className="px-5 py-4 space-y-3">
         <div className="max-h-[60vh] overflow-y-auto rounded-lg ring-1 ring-inset ring-hairline">
           {tree.isLoading && (
             <div className="space-y-2 p-3">
@@ -127,8 +124,9 @@ export function BundleSortDialog({ open, onOpenChange }: Props) {
             Couldn’t save order: {(save.error as Error).message}
           </div>
         )}
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

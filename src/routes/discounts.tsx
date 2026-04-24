@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -35,10 +34,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { DiscountFormDialog } from '@/components/discounts/discount-form-dialog';
 import { DiscountAllocationDialog } from '@/components/discounts/discount-allocation-dialog';
@@ -559,29 +556,21 @@ export default function DiscountsPage() {
       />
 
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete discount?
-            </DialogTitle>
-            <DialogDescription>
-              {deleteTarget && (
-                <>
-                  This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>.
-                  The server blocks deletion if any location allocation or package still references this discount.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete discount?"
+            description={deleteTarget
+              ? <>This will permanently remove <span className="font-medium text-fg">{deleteTarget.name}</span>. The server blocks deletion if any location allocation or package still references this discount.</>
+              : undefined}
+          />
           {deleteRow.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(deleteRow.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteRow.isPending}>
               Cancel
             </Button>
@@ -599,25 +588,19 @@ export default function DiscountsPage() {
       </Dialog>
 
       <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete {selected.size} discounts?
-            </DialogTitle>
-            <DialogDescription>
-              This will permanently delete the selected discounts. Allocations
-              (service + location bindings) are removed along with them.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title={`Delete ${selected.size} discounts?`}
+            description="This will permanently delete the selected discounts. Allocations (service + location bindings) are removed along with them."
+          />
           {bulkDelete.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(bulkDelete.error as Error).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setBulkOpen(false)} disabled={bulkDelete.isPending}>
               Cancel
             </Button>

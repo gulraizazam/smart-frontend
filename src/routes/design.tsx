@@ -21,10 +21,8 @@ import { Select } from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
   DialogTrigger,
 } from '@/components/ui/dialog';
 import {
@@ -412,15 +410,18 @@ function DemoDialog() {
   return (
     <Dialog>
       <DialogTrigger asChild><Button>Open dialog</Button></DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Confirm action</DialogTitle>
-          <DialogDescription>This is a sample dialog showing the standard layout, focus trap, and overlay.</DialogDescription>
-        </DialogHeader>
-        <p className="text-[13px] text-fg-muted">
-          Dialogs use Radix primitives for full keyboard / screen-reader support out of the box.
-        </p>
-        <DialogFooter>
+      <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogHero
+          icon={AlertTriangle}
+          title="Confirm action"
+          description="This is a sample dialog showing the standard layout, focus trap, and overlay."
+        />
+        <div className="px-5 py-4">
+          <p className="text-[13px] text-fg-muted">
+            Dialogs use Radix primitives for full keyboard / screen-reader support out of the box.
+          </p>
+        </div>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm">Cancel</Button>
           <Button size="sm">Confirm</Button>
         </DialogFooter>

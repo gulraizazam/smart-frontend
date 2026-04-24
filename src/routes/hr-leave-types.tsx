@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Loader2, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
+import { Loader2, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -14,10 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { LeaveTypeFormDialog } from '@/components/hr/leave-type-form-dialog';
 import type { LeaveTypeRow } from '@/components/hr/leave-type-entity-types';
@@ -263,30 +261,26 @@ export default function HrLeaveTypesPage() {
       />
 
       <Dialog open={dialog.kind === 'delete'} onOpenChange={(o) => !o && dispatch(closeDialog())}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger">
-                <AlertTriangle className="size-4" />
-              </span>
-              Delete leave type?
-            </DialogTitle>
-            <DialogDescription>
-              {dialog.kind === 'delete' && (
-                <>
-                  <span className="font-medium text-fg">{dialog.name}</span> will be removed.
-                </>
-              )}
-              {' '}The server will reject this if any leave applications still reference it — deactivate
-              instead if the type has history.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete leave type?"
+            description={
+              <>
+                {dialog.kind === 'delete' && (
+                  <><span className="font-medium text-fg">{dialog.name}</span> will be removed. </>
+                )}
+                The server will reject this if any leave applications still reference it — deactivate instead if the type has history.
+              </>
+            }
+          />
           {deleteMut.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(deleteMut.error as ApiError).message}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={deleteMut.isPending}>
               Cancel
             </Button>

@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Loader2, XCircle } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
@@ -52,16 +50,15 @@ export function LeaveRejectDialog({ applicationId, employeeName, open, onOpenCha
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !reject.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Reject leave application</DialogTitle>
-          <DialogDescription>
-            Tell <span className="font-medium text-fg">{employeeName}</span> why this leave was rejected — the
-            reason is shown to them in the notifications feed.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogHero
+          icon={XCircle}
+          tone="danger"
+          title="Reject leave application"
+          description={<>Tell <span className="font-medium text-fg">{employeeName}</span> why this leave was rejected — the reason is shown to them in the notifications feed.</>}
+        />
 
-        <div className="space-y-2">
+        <div className="px-5 py-4 space-y-2">
           <Label className="text-[11.5px]">Reason</Label>
           <textarea
             autoFocus
@@ -82,7 +79,7 @@ export function LeaveRejectDialog({ applicationId, employeeName, open, onOpenCha
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={reject.isPending}>
             Cancel
           </Button>

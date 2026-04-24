@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, Trash2, Building2 } from 'lucide-react';
+import { Loader2, Plus, Trash2, Building2, Users } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -8,9 +8,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -128,27 +126,25 @@ export function DoctorAllocateDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !save.isPending && !remove.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-5">
-        <DialogHeader className="mb-3">
-          <DialogTitle>Allocate locations &amp; services</DialogTitle>
-          <DialogDescription>
-            Manage the centres and services{' '}
-            <span className="font-medium text-fg">{doctorName}</span> can be booked for.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={Users}
+          title="Allocate locations & services"
+          description={<>Manage the centres and services <span className="font-medium text-fg">{doctorName}</span> can be booked for.</>}
+        />
 
         {lookup.isLoading ? (
-          <div className="space-y-2">
+          <div className="space-y-2 px-5 py-4">
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-40 w-full" />
           </div>
         ) : lookup.error ? (
-          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
             {(lookup.error as Error).message}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-4">
             {/* Composer — pick a centre, then a service, then Add. */}
             <form
               onSubmit={(e) => {

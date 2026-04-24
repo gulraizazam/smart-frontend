@@ -1,25 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   Calendar,
   CalendarCheck,
+  CalendarDays,
   CalendarX,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  CircleDot,
+  Clock,
+  Download,
   Eye,
+  LayoutList,
   Loader2,
   Search,
   Tag,
+  XCircle,
   X,
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import { api, ApiError } from '@/lib/api';
+import type { LeaveTypeRow } from '@/components/hr/leave-type-entity-types';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
@@ -32,35 +38,40 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { LeaveDetailDialog } from '@/components/hr/leave-detail-dialog';
 import { LeaveRejectDialog } from '@/components/hr/leave-reject-dialog';
-import type { LeaveDatatableResponse } from '@/components/hr/leave-types';
+import { LeavesCalendarView } from '@/components/hr/leaves-calendar-view';
+import type {
+  LeavesIndexResponse,
+  LeavesSummary,
+} from '@/components/hr/leave-types';
+import { AUTH_MODE, tokenStore } from '@/lib/api';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
   clearFilters,
   closeDialog,
   openDialog,
+  setCalendarMonth,
   setDateRange,
   setFilter,
   setPage,
   setPerPage,
   setSort,
+  setView,
   type HrLeaveStatus,
 } from '@/store/hr-leaves-slice';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
-type SecondaryKey = 'employeeName' | 'dateRange';
-
 export default function HrLeavesPage() {
   const qc = useQueryClient();
   const dispatch = useAppDispatch();
-  const { filters, page, perPage, sort, dialog } = useAppSelector((s) => s.hrLeaves);
+  const { filters, page, perPage, sort, dialog, view, calendarMonth, calendarYear } = useAppSelector(
+    (s) => s.hrLeaves,
+  );
   const { has } = usePermissions();
 
   const [nameInput, setNameInput] = useState(filters.employeeName);
@@ -73,19 +84,21 @@ export default function HrLeavesPage() {
     return () => clearTimeout(t);
   }, [nameInput, filters.employeeName, dispatch]);
 
-  // Which secondary pills are visible — local state, not enough to merit a
-  // slice field since the leaves page has only two secondaries.
-  const [revealed, setRevealed] = useState<SecondaryKey[]>(() => {
-    const out: SecondaryKey[] = [];
-    if (filters.employeeName) out.push('employeeName');
-    if (filters.dateFrom || filters.dateTo) out.push('dateRange');
-    return out;
+  const leaveTypesLookup = useQuery({
+    queryKey: ['hr-leave-types', 'list'],
+    queryFn: () => api.get<LeaveTypeRow[]>('/api/hr/leave-types'),
+    staleTime: 5 * 60 * 1000,
   });
+  const leaveTypeOptions = useMemo(
+    () => (leaveTypesLookup.data ?? []).map((t) => ({ id: String(t.id), name: t.name })),
+    [leaveTypesLookup.data],
+  );
+  const leaveTypeLabel = leaveTypeOptions.find((o) => o.id === filters.leaveTypeId)?.name;
 
   const query = useQuery({
     queryKey: [
       'hr-leaves',
-      'datatable',
+      'index',
       page,
       perPage,
       filters.employeeName,
@@ -93,52 +106,43 @@ export default function HrLeavesPage() {
       filters.leaveTypeId,
       filters.dateFrom,
       filters.dateTo,
-      sort.field,
-      sort.dir,
     ],
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<LeaveDatatableResponse>(
-        '/api/hr/leave-applications/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sort.field, sort: sort.dir },
-          query: {
-            search: {
-              ...(filters.employeeName ? { employee_name: filters.employeeName } : {}),
-              ...(filters.status ? { status: filters.status } : {}),
-              ...(filters.leaveTypeId ? { leave_type_id: filters.leaveTypeId } : {}),
-              ...(filters.dateFrom && filters.dateTo
-                ? { date_from: filters.dateFrom, date_to: filters.dateTo }
-                : {}),
-            },
-          },
-        },
-        { raw: true },
-      ),
+    queryFn: () => {
+      const qs = new URLSearchParams();
+      qs.set('page', String(page));
+      qs.set('per_page', String(perPage));
+      if (filters.status) qs.set('status', filters.status);
+      if (filters.leaveTypeId) qs.set('leave_type_id', filters.leaveTypeId);
+      if (filters.employeeName) qs.set('search', filters.employeeName);
+      if (filters.dateFrom) qs.set('date_from', filters.dateFrom);
+      if (filters.dateTo) qs.set('date_to', filters.dateTo);
+      return api.get<LeavesIndexResponse>(`/api/hr/leave-applications?${qs.toString()}`);
+    },
   });
 
-  const rows = query.data?.data ?? [];
+  const rows = query.data?.items ?? [];
   const meta = query.data?.meta;
   const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = query.data?.permissions ?? {};
-  const filterValues = query.data?.filter_values;
+  const totalPages = meta?.last_page ?? 1;
 
-  const canApprove = has('hr_leave_approve') && perms.approve !== false;
+  // Summary counts for the stat strip. Cached short since state changes
+  // with every approve/reject/cancel.
+  const summary = useQuery({
+    queryKey: ['hr-leaves', 'summary'],
+    queryFn: () => api.get<LeavesSummary>('/api/hr/leave-applications/summary'),
+    enabled: has('hr_leave_view'),
+    staleTime: 10_000,
+  });
 
-  const statusOptions = useMemo(() => {
-    const raw = filterValues?.statuses ?? {
-      pending: 'Pending',
-      approved: 'Approved',
-      rejected: 'Rejected',
-      cancelled: 'Cancelled',
-    };
-    return (Object.entries(raw) as Array<[HrLeaveStatus, string]>).map(([id, name]) => ({
-      id,
-      name,
-    }));
-  }, [filterValues?.statuses]);
+  const canApprove = has('hr_leave_approve');
+
+  const statusOptions: Array<{ id: HrLeaveStatus; name: string }> = [
+    { id: 'pending', name: 'Pending' },
+    { id: 'approved', name: 'Approved' },
+    { id: 'rejected', name: 'Rejected' },
+    { id: 'cancelled', name: 'Cancelled' },
+  ];
 
   const statusLabel = statusOptions.find((o) => o.id === filters.status)?.name;
 
@@ -154,7 +158,7 @@ export default function HrLeavesPage() {
     onSuccess: () => {
       toast.error('Leave cancelled');
       dispatch(closeDialog());
-      qc.invalidateQueries({ queryKey: ['hr-leaves', 'datatable'] });
+      qc.invalidateQueries({ queryKey: ['hr-leaves'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not cancel'),
   });
@@ -170,7 +174,25 @@ export default function HrLeavesPage() {
   const clearAll = () => {
     setNameInput('');
     dispatch(clearFilters());
-    setRevealed([]);
+  };
+
+  const [exporting, setExporting] = useState(false);
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const qs = new URLSearchParams();
+      if (filters.status) qs.set('status', filters.status);
+      if (filters.leaveTypeId) qs.set('leave_type_id', filters.leaveTypeId);
+      if (filters.employeeName) qs.set('search', filters.employeeName);
+      if (filters.dateFrom) qs.set('date_from', filters.dateFrom);
+      if (filters.dateTo) qs.set('date_to', filters.dateTo);
+      await downloadLeavesCsv(qs.toString());
+    } catch (err) {
+      toast.error((err as Error).message || 'Export failed');
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -184,9 +206,101 @@ export default function HrLeavesPage() {
             </span>
           )}
         </div>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="inline-flex rounded-lg bg-elevated p-0.5 ring-1 ring-inset ring-hairline">
+            <button
+              type="button"
+              onClick={() => dispatch(setView('list'))}
+              className={cn(
+                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
+                view === 'list' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
+              )}
+            >
+              <LayoutList className="size-3.5" /> List
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch(setView('calendar'))}
+              className={cn(
+                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
+                view === 'calendar' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
+              )}
+            >
+              <CalendarDays className="size-3.5" /> Calendar
+            </button>
+          </div>
+          <Button variant="secondary" size="sm" onClick={handleExport} disabled={exporting}>
+            {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            Export CSV
+          </Button>
+        </div>
       </div>
 
+      {has('hr_leave_view') && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <SummaryCard
+            label="Pending"
+            value={summary.data?.pending}
+            icon={Clock}
+            tone="warning"
+            loading={summary.isLoading}
+          />
+          <SummaryCard
+            label="Approved"
+            value={summary.data?.approved}
+            icon={CheckCircle2}
+            tone="success"
+            loading={summary.isLoading}
+          />
+          <SummaryCard
+            label="Rejected"
+            value={summary.data?.rejected}
+            icon={XCircle}
+            tone="danger"
+            loading={summary.isLoading}
+          />
+          <SummaryCard
+            label="Cancelled"
+            value={summary.data?.cancelled}
+            icon={CircleDot}
+            tone="neutral"
+            loading={summary.isLoading}
+          />
+          <SummaryCard
+            label="Total"
+            value={summary.data?.total}
+            icon={CalendarDays}
+            tone="brand"
+            loading={summary.isLoading}
+          />
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-1.5">
+        <div className="relative min-w-[260px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
+          <input
+            type="search"
+            value={nameInput}
+            onChange={(e) => setNameInput(e.target.value)}
+            placeholder="Search employee name…"
+            aria-label="Filter by employee"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+          />
+          {nameInput && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setNameInput('');
+                dispatch(setFilter({ key: 'employeeName', value: '' }));
+              }}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
+            >
+              <X className="size-3" />
+            </button>
+          )}
+        </div>
         <FilterPill
           icon={Tag}
           label="Status"
@@ -201,60 +315,34 @@ export default function HrLeavesPage() {
             />
           }
         />
-        {revealed.includes('employeeName') && (
-          <div className="relative min-w-[200px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-            <input
-              type="search"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              placeholder="Employee name…"
-              aria-label="Filter by employee"
-              className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+        <FilterPill
+          icon={CircleDot}
+          label="Leave type"
+          value={leaveTypeLabel}
+          onClear={() => dispatch(setFilter({ key: 'leaveTypeId', value: '' }))}
+          popover={
+            <RadioPicker
+              title="Leave type"
+              options={leaveTypeOptions}
+              value={filters.leaveTypeId}
+              onChange={(v) => dispatch(setFilter({ key: 'leaveTypeId', value: v || '' }))}
             />
-            <button
-              type="button"
-              aria-label="Remove filter"
-              onClick={() => {
-                setNameInput('');
-                dispatch(setFilter({ key: 'employeeName', value: '' }));
-                setRevealed((prev) => prev.filter((k) => k !== 'employeeName'));
-              }}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
-            >
-              <X className="size-3" />
-            </button>
-          </div>
-        )}
-        {revealed.includes('dateRange') && (
-          <FilterPill
-            icon={Calendar}
-            label="Applies between"
-            value={formatDateRangeLabel(filters.dateFrom, filters.dateTo)}
-            removable
-            onRemove={() => {
-              dispatch(setDateRange({ from: '', to: '' }));
-              setRevealed((prev) => prev.filter((k) => k !== 'dateRange'));
-            }}
-            onClear={() => dispatch(setDateRange({ from: '', to: '' }))}
-            popoverWidth="w-[300px]"
-            popover={
-              <DateRangePicker
-                from={filters.dateFrom}
-                to={filters.dateTo}
-                presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth']}
-                onChange={(from, to) => dispatch(setDateRange({ from, to }))}
-              />
-            }
-          />
-        )}
-        <AddFilterMenu
-          items={[
-            { key: 'employeeName', label: 'Employee name', icon: Search },
-            { key: 'dateRange', label: 'Applies between', icon: Calendar },
-          ]}
-          revealed={revealed}
-          onAdd={(k) => setRevealed((prev) => (prev.includes(k) ? prev : [...prev, k]))}
+          }
+        />
+        <FilterPill
+          icon={Calendar}
+          label="Date range"
+          value={formatDateRangeLabel(filters.dateFrom, filters.dateTo)}
+          onClear={() => dispatch(setDateRange({ from: '', to: '' }))}
+          popoverWidth="w-[300px]"
+          popover={
+            <DateRangePicker
+              from={filters.dateFrom}
+              to={filters.dateTo}
+              presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth']}
+              onChange={(from, to) => dispatch(setDateRange({ from, to }))}
+            />
+          }
         />
         {hasFilters && (
           <button
@@ -267,6 +355,14 @@ export default function HrLeavesPage() {
         )}
       </div>
 
+      {view === 'calendar' ? (
+        <LeavesCalendarView
+          month={calendarMonth}
+          year={calendarYear}
+          onMonthChange={({ month, year }) => dispatch(setCalendarMonth({ month, year }))}
+          onItemClick={(id) => dispatch(openDialog({ kind: 'detail', applicationId: id }))}
+        />
+      ) : (
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
@@ -309,6 +405,15 @@ export default function HrLeavesPage() {
                 const isApproved = r.status === 'approved';
                 const canCancelRow = (isPending && canApprove) || isApproved ? canApprove : isPending;
                 const canApproveRow = canApprove && isPending;
+                const employeeName = r.employee?.name ?? 'Employee';
+                const designation = r.employee?.designation ?? null;
+                const leaveTypeName = r.leave_type?.name ?? '';
+                const hoursDisplay =
+                  r.duration_type === 'custom' && r.custom_hours != null
+                    ? `${r.custom_hours} hrs`
+                    : r.total_hours != null
+                      ? `${r.total_hours} hrs`
+                      : null;
                 return (
                   <TableRow key={r.id} className="group">
                     <TableCell className="py-2.5 pl-4">
@@ -318,24 +423,24 @@ export default function HrLeavesPage() {
                           onClick={() => dispatch(openDialog({ kind: 'detail', applicationId: r.id }))}
                           className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                         >
-                          {r.employee_name}
+                          {employeeName}
                         </button>
-                        {r.designation && (
-                          <div className="truncate text-[11px] text-fg-subtle">{r.designation}</div>
+                        {designation && (
+                          <div className="truncate text-[11px] text-fg-subtle">{designation}</div>
                         )}
                       </div>
                     </TableCell>
                     <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
-                      <span className="truncate">{r.leave_type}</span>
-                      {r.duration_type && (
-                        <div className="text-[11px] text-fg-subtle">{r.duration_type}</div>
+                      <span className="truncate">{leaveTypeName}</span>
+                      {r.duration_label && (
+                        <div className="text-[11px] text-fg-subtle">{r.duration_label}</div>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{r.start_date}</TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{r.end_date}</TableCell>
+                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{formatDate(r.start_date)}</TableCell>
+                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{formatDate(r.end_date)}</TableCell>
                     <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
                       {r.total_days}
-                      {r.hours_display && <span className="ml-1 text-[11px] text-fg-subtle">· {r.hours_display}</span>}
+                      {hoursDisplay && <span className="ml-1 text-[11px] text-fg-subtle">· {hoursDisplay}</span>}
                     </TableCell>
                     <TableCell className="py-2.5">
                       <StatusBadge status={r.status} />
@@ -360,7 +465,7 @@ export default function HrLeavesPage() {
                             label="Reject"
                             destructive
                             onClick={() =>
-                              dispatch(openDialog({ kind: 'reject', applicationId: r.id, employeeName: r.employee_name }))
+                              dispatch(openDialog({ kind: 'reject', applicationId: r.id, employeeName }))
                             }
                           />
                         )}
@@ -374,7 +479,7 @@ export default function HrLeavesPage() {
                                 openDialog({
                                   kind: 'cancel',
                                   applicationId: r.id,
-                                  employeeName: r.employee_name,
+                                  employeeName,
                                   status: r.status,
                                 }),
                               )
@@ -439,6 +544,7 @@ export default function HrLeavesPage() {
           </div>
         )}
       </Card>
+      )}
 
       {dialog.kind === 'detail' && (
         <LeaveDetailDialog
@@ -468,30 +574,28 @@ export default function HrLeavesPage() {
         open={dialog.kind === 'cancel'}
         onOpenChange={(o) => !o && !cancelMut.isPending && dispatch(closeDialog())}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md p-0 overflow-hidden">
           {dialog.kind === 'cancel' && (
             <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-warning-soft text-warning">
-                    <AlertTriangle className="size-4" />
-                  </span>
-                  Cancel leave?
-                </DialogTitle>
-                <DialogDescription>
-                  <span className="font-medium text-fg">{dialog.employeeName}</span>'s leave will be marked
-                  cancelled.{' '}
-                  {dialog.status === 'approved' && (
-                    <>The leave balance consumed by this application will be restored.</>
-                  )}
-                </DialogDescription>
-              </DialogHeader>
+              <DialogHero
+                icon={XCircle}
+                tone="warning"
+                title="Cancel leave?"
+                description={
+                  <>
+                    <span className="font-medium text-fg">{dialog.employeeName}</span>'s leave will be marked cancelled.{' '}
+                    {dialog.status === 'approved' && (
+                      <>The leave balance consumed by this application will be restored.</>
+                    )}
+                  </>
+                }
+              />
               {cancelMut.error && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
                   {(cancelMut.error as ApiError).message}
                 </div>
               )}
-              <DialogFooter>
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={cancelMut.isPending}>
                   Keep leave
                 </Button>
@@ -556,6 +660,74 @@ function SortHeader({
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );
+}
+
+function SummaryCard({
+  label,
+  value,
+  icon: Icon,
+  tone,
+  loading,
+}: {
+  label: string;
+  value: number | undefined;
+  icon: typeof Eye;
+  tone: 'warning' | 'success' | 'danger' | 'neutral' | 'brand';
+  loading?: boolean;
+}) {
+  const toneCls = {
+    warning: 'bg-warning-soft text-warning',
+    success: 'bg-success-soft text-success',
+    danger: 'bg-danger-soft text-danger',
+    neutral: 'bg-surface text-fg-muted',
+    brand: 'bg-accent-cyan/10 text-accent-cyan',
+  }[tone];
+  return (
+    <Card className="flex items-center gap-3 px-3 py-2.5">
+      <div className={cn('flex size-8 items-center justify-center rounded-lg', toneCls)}>
+        <Icon className="size-4" />
+      </div>
+      <div className="min-w-0">
+        <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
+        {loading ? (
+          <Skeleton className="mt-0.5 h-5 w-10" />
+        ) : (
+          <div className="text-[16px] font-semibold nums-tabular text-fg">
+            {(value ?? 0).toLocaleString()}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function formatDate(iso?: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString();
+}
+
+async function downloadLeavesCsv(qs: string): Promise<void> {
+  const base = import.meta.env.VITE_API_BASE_URL ?? '';
+  const url = `${base}/api/hr/leave-applications/export${qs ? `?${qs}` : ''}`;
+
+  const headers: Record<string, string> = {};
+  if (AUTH_MODE === 'bearer') {
+    const token = tokenStore.get();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(url, { method: 'GET', headers, credentials: 'include' });
+  if (!res.ok) throw new Error(`Export failed (HTTP ${res.status}).`);
+
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = `leave_applications_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
 }
 
 function RowIconAction({

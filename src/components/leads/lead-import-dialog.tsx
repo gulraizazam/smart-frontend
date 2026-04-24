@@ -6,10 +6,8 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
@@ -94,16 +92,15 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
-          <DialogTitle>Import leads</DialogTitle>
-          <DialogDescription>
-            Upload an Excel or CSV file. Phone is matched against existing leads to detect duplicates.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden">
+        <DialogHero
+          icon={Upload}
+          title="Import leads"
+          description="Upload an Excel or CSV file. Phone is matched against existing leads to detect duplicates."
+        />
 
         <form
-          className="space-y-4"
+          className="px-5 py-4 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (!mutation.isPending) mutation.mutate();
@@ -189,7 +186,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
               type="button"
               variant="secondary"

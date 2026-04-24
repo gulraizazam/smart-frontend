@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Stethoscope } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
@@ -12,8 +12,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -246,17 +245,19 @@ export function DoctorFormDialog({ mode, doctorId, open, onOpenChange }: DoctorF
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto p-5">
-        <DialogHeader className="mb-2">
-          <DialogTitle>{mode === 'create' ? 'Add a doctor' : 'Edit doctor'}</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={Stethoscope}
+          title={mode === 'create' ? 'Add a doctor' : 'Edit doctor'}
+          description="Clinical users who can perform consultations and treatments."
+        />
 
         {isLookupLoading ? (
           <div className="flex items-center justify-center py-10 text-fg-muted text-[13px]">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+          <form onSubmit={handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
             <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
               <Field label="Full name" required error={errors.name?.message}>
                 <Input {...register('name')} autoComplete="name" className="h-9" />
@@ -333,7 +334,7 @@ export function DoctorFormDialog({ mode, doctorId, open, onOpenChange }: DoctorF
               </Field>
             </div>
 
-            <DialogFooter className="mt-4">
+            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
               <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>

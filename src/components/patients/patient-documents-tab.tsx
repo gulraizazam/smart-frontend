@@ -8,10 +8,8 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -432,17 +430,15 @@ function DocumentEditDialog({ patientId, doc, onClose }: DocumentEditDialogProps
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
-          <DialogTitle>Edit document</DialogTitle>
-          <DialogDescription>
-            Change the document type, or upload a replacement file. The
-            previous file is wiped from storage when a replacement is uploaded.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden">
+        <DialogHero
+          icon={Pencil}
+          title="Edit document"
+          description="Change the document type, or upload a replacement file. The previous file is wiped from storage when a replacement is uploaded."
+        />
 
         {doc && (
-          <div className="space-y-4">
+          <div className="px-5 py-4 space-y-4">
             <div className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2 ring-1 ring-inset ring-hairline">
               <FileText className="size-4 shrink-0 text-fg-subtle" aria-hidden />
               <div className="min-w-0 flex-1">
@@ -493,7 +489,7 @@ function DocumentEditDialog({ patientId, doc, onClose }: DocumentEditDialogProps
               </p>
             )}
 
-            <DialogFooter>
+            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
               <Button type="button" variant="secondary" onClick={() => handleClose(false)} disabled={save.isPending}>
                 Cancel
               </Button>

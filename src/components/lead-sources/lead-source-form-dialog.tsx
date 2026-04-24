@@ -1,34 +1,22 @@
-import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Megaphone } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-
-const schema = z.object({
-  name: z.string().min(1, 'Lead source name is required').max(255),
-  active: z.enum(['0', '1']),
-});
-
-type FormValues = z.infer<typeof schema>;
-
-type LeadSource = {
-  id: number;
-  name: string;
-  sort_no: number;
-  active: boolean | number;
-};
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import type { LeadSource } from './types';
 
 interface Props {
   mode: 'create' | 'edit';
@@ -37,114 +25,164 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-export function LeadSourceFormDialog({ mode, sourceId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
+const schema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(255),
+  active: z.enum(['0', '1']),
+});
 
-  const editData = useQuery({
-    queryKey: ['lead-sources', 'edit', sourceId],
-    queryFn: () => api.get<LeadSource>(`/api/lead_sources/${sourceId}/edit`),
+type Values = z.infer<typeof schema>;
+
+const CREATE_DEFAULTS: Values = { name: '', active: '1' };
+
+export function LeadSourceFormDialog({ mode, sourceId, open, onOpenChange }: Props) {
+  const existing = useQuery({
+    queryKey: ['lead-sources', 'detail', sourceId],
+    queryFn: () => api.get<LeadSource>(`/api/lead_sources/${sourceId}`),
     enabled: open && mode === 'edit' && !!sourceId,
   });
+
+  const ready = mode === 'create' || !!existing.data;
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => onOpenChange(o)}>
+      <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogHero
+          icon={Megaphone}
+          title={mode === 'create' ? 'Add lead source' : 'Edit lead source'}
+          description="Channels and campaigns that leads come in through."
+        />
+
+        {ready ? (
+          <LeadSourceFormBody
+            key={mode === 'edit' ? `edit-${sourceId}` : 'create'}
+            mode={mode}
+            sourceId={sourceId}
+            initial={
+              mode === 'edit' && existing.data
+                ? {
+                    name: existing.data.name ?? '',
+                    active: existing.data.active ? '1' : '0',
+                  }
+                : CREATE_DEFAULTS
+            }
+            onClose={() => onOpenChange(false)}
+          />
+        ) : (
+          <div className="px-5 py-4 space-y-3">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LeadSourceFormBody({
+  mode,
+  sourceId,
+  initial,
+  onClose,
+}: {
+  mode: 'create' | 'edit';
+  sourceId?: number;
+  initial: Values;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
 
   const {
     register,
     handleSubmit,
-    reset,
     setError,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues>({
+    formState: { errors },
+  } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', active: '1' },
+    defaultValues: initial,
   });
 
-  useEffect(() => {
-    if (!open) return;
-    if (mode === 'create') {
-      reset({ name: '', active: '1' });
-    } else if (editData.data) {
-      reset({
-        name: editData.data.name ?? '',
-        active: editData.data.active ? '1' : '0',
-      });
-    }
-  }, [open, mode, editData.data, reset]);
-
   const mutation = useMutation({
-    mutationFn: (values: FormValues) =>
-      mode === 'create'
-        ? api.post('/api/lead_sources', values)
-        : api.put(`/api/lead_sources/${sourceId}`, values),
+    mutationFn: (v: Values) => {
+      const payload = { name: v.name, active: Number(v.active) as 0 | 1 };
+      return mode === 'create'
+        ? api.post<LeadSource>('/api/lead_sources/create', payload)
+        : api.patch<LeadSource>(`/api/lead_sources/${sourceId}`, payload);
+    },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['lead-sources', 'datatable'] });
-      qc.invalidateQueries({ queryKey: ['lead-sources', 'edit'] });
-      onOpenChange(false);
+      toast.success(mode === 'create' ? 'Lead source created.' : 'Lead source updated.');
+      qc.invalidateQueries({ queryKey: ['lead-sources'] });
+      onClose();
     },
     onError: (err) => {
       if (err instanceof ApiError) {
         for (const [field, messages] of Object.entries(err.fieldErrors)) {
           if (field in schema.shape) {
-            setError(field as keyof FormValues, { message: messages[0] });
+            setError(field as keyof Values, { message: messages[0] });
+            return;
           }
         }
       }
+      toast.error((err as ApiError).message || 'Could not save lead source');
     },
   });
 
-  const onSubmit = handleSubmit((values) => mutation.mutate(values));
-
-  const title = mode === 'create' ? 'Add lead source' : 'Edit lead source';
-  const loading = mode === 'edit' && editData.isLoading;
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="ls-name">
-              Name <span className="text-danger">*</span>
-            </Label>
-            <Input id="ls-name" autoFocus disabled={loading} {...register('name')} />
-            {errors.name && (
-              <p role="alert" className="mt-1 text-[12px] text-danger">
-                {errors.name.message}
-              </p>
-            )}
-          </div>
+    <>
+      <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="px-5 py-4 space-y-3">
+        <Field label="Name" error={errors.name?.message} required>
+          <Input
+            autoFocus
+            {...register('name')}
+            placeholder="e.g. Google Ads, Referral, Walk-in"
+          />
+        </Field>
+        <Field label="Status" error={errors.active?.message}>
+          <Switch defaultValue={initial.active} {...register('active')} />
+        </Field>
+      </form>
 
-          <div>
-            <Label>Status</Label>
-            <div className="flex gap-4 pt-1 text-[13px]">
-              <label className="inline-flex items-center gap-2">
-                <input type="radio" value="1" disabled={loading} {...register('active')} />
-                Active
-              </label>
-              <label className="inline-flex items-center gap-2">
-                <input type="radio" value="0" disabled={loading} {...register('active')} />
-                Inactive
-              </label>
-            </div>
-          </div>
+      <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={onClose}
+          disabled={mutation.isPending}
+        >
+          Cancel
+        </Button>
+        <Button
+          size="sm"
+          onClick={handleSubmit((v) => mutation.mutate(v))}
+          disabled={mutation.isPending}
+        >
+          {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
+          {mode === 'create' ? 'Create' : 'Save changes'}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
 
-          {mutation.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-              {(mutation.error as Error).message}
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending || loading}>
-              {(isSubmitting || mutation.isPending) && <Loader2 className="size-3.5 animate-spin" />}
-              {mode === 'create' ? 'Create' : 'Save changes'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+function Field({
+  label,
+  error,
+  required,
+  children,
+}: {
+  label: string;
+  error?: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
+        {label}
+        {required && <span className="ml-0.5 text-danger">*</span>}
+      </Label>
+      {children}
+      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
+    </div>
   );
 }

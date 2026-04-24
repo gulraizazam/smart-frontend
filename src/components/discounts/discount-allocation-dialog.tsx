@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { Layers, Loader2, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -448,24 +446,21 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {data.data?.discount.name
-              ? `“${data.data.discount.name}” — where does it apply?`
-              : 'Where does this discount apply?'}
-          </DialogTitle>
-          <DialogDescription>
-            {isConfigurable
-              ? 'Define the Buy/Get rules below, then add the centres where this discount is valid. Rules apply to every centre.'
-              : 'Add a centre, select the services, and set the amount for each one. Different centres can carry different terms.'}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHero
+          icon={Layers}
+          title={data.data?.discount.name
+            ? `“${data.data.discount.name}” — where does it apply?`
+            : 'Where does this discount apply?'}
+          description={isConfigurable
+            ? 'Define the Buy/Get rules below, then add the centres where this discount is valid. Rules apply to every centre.'
+            : 'Add a centre, select the services, and set the amount for each one. Different centres can carry different terms.'}
+        />
 
         {data.isLoading ? (
-          <Skeleton className="h-32 w-full" />
+          <div className="px-5 py-4"><Skeleton className="h-32 w-full" /></div>
         ) : (
-          <div className="space-y-6 max-h-[65vh] overflow-y-auto pr-1">
+          <div className="space-y-6 max-h-[65vh] overflow-y-auto px-5 py-4">
             {/* Unified allocations list — saved rows first, then pending
                 drafts with a "Pending" badge. "Add to list" below pushes
                 into the draft array which appears here immediately so the
@@ -711,7 +706,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
           </div>
         )}
 
-        <DialogFooter className="flex-col items-stretch gap-2 border-t border-hairline pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <DialogFooter className="flex-col items-stretch gap-2 border-t border-hairline bg-surface/30 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-[12px] text-fg-subtle">
             {drafts.length > 0 ? (
               <>
