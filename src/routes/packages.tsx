@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { PopoverClose } from '@/components/ui/popover';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -103,6 +104,7 @@ export default function PackagesPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PackageRow | null>(null);
+  const [statusTarget, setStatusTarget] = useState<PackageRow | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -137,7 +139,12 @@ export default function PackagesPage() {
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
       api.post('/api/packages/status', { id, status: active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['packages', 'datatable'] }),
+    onSuccess: (_data, vars) => {
+      toast.success(vars.active === 1 ? 'Package activated.' : 'Package deactivated.');
+      setStatusTarget(null);
+      qc.invalidateQueries({ queryKey: ['packages', 'datatable'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
   });
 
   const deleteRow = useMutation({
@@ -320,7 +327,7 @@ export default function PackagesPage() {
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
                           label={row.active ? 'Deactivate' : 'Activate'}
-                          onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                          onClick={() => setStatusTarget(row)}
                         />
                       )}
                       {perms.edit !== false && (
@@ -445,6 +452,55 @@ export default function PackagesPage() {
         onOpenChange={(o) => !o && setEditId(null)}
       />
       <PackageSortDialog open={sortOpen} onOpenChange={setSortOpen} />
+
+      <Dialog
+        open={statusTarget !== null}
+        onOpenChange={(o) => !o && !toggleStatus.isPending && setStatusTarget(null)}
+      >
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          {statusTarget && (
+            <>
+              <DialogHero
+                icon={statusTarget.active ? PowerOff : Power}
+                tone={statusTarget.active ? 'warning' : 'brand'}
+                title={statusTarget.active ? 'Deactivate package?' : 'Activate package?'}
+                description={
+                  <>
+                    <span className="font-medium text-fg">{statusTarget.name}</span>{' '}
+                    {statusTarget.active
+                      ? 'will be hidden from booking until reactivated.'
+                      : 'will be available for booking again.'}
+                  </>
+                }
+              />
+              {toggleStatus.error && (
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                  {(toggleStatus.error as Error).message}
+                </div>
+              )}
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+                <Button variant="secondary" size="sm" onClick={() => setStatusTarget(null)} disabled={toggleStatus.isPending}>
+                  Cancel
+                </Button>
+                <Button
+                  variant={statusTarget.active ? 'danger' : 'primary'}
+                  size="sm"
+                  onClick={() =>
+                    toggleStatus.mutate({
+                      id: statusTarget.id,
+                      active: statusTarget.active ? 0 : 1,
+                    })
+                  }
+                  disabled={toggleStatus.isPending}
+                >
+                  {toggleStatus.isPending && <Loader2 className="size-4 animate-spin" />}
+                  {statusTarget.active ? 'Deactivate' : 'Activate'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent className="max-w-md p-0 overflow-hidden">

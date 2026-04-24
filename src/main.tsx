@@ -52,6 +52,7 @@ import CentreTargetsPage from '@/routes/centre-targets';
 import InvoicesPage from '@/routes/invoices';
 import SMSTemplatesPage from '@/routes/sms-templates';
 import PackagesPage from '@/routes/packages';
+import ConsultationsPage from '@/routes/consultations';
 import DesignSystemPage from '@/routes/design';
 import ComingSoonPage from '@/routes/coming-soon';
 import './styles/globals.css';
@@ -116,6 +117,7 @@ const router = createBrowserRouter([
       { path: 'invoices', element: <InvoicesPage /> },
       { path: 'settings/sms', element: <SMSTemplatesPage /> },
       { path: 'packages', element: <PackagesPage /> },
+      { path: 'consultancies', element: <ConsultationsPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them

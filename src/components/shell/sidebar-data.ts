@@ -68,7 +68,7 @@ export const NAV: NavItem[] = [
       items: [
         { label: 'Patients', to: '/patients', implemented: true },
         { label: 'Leads', to: '/leads', implemented: true },
-        { label: 'Consultancies', to: '/consultancies' },
+        { label: 'Consultancies', to: '/consultancies', implemented: true },
         { label: 'Treatments', to: '/treatments' },
         { label: 'Scheduling Shifts', to: '/scheduling-shifts' },
         { label: 'Business Closed Periods', to: '/business-closures', implemented: true },

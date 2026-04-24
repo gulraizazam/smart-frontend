@@ -1,0 +1,275 @@
+/**
+ * Shared lookup hooks for the appointments / consultancy / treatment UIs.
+ *
+ * All endpoints live on `/api/appointments/*` under the `auth.api.dual`
+ * middleware (token + session both work). Each returns a Laravel-envelope
+ * payload with a `dropdown` field that is either an id-keyed object
+ * (`{ 3: "Centre A", 7: "Centre B" }`) or a list of objects. We normalise
+ * both shapes to `{ id, name }[]` for React consumers.
+ *
+ * All hooks are React Query-backed and cache aggressively — these lookups
+ * change slowly and many dialogs open/close repeatedly during a session.
+ */
+
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+
+export type LookupItem = { id: number; name: string };
+
+/** Normalise `{ dropdown: ... }` where `...` is either `{ [id]: name }` or `{ id, name }[]`. */
+function normaliseDropdown(raw: unknown): LookupItem[] {
+  if (!raw) return [];
+  // Array of `{ id, name }`
+  if (Array.isArray(raw)) {
+    return raw
+      .map((x) => {
+        if (typeof x !== 'object' || x === null) return null;
+        const o = x as Record<string, unknown>;
+        const id = Number(o.id ?? o.value ?? 0);
+        const name = String(o.name ?? o.label ?? o.text ?? '');
+        if (!id || !name) return null;
+        return { id, name };
+      })
+      .filter((x): x is LookupItem => x !== null);
+  }
+  // Id-keyed object
+  if (typeof raw === 'object') {
+    return Object.entries(raw as Record<string, unknown>)
+      .map(([id, name]) => ({ id: Number(id), name: String(name ?? '') }))
+      .filter((x) => x.id && x.name);
+  }
+  return [];
+}
+
+type DropdownResp = { dropdown?: unknown };
+
+/* ───────── Locations ───────── */
+
+/**
+ * Locations the current user has access to. Optionally scoped to a city.
+ * Endpoint: POST /api/appointments/load-locations.
+ */
+export function useLocations(opts: { cityId?: number; enabled?: boolean } = {}) {
+  const { cityId, enabled = true } = opts;
+  return useQuery({
+    queryKey: ['lookup', 'locations', cityId ?? null],
+    queryFn: async () => {
+      const raw = await api.post<DropdownResp>('/api/appointments/load-locations', cityId ? { city_id: cityId } : {});
+      return normaliseDropdown(raw.dropdown);
+    },
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/* ───────── Doctors ───────── */
+
+/**
+ * Doctors at a location. Returns an empty array when no location is
+ * selected. Endpoint: POST /api/appointments/load-doctors.
+ * Pass `consultant=true` to hit the consultant-only variant used by the
+ * legacy consultancy page.
+ */
+export function useDoctors(locationId: number | undefined, opts: { consultant?: boolean; enabled?: boolean } = {}) {
+  const { consultant = false, enabled = true } = opts;
+  return useQuery({
+    queryKey: ['lookup', 'doctors', consultant ? 'consultant' : 'any', locationId ?? null],
+    queryFn: async () => {
+      if (!locationId) return [] as LookupItem[];
+      const path = consultant
+        ? '/api/appointments/load-consultant-doctors'
+        : '/api/appointments/load-doctors';
+      const raw = await api.post<DropdownResp>(path, { location_id: locationId });
+      return normaliseDropdown(raw.dropdown);
+    },
+    enabled: enabled && !!locationId,
+    staleTime: 2 * 60_000,
+  });
+}
+
+/* ───────── Patient (phone) search ───────── */
+
+export type PatientLead = {
+  status: number;
+  patient_id: number | string;
+  phone: string | null;
+  cnic: string | null;
+  gender: string | null;
+  dob: string | null;
+  address: string | null;
+  town_id: number | null;
+  referred_by: number | null;
+  name: string | null;
+  email: string | null;
+  service_id: number | null;
+  lead_source_id: number | null;
+  lead_id?: number | string;
+};
+
+/**
+ * Fetch-by-phone patient lookup used by the legacy "check if patient
+ * exists" flow inside the create form. `status=0` means a patient was
+ * found; `status=1` means not — the caller will create a new one inline.
+ * Endpoint: POST /api/appointments/load/lead.
+ */
+export function usePatientByPhone(phone: string | undefined, opts: { enabled?: boolean } = {}) {
+  const { enabled = true } = opts;
+  return useQuery({
+    queryKey: ['lookup', 'patient-by-phone', phone ?? ''],
+    queryFn: () => api.post<PatientLead>('/api/appointments/load/lead', { phone }),
+    enabled: enabled && !!phone && phone.length >= 4,
+    staleTime: 30_000,
+  });
+}
+
+/* ───────── Appointment status tree (for a specific appointment) ───────── */
+
+export type StatusBase = { id: number; name: string; is_comment?: number | boolean; parent_id?: number | null };
+export type AppointmentWithStatus = {
+  id: number;
+  appointment_status?: {
+    id: number;
+    name?: string;
+    parent_id?: number | null;
+    is_comment?: number | boolean;
+  } | null;
+  appointment_status_id?: number;
+};
+
+export type StatusTreeResponse = {
+  appointment: AppointmentWithStatus | null;
+  /**
+   * Parent (base) status list. Backend uses `pluck('name', 'id')` so
+   * this is an id-keyed object (`{ "1": "Scheduled" }`) at the wire —
+   * typed as `unknown` here; consumers should normalise via
+   * `normaliseStatusDropdown`.
+   */
+  base_appointment_statuses: unknown;
+  /** Children of the currently-selected parent — same id-keyed shape. */
+  appointment_statuses: unknown;
+  /** Map of id → { id, parent_id, is_comment }, used to decide whether to show the reason textarea. */
+  base_appointments: Record<string, { id: number; parent_id: number | null; is_comment: number | boolean }>;
+  /** Config-driven ids that should be hidden from the parent dropdown. */
+  appointment_status_not_show?: number[] | number;
+  cancellation_reason_other_reason?: number | string;
+};
+
+/**
+ * Load the status tree scoped to a specific appointment. The response
+ * carries current children for whatever parent the appointment is on,
+ * plus a full base_appointments map so we can compute `is_comment` and
+ * parent/child relationships purely client-side after the initial load.
+ * Endpoint: GET /api/appointments/show/status?id={appointmentId}.
+ */
+export function useAppointmentStatusTree(appointmentId: number | undefined, opts: { enabled?: boolean } = {}) {
+  const { enabled = true } = opts;
+  return useQuery({
+    queryKey: ['lookup', 'appointment-status-tree', appointmentId ?? null],
+    queryFn: () => api.get<StatusTreeResponse>(`/api/appointments/show/status?id=${appointmentId}`),
+    enabled: enabled && !!appointmentId,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Load the children of a given parent status. Used when the user
+ * switches the parent in the status-change dialog. Endpoint:
+ * POST /api/appointments/load-child-appointment-statuses.
+ *
+ * The backend uses `pluck('name', 'id')`, which serialises as an
+ * id-keyed object (`{ "1": "Scheduled" }`) — not an array — so we
+ * normalise here via the shared helper.
+ */
+export function loadChildStatuses(baseStatusId: number): Promise<StatusBase[]> {
+  return api
+    .post<{ dropdown: unknown; count: number }>(
+      '/api/appointments/load-child-appointment-statuses',
+      { appointment_status_id: baseStatusId },
+    )
+    .then((r) =>
+      normaliseDropdown(r.dropdown).map((x) => ({ id: x.id, name: x.name }) as StatusBase),
+    )
+    .catch(() => []);
+}
+
+/** Exposed for callers that receive the same `pluck('name', 'id')` shape. */
+export function normaliseStatusDropdown(raw: unknown): StatusBase[] {
+  return normaliseDropdown(raw).map((x) => ({ id: x.id, name: x.name }) as StatusBase);
+}
+
+/* ───────── Service categories (parent-level services) ───────── */
+
+type ServicesDatatableResp = {
+  data: Array<{ id: number; name: string; parent_id: number | null; active?: number }>;
+};
+
+/**
+ * Parent-level services — the "Service Category" dropdown on the
+ * consultation form. The services table is a two-level tree; rows with
+ * `parent_id = null` are the categories. No dedicated dropdown endpoint
+ * exists on the backend today, so we pull via the datatable with a
+ * generous page size and filter client-side.
+ */
+export function useServiceCategories(opts: { enabled?: boolean } = {}) {
+  const { enabled = true } = opts;
+  return useQuery({
+    queryKey: ['lookup', 'service-categories'],
+    queryFn: async () => {
+      const resp = await api.post<ServicesDatatableResp>(
+        '/api/services/datatable',
+        {
+          pagination: { page: 1, perpage: 500 },
+          query: { search: { status: '1' } },
+        },
+        { raw: true },
+      );
+      return (resp.data ?? [])
+        .filter((s) => !s.parent_id)
+        .map((s) => ({ id: s.id, name: s.name } as LookupItem));
+    },
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/* ───────── Dropdown of all appointment statuses (flat) ───────── */
+
+/**
+ * Flat list of every status (parent + child). Suitable for the Status
+ * filter pill on list pages where we don't care about parent/child
+ * semantics. Endpoint: GET /api/appointment_statuses/dropdown.
+ */
+export function useAllAppointmentStatuses(opts: { enabled?: boolean } = {}) {
+  const { enabled = true } = opts;
+  return useQuery({
+    queryKey: ['lookup', 'appointment-statuses-flat'],
+    queryFn: () =>
+      api.get<Array<{ id: number; name: string; parent_id: number | null }>>(
+        '/api/appointment_statuses/dropdown',
+      ),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/* ───────── Doctor rota (for a given date + doctor) ───────── */
+
+/**
+ * Doctor rota + existing appointments + selected time-slot flags for a
+ * specific date. Used by the schedule dialog to disable unavailable
+ * slots. Endpoint: POST /api/appointments/load-doctor-rota.
+ */
+export type RotaResponse = {
+  resource_has_rota_day?: unknown;
+  machine_has_rota_day?: unknown;
+  selected?: unknown;
+};
+
+export function loadDoctorRota(params: {
+  doctor_id: number;
+  scheduled_date: string;
+  location_id: number;
+  appointment_id?: number | null;
+}): Promise<RotaResponse> {
+  return api.post<RotaResponse>('/api/appointments/load-doctor-rota', params);
+}

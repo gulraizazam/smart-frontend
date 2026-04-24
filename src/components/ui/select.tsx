@@ -207,7 +207,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             role="listbox"
             tabIndex={shouldSearch ? -1 : 0}
             onKeyDown={(e) => handleListKeyDown(e, filtered, activeIdx, setActiveIdx, commit, setOpen)}
-            className="max-h-[280px] overflow-y-auto py-1 focus:outline-none"
+            // `overscroll-contain` stops wheel events from chaining into
+            // an outer scroll container (e.g. the parent Dialog's form),
+            // which would otherwise eat the scroll meant for the list.
+            className="max-h-[280px] overflow-y-auto overscroll-contain py-1 focus:outline-none"
           >
             {filtered.length === 0 ? (
               <li className="px-3 py-6 text-center text-[12.5px] text-fg-subtle">No matches.</li>
