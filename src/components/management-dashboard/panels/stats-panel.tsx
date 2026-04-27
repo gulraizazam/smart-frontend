@@ -4,14 +4,20 @@ import type { LucideIcon } from 'lucide-react';
 import { mdApi } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
 import { periodLabel } from '@/lib/management-dashboard/format';
-import { MdEmpty, MdPanel } from '../shared/panel';
+import { MdPanel } from '../shared/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { SalesByCentreSection } from './branch-leaderboard-panel';
 
 /**
- * Row-1 left: Stats (4 neutral tiles with accent icons) + Sales-by-centre
- * bars. Palette follows Linear/Vercel conventions — monochrome base,
- * accent reserved for emphasis, not decoration.
+ * Row-1 left: Stats — 4 KPI tiles with delta chips at the top, then
+ * the Sales-by-Centre ranked list underneath (pill-toggled between
+ * Revenue / Conversion / Avg value, share bar visible in Revenue view).
+ *
+ * The two sections share this panel because they answer adjacent
+ * questions — "how much did we do this period" (tiles) and "where did
+ * it come from" (per-branch list). Keeping them in one card also
+ * reclaims the vertical space the tiles previously left blank.
  */
 export function StatsPanel() {
   const { committed, state } = useManagementFilters();
@@ -22,7 +28,6 @@ export function StatsPanel() {
   });
 
   const stats = q.data?.stats;
-  const centre = q.data?.centre_sales;
 
   return (
     <MdPanel
@@ -69,19 +74,10 @@ export function StatsPanel() {
         />
       </div>
 
+      {/* Sales by Centre keeps its own sub-heading — the tiles above
+          don't need one (the panel title "Stats" already labels them). */}
       <div className="mt-3">
-        <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
-          Sales by centre
-        </div>
-        {q.isLoading ? (
-          <div className="space-y-1">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-6 w-full" />
-            ))}
-          </div>
-        ) : (
-          <CentreSalesList rows={centre?.rows ?? []} total={centre?.total ?? 0} />
-        )}
+        <SalesByCentreSection />
       </div>
     </MdPanel>
   );
@@ -214,46 +210,3 @@ function arrivalSecondary(arrived: number | null | undefined, total: number | nu
   );
 }
 
-function CentreSalesList({
-  rows,
-  total,
-}: {
-  rows: { branch_id: number; branch_name: string; sales: number }[];
-  total: number;
-}) {
-  if (rows.length === 0) return <MdEmpty>No centre sales in range</MdEmpty>;
-  // Bars normalised to the leader so a small-share centre still shows a
-  // visible bar; the numeric share-of-total sits in the text. Single
-  // accent indigo — length alone encodes the signal.
-  const max = rows.reduce((m, r) => Math.max(m, r.sales), 0) || 1;
-  return (
-    <ol className="space-y-1">
-      {rows.map((r, i) => {
-        const share = total > 0 ? (r.sales / total) * 100 : 0;
-        const barPct = Math.max(3, (r.sales / max) * 100);
-        return (
-          <li key={r.branch_id}>
-            <div className="flex items-baseline gap-2 text-[11.5px] leading-tight">
-              <span className="w-3.5 shrink-0 text-slate-400">{i + 1}</span>
-              <span className="min-w-0 flex-1 truncate font-medium text-slate-700" title={r.branch_name}>
-                {r.branch_name}
-              </span>
-              <span className="tabular-nums font-semibold text-slate-900">
-                PKR {Math.round(r.sales).toLocaleString()}
-              </span>
-              <span className="w-10 shrink-0 text-right tabular-nums text-slate-400">
-                {share.toFixed(1)}%
-              </span>
-            </div>
-            <div className="mt-0.5 h-[3px] w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-sky-400"
-                style={{ width: `${barPct.toFixed(2)}%` }}
-              />
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}

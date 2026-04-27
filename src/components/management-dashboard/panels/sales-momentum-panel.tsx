@@ -26,7 +26,15 @@ export function SalesMomentumPanel() {
   const d = q.data?.sales_deltas;
 
   return (
-    <MdPanel title="Sales Momentum" subtitle={periodLabel(state.from, state.to)} inlineSubtitle>
+    <MdPanel
+      title="Sales Momentum"
+      subtitle={
+        <span className="whitespace-nowrap text-[10.5px]">
+          {periodLabel(state.from, state.to)}
+        </span>
+      }
+      inlineSubtitle
+    >
       {q.isLoading ? (
         <Skeleton className="h-[130px] w-full" />
       ) : !d ? (

@@ -301,7 +301,7 @@ export function PatientPlansInner({
                 <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Plan</TableHead>
                 <TableHead className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
                 <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Total</TableHead>
-                <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right sm:table-cell">Balance</TableHead>
+                <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right sm:table-cell">Outstanding</TableHead>
                 <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
                 <TableHead className="w-[40px] pr-3" />
               </TableRow>

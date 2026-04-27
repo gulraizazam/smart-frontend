@@ -344,7 +344,7 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
                     />
                   </div>
                   <div>
-                    <Label>Balance</Label>
+                    <Label>Outstanding</Label>
                     <div
                       className={
                         'mt-1 rounded-md bg-elevated px-3 py-2 text-[13px] nums-tabular ring-1 ring-inset ring-hairline ' +

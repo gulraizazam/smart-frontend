@@ -28,7 +28,7 @@ export function RevenueConcentrationPanel() {
   const c = q.data?.concentration;
 
   return (
-    <MdPanel title="Revenue Concentration">
+    <MdPanel title="Sales Concentration">
       {q.isLoading ? (
         <Skeleton className="h-[200px] w-full" />
       ) : !c ? (
@@ -37,7 +37,7 @@ export function RevenueConcentrationPanel() {
         <div className="flex flex-col gap-3">
           <div>
             <div className="text-base font-semibold tracking-tight text-fg">
-              Top 20% = {c.top_20_pct_share ?? 0}% of revenue
+              Top 20% = {c.top_20_pct_share ?? 0}% of sales
             </div>
             <div className="text-[11.5px] text-fg-subtle">
               Top 10% = {c.top_10_pct_share ?? 0}% · {c.total_patients ?? 0} patients · {mdCurrencyCompact(c.total_revenue ?? 0)}

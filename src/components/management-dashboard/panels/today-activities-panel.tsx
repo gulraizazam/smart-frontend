@@ -82,6 +82,11 @@ export function TodayActivitiesPanel() {
 
   return (
     <MdPanel title="Today's Activities" subtitle={count} inlineSubtitle>
+      {/* The list caps itself with a max-h that roughly matches the
+          Stats panel's content height (KPI tiles + 12-row Sales by
+          Centre). Grid cells still stretch to align, but neither panel
+          drags the row height past this cap — so activities doesn't
+          balloon past Stats, and the scroll keeps extra rows reachable. */}
       {q.isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -95,7 +100,10 @@ export function TodayActivitiesPanel() {
         </div>
       ) : (
         <>
-          <ul role="list" className="max-h-[440px] divide-y divide-slate-100/80 overflow-y-auto pr-1">
+          <ul
+            role="list"
+            className="max-h-[460px] divide-y divide-slate-100/80 overflow-y-auto pr-1"
+          >
             {rows.map((r) => <ActivityItem key={r.id} r={r} />)}
           </ul>
           {hasMore && (

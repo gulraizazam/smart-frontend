@@ -480,11 +480,11 @@ export default function PlansPage() {
           Quick filters
         </span>
         <PresetChip
-          label="Has balance"
+          label="Has outstanding"
           active={presetHasBalance}
           onToggle={() => setPresetHasBalance((v) => !v)}
           tone="amber"
-          title="Outstanding balance — patient still owes money on the plan"
+          title="Patient still owes money on the plan"
         />
         <PresetChip
           label="Stale 90d+"
@@ -568,7 +568,7 @@ export default function PlansPage() {
                     onSort={(f, d) => { setSortField(f); setSortDir(d); }}
                   />
                 </TableHead>
-                <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Balance</TableHead>
+                <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Outstanding</TableHead>
                 <TableHead
                   className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell"
                   title="Latest payment, bundle update, or session consumed"
