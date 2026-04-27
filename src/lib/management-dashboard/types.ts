@@ -54,13 +54,6 @@ export type OverviewResponse = {
   sales_deltas: SalesDeltas;
 };
 
-export type FilterBranch = { id: number; name: string };
-export type FilterBranchesResponse = {
-  branches: FilterBranch[];
-  is_company_wide: boolean;
-  allowed_branch_count: number;
-};
-
 export type BranchRow = {
   branch_id: number;
   branch_name: string;
@@ -104,6 +97,45 @@ export type BranchDoctorFeedbackResponse = {
     total_treatments: number;
     total_treatment_feedback: number;
     percentage: number | null;
+  };
+};
+
+/**
+ * Per-doctor breakdown at a single branch — powers the hover card on
+ * the Sales by Centre list. Mirrors the same three metrics the parent
+ * pill toggle uses so the card emphasises whichever lens is active.
+ *
+ * `conversion_rate` is converted/arrived for consultations.
+ * `total_sales` = cash ledger in range on any package originated by this
+ * doctor's consult at the branch.
+ * `conversion_sales` = same ledger, restricted to consults converted
+ * inside the window (matches the "Conversion Report" concept).
+ * `avg_value` = conversion_sales / converted consults.
+ */
+export type BranchDoctorPerformanceRow = {
+  doctor_id: number;
+  doctor_name: string;
+  appts_total: number;
+  appts_arrived: number;
+  appts_converted: number;
+  conversion_rate: number | null;
+  total_sales: number;
+  conversion_sales: number;
+  avg_value: number | null;
+};
+
+export type BranchDoctorPerformanceResponse = {
+  branch_id: number;
+  branch_name: string | null;
+  rows: BranchDoctorPerformanceRow[];
+  totals: {
+    appts_total: number;
+    appts_arrived: number;
+    appts_converted: number;
+    conversion_rate: number | null;
+    total_sales: number;
+    conversion_sales: number;
+    avg_value: number | null;
   };
 };
 
@@ -473,27 +505,19 @@ export type UtilizationTrendResponse = {
  * desc so the top-left of a small-multiples grid is the busiest branch.
  */
 /**
- * Recoverable Revenue tile — pool-level summary across the in-scope
- * branches. Drives the headline strip on the Client Retention Rate panel.
- *
- *   total_recoverable    = unused_value across all abandoned packages
- *   prepaid_unused       = portion of total already paid for (refund liability — easiest to convert)
- *   unbilled_commitment  = portion still owed (collections-tinged conversation)
- *   prepaid + unbilled = total_recoverable always.
+ * The three slippage signals the at-risk pipeline evaluates. ANY signal
+ * firing places a patient in the at-risk pool. See AtRiskPatientsMetric
+ * (backend) for the precise rules.
  */
-export type AtRiskSummary = {
-  total_recoverable: number;
-  prepaid_unused: number;
-  unbilled_commitment: number;
-  abandoned_patient_count: number;
-  abandoned_package_count: number;
-};
-
-export type RiskType =
+export type AtRiskSignal =
+  | 'cadence_break'
   | 'abandoned_package'
-  | 'lapsed_regular'
-  | 'maintenance_overdue'
-  | 'tried_once_dropout';
+  | 'broken_commitment';
+
+/** Priority bucket of the abandoned-package signal. Set whenever the
+ *  abandoned_package signal fires, regardless of which signal is primary.
+ *  null when the patient has no actionable abandoned package. */
+export type AtRiskPriority = 'high' | 'medium' | 'low';
 
 export type ValueTier = 'vip' | 'high' | 'mid' | 'low';
 
@@ -501,24 +525,54 @@ export type AtRiskRow = {
   patient_id: number;
   patient_name: string;
   phone: string | null;
-  last_visit_date: string;
+  /** Most recent arrived treatment date, all-time at the branch. May be null
+   *  in defensive cases where a patient entered the pool only via a package. */
+  last_visit_date: string | null;
   last_doctor_id: number | null;
   last_doctor_name: string | null;
-  risk_type: RiskType;
+  /** All slippage signals firing on this patient. */
+  signals: AtRiskSignal[];
+  /** Highest-priority signal — drives the row's primary classification. */
+  primary_signal: AtRiskSignal;
+  /** Priority of the abandoned-package signal when it fires; null when no
+   *  actionable abandoned package. May be set even if primary_signal is
+   *  cadence_break or broken_commitment (informational about the package). */
+  priority: AtRiskPriority | null;
+  /** Days since last arrived treatment (null if no last visit on file). */
+  days_since_last: number | null;
+  /** Median visit gap in the trailing 180-day baseline window; null when <2 visits. */
+  median_gap_days: number | null;
+  /** Cadence-break trigger threshold: max(1.5 × median_gap, 30). */
+  threshold_days: number | null;
+  /** days_since_last - threshold_days; only populated when cadence_break fires. */
+  days_overdue: number | null;
+  /** days_since_last / median_gap; UI badge for cadence_break rows. */
+  overdue_multiplier: number | null;
   value_tier: ValueTier;
   trailing_12mo_spend: number;
-  /** Sum of unused_value across all abandoned packages — only > 0 for risk_type='abandoned_package'. */
+  /** Sum of unused_value across all abandoned packages. */
   recoverable_value: number;
   prepaid_unused: number;
   unbilled_commitment: number;
   abandoned_package_count: number;
   lifetime_visits: number;
-  /** Cancelled appointments at this branch since their cohort visit. */
+  /** Visits in the trailing 180-day baseline window. */
+  visits_in_baseline: number;
+  /** Cancelled appointments after last successful visit, last 90 days. */
   cancelled_since: number;
-  /** No-show appointments at this branch since their cohort visit. */
+  /** No-show appointments after last successful visit, last 90 days. */
   no_show_since: number;
   /** Most recent cancelled/no-show date, if any. */
   last_broken_date: string | null;
+};
+
+export type AtRiskSignalCounts = {
+  cadence_break: number;
+  abandoned_package: number;
+  broken_commitment: number;
+  priority_high: number;
+  priority_medium: number;
+  priority_low: number;
 };
 
 export type AtRiskListResponse = {
@@ -526,7 +580,37 @@ export type AtRiskListResponse = {
   branch_name: string | null;
   rows: AtRiskRow[];
   total_count: number;
-  bucket_counts: Partial<Record<RiskType, number>>;
+  signal_counts: Partial<AtRiskSignalCounts>;
+};
+
+export type AtRiskBranchRow = {
+  branch_id: number;
+  branch_name: string | null;
+  at_risk_count: number;
+  recoverable_value: number;
+  prepaid_unused: number;
+  unbilled_commitment: number;
+  cadence_break_count: number;
+  abandoned_package_count: number;
+  broken_commitment_count: number;
+  priority_high_count: number;
+  priority_medium_count: number;
+  priority_low_count: number;
+};
+
+/** Patient row carried in the cross-branch top-N lists; same shape as
+ *  AtRiskRow with branch context attached. */
+export type AtRiskPatientWithBranch = AtRiskRow & {
+  branch_id: number;
+  branch_name: string | null;
+};
+
+export type AtRiskOverviewResponse = {
+  branches: AtRiskBranchRow[];
+  top_patients_by_recoverable: AtRiskPatientWithBranch[];
+  top_patients_by_spend: AtRiskPatientWithBranch[];
+  pool_total: number;
+  pool_recoverable: number;
 };
 
 /**

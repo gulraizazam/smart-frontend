@@ -37,7 +37,7 @@ export function GenderRevenuePanel() {
 
   if (q.isLoading) {
     return (
-      <MdPanel title="Revenue by Gender" subtitle={periodLabel(state.from, state.to)} inlineSubtitle>
+      <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[10.5px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
         <Skeleton className="h-[130px] w-full" />
       </MdPanel>
     );
@@ -46,8 +46,8 @@ export function GenderRevenuePanel() {
   const totalRevenue = data?.total.revenue ?? 0;
   if (!data || totalRevenue === 0) {
     return (
-      <MdPanel title="Revenue by Gender" subtitle={periodLabel(state.from, state.to)} inlineSubtitle>
-        <MdEmpty>No revenue in range</MdEmpty>
+      <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[10.5px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
+        <MdEmpty>No sales in range</MdEmpty>
       </MdPanel>
     );
   }
@@ -60,7 +60,7 @@ export function GenderRevenuePanel() {
   const otherShare = domLabel === 'Female' ? maleShare : femaleShare;
 
   return (
-    <MdPanel title="Revenue by Gender" subtitle={periodLabel(state.from, state.to)} inlineSubtitle>
+    <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[10.5px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
       <div className="flex items-center gap-4">
         <div className="size-28 shrink-0">
           <ResponsiveContainer>

@@ -12,14 +12,14 @@ import type {
   AvgValueResponse,
   BranchDoctorFeedbackResponse,
   AtRiskListResponse,
-  AtRiskSummary,
+  AtRiskOverviewResponse,
+  BranchDoctorPerformanceResponse,
   BranchDoctorRetentionResponse,
   RetentionTrendResponse,
-  RiskType,
+  AtRiskSignal,
   ValueTier,
   BranchFeedbackResponse,
   BranchRow,
-  FilterBranchesResponse,
   GenderRevenueResponse,
   LeadDeepDiveResponse,
   NewReturningRow,
@@ -70,12 +70,15 @@ function filterQuery(f: FilterParams, extra: Record<string, unknown> = {}): stri
 const BASE = '/api/management-dashboard';
 
 export const mdApi = {
-  filterBranches: () => api.get<FilterBranchesResponse>(`${BASE}/filter-branches`),
-
   overview: (f: FilterParams) => api.get<OverviewResponse>(`${BASE}/overview${filterQuery(f)}`),
 
   branches: (f: FilterParams) =>
     api.get<{ rows: BranchRow[] }>(`${BASE}/branches${filterQuery(f)}`),
+
+  branchDoctorBreakdown: (f: FilterParams, branchId: number) =>
+    api.get<BranchDoctorPerformanceResponse>(
+      `${BASE}/branch-doctor-breakdown${filterQuery(f, { branch_id: branchId })}`,
+    ),
 
   branchFeedback: (f: FilterParams) =>
     api.get<BranchFeedbackResponse>(`${BASE}/branch-feedback${filterQuery(f)}`),
@@ -95,13 +98,15 @@ export const mdApi = {
       `${BASE}/retention-trend${buildQuery({ months, branches })}`,
     ),
 
-  atRiskSummary: (branches: number[] = []) =>
-    api.get<AtRiskSummary>(`${BASE}/at-risk-summary${buildQuery({ branches })}`),
+  atRiskOverview: (branches: number[] = [], patientLimit = 25) =>
+    api.get<AtRiskOverviewResponse>(
+      `${BASE}/at-risk-overview${buildQuery({ branches, patient_limit: patientLimit })}`,
+    ),
 
   atRiskList: (
     branchId: number,
     opts: {
-      riskTypes?: RiskType[];
+      signals?: AtRiskSignal[];
       valueTiers?: ValueTier[];
       limit?: number;
       offset?: number;
@@ -110,7 +115,7 @@ export const mdApi = {
     api.get<AtRiskListResponse>(
       `${BASE}/at-risk-list${buildQuery({
         branch_id: branchId,
-        risk_types: opts.riskTypes && opts.riskTypes.length > 0 ? opts.riskTypes.join(',') : undefined,
+        signals: opts.signals && opts.signals.length > 0 ? opts.signals.join(',') : undefined,
         value_tiers: opts.valueTiers && opts.valueTiers.length > 0 ? opts.valueTiers.join(',') : undefined,
         limit: opts.limit ?? 50,
         offset: opts.offset ?? 0,

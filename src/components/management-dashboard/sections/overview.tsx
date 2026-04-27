@@ -4,10 +4,9 @@ import { TodayActivitiesPanel } from '../panels/today-activities-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
 import { SalesMomentumPanel } from '../panels/sales-momentum-panel';
 import { AvgValuesPanel } from '../panels/avg-values-panel';
-import { BranchLeaderboardPanel } from '../panels/branch-leaderboard-panel';
 import { NewReturningPanel } from '../panels/new-returning-panel';
 import { ClientRetentionRatePanel } from '../panels/client-retention-rate-panel';
-import { ServiceCategoryTrendPanel } from '../panels/service-category-trend-panel';
+import { AtRiskOverviewPanel } from '../panels/at-risk-overview-panel';
 import { RetentionCohortsPanel } from '../panels/retention-cohorts-panel';
 import { RevenueConcentrationPanel } from '../panels/revenue-concentration-panel';
 import { BranchFeedbackPanel } from '../panels/branch-feedback-panel';
@@ -40,30 +39,38 @@ export function OverviewSection() {
         <AvgValuesPanel />
       </div>
 
-      {/* Row 3 */}
+      {/* Row 3 — retention surface paired with the at-risk drill. The
+          left panel answers "where are my retention problems?" and the
+          right panel answers "who specifically should I save first?".
+          Both cards stretch to the row's tallest naturally; the at-risk
+          body scrolls internally when its content exceeds that height. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <BranchLeaderboardPanel />
         <ClientRetentionRatePanel />
+        <AtRiskOverviewPanel />
       </div>
 
-      {/* Row 4 — acquisition-vs-repeat mix + service category trend */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <NewReturningPanel />
-        <ServiceCategoryTrendPanel />
-      </div>
-
-      {/* Row 5 — long-horizon retention signals paired side-by-side */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <RetentionCohortsPanel />
-        <RevenueConcentrationPanel />
-      </div>
-
-      {/* Row 6 — people-quality signals paired: branch feedback (what
+      {/* Row 4 — people-quality signals paired: branch feedback (what
           patients said) alongside practitioner utilization (how booked
-          the doctor pool actually was). */}
+          the doctor pool actually was). Sits right under retention so
+          managers can connect "are patients coming back?" with "are
+          they happy + are doctors loaded?" without scrolling. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <BranchFeedbackPanel />
         <UtilizationPanel />
+      </div>
+
+      {/* Row 5 — acquisition-vs-repeat mix paired with a reserved slot.
+          Service Category Trend moved to the Marketing tab to keep this
+          page focused and reduce its initial load cost. */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <NewReturningPanel />
+        <ReservedSlot />
+      </div>
+
+      {/* Row 6 — long-horizon retention signals paired side-by-side */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <RetentionCohortsPanel />
+        <RevenueConcentrationPanel />
       </div>
 
       {/* Row 7 — capacity heatmap, full width. Complements the half-

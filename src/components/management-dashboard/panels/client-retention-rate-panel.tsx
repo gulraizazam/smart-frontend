@@ -11,7 +11,6 @@ import {
 } from 'recharts';
 import { mdApi } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
-import { mdCurrencyCompact, mdCurrencyFull } from '@/lib/management-dashboard/format';
 import type {
   DoctorRetentionRow,
   NewReturningRow,
@@ -21,7 +20,6 @@ import { MdEmpty, MdPanel } from '../shared/panel';
 import { ViewToggle } from '../shared/view-toggle';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
-import { AtRiskPatientsModal } from './at-risk-patients-modal';
 
 type View = 'list' | 'trend';
 
@@ -41,21 +39,10 @@ type View = 'list' | 'trend';
 export function ClientRetentionRatePanel() {
   const { committed } = useManagementFilters();
   const [view, setView] = useState<View>('list');
-  const [modalBranch, setModalBranch] = useState<{ id: number; name: string } | null>(null);
 
   const q = useQuery({
     queryKey: ['md', 'new-returning', committed],
     queryFn: () => mdApi.newReturning(committed),
-    placeholderData: keepPreviousData,
-  });
-
-  // Recoverable Revenue summary — pool-level tile that translates the
-  // retention rate into a PKR liability the leadership can act on.
-  // Filter scope is shared with the rest of the panel.
-  const summaryQ = useQuery({
-    queryKey: ['md', 'at-risk-summary', committed.branches],
-    queryFn: () => mdApi.atRiskSummary(committed.branches ?? []),
-    staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   });
 
@@ -78,8 +65,11 @@ export function ClientRetentionRatePanel() {
           />
         }
       >
-        <RecoverableRevenueStrip data={summaryQ.data} isLoading={summaryQ.isLoading} />
-        <div className="min-h-[420px]">
+        {/* Same body sizing pattern as the at-risk panel + Resource
+            Utilization: fixed 480px viewport, internal scroll if the
+            list overflows. Keeps the row aligned regardless of how many
+            branches are returned. */}
+        <div className="max-h-[480px] min-h-[480px] overflow-y-auto pr-1">
           {view === 'trend' ? (
             <RetentionTrendView />
           ) : q.isLoading ? (
@@ -91,96 +81,18 @@ export function ClientRetentionRatePanel() {
           ) : rows.length === 0 ? (
             <MdEmpty>No patient activity in cohort window</MdEmpty>
           ) : (
-            <RetentionList
-              rows={rows}
-              onBranchClick={(branch) => setModalBranch(branch)}
-            />
+            <RetentionList rows={rows} />
           )}
         </div>
       </MdPanel>
-
-      <AtRiskPatientsModal
-        open={modalBranch !== null}
-        onOpenChange={(open) => {
-          if (!open) setModalBranch(null);
-        }}
-        branchId={modalBranch?.id ?? null}
-        branchName={modalBranch?.name ?? null}
-      />
     </>
-  );
-}
-
-/**
- * Headline tile — translates the retention % into PKR. Splits the
- * recoverable line into "prepaid" (refund liability — easy to convert)
- * and "unbilled" (collections-tinged) so the operator immediately sees
- * which CSR script to open with. Sits between the header and the
- * branch list so it's always above the fold.
- */
-function RecoverableRevenueStrip({
-  data,
-  isLoading,
-}: {
-  data:
-    | {
-        total_recoverable: number;
-        prepaid_unused: number;
-        unbilled_commitment: number;
-        abandoned_patient_count: number;
-        abandoned_package_count: number;
-      }
-    | undefined;
-  isLoading: boolean;
-}) {
-  if (isLoading && !data) {
-    return (
-      <div className="mb-2 rounded-md border border-hairline/60 bg-slate-50/50 px-3 py-2">
-        <Skeleton className="h-3 w-1/3" />
-        <Skeleton className="mt-2 h-4 w-1/2" />
-      </div>
-    );
-  }
-  if (!data || data.total_recoverable <= 0) {
-    return null;
-  }
-
-  return (
-    <div
-      className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-emerald-50/30 px-3 py-2"
-      title={`Total: ${mdCurrencyFull(data.total_recoverable)}\nPrepaid (already paid): ${mdCurrencyFull(data.prepaid_unused)}\nUnbilled (still owed): ${mdCurrencyFull(data.unbilled_commitment)}\n${data.abandoned_patient_count} patients · ${data.abandoned_package_count} packages`}
-    >
-      <div className="flex items-baseline gap-2">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-700/80">
-          Recoverable Revenue
-        </span>
-        <span className="text-[16px] font-bold tabular-nums text-emerald-800">
-          {mdCurrencyCompact(data.total_recoverable)}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[10.5px] text-fg-subtle tabular-nums">
-        <span>
-          <span className="font-semibold text-fg">{mdCurrencyCompact(data.prepaid_unused)}</span> prepaid
-        </span>
-        <span className="text-fg-subtle/50">·</span>
-        <span>
-          <span className="font-semibold text-fg">{mdCurrencyCompact(data.unbilled_commitment)}</span> unbilled
-        </span>
-        <span className="text-fg-subtle/50">·</span>
-        <span>
-          <span className="font-semibold text-fg">{data.abandoned_patient_count.toLocaleString()}</span> patients
-        </span>
-      </div>
-    </div>
   );
 }
 
 function RetentionList({
   rows,
-  onBranchClick,
 }: {
   rows: NewReturningRow[];
-  onBranchClick: (branch: { id: number; name: string }) => void;
 }) {
   const [hoveredBranchId, setHoveredBranchId] = useState<number | null>(null);
 
@@ -213,18 +125,8 @@ function RetentionList({
           return (
             <li
               key={r.branch_id}
-              className="group relative grid cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70"
+              className="group relative grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70"
               onMouseEnter={() => setHoveredBranchId(r.branch_id)}
-              onClick={() => onBranchClick({ id: r.branch_id, name: r.branch_name })}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onBranchClick({ id: r.branch_id, name: r.branch_name });
-                }
-              }}
-              title="Click to see at-risk patients at this branch"
             >
               <span className="tabular-nums text-slate-400">{i + 1}</span>
               <span className="truncate font-medium text-slate-700 group-hover:text-fg">

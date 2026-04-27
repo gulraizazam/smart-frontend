@@ -28,7 +28,7 @@ export function AvgValuesPanel() {
   return (
     <MdPanel
       title="Avg Transaction Value"
-      subtitle="Trailing 12 mo"
+      subtitle={<span className="whitespace-nowrap text-[10.5px]">Trailing 12 mo</span>}
       inlineSubtitle
     >
       <div className="flex flex-col gap-3">

@@ -250,7 +250,7 @@ export function PlanDetailDialog({
                   <SummaryCell label="Total" value={fmt(Number(d.grand_total))} highlight />
                   <SummaryCell label="Cash received" value={fmt(revenueIn)} tone="success" />
                   <SummaryCell label="Settled / refunded" value={fmt(cashOutDisplay)} tone="warning" />
-                  <SummaryCell label="Balance" value={fmt(balance)} tone={balance > 0 ? 'warning' : 'default'} />
+                  <SummaryCell label="Outstanding" value={fmt(balance)} tone={balance > 0 ? 'warning' : 'default'} />
                 </section>
 
                 {/* Services */}

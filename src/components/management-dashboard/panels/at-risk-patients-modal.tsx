@@ -8,7 +8,7 @@ import {
 } from '@/lib/management-dashboard/format';
 import type {
   AtRiskRow,
-  RiskType,
+  AtRiskSignal,
   ValueTier,
 } from '@/lib/management-dashboard/types';
 import {
@@ -21,13 +21,13 @@ import { cn } from '@/lib/cn';
 
 /**
  * At-Risk Patients drill-in modal — opens from clicking a branch row in
- * the Client Retention Rate panel. Shows the named patients behind that
- * branch's retention rate and gives ops a filterable, ranked callback
- * queue.
+ * the overview panel. Shows the named patients triggered by the three
+ * slippage signals (cadence break, abandoned package, broken commitment)
+ * and gives ops a filterable, ranked callback queue.
  *
- * Default view (the "money on the table today" filter): VIP + High value
- * tiers × Abandoned + Lapsed risk types. The user can broaden filters
- * to drop into long-tail saves.
+ * Default filter: VIP + High value tiers × Abandoned + Cadence Break
+ * signals — the highest-leverage saves. Operators can broaden filters to
+ * drop into long-tail recoveries.
  *
  * Rows render with phone number + last doctor + last visit so a CSR can
  * pick up the queue cold and start dialling without leaving the dashboard.
@@ -43,11 +43,11 @@ export function AtRiskPatientsModal({
   branchId: number | null;
   branchName: string | null;
 }) {
-  // Default filter: high-value × actionable buckets. Ops can clear them
+  // Default filter: high-value × actionable signals. Ops can clear them
   // to see the full at-risk pool.
-  const [riskFilter, setRiskFilter] = useState<RiskType[]>([
+  const [signalFilter, setSignalFilter] = useState<AtRiskSignal[]>([
     'abandoned_package',
-    'lapsed_regular',
+    'cadence_break',
   ]);
   const [tierFilter, setTierFilter] = useState<ValueTier[]>(['vip', 'high']);
 
@@ -55,10 +55,10 @@ export function AtRiskPatientsModal({
 
   const q = useQuery({
     enabled,
-    queryKey: ['md', 'at-risk-list', branchId, riskFilter, tierFilter],
+    queryKey: ['md', 'at-risk-list', branchId, signalFilter, tierFilter],
     queryFn: () =>
       mdApi.atRiskList(branchId as number, {
-        riskTypes: riskFilter,
+        signals: signalFilter,
         valueTiers: tierFilter,
         limit: 100,
       }),
@@ -68,71 +68,70 @@ export function AtRiskPatientsModal({
 
   const data = q.data;
   const rows = data?.rows ?? [];
-  const buckets = data?.bucket_counts ?? {};
+  const counts = data?.signal_counts ?? {};
   const totalAtRisk = useMemo(
     () =>
-      (buckets.abandoned_package ?? 0) +
-      (buckets.lapsed_regular ?? 0) +
-      (buckets.maintenance_overdue ?? 0) +
-      (buckets.tried_once_dropout ?? 0),
-    [buckets],
+      (counts.cadence_break ?? 0) +
+      (counts.abandoned_package ?? 0) +
+      (counts.broken_commitment ?? 0),
+    [counts],
   );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden p-0">
-        <div className="border-b border-hairline bg-slate-50/60 px-6 pb-4 pt-5">
-          <div className="flex items-baseline justify-between gap-4">
-            <div>
+        <div className="border-b border-hairline bg-slate-50/60 px-6 pb-4 pt-5 pr-14">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <div className="min-w-0">
               <DialogTitle className="text-[15px] font-semibold tracking-tight text-fg">
                 At-Risk Patients
               </DialogTitle>
               <div className="mt-0.5 text-[12px] text-fg-subtle">
-                {branchName ?? '—'} · matured 30–60 day cohort
+                {branchName ?? '—'} · 1+ slippage signal · last 6mo
               </div>
             </div>
-            <div className="text-right text-[11px] text-fg-subtle">
-              <div>
-                Pool:{' '}
-                <span className="font-semibold text-fg tabular-nums">{totalAtRisk}</span>{' '}
-                at-risk
-              </div>
-              <div className="mt-0.5">
-                Showing <span className="font-semibold text-fg tabular-nums">{data?.total_count ?? 0}</span> after filters
-              </div>
+            <div className="flex items-baseline gap-3 whitespace-nowrap text-[11px] text-fg-subtle">
+              <span>
+                Pool{' '}
+                <span className="font-semibold text-fg tabular-nums">{totalAtRisk}</span>
+              </span>
+              <span className="text-fg-subtle/40">·</span>
+              <span>
+                Showing{' '}
+                <span className="font-semibold text-fg tabular-nums">{data?.total_count ?? 0}</span>{' '}
+                after filters
+              </span>
             </div>
           </div>
 
-          {/* Bucket overview chips — give the operator a sense of where
-              their attention should land before applying filters. */}
+          {/* Signal chips — high-priority abandoned packages get their own
+              count cue so operators see "act now" volume at a glance. */}
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <BucketChip
+            <SignalChip
               label="Abandoned"
-              count={buckets.abandoned_package ?? 0}
+              count={counts.abandoned_package ?? 0}
+              hint={
+                (counts.priority_high ?? 0) > 0
+                  ? `${counts.priority_high} high`
+                  : undefined
+              }
               tone="rose"
-              active={riskFilter.includes('abandoned_package')}
-              onToggle={() => toggleRisk(setRiskFilter, riskFilter, 'abandoned_package')}
+              active={signalFilter.includes('abandoned_package')}
+              onToggle={() => toggleSignal(setSignalFilter, signalFilter, 'abandoned_package')}
             />
-            <BucketChip
-              label="Lapsed"
-              count={buckets.lapsed_regular ?? 0}
-              tone="rose"
-              active={riskFilter.includes('lapsed_regular')}
-              onToggle={() => toggleRisk(setRiskFilter, riskFilter, 'lapsed_regular')}
-            />
-            <BucketChip
-              label="Maintenance"
-              count={buckets.maintenance_overdue ?? 0}
+            <SignalChip
+              label="Cadence Break"
+              count={counts.cadence_break ?? 0}
               tone="amber"
-              active={riskFilter.includes('maintenance_overdue')}
-              onToggle={() => toggleRisk(setRiskFilter, riskFilter, 'maintenance_overdue')}
+              active={signalFilter.includes('cadence_break')}
+              onToggle={() => toggleSignal(setSignalFilter, signalFilter, 'cadence_break')}
             />
-            <BucketChip
-              label="Tried-once"
-              count={buckets.tried_once_dropout ?? 0}
-              tone="slate"
-              active={riskFilter.includes('tried_once_dropout')}
-              onToggle={() => toggleRisk(setRiskFilter, riskFilter, 'tried_once_dropout')}
+            <SignalChip
+              label="Broken Commit"
+              count={counts.broken_commitment ?? 0}
+              tone="orange"
+              active={signalFilter.includes('broken_commitment')}
+              onToggle={() => toggleSignal(setSignalFilter, signalFilter, 'broken_commitment')}
             />
             <span className="mx-1 self-center text-fg-subtle/50">·</span>
             <TierChip
@@ -182,11 +181,11 @@ export function AtRiskPatientsModal({
                   <th className="px-2 py-2 text-left">Patient</th>
                   <th className="hidden px-2 py-2 text-left sm:table-cell">Last visit</th>
                   <th className="hidden px-2 py-2 text-left md:table-cell">Last doctor</th>
-                  <th className="px-2 py-2 text-left">Risk</th>
+                  <th className="px-2 py-2 text-left">Signal</th>
                   <th className="px-2 py-2 text-left">Tier</th>
                   <th
                     className="px-2 py-2 text-right"
-                    title="Total recoverable inventory — abandoned packages only; falls back to 12mo spend for other risk types"
+                    title="Total recoverable inventory — abandoned packages only; falls back to 12mo spend for other signals"
                   >
                     Recoverable
                   </th>
@@ -234,7 +233,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
       <td className="hidden px-2 py-2 align-top text-[11px] text-fg-subtle sm:table-cell">
         <div className="flex items-center gap-1 tabular-nums">
           <Calendar className="size-2.5" />
-          {formatVisitDate(row.last_visit_date)}
+          {row.last_visit_date ? formatVisitDate(row.last_visit_date) : '—'}
         </div>
         <div className="mt-0.5 text-[10px] text-fg-subtle/80">
           {row.lifetime_visits} visit{row.lifetime_visits === 1 ? '' : 's'} lifetime
@@ -254,8 +253,24 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
       </td>
       <td className="px-2 py-2 align-top">
         <div className="flex flex-wrap items-center gap-1">
-          <RiskBadge type={row.risk_type} />
-          {(row.no_show_since > 0 || row.cancelled_since > 0) && (
+          <SignalBadge signal={row.primary_signal} priority={row.priority} />
+          {row.primary_signal === 'cadence_break' && row.days_overdue !== null && (
+            <span
+              className="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200"
+              title={`${row.days_overdue} days past the ${row.threshold_days}d threshold (${row.overdue_multiplier}× their median ${row.median_gap_days}d gap)`}
+            >
+              {row.days_overdue}d over
+            </span>
+          )}
+          {row.signals.length > 1 && (
+            <span
+              className="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
+              title={`Other signals firing: ${row.signals.filter((s) => s !== row.primary_signal).join(', ')}`}
+            >
+              +{row.signals.length - 1}
+            </span>
+          )}
+          {(row.no_show_since > 0 || row.cancelled_since > 0) && row.primary_signal !== 'broken_commitment' && (
             <BrokenCommitmentBadge
               noShow={row.no_show_since}
               cancelled={row.cancelled_since}
@@ -268,19 +283,19 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
         <TierBadge tier={row.value_tier} />
       </td>
       <td className="px-2 py-2 align-top text-right">
-        {row.risk_type === 'abandoned_package' && row.recoverable_value > 0 ? (
+        {row.recoverable_value > 0 ? (
           <RecoverableCell row={row} />
         ) : (
           <div className="tabular-nums">
-            <div className="text-[11px] text-fg-subtle">12mo spend</div>
             <div className="font-semibold text-fg">
               {mdCurrencyCompact(row.trailing_12mo_spend)}
             </div>
+            <div className="mt-0.5 text-[10px] text-fg-subtle">12mo spend</div>
           </div>
         )}
       </td>
       <td className="px-2 py-2 align-top text-right tabular-nums">
-        {row.risk_type === 'abandoned_package' && row.prepaid_unused > 0 ? (
+        {row.prepaid_unused > 0 ? (
           <PrepaidCell row={row} />
         ) : (
           <span className="text-[11px] text-fg-subtle/60">—</span>
@@ -321,20 +336,16 @@ function PrepaidCell({ row }: { row: AtRiskRow }) {
       <div className="font-semibold text-emerald-700">
         {mdCurrencyCompact(row.prepaid_unused)}
       </div>
-      <div className="mt-0.5 text-[10px] text-fg-subtle">{sharePct}% of recover.</div>
+      <div className="mt-0.5 text-[10px] text-fg-subtle">{sharePct}% of total</div>
     </div>
   );
 }
 
 /**
  * "Broken commitment" tag — surfaces patients who had a booking after
- * their cohort visit but cancelled or no-showed. They're more at-risk
- * than a quiet drop-off because they already broke a commitment once;
- * the chip flags it without changing their primary risk_type bucket.
- *
- * Label is the dominant signal — "No-show" beats "Cancelled" because
- * a no-show is the harder behavior to recover. Counts and last date
- * land in the tooltip so the row stays visually quiet.
+ * their last visit but cancelled or no-showed. Shown as a secondary
+ * badge when broken_commitment isn't the primary signal — gives ops
+ * extra context without changing the row's primary classification.
  */
 function BrokenCommitmentBadge({
   noShow,
@@ -346,7 +357,9 @@ function BrokenCommitmentBadge({
   lastDate: string | null;
 }) {
   const isNoShow = noShow > 0;
-  const label = isNoShow ? `No-show${noShow > 1 ? ` ×${noShow}` : ''}` : `Cancelled${cancelled > 1 ? ` ×${cancelled}` : ''}`;
+  const label = isNoShow
+    ? `No-show${noShow > 1 ? ` ×${noShow}` : ''}`
+    : `Cancelled${cancelled > 1 ? ` ×${cancelled}` : ''}`;
   const tooltipParts = [
     noShow > 0 ? `${noShow} no-show${noShow === 1 ? '' : 's'}` : null,
     cancelled > 0 ? `${cancelled} cancelled` : null,
@@ -360,24 +373,39 @@ function BrokenCommitmentBadge({
           ? 'bg-rose-100 text-rose-800 ring-rose-300'
           : 'bg-orange-50 text-orange-700 ring-orange-200',
       )}
-      title={`Broke commitment since cohort visit: ${tooltipParts.join(' · ')}`}
+      title={`Recently broke a commitment: ${tooltipParts.join(' · ')}`}
     >
       {label}
     </span>
   );
 }
 
-function RiskBadge({ type }: { type: RiskType }) {
-  const config = RISK_CONFIG[type];
+function SignalBadge({
+  signal,
+  priority,
+}: {
+  signal: AtRiskSignal;
+  priority: AtRiskRow['priority'];
+}) {
+  const config = SIGNAL_CONFIG[signal];
+  // High-priority abandoned reads as the urgent call-now badge.
+  const cls =
+    signal === 'abandoned_package' && priority === 'high'
+      ? 'bg-rose-100 text-rose-800 ring-1 ring-rose-300'
+      : config.className;
+  const label =
+    signal === 'abandoned_package' && priority
+      ? `${config.label} · ${priority}`
+      : config.label;
   return (
     <span
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium',
-        config.className,
+        cls,
       )}
       title={config.tooltip}
     >
-      {config.label}
+      {label}
     </span>
   );
 }
@@ -397,16 +425,18 @@ function TierBadge({ tier }: { tier: ValueTier }) {
   );
 }
 
-function BucketChip({
+function SignalChip({
   label,
   count,
+  hint,
   tone,
   active,
   onToggle,
 }: {
   label: string;
   count: number;
-  tone: 'rose' | 'amber' | 'slate';
+  hint?: string;
+  tone: 'rose' | 'amber' | 'orange';
   active: boolean;
   onToggle: () => void;
 }) {
@@ -415,13 +445,13 @@ function BucketChip({
       ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
       : tone === 'amber'
         ? 'border-amber-200 text-amber-700 hover:bg-amber-50'
-        : 'border-slate-200 text-slate-600 hover:bg-slate-50';
+        : 'border-orange-200 text-orange-700 hover:bg-orange-50';
   const activeClass =
     tone === 'rose'
       ? 'bg-rose-100 ring-1 ring-rose-300'
       : tone === 'amber'
         ? 'bg-amber-100 ring-1 ring-amber-300'
-        : 'bg-slate-200/70 ring-1 ring-slate-300';
+        : 'bg-orange-100 ring-1 ring-orange-300';
   return (
     <button
       type="button"
@@ -434,7 +464,12 @@ function BucketChip({
       )}
     >
       <span>{label}</span>
-      <span className="text-[9px] opacity-80">{count}</span>
+      <span className="rounded-full bg-white/70 px-1 text-[10px] font-semibold">{count}</span>
+      {hint && (
+        <span className="rounded-full bg-rose-200/80 px-1 text-[9.5px] font-semibold text-rose-800">
+          {hint}
+        </span>
+      )}
     </button>
   );
 }
@@ -465,26 +500,24 @@ function TierChip({
   );
 }
 
-const RISK_CONFIG: Record<RiskType, { label: string; className: string; tooltip: string }> = {
+const SIGNAL_CONFIG: Record<AtRiskSignal, { label: string; className: string; tooltip: string }> = {
+  cadence_break: {
+    label: 'Cadence',
+    className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
+    tooltip:
+      'Past their personal visit cadence — days since last visit > max(1.5 × median gap, 30).',
+  },
   abandoned_package: {
     label: 'Abandoned',
     className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
-    tooltip: 'Has ≥1 active package with unused sessions — money already paid for sessions not yet delivered',
+    tooltip:
+      'Has an active package with unused sessions and no upcoming booking. Priority by remaining value × recency.',
   },
-  lapsed_regular: {
-    label: 'Lapsed',
-    className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
-    tooltip: '≥3 prior visits and broke their normal cadence — was a regular, now silent',
-  },
-  maintenance_overdue: {
-    label: 'Maintenance',
-    className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
-    tooltip: 'Completed plan and past their typical re-treatment interval — ready for an upsell',
-  },
-  tried_once_dropout: {
-    label: 'Tried-once',
-    className: 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
-    tooltip: 'Single lifetime visit, never returned — conversion problem',
+  broken_commitment: {
+    label: 'Broken commit',
+    className: 'bg-orange-50 text-orange-700 ring-1 ring-orange-200',
+    tooltip:
+      'No-showed or cancelled after their last successful visit, no rebooking — actively avoiding.',
   },
 };
 
@@ -498,32 +531,32 @@ const TIER_CONFIG: Record<ValueTier, {
     label: 'VIP',
     className: 'bg-violet-100 text-violet-700 ring-violet-200',
     chipClassName: 'border-violet-200 text-violet-700 hover:bg-violet-50 ring-violet-300',
-    tooltip: 'Top 10% by trailing-12mo spend',
+    tooltip: 'Top 10% by spending in the last 12 months — your highest-value customers.',
   },
   high: {
     label: 'High',
     className: 'bg-indigo-100 text-indigo-700 ring-indigo-200',
     chipClassName: 'border-indigo-200 text-indigo-700 hover:bg-indigo-50 ring-indigo-300',
-    tooltip: '10–30% by trailing-12mo spend',
+    tooltip: 'Next 20% by spending in the last 12 months (rank 10–30%).',
   },
   mid: {
     label: 'Mid',
     className: 'bg-sky-50 text-sky-700 ring-sky-200',
     chipClassName: 'border-sky-200 text-sky-700 hover:bg-sky-50 ring-sky-300',
-    tooltip: '30–70% by trailing-12mo spend',
+    tooltip: 'Middle 40% by spending in the last 12 months (rank 30–70%).',
   },
   low: {
     label: 'Low',
     className: 'bg-slate-100 text-slate-600 ring-slate-200',
     chipClassName: 'border-slate-200 text-slate-600 hover:bg-slate-50 ring-slate-300',
-    tooltip: 'Bottom 30% by trailing-12mo spend',
+    tooltip: 'Bottom 30% by spending in the last 12 months.',
   },
 };
 
-function toggleRisk(
-  setter: (next: RiskType[]) => void,
-  current: RiskType[],
-  v: RiskType,
+function toggleSignal(
+  setter: (next: AtRiskSignal[]) => void,
+  current: AtRiskSignal[],
+  v: AtRiskSignal,
 ) {
   setter(current.includes(v) ? current.filter((x) => x !== v) : [...current, v]);
 }

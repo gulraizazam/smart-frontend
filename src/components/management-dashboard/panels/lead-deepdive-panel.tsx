@@ -238,7 +238,7 @@ function RescueView({ data }: { data: LeadDeepDiveResponse }) {
   return (
     <div className="space-y-3">
       <div className="rounded-md bg-surface px-4 py-3 text-center">
-        <div className="text-[11.5px] uppercase tracking-wide text-fg-subtle">Recoverable revenue at risk</div>
+        <div className="text-[11.5px] uppercase tracking-wide text-fg-subtle">Recoverable sales at risk</div>
         <div className="mt-1 text-2xl font-semibold tracking-tight text-fg">{mdCurrencyFull(total)}</div>
         <div className="mt-1 text-[11.5px] text-fg-subtle">
           {rescue.stuck_total.toLocaleString()} leads stuck in funnel · {rescue.rescue_rate_pct.toFixed(0)}% rescue rate
@@ -253,7 +253,7 @@ function RescueView({ data }: { data: LeadDeepDiveResponse }) {
         <RescueCol label="Male" side={m} color="text-blue-500" />
       </div>
       <div className="rounded-md bg-surface p-3 text-[11.5px] text-fg-muted">
-        <strong className="text-fg">How it's computed:</strong> stuck leads × avg revenue per converted lead × 20% rescue rate. Conservative estimate — actual recovery depends on re-engagement execution.
+        <strong className="text-fg">How it's computed:</strong> stuck leads × avg sales per converted lead × 20% rescue rate. Conservative estimate — actual recovery depends on re-engagement execution.
       </div>
     </div>
   );
@@ -276,7 +276,7 @@ function RescueCol({
       <div className="mt-1.5 space-y-1">
         <div className="flex justify-between"><span className="text-fg-subtle">No-show after booking</span><span className="font-medium">{side.stuck_booked.toLocaleString()} leads</span></div>
         <div className="flex justify-between"><span className="text-fg-subtle">Arrived, didn't convert</span><span className="font-medium">{side.stuck_arrived.toLocaleString()} leads</span></div>
-        <div className="flex justify-between text-fg-subtle"><span>Avg revenue / conversion</span><span>{mdCurrencyFull(side.rev_per_conv)}</span></div>
+        <div className="flex justify-between text-fg-subtle"><span>Avg sales / conversion</span><span>{mdCurrencyFull(side.rev_per_conv)}</span></div>
       </div>
     </div>
   );
@@ -322,9 +322,9 @@ function economicsVerdict(f: LeadDeepDiveEconomicsSide, m: LeadDeepDiveEconomics
 
   const primary =
     ratio >= 1.1 ? (
-      <><strong className="text-pink-500">Female</strong> leads generate <strong>{ratio.toFixed(1)}× more revenue per lead</strong></>
+      <><strong className="text-pink-500">Female</strong> leads generate <strong>{ratio.toFixed(1)}× more sales per lead</strong></>
     ) : ratio <= 0.9 ? (
-      <><strong className="text-blue-500">Male</strong> leads generate <strong>{(1 / ratio).toFixed(1)}× more revenue per lead</strong></>
+      <><strong className="text-blue-500">Male</strong> leads generate <strong>{(1 / ratio).toFixed(1)}× more sales per lead</strong></>
     ) : (
       <>Per-lead economics are on par across genders</>
     );
@@ -364,7 +364,7 @@ function EconomicsCard({
       <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[11.5px]">
         <dt className="text-fg-subtle">Converted</dt>
         <dd className="text-right tabular-nums">{side.conversions.toLocaleString()} · {rate.toFixed(1)}%</dd>
-        <dt className="text-fg-subtle">Revenue</dt>
+        <dt className="text-fg-subtle">Sales</dt>
         <dd className="text-right tabular-nums">{mdCurrencyFull(side.revenue)}</dd>
         <dt className="text-fg-subtle">Value / conv.</dt>
         <dd className="text-right tabular-nums">{mdCurrencyFull(side.rev_per_conv)}</dd>
