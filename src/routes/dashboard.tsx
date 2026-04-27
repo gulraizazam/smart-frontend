@@ -65,7 +65,7 @@ export default function DashboardPage() {
   return (
     <ManagementFiltersProvider>
       <div className="mx-auto max-w-[1500px] space-y-4 px-4 py-4 sm:px-6 lg:px-8">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-hairline pb-3">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Tabs value={section} onValueChange={(v) => setSection(v as DashboardSection)}>
             <TabsList>
               <TabsTrigger value="overview">Overview</TabsTrigger>

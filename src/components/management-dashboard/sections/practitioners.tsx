@@ -89,7 +89,7 @@ export function PractitionersSection() {
                 <thead>
                   <tr className="border-b border-hairline/70 text-[11px] uppercase tracking-wide text-fg-subtle">
                     <th className="py-1.5 text-left">Resource</th>
-                    <th className="py-1.5 text-right">Revenue</th>
+                    <th className="py-1.5 text-right">Sales</th>
                     <th className="py-1.5 text-right">Conv %</th>
                     <th className="py-1.5 text-right">Feedback</th>
                   </tr>
@@ -115,7 +115,7 @@ export function PractitionersSection() {
               <div className="text-base font-semibold text-fg">{selected.resource_name}</div>
               <div className="text-[11.5px] uppercase tracking-wide text-fg-subtle">{selected.resource_type}</div>
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[12.5px]">
-                <dt className="text-fg-subtle">Revenue</dt>
+                <dt className="text-fg-subtle">Sales</dt>
                 <dd className="text-right tabular-nums">{mdCurrencyFull(selected.revenue)}</dd>
                 <dt className="text-fg-subtle">Conversion</dt>
                 <dd className="text-right tabular-nums">{mdPercent(selected.conversion_rate)}</dd>
