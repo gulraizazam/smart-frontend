@@ -352,3 +352,79 @@ export const api = {
     request<T>('PATCH', path, { ...opts, body }),
   delete: <T>(path: string, opts?: RequestOptions) => request<T>('DELETE', path, opts),
 };
+
+/**
+ * Trigger a binary file download (XLSX, PDF, etc) from a JSON-mode
+ * endpoint. Bypasses the envelope unwrap because the response is the
+ * file itself, not `{ success, data, ... }`. Honours the same auth +
+ * CSRF dance as the JSON requests so cookie-mode SPA exports just work.
+ *
+ * Filename precedence: explicit `filename` arg → `Content-Disposition`
+ * `filename=` directive → fallback `download.bin`. Errors surface as
+ * `ApiError` so callers can route them through their existing toast.
+ */
+export async function downloadBlob(
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+  filename?: string,
+): Promise<void> {
+  const headers: Record<string, string> = {
+    Accept:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/octet-stream, */*',
+  };
+
+  if (AUTH_MODE === 'bearer') {
+    const token = tokenStore.get();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  } else if (AUTH_MODE === 'passport') {
+    const tokens = passportTokenStore.get();
+    if (tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
+  } else if (method === 'POST') {
+    await ensureCsrfCookie();
+    const xsrf = readCookie('XSRF-TOKEN');
+    if (xsrf) headers['X-XSRF-TOKEN'] = xsrf;
+  }
+
+  let payload: BodyInit | undefined;
+  if (body !== undefined && body !== null) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+
+  const url = path.startsWith('http') ? path : `${BASE_URL}${path}`;
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: payload,
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    // Server may still return JSON envelope for errors even though we
+    // asked for a binary; try to surface its message if so.
+    let message = `Download failed (${res.status})`;
+    try {
+      const j = (await res.clone().json()) as { message?: string };
+      if (j?.message) message = j.message;
+    } catch {
+      /* not JSON — keep the generic message */
+    }
+    throw new ApiError(message, res.status, []);
+  }
+
+  const blob = await res.blob();
+  const cd = res.headers.get('Content-Disposition') ?? '';
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+  const resolved = filename ?? (match ? decodeURIComponent(match[1]) : 'download.bin');
+
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = resolved;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Revoke after a tick so Safari has time to start the download.
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}

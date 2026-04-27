@@ -8,12 +8,16 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   List as ListIcon,
   Loader2,
+  MessageCircle,
   MessageSquare,
   Pencil,
   PencilLine,
+  Plus,
+  Receipt,
   Search,
   Stethoscope,
   Tag,
@@ -66,22 +70,27 @@ import { ConsultationDetailDialog } from '@/components/consultations/consultatio
 import { ConsultationFormDialog } from '@/components/consultations/consultation-form-dialog';
 import { ConsultationSmsLogsDialog } from '@/components/consultations/consultation-sms-logs-dialog';
 import { ConsultationResourceCalendar } from '@/components/consultations/consultation-resource-calendar';
+import { ConsultationStatsBar } from '@/components/consultations/consultation-stats-bar';
+import { ConsultationWhatsappDialog } from '@/components/consultations/consultation-whatsapp-dialog';
+import { ConsultationInvoiceDialog } from '@/components/consultations/consultation-invoice-dialog';
 import { Link } from 'react-router';
 
 /**
- * Consultations listing + actions.
+ * Consultations listing + actions — feature parity with the legacy
+ * `/admin/consultancy` Bootstrap page.
  *
  * Wired to /api/consultancy/*:
- *   GET list (paginated) + statistics, schedule/status/delete row actions,
- *   detail view. Scheduled/non-scheduled filter toggle maps to the backend
- *   `scheduled=true|false` query parameter (the dedicated scheduled/list
- *   and non-scheduled/list endpoints return un-paginated data and are
- *   intentionally unused here — the filtered /api/consultancy index is
- *   the user-facing table).
+ *   GET list (paginated) + statistics, create/update, schedule/status/
+ *   delete row actions, detail view, invoice subsystem, WhatsApp prefill,
+ *   xlsx export. Scheduled/non-scheduled filter toggle maps to the
+ *   backend `scheduled=true|false` query parameter (the dedicated
+ *   scheduled/list and non-scheduled/list endpoints return un-paginated
+ *   data and are intentionally unused here — the filtered
+ *   /api/consultancy index is the user-facing table).
  *
- * Create/edit is not yet wired because those forms require patient and
- * lead pickers that don't have ready-made lookups; track this as a
- * follow-up. Status/schedule/delete/view are fully functional today.
+ * Header surfaces the stats strip and the New + Export actions; row
+ * actions cover view/edit/invoice/whatsapp/sms-logs/delete. Status and
+ * schedule remain inline-clickable on the badge / scheduled-at cell.
  */
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
@@ -141,6 +150,9 @@ export default function ConsultationsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [smsLogId, setSmsLogId] = useState<number | null>(null);
+  const [invoiceId, setInvoiceId] = useState<number | null>(null);
+  const [whatsappId, setWhatsappId] = useState<number | null>(null);
+  const [exportLoading, setExportLoading] = useState(false);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [createPrefill, setCreatePrefill] = useState<{
     location_id: number;
@@ -239,6 +251,26 @@ export default function ConsultationsPage() {
     },
   });
 
+  /** Stream the current filtered list as an .xlsx. We don't useMutation
+   * here because the binary download is fire-and-forget — there's no
+   * cache to invalidate and React Query's "data" channel doesn't fit a
+   * void return. Just track a local loading flag for the spinner. */
+  const handleExport = async () => {
+    if (exportLoading) return;
+    setExportLoading(true);
+    try {
+      // Strip pagination — the export should always cover the full
+      // filtered set, not just the current visible page.
+      const { page: _p, per_page: _pp, ...rest } = filters;
+      await consultationsApi.exportXlsx(rest);
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : (err as Error).message;
+      toast.error(msg || 'Could not export consultations.');
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
 
   const rows: Consultancy[] = list.data?.data ?? [];
   const total = list.data?.meta?.total ?? rows.length;
@@ -316,40 +348,63 @@ export default function ConsultationsPage() {
             Schedule and track consultations. Click Calendar to view the resource grid.
           </p>
         </div>
-        {/* Tab switcher — List / Calendar. Pushed into the header so it
-            sits on the page's primary title row; the active pill gets a
-            cyan wash so "where am I" is answered at a glance. */}
-        <div className="ml-auto inline-flex rounded-xl bg-elevated p-1 ring-1 ring-inset ring-hairline shadow-xs">
-          <button
-            type="button"
-            onClick={() => setTab('list')}
-            aria-pressed={tab === 'list'}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all',
-              tab === 'list'
-                ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
-                : 'text-fg-muted hover:text-fg hover:bg-surface',
-            )}
+        {/* Right-side action cluster — Export + New live alongside the
+            tab switcher. Tab switcher remains the visual anchor on the
+            far right so the page's primary navigation stays predictable. */}
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleExport}
+            disabled={exportLoading}
+            title="Download filtered list as .xlsx"
           >
-            <ListIcon className="size-4" />
-            List
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('calendar')}
-            aria-pressed={tab === 'calendar'}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all',
-              tab === 'calendar'
-                ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
-                : 'text-fg-muted hover:text-fg hover:bg-surface',
-            )}
+            {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            Export
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => setAddOpen(true)}
+            title="Create a new consultancy"
           >
-            <CalendarRange className="size-4" />
-            Calendar
-          </button>
+            <Plus className="size-3.5" /> New consultancy
+          </Button>
+          <div className="inline-flex rounded-xl bg-elevated p-1 ring-1 ring-inset ring-hairline shadow-xs">
+            <button
+              type="button"
+              onClick={() => setTab('list')}
+              aria-pressed={tab === 'list'}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all',
+                tab === 'list'
+                  ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
+                  : 'text-fg-muted hover:text-fg hover:bg-surface',
+              )}
+            >
+              <ListIcon className="size-4" />
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('calendar')}
+              aria-pressed={tab === 'calendar'}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all',
+                tab === 'calendar'
+                  ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
+                  : 'text-fg-muted hover:text-fg hover:bg-surface',
+              )}
+            >
+              <CalendarRange className="size-4" />
+              Calendar
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Live counts strip — six tiles fed by /statistics/data, scoped
+          to the same filters as the table so they always agree. */}
+      {tab === 'list' && <ConsultationStatsBar filters={filters} />}
 
       {tab === 'calendar' && (
         <ConsultationResourceCalendar
@@ -691,6 +746,8 @@ export default function ConsultationsPage() {
                       <div className="flex items-center justify-end gap-0.5">
                         <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
                         <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
+                        <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
+                        <RowIconAction icon={MessageCircle} label="WhatsApp" onClick={() => setWhatsappId(row.id)} />
                         <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
                         <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
                       </div>
@@ -856,6 +913,16 @@ export default function ConsultationsPage() {
       />
 
       <ConsultationSmsLogsDialog id={smsLogId} onOpenChange={() => setSmsLogId(null)} />
+
+      <ConsultationInvoiceDialog
+        consultancyId={invoiceId}
+        onOpenChange={(o) => !o && setInvoiceId(null)}
+      />
+
+      <ConsultationWhatsappDialog
+        consultancyId={whatsappId}
+        onOpenChange={(o) => !o && setWhatsappId(null)}
+      />
 
       <ConsultationScheduleDialog
         target={scheduleTarget}

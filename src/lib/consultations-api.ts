@@ -2,22 +2,31 @@
  * Consultations API client.
  *
  * REST backend routes (see routes/api/api-resources.php → prefix `consultancy`):
- *   GET    /api/consultancy                     list (paginated)
- *   POST   /api/consultancy                     create
- *   GET    /api/consultancy/{id}                show
- *   PUT    /api/consultancy/{id}                update
- *   DELETE /api/consultancy/{id}                delete
- *   PUT    /api/consultancy/{id}/status         update status
- *   POST   /api/consultancy/{id}/schedule       schedule
- *   GET    /api/consultancy/scheduled/list      scheduled
- *   GET    /api/consultancy/non-scheduled/list  non-scheduled
- *   GET    /api/consultancy/statistics/data     statistics
+ *   GET    /api/consultancy                              list (paginated)
+ *   POST   /api/consultancy                              create
+ *   GET    /api/consultancy/{id}                         show
+ *   PUT    /api/consultancy/{id}                         update
+ *   DELETE /api/consultancy/{id}                         delete
+ *   PUT    /api/consultancy/{id}/status                  update status
+ *   POST   /api/consultancy/{id}/schedule                schedule
+ *   GET    /api/consultancy/scheduled/list               scheduled
+ *   GET    /api/consultancy/non-scheduled/list           non-scheduled
+ *   GET    /api/consultancy/statistics/data              statistics
+ *   GET    /api/consultancy/{id}/whatsapp-data           whatsapp prefill
+ *   POST   /api/consultancy/export                       xlsx export
+ *
+ *   GET    /api/consultancy/invoice/{id}                 invoice load
+ *   POST   /api/consultancy/invoice                      invoice save
+ *   POST   /api/consultancy/invoice/calculate            base + discount + tax
+ *   POST   /api/consultancy/invoice/calculate-custom     custom-discount preview
+ *   POST   /api/consultancy/invoice/check-custom         is the discount custom?
+ *   POST   /api/consultancy/invoice/calculate-final      outstanding + settle
  *
  * Backend UI label is "Consultancies"; the resource is an appointment of
  * type `consultancy` so several nested fields share appointment shape.
  */
 
-import { api } from '@/lib/api';
+import { api, downloadBlob } from '@/lib/api';
 
 export type ConsultancyType = 'in_person' | 'virtual';
 
@@ -166,6 +175,124 @@ function toQuery(params: Record<string, unknown>): string {
   return s ? `?${s}` : '';
 }
 
+/* ───────── WhatsApp prefill ───────── */
+
+export type WhatsappPrefill = {
+  /** Phone in PK country-coded form (e.g. `923011234567`). */
+  whatsapp: string;
+  /** Templated message with `#token#` placeholders already substituted. */
+  message: string;
+};
+
+/* ───────── Invoice ───────── */
+
+/**
+ * `payment_modes` arrives as `{ "0": "Select", "12": "Cash", ... }` —
+ * id-keyed object built by `pluck('name', 'id')->prepend('Select','0')`.
+ * Discounts arrive as an array (or, in pathological cases, `null` when
+ * none configured — coerce to `[]` on read).
+ */
+export type InvoiceDiscount = {
+  id: number;
+  name: string;
+  slug?: string;
+  type?: 'Fixed' | 'Percentage' | string;
+  amount?: number | string;
+  /** Some payloads include `is_custom` directly; others just rely on slug==='custom'. */
+  is_custom?: boolean;
+};
+
+export type ConsultancyInvoice = {
+  invoice_status: boolean;
+  appointment_id: number;
+  price: number | string | null;
+  tax: number | string | null;
+  tax_amt: number | string | null;
+  settle_amount: number | string | null;
+  outstanding: number | string | null;
+  cash: number | string | null;
+  price_tax: number | string | null;
+  service: { id: number; name: string; price?: number | string; tax_treatment_type_id?: number | null } | null;
+  appointment_type: { id: number; name: string } | null;
+  location_info: {
+    id: number;
+    name: string;
+    tax_percentage?: number | string;
+    city?: { id: number; name: string } | null;
+  } | null;
+  discounts: InvoiceDiscount[] | null;
+  payment_modes: Record<string, string> | null;
+  patient: { id: number; name: string; phone?: string } | null;
+  doctor: { id: number; name: string } | null;
+  account: { id: number; name?: string } | null;
+};
+
+export type CalculateInvoiceInput = {
+  /** Required by the request rule even though the service ignores it
+   * — the backend FormRequest validates it on every call. */
+  appointment_id: number;
+  location_id: number;
+  price_for_calculation: number;
+  discount_id?: number | null;
+  tax_treatment_type_id?: number | null;
+  /** "1" / "0" — backend reads it as a string for legacy reasons. */
+  is_exclusive_consultancy?: '1' | '0';
+};
+
+export type CalculateInvoiceResult = {
+  status: boolean;
+  discount_ava_check?: 'true' | 'false';
+  discount_type?: 'Fixed' | 'Percentage' | string;
+  discount_price?: number | string;
+  /** Net (post-discount) line price. */
+  price?: number | string;
+  /** Tax percentage applied. */
+  tax?: number | string;
+  /** Total including tax. */
+  tax_amt?: number | string;
+};
+
+export type CalculateCustomDiscountInput = {
+  location_id: number;
+  discount_id: number;
+  price: number;
+  discount_value: number;
+  discount_type: 'Fixed' | 'Percentage';
+  tax_treatment_type_id?: number | null;
+  is_exclusive_consultancy?: '1' | '0';
+};
+
+export type CalculateFinalInput = {
+  /** 0 = "amount remaining is real", anything else short-circuits to 0/0. */
+  amount_type: number;
+  cash?: number;
+  price?: number;
+  balance?: number;
+  outstanding?: number;
+  settleamount?: number;
+};
+
+export type CalculateFinalResult = {
+  status: true;
+  outstanding: number;
+  settle_amount: number;
+};
+
+export type SaveInvoiceInput = {
+  appointment_id: number;
+  price: number;
+  amount_create: number;
+  tax_create: number;
+  cash: number;
+  settle: number;
+  payment_mode_id: number | string;
+  discount_id?: number | null;
+  discount_type?: 'Fixed' | 'Percentage' | null;
+  discount_value?: number | null;
+  tax_treatment_type_id?: number | null;
+  is_exclusive?: 0 | 1;
+};
+
 export const consultationsApi = {
   list: (filters: ConsultancyListFilters = {}) =>
     // `raw: true` is required because pagination `meta` sits as a
@@ -197,4 +324,37 @@ export const consultationsApi = {
 
   statistics: (filters: Partial<ConsultancyListFilters> = {}) =>
     api.get<ConsultancyStatistics>(`/api/consultancy/statistics/data${toQuery(filters)}`),
+
+  whatsappData: (id: number) =>
+    api.get<WhatsappPrefill>(`/api/consultancy/${id}/whatsapp-data`),
+
+  /**
+   * Stream the filtered list as an .xlsx. Filters mirror the index;
+   * the backend re-keys them to its legacy shape and forces appointment
+   * type = consultancy so this can never bleed treatment rows.
+   */
+  exportXlsx: (filters: Partial<ConsultancyListFilters> = {}) =>
+    downloadBlob('POST', '/api/consultancy/export', filters, 'consultancies.xlsx'),
+
+  /* Invoice subsystem */
+
+  invoice: {
+    show: (appointmentId: number) =>
+      api.get<ConsultancyInvoice>(`/api/consultancy/invoice/${appointmentId}`),
+
+    calculate: (input: CalculateInvoiceInput) =>
+      api.post<CalculateInvoiceResult>('/api/consultancy/invoice/calculate', input),
+
+    calculateCustom: (input: CalculateCustomDiscountInput) =>
+      api.post<CalculateInvoiceResult>('/api/consultancy/invoice/calculate-custom', input),
+
+    checkCustom: (discountId: number) =>
+      api.post<{ is_custom: boolean }>('/api/consultancy/invoice/check-custom', { discount_id: discountId }),
+
+    calculateFinal: (input: CalculateFinalInput) =>
+      api.post<CalculateFinalResult>('/api/consultancy/invoice/calculate-final', input),
+
+    save: (input: SaveInvoiceInput) =>
+      api.post<{ invoice_id: number }>('/api/consultancy/invoice', input),
+  },
 };
