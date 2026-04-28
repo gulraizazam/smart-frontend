@@ -21,6 +21,7 @@ import {
   ScrollText,
   Stethoscope,
   Syringe,
+  Ticket,
   User,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -37,6 +38,9 @@ import { PatientNotesSection } from '@/components/patients/patient-notes-section
 import { PatientAppointmentsTable } from '@/components/patients/patient-appointments-table';
 import { PatientActivityTab } from '@/components/patients/patient-activity-tab';
 import { PatientDocumentsTab } from '@/components/patients/patient-documents-tab';
+import { PatientVouchersTable } from '@/components/patients/patient-vouchers-table';
+import { usePatientVouchersDatatable } from '@/lib/user-vouchers-api';
+import { formatCurrency } from '@/lib/format';
 import {
   AddReferralDialog,
   AssignMembershipDialog,
@@ -53,6 +57,7 @@ const TABS = [
   { id: 'consultations', label: 'Consultations', icon: Stethoscope,    gate: 'consultations_manage' },
   { id: 'treatments',    label: 'Treatments',    icon: Syringe,        gate: 'treatments_manage' },
   { id: 'plans',         label: 'Plans',         icon: ClipboardList,  gate: 'plans_manage' },
+  { id: 'vouchers',      label: 'Vouchers',      icon: Ticket,         gate: 'patients_manage' },
   { id: 'invoices',      label: 'Invoices',      icon: Receipt,        gate: 'invoices_manage' },
   { id: 'refunds',       label: 'Refunds',       icon: CreditCard,     gate: 'refunds_manage' },
   { id: 'documents',     label: 'Documents',     icon: FileText,       gate: 'patients_document_manage' },
@@ -255,6 +260,9 @@ export default function PatientDetailPage() {
         {tab === 'plans' && id && (
           <PatientPlansInner patientId={Number(id)} patientName={patient?.name} />
         )}
+        {tab === 'vouchers' && (
+          <PatientVouchersTable patientId={patient.id} canAssign={perms.edit !== false} />
+        )}
         {tab === 'invoices' && (
           <ComingSoonStub
             icon={Receipt}
@@ -281,7 +289,7 @@ export default function PatientDetailPage() {
         onOpenChange={setEditOpen}
       />
       <AssignMembershipDialog patientId={patient.id} open={membershipOpen} onOpenChange={setMembershipOpen} />
-      <AssignVoucherDialog patientId={patient.id} open={voucherOpen} onOpenChange={setVoucherOpen} />
+      <AssignVoucherDialog patientId={patient.id} patientName={patient.name} open={voucherOpen} onOpenChange={setVoucherOpen} />
       <AddReferralDialog patientId={patient.id} open={referralOpen} onOpenChange={setReferralOpen} />
     </div>
   );
@@ -382,14 +390,11 @@ function ProfileTab({
           )}
         </Card>
 
+        <PatientVouchersSummaryCard patientId={patient.id} onAssignVoucher={onAssignVoucher} canAssign={permissions.edit !== false} />
+
         <Card className="p-4">
           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">Quick actions</div>
           <div className="mt-2 grid grid-cols-1 gap-1.5">
-            {permissions.edit !== false && (
-              <Button variant="secondary" size="sm" className="justify-start" onClick={onAssignVoucher}>
-                <Gift className="size-3.5" /> Assign voucher
-              </Button>
-            )}
             <Button variant="secondary" size="sm" className="justify-start" asChild>
               <a href={`/admin/patients/${patient.id}/card`} target="_blank" rel="noopener noreferrer">
                 <ScrollText className="size-3.5" /> Open in legacy admin
@@ -399,6 +404,75 @@ function ProfileTab({
         </Card>
       </aside>
     </div>
+  );
+}
+
+function PatientVouchersSummaryCard({
+  patientId,
+  onAssignVoucher,
+  canAssign,
+}: {
+  patientId: number;
+  onAssignVoucher: () => void;
+  canAssign: boolean;
+}) {
+  const q = usePatientVouchersDatatable(patientId, 1, 100);
+  const rows = q.data?.data ?? [];
+  const activeCount = rows.filter((r) => Number(r.amount) > 0).length;
+  const totalBalance = rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  const totalIssued = rows.length;
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+          <Gift className="size-3.5" /> Vouchers
+        </div>
+        {totalIssued > 0 && (
+          <Link
+            to={`/patients/${patientId}?tab=vouchers`}
+            className="text-[11.5px] text-accent-cyan-hover hover:text-accent-cyan"
+          >
+            View all →
+          </Link>
+        )}
+      </div>
+
+      {q.isLoading ? (
+        <div className="mt-3 text-[12px] text-fg-subtle">Loading…</div>
+      ) : totalIssued === 0 ? (
+        <>
+          <div className="mt-3 text-[12.5px] text-fg-muted">No vouchers issued.</div>
+          {canAssign && (
+            <Button variant="secondary" size="sm" className="mt-3 w-full justify-center" onClick={onAssignVoucher}>
+              <Plus className="size-3.5" /> Assign voucher
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div>
+              <div className="text-[11px] text-fg-subtle">Active</div>
+              <div className="text-[14px] font-semibold text-fg nums-tabular">
+                {activeCount} <span className="text-[11px] font-normal text-fg-subtle">/ {totalIssued}</span>
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-fg-subtle">Balance</div>
+              <div className="text-[14px] font-semibold text-fg nums-tabular">
+                {formatCurrency(totalBalance)}
+              </div>
+            </div>
+          </div>
+          {canAssign && (
+            <Button variant="secondary" size="sm" className="mt-3 w-full justify-center" onClick={onAssignVoucher}>
+              <Plus className="size-3.5" /> Assign voucher
+            </Button>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

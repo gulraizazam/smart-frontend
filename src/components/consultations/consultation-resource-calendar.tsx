@@ -242,6 +242,25 @@ export function ConsultationResourceCalendar({ onOpenEvent, onCreateInSlot }: Pr
     return { closed: false, closedMessage: '' };
   }, [merged, date]);
 
+  // Pre-compute per-doctor time-off bands for the visible date. Full-day
+  // time-offs (no start/end) span the whole calendar window so they read as
+  // a single grey block on the lane.
+  const doctorTimeOffBands = useMemo(() => {
+    const map = new Map<number, Array<{ start: number; end: number; label?: string }>>();
+    for (const t of merged.timeOffs) {
+      if (t.date !== date) continue;
+      const did = t.doctor_id;
+      if (!did) continue;
+      const s = t.start_time ? timeStrToMinutes(t.start_time) : CAL_START_MIN;
+      const e = t.end_time ? timeStrToMinutes(t.end_time) : CAL_END_MIN;
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
+      const list = map.get(did) ?? [];
+      list.push({ start: s, end: e, label: t.type_label });
+      map.set(did, list);
+    }
+    return map;
+  }, [merged.timeOffs, date]);
+
   // Pre-compute per-doctor rota availability segments for the visible date.
   const doctorAvail = useMemo(() => {
     const map = new Map<number, Array<{ start: number; end: number }>>();
@@ -424,6 +443,7 @@ export function ConsultationResourceCalendar({ onOpenEvent, onCreateInSlot }: Pr
                   endMin={endMin}
                   totalSlots={totalSlots}
                   availability={doctorAvail.get(d.id) ?? []}
+                  timeOffs={doctorTimeOffBands.get(d.id) ?? []}
                   events={merged.eventsByDoctor.get(d.id) ?? []}
                   onOpenEvent={onOpenEvent}
                   onCreateInSlot={onCreateInSlot}
@@ -466,6 +486,7 @@ interface LaneProps {
   endMin: number;
   totalSlots: number;
   availability: Array<{ start: number; end: number }>;
+  timeOffs: Array<{ start: number; end: number; label?: string }>;
   events: CalendarEvent[];
   onOpenEvent: (id: number) => void;
   onCreateInSlot: Props['onCreateInSlot'];
@@ -478,7 +499,7 @@ interface LaneProps {
 }
 
 function DoctorLane(props: LaneProps) {
-  const { doctor, date, locationId, startMin, endMin, totalSlots, availability, events, onOpenEvent, onCreateInSlot, onDropEvent } = props;
+  const { doctor, date, locationId, startMin, endMin, totalSlots, availability, timeOffs, events, onOpenEvent, onCreateInSlot, onDropEvent } = props;
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
 
   // A slot is "available" if the slot's start minute falls inside any rota segment.
@@ -571,6 +592,30 @@ function DoctorLane(props: LaneProps) {
             No rota for this day
           </div>
         )}
+
+      {/* Time-off grey overlays — render below event cards so a booked
+          event still shows on top, but above the slot backdrop so the
+          operator sees the doctor is off at a glance. */}
+      {timeOffs.map((to, i) => {
+        const top = Math.max(0, (to.start - startMin) * (SLOT_HEIGHT_PX / SLOT_MINUTES));
+        const height = Math.max(
+          SLOT_HEIGHT_PX / 2,
+          (Math.min(to.end, endMin) - Math.max(to.start, startMin)) * (SLOT_HEIGHT_PX / SLOT_MINUTES),
+        );
+        const label = to.label || 'Time off';
+        const range = `${minutesToLabel(to.start)} – ${minutesToLabel(to.end)}`;
+        return (
+          <div
+            key={`to-${i}`}
+            aria-hidden
+            className="pointer-events-none absolute left-1 right-1 flex items-center justify-center overflow-hidden rounded-md bg-fg-subtle/25 px-2 text-center text-[11.5px] font-medium text-fg-muted ring-1 ring-inset ring-fg-subtle/30"
+            style={{ top, height }}
+            title={`${label} · ${range}`}
+          >
+            <span className="truncate">{label}</span>
+          </div>
+        );
+      })}
 
       {/* Absolutely-positioned event cards — service colour as the
           base, with a subtle dark gradient on top so white text stays

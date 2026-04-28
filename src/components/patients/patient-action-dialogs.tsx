@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Gift, Loader2, Ticket, UserPlus2 } from 'lucide-react';
+import { Gift, Loader2, UserPlus2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import { UserVoucherCreateDialog } from '@/components/vouchers/user-voucher-create-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,7 +16,7 @@ import { Label } from '@/components/ui/label';
 /**
  * Three small action dialogs for the patient profile:
  *   • AssignMembershipDialog  — POST /api/patients/assignmembership { patient_id, code }
- *   • AssignVoucherDialog     — POST /api/patients/assignvoucher    { patient_id, voucher_id, amount }
+ *   • AssignVoucherDialog     — POST /api/voucherTypes/assignToPatient { patient_id, voucher_id, amount }
  *   • AddReferralDialog       — POST /api/patients/{id}/addreferral { code }
  *
  * Server enforces business rules (existing membership conflict, Gold-only
@@ -51,7 +52,11 @@ export function AssignMembershipDialog({ patientId, open, onOpenChange }: BasePr
 
   const submit = useDialogMutation({
     fn: () => api.post('/api/patients/assignmembership', { patient_id: patientId, code }),
-    refreshKeys: [['patients', 'detail', patientId], ['patients', 'datatable']],
+    refreshKeys: [
+      ['patients', 'detail', patientId],
+      ['patients', 'datatable'],
+      ['memberships', 'datatable'],
+    ],
     onSuccess: () => onOpenChange(false),
   });
 
@@ -98,93 +103,24 @@ export function AssignMembershipDialog({ patientId, open, onOpenChange }: BasePr
 }
 
 interface AssignVoucherDialogProps extends BaseProps {
-  /** Optional pre-fetched voucher list — pass `[]` if none */
-  vouchers?: Array<{ id: number; name: string }>;
+  /** Optional patient name for the dialog header — falls back to "this patient". */
+  patientName?: string;
 }
 
-export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChange }: AssignVoucherDialogProps) {
-  const [voucherId, setVoucherId] = useState('');
-  const [amount, setAmount] = useState('');
-  useEffect(() => { if (open) { setVoucherId(''); setAmount(''); } }, [open]);
-
-  const submit = useDialogMutation({
-    fn: () =>
-      api.post('/api/patients/assignvoucher', {
-        patient_id: patientId,
-        voucher_id: Number(voucherId),
-        amount: Number(amount),
-      }),
-    refreshKeys: [['patients', 'detail', patientId]],
-    onSuccess: () => onOpenChange(false),
-  });
-
+/**
+ * Patient-scoped voucher assignment.
+ *
+ * Thin wrapper around the global UserVoucherCreateDialog with the patient
+ * pre-selected. Hits POST /api/vouchers (UserVouchersController::store)
+ * which logs the activity and shares validation with the global form.
+ */
+export function AssignVoucherDialog({ patientId, patientName, open, onOpenChange }: AssignVoucherDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm p-0 overflow-hidden">
-        <DialogHero
-          icon={Ticket}
-          title="Assign voucher"
-          description="Pick a voucher and the amount to credit."
-        />
-
-        <div className="px-5 py-4 space-y-3">
-        {submit.error && (
-          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-            {(submit.error as ApiError).message}
-          </div>
-        )}
-
-        <div className="space-y-2">
-          <div className="space-y-1">
-            <Label className="text-[11.5px]">Voucher</Label>
-            <select
-              value={voucherId}
-              onChange={(e) => setVoucherId(e.target.value)}
-              className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-            >
-              <option value="">Select…</option>
-              {vouchers.map((v) => (
-                <option key={v.id} value={v.id}>{v.name}</option>
-              ))}
-            </select>
-            {vouchers.length === 0 && (
-              <p className="text-[11px] text-fg-subtle">
-                Voucher catalog isn't wired yet — type the voucher id directly:
-              </p>
-            )}
-            {vouchers.length === 0 && (
-              <Input
-                value={voucherId}
-                onChange={(e) => setVoucherId(e.target.value)}
-                placeholder="Voucher ID"
-                className="h-9 nums-tabular"
-              />
-            )}
-          </div>
-          <div className="space-y-1">
-            <Label className="text-[11.5px]">Amount</Label>
-            <Input
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="e.g. 5000"
-              inputMode="numeric"
-              className="h-9 nums-tabular"
-            />
-          </div>
-        </div>
-        </div>
-
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={submit.isPending}>
-            Cancel
-          </Button>
-          <Button size="sm" onClick={() => submit.mutate()} disabled={!voucherId || !amount || submit.isPending}>
-            {submit.isPending && <Loader2 className="size-4 animate-spin" />}
-            Assign
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <UserVoucherCreateDialog
+      patient={{ id: Number(patientId), name: patientName ?? 'this patient' }}
+      open={open}
+      onOpenChange={onOpenChange}
+    />
   );
 }
 

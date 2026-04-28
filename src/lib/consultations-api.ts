@@ -62,7 +62,13 @@ export type Consultancy = {
   converted_at: string | null;
   patient?: PatientRef;
   lead?: NamedRef;
-  created_by?: NamedRef;
+  created_by?: NamedRef | null;
+  /** User who last modified the row (audit column `updated_by`). */
+  updated_by?: NamedRef | null;
+  /** User who marked the appointment as converted/arrived. The legacy
+   * admin surfaces this column under the "Rescheduled By" label, so the
+   * naming sticks here for parity. */
+  rescheduled_by?: NamedRef | null;
   created_at: string | null;
   updated_at: string | null;
 };
@@ -99,6 +105,27 @@ export type Paginated<T> = {
   };
 };
 
+/**
+ * Columns the backend will accept for sorting. See
+ * `Api\ConsultancyController::resolveSort()` — anything outside this
+ * allow-list silently falls back to `created_at DESC` server-side.
+ */
+export type ConsultancySortField =
+  | 'name'
+  | 'scheduled_date'
+  | 'created_at'
+  | 'updated_at'
+  | 'appointment_status_id'
+  | 'location_id'
+  | 'doctor_id'
+  | 'service_id';
+
+export type ConsultancySort = {
+  field: ConsultancySortField;
+  /** Mirrors the legacy datatable wire format — lowercase asc/desc. */
+  sort: 'asc' | 'desc';
+};
+
 export type ConsultancyListFilters = {
   patient_id?: number | string;
   phone?: string;
@@ -118,6 +145,9 @@ export type ConsultancyListFilters = {
   created_by?: number | string;
   updated_by?: number | string;
   rescheduled_by?: number | string;
+  /** Mirrors the legacy datatable shape `?sort[field]=…&sort[sort]=…`.
+   * Encoded by `toQuery` into the same nested form. */
+  sort?: ConsultancySort;
   per_page?: number;
   page?: number;
 };
@@ -169,6 +199,15 @@ function toQuery(params: Record<string, unknown>): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v === undefined || v === null || v === '') continue;
+    // Sort is the only nested key — emit as `sort[field]` / `sort[sort]`
+    // so the existing Laravel `getSortBy()`-style consumers parse it
+    // exactly the same as the legacy datatable does.
+    if (k === 'sort' && typeof v === 'object') {
+      const s = v as Partial<ConsultancySort>;
+      if (s.field) qs.set('sort[field]', s.field);
+      if (s.sort) qs.set('sort[sort]', s.sort);
+      continue;
+    }
     qs.set(k, String(v));
   }
   const s = qs.toString();
@@ -204,6 +243,9 @@ export type InvoiceDiscount = {
 
 export type ConsultancyInvoice = {
   invoice_status: boolean;
+  /** Set when `invoice_status === true` — id of the existing paid
+   * invoice so the preview can offer reprint without a second fetch. */
+  invoice_id?: number | null;
   appointment_id: number;
   price: number | string | null;
   tax: number | string | null;
@@ -214,17 +256,26 @@ export type ConsultancyInvoice = {
   price_tax: number | string | null;
   service: { id: number; name: string; price?: number | string; tax_treatment_type_id?: number | null } | null;
   appointment_type: { id: number; name: string } | null;
+  /** `location_info` is the raw Locations row — fields beyond the basic
+   * `id/name/tax_percentage` (address, NTN, STN, fdo_phone) are surfaced
+   * for the printable invoice header. All optional because not every
+   * deployment populates them. */
   location_info: {
     id: number;
     name: string;
     tax_percentage?: number | string;
+    address?: string | null;
+    fdo_phone?: string | null;
+    ntn?: string | null;
+    stn?: string | null;
     city?: { id: number; name: string } | null;
   } | null;
   discounts: InvoiceDiscount[] | null;
   payment_modes: Record<string, string> | null;
   patient: { id: number; name: string; phone?: string } | null;
   doctor: { id: number; name: string } | null;
-  account: { id: number; name?: string } | null;
+  /** Account model exposes `name`; some deployments also store `email`. */
+  account: { id: number; name?: string; email?: string | null } | null;
 };
 
 export type CalculateInvoiceInput = {

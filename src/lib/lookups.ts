@@ -11,6 +11,7 @@
  * change slowly and many dialogs open/close repeatedly during a session.
  */
 
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
@@ -197,39 +198,110 @@ export function normaliseStatusDropdown(raw: unknown): StatusBase[] {
   return normaliseDropdown(raw).map((x) => ({ id: x.id, name: x.name }) as StatusBase);
 }
 
-/* ───────── Service categories (parent-level services) ───────── */
+/* ───────── Services (tree, categories, children) ───────── */
 
 type ServicesDatatableResp = {
   data: Array<{ id: number; name: string; parent_id: number | null; active?: number }>;
 };
 
+export type ServiceRow = { id: number; name: string; parent_id: number | null };
+
+export type ServiceTreeNode = {
+  id: number;
+  name: string;
+  children: Array<{ id: number; name: string }>;
+};
+
 /**
- * Parent-level services — the "Service Category" dropdown on the
- * consultation form. The services table is a two-level tree; rows with
- * `parent_id = null` are the categories. No dedicated dropdown endpoint
- * exists on the backend today, so we pull via the datatable with a
- * generous page size and filter client-side.
+ * Base fetch — every active service in the account, flat. All other
+ * service hooks below are derived selectors on top of this single
+ * cache entry so the form, the filter, and the tree picker all hit
+ * one round trip and share a single staleTime window.
+ *
+ * The legacy `/api/services/datatable` is the only endpoint that
+ * returns the full service set in one call; pagination is forced to a
+ * generous page so we get every row.
  */
-export function useServiceCategories(opts: { enabled?: boolean } = {}) {
+export function useAllActiveServices(opts: { enabled?: boolean } = {}) {
   const { enabled = true } = opts;
   return useQuery({
-    queryKey: ['lookup', 'service-categories'],
-    queryFn: async () => {
+    queryKey: ['lookup', 'services-all-active'],
+    queryFn: async (): Promise<ServiceRow[]> => {
       const resp = await api.post<ServicesDatatableResp>(
         '/api/services/datatable',
         {
-          pagination: { page: 1, perpage: 500 },
+          pagination: { page: 1, perpage: 1000 },
           query: { search: { status: '1' } },
         },
         { raw: true },
       );
-      return (resp.data ?? [])
-        .filter((s) => !s.parent_id)
-        .map((s) => ({ id: s.id, name: s.name } as LookupItem));
+      return (resp.data ?? []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        // Normalise `0` → `null` so "is parent" checks read consistently.
+        parent_id: s.parent_id && s.parent_id !== 0 ? s.parent_id : null,
+      }));
     },
     enabled,
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * Parent-level services — the "Service Category" dropdown on the
+ * consultation form and consultations list filter. Derived from the
+ * shared services fetch.
+ */
+export function useServiceCategories(opts: { enabled?: boolean } = {}) {
+  const all = useAllActiveServices(opts);
+  return {
+    ...all,
+    data: all.data?.filter((s) => s.parent_id === null).map((s) => ({ id: s.id, name: s.name } as LookupItem)),
+  };
+}
+
+/**
+ * Active **child** services — used by the treatment form's service
+ * dropdown. Treatments are always booked against a leaf service (the
+ * Laravel page hides parents from this dropdown intentionally).
+ */
+export function useActiveChildServices(opts: { enabled?: boolean } = {}) {
+  const all = useAllActiveServices(opts);
+  return {
+    ...all,
+    data: all.data?.filter((s) => s.parent_id !== null).map((s) => ({ id: s.id, name: s.name } as LookupItem)),
+  };
+}
+
+/**
+ * Service tree — parents with their children nested underneath, sorted
+ * alphabetically at each level. Powers the tree-style filter pill on
+ * the treatments list. Parents with zero children are still emitted so
+ * the operator can see categories that have no services yet.
+ */
+export function useServiceTree(opts: { enabled?: boolean } = {}) {
+  const all = useAllActiveServices(opts);
+  const tree = useMemo<ServiceTreeNode[] | undefined>(() => {
+    if (!all.data) return undefined;
+    const parents = all.data.filter((s) => s.parent_id === null);
+    const childrenByParent = new Map<number, Array<{ id: number; name: string }>>();
+    for (const s of all.data) {
+      if (s.parent_id === null) continue;
+      const list = childrenByParent.get(s.parent_id) ?? [];
+      list.push({ id: s.id, name: s.name });
+      childrenByParent.set(s.parent_id, list);
+    }
+    return parents
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        children: (childrenByParent.get(p.id) ?? []).slice().sort((a, b) =>
+          a.name.localeCompare(b.name),
+        ),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [all.data]);
+  return { ...all, data: tree };
 }
 
 /* ───────── Dropdown of all appointment statuses (flat) ───────── */
@@ -247,6 +319,26 @@ export function useAllAppointmentStatuses(opts: { enabled?: boolean } = {}) {
       api.get<Array<{ id: number; name: string; parent_id: number | null }>>(
         '/api/appointment_statuses/dropdown',
       ),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/* ───────── Active application users (for filter dropdowns) ───────── */
+
+/**
+ * Active application users (administrators + operators) scoped to the
+ * caller's account. Feeds the Created/Updated/Rescheduled-by filters
+ * on the consultations screen — anywhere a user-id filter is offered,
+ * we want a name picker, not a "type the id" textbox.
+ *
+ * Endpoint: GET /api/users/dropdown/application-users.
+ */
+export function useApplicationUsers(opts: { enabled?: boolean } = {}) {
+  const { enabled = true } = opts;
+  return useQuery({
+    queryKey: ['lookup', 'application-users'],
+    queryFn: () => api.get<LookupItem[]>('/api/users/dropdown/application-users'),
     enabled,
     staleTime: 5 * 60_000,
   });

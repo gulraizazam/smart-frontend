@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CheckCircle2,
-  Loader2,
-  Receipt,
-  Wallet,
-} from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2, Printer } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import {
   consultationsApi,
@@ -14,28 +9,40 @@ import {
   type InvoiceDiscount,
 } from '@/lib/consultations-api';
 import { toast } from '@/lib/toast';
+import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogFooter, DialogHero } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { DialogTitle } from '@radix-ui/react-dialog';
 
 /**
- * Consultancy invoice dialog.
+ * Consultancy invoice dialog — preview-style, matching the legacy
+ * `consultancyinvoice/fields.blade.php` modal.
  *
- * Drives a single screen that mirrors the legacy Bootstrap modal:
- *   1) GET /api/consultancy/invoice/{id}  → loads service price, tax
- *      treatment, discounts list, payment modes.
- *      If `invoice_status === true` → render the "already invoiced" state.
- *   2) Operator picks a discount → POST /calculate (or /calculate-custom
- *      for the special "custom" discount) returns net + tax + total.
- *   3) Operator enters cash → POST /calculate-final returns outstanding +
- *      settle for the live numbers strip.
- *   4) Save → POST /api/consultancy/invoice with the full computed bundle;
- *      cache invalidations refresh the list and detail dialog so the
- *      "Arrived" status flip surfaces immediately.
+ * Flow (mirrors `public/assets/js/pages/appointment/invoice.js`
+ * `#savepackageinformation` + `#savepackageinformation_form`):
  *
- * The dialog deliberately keeps "settle from balance" at zero — package
- * advance balances are out of scope here, and the SaveInvoice request
- * accepts settle=0 cleanly. Add a balance picker if/when packages land.
+ *   1. Open → GET /api/consultancy/invoice/{id} loads the line item, tax
+ *      treatment, discounts, payment modes, and account/centre branding.
+ *   2. Operator optionally picks a discount (and, for the special
+ *      "custom" discount, a Fixed/% value); each change re-runs
+ *      /calculate or /calculate-custom so the preview line reflects the
+ *      live numbers.
+ *   3. "Print Invoice" → POST /api/consultancy/invoice (which also flips
+ *      the appointment to "Arrived" via the existing service hook),
+ *      `window.open` the legacy print URL in a new tab, then enables
+ *      "Print Consultation Form".
+ *   4. "Print Consultation Form" → opens the consultation-form print URL
+ *      in a new tab, closes the modal.
+ *
+ * Print URLs use the legacy Laravel routes (relative paths so the Vite
+ * dev proxy and the same-origin prod deploy both work):
+ *   /admin/invoices/pdf/{invoice_id}/print/1   ← invoice
+ *   /admin/invoices/pdf/{invoice_id}            ← consultation form
+ *
+ * "Already invoiced" branch: the backend response includes the existing
+ * `invoice_id`; we render a slim header + both reprint buttons enabled
+ * so operators can re-issue without round-tripping again.
  */
 
 interface Props {
@@ -48,10 +55,12 @@ type DiscountType = 'Fixed' | 'Percentage';
 type CalcState = {
   /** Net (post-discount, pre-tax) line price. */
   amount: number;
-  /** Tax rate applied (informational). */
+  /** Tax rate applied (informational, %). */
   taxRate: number;
   /** Tax-inclusive total — what the patient owes. */
   total: number;
+  /** Discount amount actually applied (for the table's "Discount Price" cell). */
+  discountAmount: number;
 };
 
 function num(v: unknown, fallback = 0): number {
@@ -60,14 +69,13 @@ function num(v: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function fmt(v: number): string {
-  return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+function fmt(v: number, fractionDigits = 0): string {
+  return v.toLocaleString(undefined, { maximumFractionDigits: fractionDigits });
 }
 
 function discountList(invoice: ConsultancyInvoice | undefined): InvoiceDiscount[] {
   const raw = invoice?.discounts;
   if (Array.isArray(raw)) return raw;
-  // Legacy controllers occasionally returned a `{id: name}` map; normalise.
   if (raw && typeof raw === 'object') {
     return Object.entries(raw as Record<string, unknown>)
       .map(([id, name]) => ({ id: Number(id), name: String(name ?? '') }))
@@ -79,6 +87,26 @@ function discountList(invoice: ConsultancyInvoice | undefined): InvoiceDiscount[
 function paymentModeEntries(map: Record<string, string> | null | undefined): Array<[string, string]> {
   if (!map) return [];
   return Object.entries(map);
+}
+
+function printInvoiceUrl(id: number): string {
+  return `/admin/invoices/pdf/${id}/print/1`;
+}
+
+function printFormUrl(id: number): string {
+  return `/admin/invoices/pdf/${id}`;
+}
+
+/** "April 27, 2026, 11:10 am" — matches the legacy Carbon format. */
+function formatNow(): string {
+  return new Date().toLocaleString(undefined, {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props) {
@@ -93,7 +121,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
   });
 
   const invoice = invoiceQuery.data;
-  const alreadyInvoiced = invoice?.invoice_status === true;
+  const alreadyPaid = invoice?.invoice_status === true;
 
   /* ───────── Form state ───────── */
 
@@ -105,38 +133,37 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
   const [discountType, setDiscountType] = useState<DiscountType>('Percentage');
   const [discountValue, setDiscountValue] = useState<string>('');
   const [paymentModeId, setPaymentModeId] = useState<string>('');
-  const [cash, setCash] = useState<string>('');
 
-  const [calc, setCalc] = useState<CalcState>({ amount: 0, taxRate: 0, total: 0 });
-  const [outstanding, setOutstanding] = useState<number>(0);
-  const [settle, setSettle] = useState<number>(0);
+  const [calc, setCalc] = useState<CalcState>({ amount: 0, taxRate: 0, total: 0, discountAmount: 0 });
 
-  /* Hydrate defaults whenever a fresh invoice payload arrives. */
+  /** Set after a successful save → toggles "Print Consultation Form" on
+   * and disables "Print Invoice" so the operator can't double-charge. */
+  const [savedInvoiceId, setSavedInvoiceId] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  /* Reset transient state whenever the dialog opens for a new id, or a
+   * fresh invoice payload arrives. */
   useEffect(() => {
-    if (!invoice || alreadyInvoiced) return;
+    if (!invoice) return;
+    if (alreadyPaid) {
+      setSavedInvoiceId(invoice.invoice_id ?? null);
+      return;
+    }
+    setSavedInvoiceId(null);
     setCalc({
       amount: num(invoice.price),
       taxRate: num(invoice.tax),
       total: num(invoice.tax_amt),
+      discountAmount: 0,
     });
-    setOutstanding(num(invoice.outstanding));
-    setSettle(num(invoice.settle_amount));
     setDiscountId('');
     setDiscountType('Percentage');
     setDiscountValue('');
-    setCash('');
-    // Default payment mode to the first non-zero entry (the placeholder
-    // is keyed "0" and labelled "Select").
     const firstReal = paymentModeEntries(invoice.payment_modes).find(([k]) => k !== '0');
     setPaymentModeId(firstReal?.[0] ?? '');
-  }, [invoice, alreadyInvoiced]);
+  }, [invoice, alreadyPaid]);
 
-  /* ───────── Discount calculation ─────────
-   *
-   * Race-guarded: the user can change discount + custom value rapidly
-   * before any single round-trip resolves. We tag each request with a
-   * monotonic counter and ignore stale responses so the displayed numbers
-   * always reflect the most-recent input. */
+  /* ───────── Discount calculation (race-guarded) ───────── */
   const calcSeq = useRef(0);
 
   const selectedDiscount: InvoiceDiscount | null = useMemo(() => {
@@ -148,26 +175,25 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
   const isCustomDiscount = selectedDiscount?.slug === 'custom' || selectedDiscount?.is_custom === true;
 
   useEffect(() => {
-    if (!invoice || alreadyInvoiced || !locationId) return;
-    if (basePrice <= 0) return;
+    if (!invoice || alreadyPaid || !locationId || basePrice <= 0) return;
 
     const mySeq = ++calcSeq.current;
+    const exclusive = (taxTreatmentTypeId === 2 ? '1' : '0') as '1' | '0';
 
-    const apply = (r: CalculateInvoiceResult) => {
+    const apply = (r: CalculateInvoiceResult, fallbackDiscountAmount = 0) => {
       if (mySeq !== calcSeq.current) return;
+      const net = num(r.price ?? basePrice);
       setCalc({
-        amount: num(r.price ?? basePrice),
+        amount: net,
         taxRate: num(r.tax),
         total: num(r.tax_amt ?? basePrice),
+        discountAmount: num(r.discount_price ?? fallbackDiscountAmount),
       });
     };
-
-    const exclusive = (taxTreatmentTypeId === 2 ? '1' : '0') as '1' | '0';
 
     if (isCustomDiscount) {
       const value = num(discountValue);
       if (!selectedDiscount || value <= 0) {
-        // No usable custom value yet — fall back to base calc.
         consultationsApi.invoice
           .calculate({
             appointment_id: consultancyId!,
@@ -177,8 +203,8 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
             tax_treatment_type_id: taxTreatmentTypeId ?? undefined,
             is_exclusive_consultancy: exclusive,
           })
-          .then(apply)
-          .catch(() => {/* leave previous calc in place */});
+          .then((r) => apply(r, 0))
+          .catch(() => {/* keep previous calc */});
         return;
       }
       consultationsApi.invoice
@@ -193,13 +219,12 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
         })
         .then((r) => {
           if (r.status === false) {
-            // Server rejected the custom amount (exceeds maximum).
             toast.error('Discount exceeds the maximum allowed for this rule.');
             return;
           }
-          apply(r);
+          apply(r, value);
         })
-        .catch(() => {/* keep previous numbers; toast on save instead */});
+        .catch(() => {/* keep previous calc */});
     } else {
       consultationsApi.invoice
         .calculate({
@@ -210,12 +235,12 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
           tax_treatment_type_id: taxTreatmentTypeId ?? undefined,
           is_exclusive_consultancy: exclusive,
         })
-        .then(apply)
-        .catch(() => {/* keep previous numbers */});
+        .then((r) => apply(r, num(selectedDiscount?.amount)))
+        .catch(() => {/* keep previous calc */});
     }
   }, [
     invoice,
-    alreadyInvoiced,
+    alreadyPaid,
     locationId,
     basePrice,
     selectedDiscount,
@@ -226,65 +251,68 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
     consultancyId,
   ]);
 
-  /* ───────── Final (outstanding + settle) ─────────
-   *
-   * Debounced because the operator is typing into a number field; we
-   * don't need a roundtrip per keystroke. */
-  useEffect(() => {
-    if (!invoice || alreadyInvoiced) return;
-    const cashNum = num(cash);
-    const handle = setTimeout(() => {
-      consultationsApi.invoice
-        .calculateFinal({
-          amount_type: 0,
-          cash: cashNum,
-          price: calc.total,
-          balance: 0,
-          outstanding: 0,
-          settleamount: 0,
-        })
-        .then((r) => {
-          setOutstanding(num(r.outstanding));
-          setSettle(num(r.settle_amount));
-        })
-        .catch(() => {/* leave previous values */});
-    }, 250);
-    return () => clearTimeout(handle);
-  }, [cash, calc.total, invoice, alreadyInvoiced]);
+  /* ───────── Save + print ───────── */
 
-  /* ───────── Save ───────── */
+  const handlePrintInvoice = async () => {
+    if (!invoice || !consultancyId || saving) return;
 
-  const saveMut = useMutation({
-    mutationFn: () => {
-      if (!invoice || !consultancyId) throw new Error('Missing invoice context.');
-      const cashNum = num(cash);
+    if (basePrice > 0 && !paymentModeId) {
+      toast.error('Kindly define payment mode.');
+      return;
+    }
+
+    setSaving(true);
+    try {
       const tax = Math.max(0, calc.total - calc.amount);
-      return consultationsApi.invoice.save({
+      const result = await consultationsApi.invoice.save({
         appointment_id: consultancyId,
         price: calc.total,
         amount_create: calc.amount,
         tax_create: tax,
-        cash: cashNum,
-        settle: settle,
+        cash: basePrice > 0 ? calc.total : 0,
+        settle: 0,
         payment_mode_id: paymentModeId || 0,
         discount_id: selectedDiscount?.id ?? null,
-        discount_type: selectedDiscount && isCustomDiscount ? discountType : (selectedDiscount?.type as DiscountType | undefined) ?? null,
-        discount_value: isCustomDiscount ? num(discountValue) : selectedDiscount?.amount !== undefined ? num(selectedDiscount.amount) : null,
+        discount_type: selectedDiscount && isCustomDiscount
+          ? discountType
+          : (selectedDiscount?.type as DiscountType | undefined) ?? null,
+        discount_value: isCustomDiscount
+          ? num(discountValue)
+          : selectedDiscount?.amount !== undefined
+            ? num(selectedDiscount.amount)
+            : null,
         tax_treatment_type_id: taxTreatmentTypeId ?? null,
         is_exclusive: taxTreatmentTypeId === 2 ? 1 : 0,
       });
-    },
-    onSuccess: () => {
-      toast.success('Invoice saved.');
-      onOpenChange(false);
+
+      const newId = result.invoice_id;
+      setSavedInvoiceId(newId);
+      toast.success('Invoice successfully created.');
+
+      // Refresh the consultations list — saving an invoice flips the
+      // appointment to Arrived in the same DB transaction.
       qc.invalidateQueries({ queryKey: ['consultations'] });
       qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
-    },
-    onError: (err) => {
+
+      // Open the print preview in a new tab. Slight delay matches the
+      // legacy 100ms setTimeout — gives the UI a tick to settle so the
+      // popup blocker treats the open as user-triggered.
+      window.setTimeout(() => {
+        window.open(printInvoiceUrl(newId), '_blank', 'noopener');
+      }, 100);
+    } catch (err) {
       const msg = err instanceof ApiError ? err.message : (err as Error).message;
-      toast.error(msg || 'Could not save invoice.');
-    },
-  });
+      toast.error(msg || 'Could not create invoice.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePrintConsultationForm = () => {
+    if (!savedInvoiceId) return;
+    window.open(printFormUrl(savedInvoiceId), '_blank', 'noopener');
+    onOpenChange(false);
+  };
 
   /* ───────── Render ───────── */
 
@@ -297,20 +325,31 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
 
   const discounts = discountList(invoice);
   const paymentModes = paymentModeEntries(invoice?.payment_modes);
+  const taxPercent = num(invoice?.location_info?.tax_percentage);
+  const headerTitle = invoice?.patient?.name
+    ? `${invoice.patient.name}${invoice.doctor?.name ? ` — Consultation with Dr. ${invoice.doctor.name}` : ''}`
+    : 'Consultancy invoice';
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !saveMut.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-xl p-0 overflow-hidden">
-        <DialogHero
-          icon={Receipt}
-          title="Consultancy invoice"
-          description={invoice?.service?.name ?? 'Generate the consultancy invoice'}
-        />
+    <Dialog open={open} onOpenChange={(o) => !o && !saving && onOpenChange(false)}>
+      <DialogContent className="max-w-3xl p-0 overflow-hidden">
+        <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-3">
+          <DialogTitle className="text-[15px] font-semibold leading-snug">
+            {invoice?.patient?.name ?? 'Consultancy invoice'}
+            {invoice?.doctor?.name && (
+              <>
+                <span className="text-fg-muted"> — Consultation with </span>
+                <span className="text-accent-cyan-hover">Dr. {invoice.doctor.name}</span>
+              </>
+            )}
+          </DialogTitle>
+          <span className="sr-only">{headerTitle}</span>
+        </header>
 
-        <div className="space-y-4 px-5 py-4">
+        <div className="max-h-[75vh] overflow-y-auto px-5 py-4 space-y-4">
           {invoiceQuery.isLoading && (
             <div className="flex items-center gap-2 text-[13px] text-fg-muted">
-              <Loader2 className="size-4 animate-spin" /> Loading…
+              <Loader2 className="size-4 animate-spin" /> Loading invoice…
             </div>
           )}
 
@@ -320,200 +359,210 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
             </div>
           )}
 
-          {alreadyInvoiced && (
-            <div className="flex items-start gap-3 rounded-lg bg-success/10 px-3 py-3 text-[13px] text-success ring-1 ring-inset ring-success/20">
-              <CheckCircle2 className="mt-0.5 size-4" />
-              <div>
-                <div className="font-medium">Invoice already generated</div>
-                <p className="mt-0.5 text-success/80">
-                  This consultancy has been settled. Open the patient ledger to review or refund.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {invoice && !alreadyInvoiced && (
+          {invoice && (
             <>
-              <SummaryGrid invoice={invoice} basePrice={basePrice} calc={calc} />
+              <Branding invoice={invoice} />
+              <DateBlock invoice={invoice} />
+              <LineTable invoice={invoice} basePrice={basePrice} calc={calc} taxPercent={taxPercent} />
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-[12px] font-medium text-fg-muted">
-                  Discount
-                  <Select
-                    value={discountId}
-                    onChange={(e) => setDiscountId(e.target.value)}
-                    className="mt-1"
-                  >
-                    <option value="">No discount</option>
-                    {discounts.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-
-                {isCustomDiscount && (
-                  <div className="grid grid-cols-[100px_1fr] gap-2">
-                    <label className="block text-[12px] font-medium text-fg-muted">
-                      Type
-                      <Select
-                        value={discountType}
-                        onChange={(e) => setDiscountType(e.target.value as DiscountType)}
-                        className="mt-1"
-                      >
-                        <option value="Percentage">%</option>
-                        <option value="Fixed">Rs.</option>
-                      </Select>
-                    </label>
-                    <label className="block text-[12px] font-medium text-fg-muted">
-                      Value
-                      <input
-                        type="number"
-                        min="0"
-                        inputMode="decimal"
-                        value={discountValue}
-                        onChange={(e) => setDiscountValue(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                      />
-                    </label>
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-[12px] font-medium text-fg-muted">
-                  Cash received
-                  <input
-                    type="number"
-                    min="0"
-                    inputMode="decimal"
-                    value={cash}
-                    onChange={(e) => setCash(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 nums-tabular"
-                  />
-                </label>
-                <label className="block text-[12px] font-medium text-fg-muted">
-                  Payment mode
-                  <Select
-                    value={paymentModeId}
-                    onChange={(e) => setPaymentModeId(e.target.value)}
-                    className="mt-1"
-                  >
-                    {paymentModes.map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              </div>
-
-              <FinalStrip total={calc.total} cash={num(cash)} settle={settle} outstanding={outstanding} />
-
-              {saveMut.error && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-                  {(saveMut.error as Error).message}
+              {!alreadyPaid && basePrice > 0 && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block text-[12px] font-medium text-fg-muted">
+                    Consultation Fee
+                    <input
+                      type="number"
+                      readOnly
+                      value={basePrice}
+                      className="mt-1 h-9 w-full rounded-lg bg-surface/60 px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline nums-tabular"
+                    />
+                  </label>
+                  <label className="block text-[12px] font-medium text-fg-muted">
+                    Payment Mode <span className="text-danger">*</span>
+                    <Select
+                      value={paymentModeId}
+                      onChange={(e) => setPaymentModeId(e.target.value)}
+                      className="mt-1"
+                      disabled={saving || savedInvoiceId !== null}
+                    >
+                      {paymentModes.map(([id, name]) => (
+                        <option key={id} value={id}>{name}</option>
+                      ))}
+                    </Select>
+                  </label>
                 </div>
+              )}
+
+              {!alreadyPaid && discounts.length > 0 && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block text-[12px] font-medium text-fg-muted">
+                    Discount
+                    <Select
+                      value={discountId}
+                      onChange={(e) => setDiscountId(e.target.value)}
+                      className="mt-1"
+                      disabled={saving || savedInvoiceId !== null}
+                    >
+                      <option value="">Select Discount</option>
+                      {discounts.map((d) => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </Select>
+                  </label>
+
+                  {isCustomDiscount && (
+                    <div className="grid grid-cols-[120px_1fr] gap-2">
+                      <label className="block text-[12px] font-medium text-fg-muted">
+                        Type
+                        <Select
+                          value={discountType}
+                          onChange={(e) => setDiscountType(e.target.value as DiscountType)}
+                          className="mt-1"
+                          disabled={saving || savedInvoiceId !== null}
+                        >
+                          <option value="Percentage">Percentage</option>
+                          <option value="Fixed">Fixed</option>
+                        </Select>
+                      </label>
+                      <label className="block text-[12px] font-medium text-fg-muted">
+                        Value
+                        <input
+                          type="number"
+                          min="0"
+                          inputMode="decimal"
+                          value={discountValue}
+                          onChange={(e) => setDiscountValue(e.target.value)}
+                          disabled={saving || savedInvoiceId !== null}
+                          className="mt-1 h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <Button
+                  variant="accent"
+                  size="md"
+                  onClick={handlePrintInvoice}
+                  disabled={saving || savedInvoiceId !== null}
+                >
+                  {saving ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
+                  Print Invoice
+                </Button>
+                <Button
+                  size="md"
+                  onClick={handlePrintConsultationForm}
+                  disabled={savedInvoiceId === null}
+                  className={cn(
+                    savedInvoiceId === null && 'opacity-60',
+                  )}
+                >
+                  <Printer className="size-4" />
+                  Print Consultation Form
+                </Button>
+              </div>
+
+              {alreadyPaid && (
+                <p className="pt-1 text-center text-[12px] text-fg-muted">
+                  This consultancy is already invoiced — both buttons reprint the saved invoice.
+                </p>
               )}
             </>
           )}
         </div>
-
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={saveMut.isPending}>
-            Close
-          </Button>
-          {invoice && !alreadyInvoiced && (
-            <Button
-              size="sm"
-              onClick={() => saveMut.mutate()}
-              disabled={saveMut.isPending || calc.total <= 0}
-            >
-              {saveMut.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Wallet className="size-3.5" />}
-              Save invoice
-            </Button>
-          )}
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-function SummaryGrid({
-  invoice,
-  basePrice,
-  calc,
-}: {
-  invoice: ConsultancyInvoice;
-  basePrice: number;
-  calc: CalcState;
-}) {
+/* ───────── Sub-components ───────── */
+
+function Branding({ invoice }: { invoice: ConsultancyInvoice }) {
+  const loc = invoice.location_info;
+  const acct = invoice.account;
   return (
-    <div className="rounded-lg ring-1 ring-inset ring-hairline overflow-hidden">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-3 text-[12.5px]">
-        <Field label="Patient" value={invoice.patient?.name ?? '—'} />
-        <Field label="Doctor" value={invoice.doctor?.name ?? '—'} />
-        <Field label="Service" value={invoice.service?.name ?? '—'} />
-        <Field label="Centre" value={invoice.location_info?.name ?? '—'} />
-        <Field label="Base price" value={`Rs. ${fmt(basePrice)}`} />
-        <Field label="Tax rate" value={calc.taxRate ? `${fmt(calc.taxRate)}%` : '—'} />
-        <Field label="Net (after discount)" value={`Rs. ${fmt(calc.amount)}`} />
-        <Field label="Total (incl. tax)" value={`Rs. ${fmt(calc.total)}`} accent />
+    <div className="flex items-start justify-between gap-4 rounded-lg bg-surface/40 px-4 py-3 ring-1 ring-inset ring-hairline">
+      <div className="min-w-0 flex-1">
+        <div className="text-[14px] font-bold tracking-wider text-fg uppercase">
+          {acct?.name ?? 'Cutera Aesthetics'}
+        </div>
+        {loc?.address && (
+          <div className="mt-1 text-[12px] text-fg-muted">{loc.address}.</div>
+        )}
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11.5px] text-fg-subtle nums-tabular">
+          {loc?.fdo_phone && <span>Phone. {loc.fdo_phone}</span>}
+          {acct?.email && <span>| Email. {acct.email}</span>}
+          <span>| www.cuteraesthetics.com</span>
+          {loc?.ntn && <span>| NTN. {loc.ntn}</span>}
+          {loc?.stn && <span>| STN. {loc.stn}</span>}
+        </div>
+      </div>
+      <div className="shrink-0 rounded-md bg-fg px-3 py-1.5 text-[13px] font-semibold tracking-[0.2em] text-elevated">
+        INVOICE
       </div>
     </div>
   );
 }
 
-function Field({ label, value, accent }: { label: string; value: React.ReactNode; accent?: boolean }) {
+function DateBlock({ invoice }: { invoice: ConsultancyInvoice }) {
   return (
-    <div className="min-w-0">
-      <div className="text-[10.5px] font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className={accent ? 'text-fg font-semibold nums-tabular' : 'text-fg-muted nums-tabular'}>{value}</div>
+    <div className="text-[12.5px] text-fg-muted nums-tabular">
+      <div>{formatNow()}</div>
+      {invoice.patient && (
+        <div>
+          {invoice.patient.name}, <span className="font-semibold text-fg">C-{invoice.patient.id}</span>
+        </div>
+      )}
     </div>
   );
 }
 
-function FinalStrip({
-  total,
-  cash,
-  settle,
-  outstanding,
+function LineTable({
+  invoice,
+  basePrice,
+  calc,
+  taxPercent,
 }: {
-  total: number;
-  cash: number;
-  settle: number;
-  outstanding: number;
+  invoice: ConsultancyInvoice;
+  basePrice: number;
+  calc: CalcState;
+  taxPercent: number;
 }) {
+  const serviceName = invoice.service?.name ?? 'N/A';
+  const subtotal = calc.amount > 0 ? calc.amount : basePrice;
+  const tax = Math.max(0, calc.total - calc.amount);
+  const total = calc.total > 0 ? calc.total : basePrice;
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Tile label="Total" value={`Rs. ${fmt(total)}`} />
-      <Tile label="Cash" value={`Rs. ${fmt(cash)}`} />
-      <Tile label="Settle" value={`Rs. ${fmt(settle)}`} />
-      <Tile label="Outstanding" value={`Rs. ${fmt(outstanding)}`} tone={outstanding > 0 ? 'warning' : 'success'} />
-    </div>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  tone = 'neutral',
-}: {
-  label: string;
-  value: string;
-  tone?: 'neutral' | 'warning' | 'success';
-}) {
-  const toneClass =
-    tone === 'warning'
-      ? 'bg-warning-soft text-warning ring-warning/20'
-      : tone === 'success'
-        ? 'bg-success/10 text-success ring-success/20'
-        : 'bg-elevated text-fg ring-hairline';
-  return (
-    <div className={`rounded-lg px-3 py-2 ring-1 ring-inset ${toneClass}`}>
-      <div className="text-[10.5px] font-medium uppercase tracking-wide opacity-70">{label}</div>
-      <div className="text-[14px] font-semibold nums-tabular">{value}</div>
+    <div className="overflow-x-auto rounded-lg ring-1 ring-inset ring-hairline">
+      <table className="min-w-full text-[12.5px]">
+        <thead className="bg-surface/60 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+          <tr>
+            <th className="px-3 py-2 text-left">#</th>
+            <th className="px-3 py-2 text-left">Consultancy\Service</th>
+            <th className="px-3 py-2 text-right">Service Price</th>
+            <th className="px-3 py-2 text-left">Discount Name</th>
+            <th className="px-3 py-2 text-right">Discount Price</th>
+            <th className="px-3 py-2 text-right">Subtotal</th>
+            <th className="px-3 py-2 text-right">Tax %</th>
+            <th className="px-3 py-2 text-right">Tax</th>
+            <th className="px-3 py-2 text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="border-t border-hairline">
+            <td className="px-3 py-2 text-fg-muted">1</td>
+            <td className="px-3 py-2 text-fg">{serviceName}</td>
+            <td className="px-3 py-2 text-right nums-tabular">{fmt(basePrice)}</td>
+            <td className="px-3 py-2 text-fg-muted">—</td>
+            <td className="px-3 py-2 text-right nums-tabular">{fmt(calc.discountAmount)}</td>
+            <td className="px-3 py-2 text-right nums-tabular">{fmt(subtotal)}</td>
+            <td className="px-3 py-2 text-right nums-tabular">{fmt(taxPercent, 2)}</td>
+            <td className="px-3 py-2 text-right nums-tabular">{fmt(tax)}</td>
+            <td className="px-3 py-2 text-right font-semibold nums-tabular">{fmt(total)}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

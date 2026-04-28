@@ -18,6 +18,13 @@ import LeadStatusesPage from '@/routes/lead-statuses';
 import ServicesPage from '@/routes/services';
 import BundlesPage from '@/routes/bundles';
 import DiscountsPage from '@/routes/discounts';
+import VoucherTypesPage from '@/routes/voucher-types';
+import VouchersPage from '@/routes/vouchers';
+import MembershipTypesPage from '@/routes/membership-types';
+import MembershipsPage from '@/routes/memberships';
+import BrandsPage from '@/routes/brands';
+import ProductsPage from '@/routes/products';
+import OrdersPage from '@/routes/orders';
 import PlansPage from '@/routes/plans';
 import PlanLogPage from '@/routes/plan-log';
 import UsersPage from '@/routes/users';
@@ -53,6 +60,9 @@ import InvoicesPage from '@/routes/invoices';
 import SMSTemplatesPage from '@/routes/sms-templates';
 import PackagesPage from '@/routes/packages';
 import ConsultationsPage from '@/routes/consultations';
+import TreatmentsPage from '@/routes/treatments';
+import SchedulingShiftsPage from '@/routes/scheduling-shifts';
+import SchedulingShiftsRepeatingPage from '@/routes/scheduling-shifts-repeating';
 import DesignSystemPage from '@/routes/design';
 import ComingSoonPage from '@/routes/coming-soon';
 import './styles/globals.css';
@@ -80,6 +90,13 @@ const router = createBrowserRouter([
       { path: 'services', element: <ServicesPage /> },
       { path: 'bundles', element: <BundlesPage /> },
       { path: 'discounts', element: <DiscountsPage /> },
+      { path: 'voucher-types', element: <VoucherTypesPage /> },
+      { path: 'vouchers', element: <VouchersPage /> },
+      { path: 'membership-types', element: <MembershipTypesPage /> },
+      { path: 'memberships', element: <MembershipsPage /> },
+      { path: 'inventory/brands', element: <BrandsPage /> },
+      { path: 'inventory/products', element: <ProductsPage /> },
+      { path: 'inventory/orders', element: <OrdersPage /> },
       { path: 'plans', element: <PlansPage /> },
       { path: 'plans/log/:id', element: <PlanLogPage /> },
       { path: 'users', element: <UsersPage /> },
@@ -118,6 +135,9 @@ const router = createBrowserRouter([
       { path: 'settings/sms', element: <SMSTemplatesPage /> },
       { path: 'packages', element: <PackagesPage /> },
       { path: 'consultancies', element: <ConsultationsPage /> },
+      { path: 'treatments', element: <TreatmentsPage /> },
+      { path: 'scheduling-shifts', element: <SchedulingShiftsPage /> },
+      { path: 'scheduling-shifts/repeating', element: <SchedulingShiftsRepeatingPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them

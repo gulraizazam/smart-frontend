@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   Building2,
@@ -6,17 +6,21 @@ import {
   CalendarDays,
   CalendarPlus,
   CalendarRange,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Eye,
   List as ListIcon,
   Loader2,
-  MessageCircle,
   MessageSquare,
+  MoreHorizontal,
   Pencil,
   PencilLine,
-  Plus,
   Receipt,
   Search,
   Stethoscope,
@@ -30,7 +34,6 @@ import {
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { AddFilterMenu, type AddFilterItem } from '@/components/filters/add-filter-menu';
-import { TextFilterEditor } from '@/components/filters/text-filter-editor';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
@@ -38,9 +41,12 @@ import {
   consultationsApi,
   type Consultancy,
   type ConsultancyListFilters,
+  type ConsultancySort,
+  type ConsultancySortField,
 } from '@/lib/consultations-api';
 import {
   useAllAppointmentStatuses,
+  useApplicationUsers,
   useDoctors,
   useLocations,
   useServiceCategories,
@@ -49,6 +55,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { initials } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -70,9 +78,14 @@ import { ConsultationDetailDialog } from '@/components/consultations/consultatio
 import { ConsultationFormDialog } from '@/components/consultations/consultation-form-dialog';
 import { ConsultationSmsLogsDialog } from '@/components/consultations/consultation-sms-logs-dialog';
 import { ConsultationResourceCalendar } from '@/components/consultations/consultation-resource-calendar';
-import { ConsultationStatsBar } from '@/components/consultations/consultation-stats-bar';
-import { ConsultationWhatsappDialog } from '@/components/consultations/consultation-whatsapp-dialog';
 import { ConsultationInvoiceDialog } from '@/components/consultations/consultation-invoice-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Link } from 'react-router';
 
 /**
@@ -81,8 +94,9 @@ import { Link } from 'react-router';
  *
  * Wired to /api/consultancy/*:
  *   GET list (paginated) + statistics, create/update, schedule/status/
- *   delete row actions, detail view, invoice subsystem, WhatsApp prefill,
- *   xlsx export. Scheduled/non-scheduled filter toggle maps to the
+ *   delete row actions, detail view, invoice subsystem, "copy WhatsApp
+ *   message" inline action, xlsx export. Scheduled/non-scheduled
+ *   filter toggle maps to the
  *   backend `scheduled=true|false` query parameter (the dedicated
  *   scheduled/list and non-scheduled/list endpoints return un-paginated
  *   data and are intentionally unused here — the filtered
@@ -142,6 +156,9 @@ export default function ConsultationsPage() {
 
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
+  // Default mirrors the backend's fallback (`appointments.created_at DESC`)
+  // so an unsorted server matches the initial UI indicator.
+  const [sort, setSort] = useState<ConsultancySort>({ field: 'created_at', sort: 'desc' });
 
   const [detailId, setDetailId] = useState<number | null>(null);
   const [scheduleTarget, setScheduleTarget] = useState<Consultancy | null>(null);
@@ -151,9 +168,57 @@ export default function ConsultationsPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [smsLogId, setSmsLogId] = useState<number | null>(null);
   const [invoiceId, setInvoiceId] = useState<number | null>(null);
-  const [whatsappId, setWhatsappId] = useState<number | null>(null);
+  /** Tracks which row's "Copy message" action is in flight so we can
+   * disable / show a spinner only on that button — not on every row's
+   * copy icon at once. Null when no copy is pending. */
+  const [copyingId, setCopyingId] = useState<number | null>(null);
+
+  /**
+   * Mirror of the legacy `copyWhatsAppMessage()` from
+   * /admin/consultancy: fetch the templated WhatsApp message for this
+   * consultation and write it to the clipboard so the operator can
+   * paste it into WhatsApp Web / app themselves.
+   *
+   * Why inline (not a dialog): the message is a one-off copy — opening
+   * a modal just to expose a "Copy" button doubles the click count.
+   */
+  const handleCopyWhatsappMessage = async (id: number) => {
+    if (copyingId !== null) return;
+    setCopyingId(id);
+    try {
+      const data = await consultationsApi.whatsappData(id);
+      if (!data?.message) {
+        toast.error('No WhatsApp message available for this consultation.');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(data.message);
+        toast.success('WhatsApp message copied to clipboard.');
+      } catch {
+        toast.error('Could not copy to clipboard.');
+      }
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : (err as Error).message;
+      toast.error(msg || 'Could not load WhatsApp message.');
+    } finally {
+      setCopyingId(null);
+    }
+  };
   const [exportLoading, setExportLoading] = useState(false);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
+  /** Expanded row ids — the leading chevron toggles a small inline
+   * audit panel for that row. Set, not single-id, so multiple rows can
+   * stay open at once. */
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+
+  const toggleExpanded = (id: number) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const [createPrefill, setCreatePrefill] = useState<{
     location_id: number;
     doctor_id: number;
@@ -167,7 +232,8 @@ export default function ConsultationsPage() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  // Reset page whenever filters change.
+  // Reset page whenever filters or sort change — otherwise a sort flip
+  // can land the user on a page that no longer exists in the new order.
   useEffect(() => {
     setPage(1);
   }, [
@@ -184,6 +250,8 @@ export default function ConsultationsPage() {
     updatedByFilter,
     rescheduledByFilter,
     perPage,
+    sort.field,
+    sort.sort,
   ]);
 
   // When the user changes location, drop any doctor choice — the new
@@ -193,7 +261,7 @@ export default function ConsultationsPage() {
   }, [locationFilter]);
 
   const filters: ConsultancyListFilters = useMemo(() => {
-    const f: ConsultancyListFilters = { page, per_page: perPage };
+    const f: ConsultancyListFilters = { page, per_page: perPage, sort };
     // Treat the search box as a phone query — no name-search filter on
     // the backend today. Patient autocomplete is a follow-up.
     if (debouncedSearch) f.phone = debouncedSearch;
@@ -212,6 +280,7 @@ export default function ConsultationsPage() {
   }, [
     page,
     perPage,
+    sort,
     debouncedSearch,
     statusFilter,
     locationFilter,
@@ -226,6 +295,23 @@ export default function ConsultationsPage() {
     rescheduledByFilter,
   ]);
 
+  /**
+   * Click handler for the sortable column headers.
+   *
+   * - First click on a new column: switch to it ascending.
+   * - Click on the active column: flip direction.
+   *
+   * No "clear sort" affordance — the backend always sorts something
+   * (defaults to created_at DESC), so a tri-state UI would just be lying.
+   */
+  const toggleSort = (field: ConsultancySortField) => {
+    setSort((prev) =>
+      prev.field === field
+        ? { field, sort: prev.sort === 'asc' ? 'desc' : 'asc' }
+        : { field, sort: 'asc' },
+    );
+  };
+
   const list = useQuery({
     queryKey: ['consultations', 'list', filters],
     placeholderData: keepPreviousData,
@@ -233,6 +319,7 @@ export default function ConsultationsPage() {
   });
 
   const statusOptions = useAllAppointmentStatuses();
+  const applicationUserOptions = useApplicationUsers();
   const locationOptions = useLocations();
   const doctorOptions = useDoctors(locationFilter ? Number(locationFilter) : undefined);
   const serviceOptions = useServiceCategories();
@@ -317,6 +404,11 @@ export default function ConsultationsPage() {
   const locationLabel = locationOptions.data?.find((l) => String(l.id) === locationFilter)?.name;
   const doctorLabel = doctorOptions.data?.find((d) => String(d.id) === doctorFilter)?.name;
   const serviceLabel = serviceOptions.data?.find((s) => String(s.id) === serviceFilter)?.name;
+  const userNameById = (id: string) =>
+    applicationUserOptions.data?.find((u) => String(u.id) === id)?.name;
+  const createdByLabel = createdByFilter ? userNameById(createdByFilter) : undefined;
+  const updatedByLabel = updatedByFilter ? userNameById(updatedByFilter) : undefined;
+  const rescheduledByLabel = rescheduledByFilter ? userNameById(rescheduledByFilter) : undefined;
 
   /** Keep revealed advanced filters in sync with their values — when a
    * user clears an advanced filter we also hide the pill so the shelf
@@ -362,13 +454,6 @@ export default function ConsultationsPage() {
             {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
             Export
           </Button>
-          <Button
-            size="sm"
-            onClick={() => setAddOpen(true)}
-            title="Create a new consultancy"
-          >
-            <Plus className="size-3.5" /> New consultancy
-          </Button>
           <div className="inline-flex rounded-xl bg-elevated p-1 ring-1 ring-inset ring-hairline shadow-xs">
             <button
               type="button"
@@ -401,10 +486,6 @@ export default function ConsultationsPage() {
           </div>
         </div>
       </div>
-
-      {/* Live counts strip — six tiles fed by /statistics/data, scoped
-          to the same filters as the table so they always agree. */}
-      {tab === 'list' && <ConsultationStatsBar filters={filters} />}
 
       {tab === 'calendar' && (
         <ConsultationResourceCalendar
@@ -559,17 +640,16 @@ export default function ConsultationsPage() {
           <FilterPill
             icon={UserPlus}
             label="Created by"
-            value={createdByFilter || undefined}
+            value={createdByLabel}
             onClear={() => setCreatedByFilter('')}
             removable
             onRemove={() => hideAdvanced('created_by')}
             popover={
-              <TextFilterEditor
-                title="Created by user ID"
+              <ComboPicker
+                title="Created by"
+                options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
                 value={createdByFilter}
-                onSubmit={setCreatedByFilter}
-                placeholder="e.g. 54321"
-                inputMode="numeric"
+                onChange={setCreatedByFilter}
               />
             }
           />
@@ -578,17 +658,16 @@ export default function ConsultationsPage() {
           <FilterPill
             icon={UserCog}
             label="Updated by"
-            value={updatedByFilter || undefined}
+            value={updatedByLabel}
             onClear={() => setUpdatedByFilter('')}
             removable
             onRemove={() => hideAdvanced('updated_by')}
             popover={
-              <TextFilterEditor
-                title="Updated by user ID"
+              <ComboPicker
+                title="Updated by"
+                options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
                 value={updatedByFilter}
-                onSubmit={setUpdatedByFilter}
-                placeholder="e.g. 54321"
-                inputMode="numeric"
+                onChange={setUpdatedByFilter}
               />
             }
           />
@@ -597,17 +676,16 @@ export default function ConsultationsPage() {
           <FilterPill
             icon={PencilLine}
             label="Rescheduled by"
-            value={rescheduledByFilter || undefined}
+            value={rescheduledByLabel}
             onClear={() => setRescheduledByFilter('')}
             removable
             onRemove={() => hideAdvanced('rescheduled_by')}
             popover={
-              <TextFilterEditor
-                title="Rescheduled by user ID"
+              <ComboPicker
+                title="Rescheduled by"
+                options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
                 value={rescheduledByFilter}
-                onSubmit={setRescheduledByFilter}
-                placeholder="e.g. 54321"
-                inputMode="numeric"
+                onChange={setRescheduledByFilter}
               />
             }
           />
@@ -634,22 +712,45 @@ export default function ConsultationsPage() {
         <div className="hidden md:block">
           <Table>
             <TableHeader>
-              <TableRow className="border-b border-hairline bg-surface/40">
-                <TableHead className="h-10 pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient</TableHead>
-                <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Doctor</TableHead>
-                <TableHead className="hidden h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Location</TableHead>
-                <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
-                <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Scheduled</TableHead>
-                <TableHead className="hidden h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Created</TableHead>
+              <TableRow className="border-b border-hairline">
+                <TableHead className="h-10 w-[32px] pl-3 pr-1" aria-label="Toggle audit info" />
+                <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <SortHeader label="Patient" field="name" sort={sort} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead className="h-10 w-[150px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <SortHeader label="Doctor" field="doctor_id" sort={sort} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead className="hidden h-10 w-[150px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
+                  <SortHeader label="Location" field="location_id" sort={sort} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead className="hidden h-10 w-[160px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell">
+                  <SortHeader label="Service" field="service_id" sort={sort} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead className="h-10 w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead className="hidden h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
+                  <SortHeader label="Created" field="created_at" sort={sort} onToggle={toggleSort} />
+                </TableHead>
                 <TableHead className="h-10 w-[160px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {list.isLoading && Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
-                  <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-40" /></TableCell>
+                  <TableCell className="py-2.5 pl-3 pr-1" />
+                  <TableCell className="py-2.5">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="size-8 rounded-full" />
+                      <Skeleton className="h-4 w-40" />
+                    </div>
+                  </TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-28" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-28" /></TableCell>
                   <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
@@ -660,32 +761,78 @@ export default function ConsultationsPage() {
                 const statusName = row.appointment_status?.name?.toLowerCase() ?? '';
                 const isTerminalStatus = statusName.includes('arriv') || statusName.includes('convert');
                 const scheduleClickable = !isTerminalStatus;
+                const isExpanded = expanded.has(row.id);
                 return (
-                  <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
-                    <TableCell className="py-2.5 pl-4">
-                      <div className="min-w-0">
-                        {row.patient_id ? (
-                          <Link
-                            to={`/patients/${row.patient_id}`}
-                            className="inline-block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
-                          >
-                            {row.patient?.name ?? row.name ?? '—'}
-                          </Link>
-                        ) : (
-                          <div className="truncate text-[13px] font-medium text-fg">
-                            {row.patient?.name ?? row.name ?? <span className="text-fg-subtle">—</span>}
-                          </div>
+                  <Fragment key={row.id}>
+                  <TableRow className="transition-colors hover:bg-surface/40">
+                    <TableCell className="py-2.5 pl-3 pr-1 align-middle">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpanded(row.id)}
+                        aria-expanded={isExpanded}
+                        aria-label={isExpanded ? 'Hide audit info' : 'Show audit info'}
+                        title={isExpanded ? 'Hide audit info' : 'Show audit info'}
+                        className={cn(
+                          'inline-flex size-5 items-center justify-center rounded text-fg-subtle transition-all',
+                          'hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+                          isExpanded && 'bg-surface text-fg',
                         )}
-                        <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-fg-subtle">
-                          {row.phone && <span className="nums-tabular">{row.phone}</span>}
+                      >
+                        <ChevronDown
+                          className={cn(
+                            'size-3 transition-transform duration-150',
+                            isExpanded ? 'rotate-0' : '-rotate-90',
+                          )}
+                        />
+                      </button>
+                    </TableCell>
+                    <TableCell className="py-2.5">
+                      <div className="flex items-center gap-3">
+                        {/* Gradient initials chip — same primitive the
+                            leads table uses, kept on the consultation
+                            row so the two surfaces look like one
+                            family. Falls back to a single placeholder
+                            character when the row has no patient name. */}
+                        <Avatar className="size-8 shrink-0">
+                          <AvatarFallback>
+                            {initials(row.patient?.name ?? row.name ?? '')}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          {row.patient_id ? (
+                            <Link
+                              to={`/patients/${row.patient_id}`}
+                              className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+                            >
+                              {row.patient?.name ?? row.name ?? '—'}
+                            </Link>
+                          ) : (
+                            <div className="truncate text-[13px] font-medium text-fg">
+                              {row.patient?.name ?? row.name ?? <span className="text-fg-subtle">—</span>}
+                            </div>
+                          )}
+                          {row.phone && (
+                            <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+                              {row.phone}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="py-2.5 text-[13px] text-fg-muted">
-                      {row.doctor?.name ?? '—'}
+                    <TableCell className="max-w-[150px] py-2.5 text-[13px] text-fg-muted">
+                      <div className="truncate" title={row.doctor?.name ?? undefined}>
+                        {row.doctor?.name ?? '—'}
+                      </div>
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-[13px] text-fg-muted lg:table-cell">
-                      {row.location?.name ?? '—'}
+                    <TableCell className="hidden max-w-[150px] py-2.5 text-[13px] text-fg-muted lg:table-cell">
+                      <div className="truncate" title={row.location?.name ?? undefined}>
+                        {row.location?.name ?? '—'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden max-w-[160px] py-2.5 text-[13px] text-fg-muted md:table-cell">
+                      <div className="truncate" title={row.service?.name ?? undefined}>
+                        {row.service?.name ?? '—'}
+                      </div>
                     </TableCell>
                     <TableCell className="py-2.5">
                       {row.appointment_status?.name ? (
@@ -709,29 +856,40 @@ export default function ConsultationsPage() {
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                    <TableCell className="whitespace-nowrap py-2.5 text-[12.5px]">
                       {row.scheduled_at ? (
                         scheduleClickable ? (
                           <button
                             type="button"
                             onClick={() => setScheduleTarget(row)}
-                            className="inline-flex items-center gap-1 rounded-md text-fg-muted transition-colors hover:text-accent-cyan-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                            // Cyan default state signals interactivity;
+                            // hover deepens to the cyan-hover token.
+                            // Read-only (terminal status) rows fall back
+                            // to plain muted text below.
+                            //
+                            // `whitespace-nowrap` on the date keeps
+                            // "Apr 25, 2026 at 12:30 PM" on a single
+                            // line so it never wraps mid-string. The
+                            // shrink-0 icon stays glued to the text so
+                            // clickable + read-only rows align on the
+                            // same x-axis regardless of variant.
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                             title="Reschedule"
                           >
-                            <CalendarClock className="size-3 text-fg-subtle" />
-                            {row.scheduled_at}
+                            <CalendarClock className="size-3 shrink-0" />
+                            <span>{row.scheduled_at}</span>
                           </button>
                         ) : (
-                          <span className="inline-flex items-center gap-1">
-                            <CalendarClock className="size-3 text-fg-subtle" />
-                            {row.scheduled_at}
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-fg-muted">
+                            <CalendarClock className="size-3 shrink-0 text-fg-subtle" />
+                            <span>{row.scheduled_at}</span>
                           </span>
                         )
                       ) : scheduleClickable ? (
                         <button
                           type="button"
                           onClick={() => setScheduleTarget(row)}
-                          className="text-fg-subtle italic transition-colors hover:text-accent-cyan-hover hover:underline"
+                          className="italic text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline"
                         >
                           Not scheduled
                         </button>
@@ -739,20 +897,43 @@ export default function ConsultationsPage() {
                         <span className="text-fg-subtle italic">Not scheduled</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-[12.5px] text-fg-subtle xl:table-cell">
+                    <TableCell className="hidden whitespace-nowrap py-2.5 text-[12.5px] text-fg-subtle xl:table-cell">
                       {row.created_at ?? '—'}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
                       <div className="flex items-center justify-end gap-0.5">
-                        <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                        <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
                         <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
-                        <RowIconAction icon={MessageCircle} label="WhatsApp" onClick={() => setWhatsappId(row.id)} />
                         <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                        <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
+                        <RowIconAction
+                          icon={copyingId === row.id ? Loader2 : Copy}
+                          label="Copy WhatsApp message"
+                          spinning={copyingId === row.id}
+                          onClick={() => handleCopyWhatsappMessage(row.id)}
+                        />
+                        <RowOverflowMenu
+                          onView={() => setDetailId(row.id)}
+                          onEdit={() => setEditId(row.id)}
+                          onDelete={() => setDeleteTarget(row)}
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
+                  {isExpanded && (
+                    <TableRow className="border-b border-hairline bg-surface/30">
+                      {/* Indent under the chevron, then a tight inline
+                          card so the panel reads as scoped to the row
+                          above rather than its own top-level item. */}
+                      <TableCell />
+                      <TableCell colSpan={8} className="py-2 pr-3">
+                        <div className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-elevated px-3 py-1.5 ring-1 ring-inset ring-hairline">
+                          <AuditChip label="Created by" name={row.created_by?.name} />
+                          <AuditChip label="Updated by" name={row.updated_by?.name} />
+                          <AuditChip label="Rescheduled by" name={row.rescheduled_by?.name} />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  </Fragment>
                 );
               })}
             </TableBody>
@@ -769,8 +950,13 @@ export default function ConsultationsPage() {
             const scheduleClickable = !(statusName.includes('arriv') || statusName.includes('convert'));
             return (
               <div key={row.id} className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex items-start justify-between gap-3">
+                  <Avatar className="size-9 shrink-0">
+                    <AvatarFallback>
+                      {initials(row.patient?.name ?? row.name ?? '')}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
                     {row.patient_id ? (
                       <Link
                         to={`/patients/${row.patient_id}`}
@@ -804,25 +990,36 @@ export default function ConsultationsPage() {
                         )
                       )}
                     </div>
-                    <div className="mt-0.5 text-[11.5px] text-fg-muted">
+                    <div className="mt-0.5 text-[11.5px]">
                       {row.scheduled_at
                         ? scheduleClickable ? (
                             <button
                               type="button"
                               onClick={() => setScheduleTarget(row)}
-                              className="hover:text-accent-cyan-hover hover:underline"
+                              className="text-accent-cyan-hover hover:text-accent-cyan hover:underline"
                             >
                               {row.scheduled_at}
                             </button>
                           ) : (
-                            <span>{row.scheduled_at}</span>
+                            <span className="text-fg-muted">{row.scheduled_at}</span>
                           )
-                        : 'Not scheduled'}
+                        : <span className="text-fg-muted">Not scheduled</span>}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                    <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
+                    <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
+                    <RowIconAction
+                      icon={copyingId === row.id ? Loader2 : Copy}
+                      label="Copy WhatsApp message"
+                      spinning={copyingId === row.id}
+                      onClick={() => handleCopyWhatsappMessage(row.id)}
+                    />
+                    <RowOverflowMenu
+                      onView={() => setDetailId(row.id)}
+                      onEdit={() => setEditId(row.id)}
+                      onDelete={() => setDeleteTarget(row)}
+                      onSmsLogs={() => setSmsLogId(row.id)}
+                    />
                   </div>
                 </div>
               </div>
@@ -858,7 +1055,7 @@ export default function ConsultationsPage() {
         )}
 
         {rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline bg-surface/30 px-4 py-3 sm:flex-row">
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
             <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
               <span>Rows</span>
               <Select
@@ -919,10 +1116,6 @@ export default function ConsultationsPage() {
         onOpenChange={(o) => !o && setInvoiceId(null)}
       />
 
-      <ConsultationWhatsappDialog
-        consultancyId={whatsappId}
-        onOpenChange={(o) => !o && setWhatsappId(null)}
-      />
 
       <ConsultationScheduleDialog
         target={scheduleTarget}
@@ -934,7 +1127,18 @@ export default function ConsultationsPage() {
         onOpenChange={() => setStatusTarget(null)}
       />
 
-      <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && !deleteMut.isPending && setDeleteTarget(null)}>
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(o) => {
+          if (o || deleteMut.isPending) return;
+          // Wipe any error from the previous attempt so it doesn't bleed
+          // into the next consultation the operator picks. Without this
+          // the mutation state survives the close → next-open cycle and
+          // the dialog reopens already showing a stale red banner.
+          deleteMut.reset();
+          setDeleteTarget(null);
+        }}
+      >
         <DialogContent className="max-w-md p-0 overflow-hidden">
           <DialogHero
             icon={Trash2}
@@ -950,7 +1154,15 @@ export default function ConsultationsPage() {
             </div>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-            <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteMut.isPending}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                deleteMut.reset();
+                setDeleteTarget(null);
+              }}
+              disabled={deleteMut.isPending}
+            >
               Cancel
             </Button>
             <Button
@@ -969,16 +1181,134 @@ export default function ConsultationsPage() {
   );
 }
 
+/**
+ * Clickable column header with a tri-state arrow indicator: neutral
+ * up-down for inactive columns, solid up/down arrow for the active one.
+ *
+ * The button is keyboard-accessible (real `<button>`, not a div) and
+ * carries `aria-sort` so AT users hear "ascending" / "descending" /
+ * "none" without us having to roll a separate live region.
+ */
+function SortHeader({
+  label,
+  field,
+  sort,
+  onToggle,
+}: {
+  label: string;
+  field: ConsultancySortField;
+  sort: ConsultancySort;
+  onToggle: (field: ConsultancySortField) => void;
+}) {
+  const active = sort.field === field;
+  const Icon = !active ? ArrowUpDown : sort.sort === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(field)}
+      aria-sort={active ? (sort.sort === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+        active ? 'text-accent-cyan-hover' : 'hover:text-fg',
+      )}
+    >
+      {label}
+      <Icon className={cn('size-3', active ? 'opacity-100' : 'opacity-40')} />
+    </button>
+  );
+}
+
+/**
+ * "Three dots" overflow menu for the secondary row actions.
+ *
+ * Inline icons cover the high-frequency, single-tap actions (Invoice,
+ * SMS, WhatsApp). Lower-frequency actions — open the detail drawer,
+ * edit the record, delete — live behind a `MoreHorizontal` trigger so
+ * the row stays visually quiet without losing capability.
+ *
+ * On the mobile card layout we also push SMS into the menu since there
+ * isn't horizontal room for it; pass `onSmsLogs` from that callsite.
+ * The destructive Delete item gets the dropdown's red styling so it
+ * reads as dangerous before the operator commits.
+ */
+function RowOverflowMenu({
+  onView,
+  onEdit,
+  onDelete,
+  onSmsLogs,
+}: {
+  onView: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onSmsLogs?: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="More actions"
+          title="More actions"
+          className={cn(
+            'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+            'hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+            'data-[state=open]:bg-surface data-[state=open]:text-fg',
+          )}
+        >
+          <MoreHorizontal className="size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[9rem]">
+        <DropdownMenuItem onSelect={onView}>
+          <Eye className="size-3.5" /> View
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onEdit}>
+          <Pencil className="size-3.5" /> Edit
+        </DropdownMenuItem>
+        {onSmsLogs && (
+          <DropdownMenuItem onSelect={onSmsLogs}>
+            <MessageSquare className="size-3.5" /> SMS logs
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem destructive onSelect={onDelete}>
+          <Trash2 className="size-3.5" /> Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Compact inline label/value pill rendered inside the chevron-expand
+ * panel. Designed to read as `Created by  Super Admin` on one line so
+ * three of them fit in a single horizontal strip without dominating
+ * the row above.
+ */
+function AuditChip({ label, name }: { label: string; name: string | undefined | null }) {
+  return (
+    <div className="inline-flex items-center gap-1.5 text-[11.5px]">
+      <span className="font-medium uppercase tracking-wide text-fg-subtle">{label}</span>
+      <span className="text-fg">{name ?? <span className="text-fg-subtle">—</span>}</span>
+    </div>
+  );
+}
+
 function RowIconAction({
   icon: Icon,
   label,
   onClick,
   destructive,
+  spinning,
 }: {
   icon: typeof Eye;
   label: string;
   onClick: () => void;
   destructive?: boolean;
+  /** Adds the spin animation + disables the button. Used by the
+   * "Copy message" action while the WhatsApp data is in flight. */
+  spinning?: boolean;
 }) {
   return (
     <button
@@ -986,13 +1316,15 @@ function RowIconAction({
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={spinning}
       className={cn(
         'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         destructive ? 'hover:text-danger' : 'hover:text-fg',
+        spinning && 'cursor-progress text-fg',
       )}
     >
-      <Icon className="size-3.5" />
+      <Icon className={cn('size-3.5', spinning && 'animate-spin')} />
     </button>
   );
 }

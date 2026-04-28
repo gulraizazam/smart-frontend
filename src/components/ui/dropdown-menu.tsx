@@ -13,11 +13,23 @@ export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 export const DropdownMenuContent = forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 6, ...props }, ref) => (
+>(({ className, sideOffset = 6, onWheel, onTouchMove, ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
+      // Same wheel/touch-move guard as PopoverContent: when a Radix Dialog
+      // (or any modal that uses react-remove-scroll) is open, its
+      // document-level wheel listener cancels scroll on portaled content
+      // unless we stop propagation at the overlay level.
+      onWheel={(event) => {
+        onWheel?.(event);
+        if (!event.defaultPrevented) event.stopPropagation();
+      }}
+      onTouchMove={(event) => {
+        onTouchMove?.(event);
+        if (!event.defaultPrevented) event.stopPropagation();
+      }}
       className={cn(
         'z-50 min-w-[10rem] overflow-hidden rounded-lg bg-elevated p-1 shadow-md ring-1 ring-inset ring-hairline',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
@@ -89,9 +101,17 @@ DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayNam
 export const DropdownMenuSubContent = forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
+>(({ className, onWheel, onTouchMove, ...props }, ref) => (
   <DropdownMenuPrimitive.SubContent
     ref={ref}
+    onWheel={(event) => {
+      onWheel?.(event);
+      if (!event.defaultPrevented) event.stopPropagation();
+    }}
+    onTouchMove={(event) => {
+      onTouchMove?.(event);
+      if (!event.defaultPrevented) event.stopPropagation();
+    }}
     className={cn('z-50 min-w-[10rem] rounded-lg bg-elevated p-1 shadow-md ring-1 ring-inset ring-hairline', className)}
     {...props}
   />
