@@ -70,6 +70,15 @@ const InvoicesPage = lazy(() => import('@/routes/invoices'));
 const SMSTemplatesPage = lazy(() => import('@/routes/sms-templates'));
 const PackagesPage = lazy(() => import('@/routes/packages'));
 const ConsultationsPage = lazy(() => import('@/routes/consultations'));
+const CashFlowSettingsPage = lazy(() => import('@/routes/cashflow-settings'));
+const CashFlowExpensesPage = lazy(() => import('@/routes/cashflow-expenses'));
+const CashFlowTransfersPage = lazy(() => import('@/routes/cashflow-transfers'));
+const CashFlowVendorsPage = lazy(() => import('@/routes/cashflow-vendors'));
+const CashFlowStaffPage = lazy(() => import('@/routes/cashflow-staff'));
+const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
+const DoctorRatingsReportPage = lazy(() => import('@/routes/reports-doctor-ratings'));
+const GeneralSalesReportPage = lazy(() => import('@/routes/reports-general-sales'));
+const MembershipReportPage = lazy(() => import('@/routes/reports-memberships'));
 const DesignSystemPage = lazy(() => import('@/routes/design'));
 const ComingSoonPage = lazy(() => import('@/routes/coming-soon'));
 
@@ -144,6 +153,15 @@ const router = createBrowserRouter([
       { path: 'treatments', element: <TreatmentsPage /> },
       { path: 'scheduling-shifts', element: <SchedulingShiftsPage /> },
       { path: 'scheduling-shifts/repeating', element: <SchedulingShiftsRepeatingPage /> },
+      { path: 'cashflow/settings', element: <CashFlowSettingsPage /> },
+      { path: 'cashflow/expenses', element: <CashFlowExpensesPage /> },
+      { path: 'cashflow/transfers', element: <CashFlowTransfersPage /> },
+      { path: 'cashflow/vendors', element: <CashFlowVendorsPage /> },
+      { path: 'cashflow/staff', element: <CashFlowStaffPage /> },
+      { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
+      { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
+      { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },
+      { path: 'reports/memberships', element: <MembershipReportPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them
