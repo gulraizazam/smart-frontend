@@ -107,6 +107,13 @@ export function AssignMembershipDialog({ patientId, open, onOpenChange }: BasePr
 interface AssignVoucherDialogProps extends BaseProps {
   /** Optional patient name for the dialog header — falls back to "this patient". */
   patientName?: string;
+  /**
+   * Catalogue of vouchers the operator can assign. Empty (or absent) means
+   * the catalogue isn't wired yet — the dialog falls back to a free-form
+   * voucher-id input. Source of truth is the patient detail endpoint, which
+   * forwards the legacy `assign_voucher_data` payload.
+   */
+  vouchers?: { id: number | string; name: string }[];
 }
 
 export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChange }: AssignVoucherDialogProps) {

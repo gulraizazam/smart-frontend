@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarRange,
-  ChevronLeft,
-  ChevronRight,
   Eye,
-  Loader2,
   MapPin,
   Power,
   PowerOff,
@@ -21,9 +18,12 @@ import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useDataTable } from '@/lib/use-data-table';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
+import { ErrorBox } from '@/components/ui/error-box';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import {
   Table,
   TableBody,
@@ -135,8 +135,6 @@ type DatatableResponse = {
 
 type SortField = 'created_at' | 'latest_activity' | 'total' | 'session_count' | 'consumed_count';
 type SortDir = 'asc' | 'desc';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function PlansPage() {
   const qc = useQueryClient();
@@ -773,36 +771,21 @@ export default function PlansPage() {
         )}
 
         {list.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
-            Couldn't load plans: {(list.error as Error).message}
-          </div>
+          <ErrorBox className="rounded-none border-t border-hairline">
+            Couldn't load plans: {list.error.message}
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select value={String(perPage)} onChange={(e) => setPerPage(Number(e.target.value))} className="h-8 w-20">
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage(Math.max(1, page - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage(page + 1)}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPerPageChange={setPerPage}
+            isFetching={list.isFetching}
+          />
         )}
       </Card>
 
@@ -850,9 +833,9 @@ export default function PlansPage() {
               : undefined}
           />
           {deleteRow.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(deleteRow.error as Error).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteRow.isPending}>
@@ -864,7 +847,7 @@ export default function PlansPage() {
               onClick={() => deleteTarget && deleteRow.mutate(deleteTarget.id)}
               disabled={deleteRow.isPending}
             >
-              {deleteRow.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteRow.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
@@ -880,9 +863,9 @@ export default function PlansPage() {
             description="This will permanently delete the selected plans. The server skips any plan that still has invoices or cash advances referencing it."
           />
           {bulkDelete.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(bulkDelete.error as Error).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setBulkOpen(false)} disabled={bulkDelete.isPending}>
@@ -894,7 +877,7 @@ export default function PlansPage() {
               onClick={() => bulkDelete.mutate(Array.from(selected))}
               disabled={bulkDelete.isPending || selected.size === 0}
             >
-              {bulkDelete.isPending && <Loader2 className="size-4 animate-spin" />}
+              {bulkDelete.isPending && <Spinner />}
               Delete {selected.size}
             </Button>
           </DialogFooter>
@@ -1188,33 +1171,5 @@ function SessionsCell({ consumed, total }: { consumed: number; total: number }) 
         <span className={cn('block h-full rounded-full', tone)} style={{ width: `${pct}%` }} />
       </span>
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }
