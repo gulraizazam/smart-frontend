@@ -1,19 +1,19 @@
 import { useEffect, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Loader2, UserRound } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 
 /**
@@ -104,8 +104,6 @@ interface LeadFormDialogProps {
 }
 
 export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDialogProps) {
-  const qc = useQueryClient();
-
   // Single fetch for all primary lookups.
   const formData = useQuery({
     queryKey: ['leads', 'create-form-data'],
@@ -142,7 +140,7 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
     setError,
     setValue,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { gender: '1' as const },
@@ -209,8 +207,8 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
     setValue('child_service_id', '');
   }, [watchedService, open, mode, setValue]);
 
-  const submit = useMutation({
-    mutationFn: (values: FormValues) => {
+  const submit = useFormDialogMutation<unknown, FormValues, FormValues>({
+    mutationFn: (values) => {
       const num = (v: string | undefined) => (v ? Number(v) : undefined);
       const body = {
         name: values.name,
@@ -229,28 +227,15 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
         ? api.post('/api/leads', body)
         : api.put(`/api/leads/${leadId}`, body);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['leads', 'datatable'] });
-      if (mode === 'edit' && leadId != null) {
-        qc.invalidateQueries({ queryKey: ['leads', 'detail', leadId] });
-      }
-      onOpenChange(false);
-    },
+    invalidateKeys: [
+      ['leads', 'datatable'],
+      ...(mode === 'edit' && leadId != null ? [['leads', 'detail', leadId]] : []),
+    ],
+    successMessage: mode === 'create' ? 'Lead created.' : 'Lead updated.',
+    errorFallback: mode === 'create' ? 'Could not create lead' : 'Could not update lead',
+    setError,
+    onClose: () => onOpenChange(false),
   });
-
-  const onSubmit = async (values: FormValues) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field in values) {
-            setError(field as keyof FormValues, { message: messages[0] });
-          }
-        }
-      }
-    }
-  };
 
   // Convert dropdown payload (object map or array) → ordered options.
   const optionsFrom = (raw?: Record<string, string> | string[]): Array<{ value: string; label: string }> => {
@@ -282,8 +267,6 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
 
   const isLoading = (mode === 'edit' && detail.isLoading) || formData.isLoading;
   const title = mode === 'create' ? 'Add a new lead' : 'Edit lead';
-  const submitLabel = mode === 'create' ? 'Create lead' : 'Save changes';
-  const submittingLabel = mode === 'create' ? 'Creating…' : 'Saving…';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -299,150 +282,109 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
             <Loader2 className="size-4 animate-spin mr-2" /> Loading form…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
-            {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
-              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-                {(submit.error as Error).message}
+          <>
+            <form onSubmit={handleSubmit((v) => submit.mutate(v))} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
+              {/* Single dense grid — no section headers. Logical clusters
+                  still read clearly via row order: contact, then geography,
+                  then service, then tracking. */}
+              <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
+                <FormField label="Full name" required error={errors.name?.message}>
+                  <Input {...register('name')} placeholder="e.g. Ayesha Khan" autoComplete="name" className="h-9" />
+                </FormField>
+                <FormField label="Phone" required error={errors.phone?.message}>
+                  <Input {...register('phone')} placeholder="0314 115 0209" inputMode="tel" autoComplete="tel" className="h-9" />
+                </FormField>
+                <FormField label="Gender" required error={errors.gender?.message}>
+                  <Select {...register('gender')} className="h-9">
+                    <option value="1">Male</option>
+                    <option value="2">Female</option>
+                  </Select>
+                </FormField>
+                <FormField label="Email" error={errors.email?.message}>
+                  <Input {...register('email')} type="email" placeholder="optional" autoComplete="email" className="h-9" />
+                </FormField>
+
+                <FormField label="City" required error={errors.city_id?.message}>
+                  <Select {...register('city_id')} className="h-9">
+                    <option value="">Select a city</option>
+                    {cities.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField
+                  label="Centre"
+                  required
+                  description={!watchedCity ? 'Pick a city first' : centres.isLoading ? 'Loading…' : undefined}
+                  error={errors.location_id?.message}
+                >
+                  <Select {...register('location_id')} disabled={!watchedCity || centres.isLoading} className="h-9">
+                    <option value="">{centresOpts.length ? 'Select a centre' : 'No centres'}</option>
+                    {centresOpts.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
+
+                <FormField label="Category" required error={errors.service_id?.message}>
+                  <Select {...register('service_id')} className="h-9">
+                    <option value="">Select a category</option>
+                    {services.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField
+                  label="Service"
+                  description={!watchedService ? 'Pick a category first' : childServices.isLoading ? 'Loading…' : (!childServicesOpts.length ? 'None' : undefined)}
+                  error={errors.child_service_id?.message}
+                >
+                  <Select {...register('child_service_id')} disabled={!watchedService || childServices.isLoading || !childServicesOpts.length} className="h-9">
+                    <option value="">—</option>
+                    {childServicesOpts.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
+
+                <FormField label="Source" required error={errors.lead_source_id?.message}>
+                  <Select {...register('lead_source_id')} className="h-9">
+                    <option value="">Select a source</option>
+                    {sources.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField label="Status" error={errors.lead_status_id?.message}>
+                  <Select {...register('lead_status_id')} className="h-9">
+                    <option value="">—</option>
+                    {statuses.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
+
+                <FormField label="Referred by" error={errors.referred_by?.message} className="sm:col-span-2">
+                  <Select {...register('referred_by')} className="h-9">
+                    <option value="">—</option>
+                    {employees.map((e) => (
+                      <option key={e.value} value={e.value}>{e.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
               </div>
-            )}
+            </form>
 
-            {/* Single dense grid — no section headers. Logical clusters
-                still read clearly via row order: contact, then geography,
-                then service, then tracking. */}
-            <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
-              <Field label="Full name" required error={errors.name?.message}>
-                <Input {...register('name')} placeholder="e.g. Ayesha Khan" autoComplete="name" className="h-9" />
-              </Field>
-              <Field label="Phone" required error={errors.phone?.message}>
-                <Input {...register('phone')} placeholder="0314 115 0209" inputMode="tel" autoComplete="tel" className="h-9" />
-              </Field>
-              <Field label="Gender" required error={errors.gender?.message}>
-                <Select {...register('gender')} className="h-9">
-                  <option value="1">Male</option>
-                  <option value="2">Female</option>
-                </Select>
-              </Field>
-              <Field label="Email" error={errors.email?.message}>
-                <Input {...register('email')} type="email" placeholder="optional" autoComplete="email" className="h-9" />
-              </Field>
-
-              <Field label="City" required error={errors.city_id?.message}>
-                <Select {...register('city_id')} className="h-9">
-                  <option value="">Select a city</option>
-                  {cities.map((c) => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field
-                label="Centre"
-                required
-                hint={!watchedCity ? 'Pick a city first' : centres.isLoading ? 'Loading…' : undefined}
-                error={errors.location_id?.message}
-              >
-                <Select {...register('location_id')} disabled={!watchedCity || centres.isLoading} className="h-9">
-                  <option value="">{centresOpts.length ? 'Select a centre' : 'No centres'}</option>
-                  {centresOpts.map((c) => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field label="Category" required error={errors.service_id?.message}>
-                <Select {...register('service_id')} className="h-9">
-                  <option value="">Select a category</option>
-                  {services.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field
-                label="Service"
-                hint={!watchedService ? 'Pick a category first' : childServices.isLoading ? 'Loading…' : (!childServicesOpts.length ? 'None' : undefined)}
-                error={errors.child_service_id?.message}
-              >
-                <Select {...register('child_service_id')} disabled={!watchedService || childServices.isLoading || !childServicesOpts.length} className="h-9">
-                  <option value="">—</option>
-                  {childServicesOpts.map((c) => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field label="Source" required error={errors.lead_source_id?.message}>
-                <Select {...register('lead_source_id')} className="h-9">
-                  <option value="">Select a source</option>
-                  {sources.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Status" error={errors.lead_status_id?.message}>
-                <Select {...register('lead_status_id')} className="h-9">
-                  <option value="">—</option>
-                  {statuses.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field label="Referred by" error={errors.referred_by?.message} className="sm:col-span-2">
-                <Select {...register('referred_by')} className="h-9">
-                  <option value="">—</option>
-                  {employees.map((e) => (
-                    <option key={e.value} value={e.value}>{e.label}</option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-
-            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-              <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                {isSubmitting ? submittingLabel : submitLabel}
-              </Button>
-            </DialogFooter>
-          </form>
+            <FormDialogFooter
+              mode={mode}
+              isSubmitting={submit.isPending}
+              submitLabel={mode === 'create' ? 'Create lead' : 'Save changes'}
+              onCancel={() => onOpenChange(false)}
+              onSubmit={handleSubmit((v) => submit.mutate(v))}
+            />
+          </>
         )}
       </DialogContent>
     </Dialog>
   );
 }
-
-function Field({
-  label,
-  required,
-  error,
-  hint,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`space-y-1 ${className ?? ''}`}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && <span className="text-danger" aria-hidden>*</span>}
-      </Label>
-      {children}
-      {error ? (
-        <p role="alert" className="text-[11px] text-danger">{error}</p>
-      ) : hint ? (
-        <p className="text-[11px] text-fg-subtle">{hint}</p>
-      ) : null}
-    </div>
-  );
-}
-
-// Suppress unused-warning when childServices/centres aren't used yet by some
-// linters — they're consumed via watchedCity/watchedService memoization above.
-void useMemo;

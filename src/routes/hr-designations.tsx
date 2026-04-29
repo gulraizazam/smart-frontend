@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, Loader2, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
+import { Briefcase, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
   TableBody,
@@ -112,18 +115,14 @@ export default function HrDesignationsPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name or department…"
-            aria-label="Search designations"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name or department…"
+        searchAriaLabel="Search designations"
+        hasFilters={hasFilters}
+        onClearFilters={clearAll}
+      >
         <FilterPill
           icon={Tag}
           label="Status"
@@ -138,21 +137,12 @@ export default function HrDesignationsPage() {
             />
           }
         />
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
         {!list.isLoading && (
           <span className="ml-auto text-[11.5px] text-fg-subtle nums-tabular">
             {rows.length} of {all.length}
           </span>
         )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <Table>
@@ -258,9 +248,9 @@ export default function HrDesignationsPage() {
         )}
 
         {list.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load designations: {(list.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
       </Card>
 
@@ -295,9 +285,9 @@ export default function HrDesignationsPage() {
             }
           />
           {deleteMut.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(deleteMut.error as ApiError).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={deleteMut.isPending}>
@@ -309,40 +299,12 @@ export default function HrDesignationsPage() {
               onClick={() => dialog.kind === 'delete' && deleteMut.mutate(dialog.designationId)}
               disabled={deleteMut.isPending}
             >
-              {deleteMut.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteMut.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }

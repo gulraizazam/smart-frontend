@@ -10,7 +10,8 @@ import {
   YAxis,
 } from 'recharts';
 import { mdApi } from '@/lib/management-dashboard/api';
-import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
+import { stripBranchPrefix } from '@/lib/management-dashboard/format';
+import { useSingleBranchScope } from '@/lib/management-dashboard/use-single-branch-scope';
 import type {
   DoctorRetentionRow,
   NewReturningRow,
@@ -22,6 +23,23 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 
 type View = 'list' | 'trend';
+
+/**
+ * Single source of truth for retention bands. Used by every helper in
+ * this file (tier classification, fill colour, text colour, legend
+ * labels) so the By-Doctor list, the Trend chart, and any caller in
+ * the Overview render the exact same thresholds. Tweak these two
+ * constants to retune the bands.
+ *
+ *   ≥ HEALTHY_THRESHOLD     → healthy (green)
+ *   ≥ CHECK_THRESHOLD       → check   (amber)
+ *   <  CHECK_THRESHOLD      → weak    (red)
+ */
+const HEALTHY_THRESHOLD = 60;
+const CHECK_THRESHOLD = 40;
+const HEALTHY_LABEL = `≥ ${HEALTHY_THRESHOLD}%`;
+const CHECK_LABEL = `${CHECK_THRESHOLD}–${HEALTHY_THRESHOLD}%`;
+const WEAK_LABEL = `< ${CHECK_THRESHOLD}%`;
 
 /**
  * Client Retention Rate — uses the `follow_up_*` fields from the
@@ -37,16 +55,30 @@ type View = 'list' | 'trend';
  * series is apples-to-apples, not a sliding window of immature rates.
  */
 export function ClientRetentionRatePanel() {
-  const { committed } = useManagementFilters();
+  // When the filter scope is exactly one branch, swap the primary
+  // axis from "branches across the company" to "doctors within that
+  // branch" — that's the more actionable lens when someone is looking
+  // at a single front desk. Multi-branch / company scope keeps the
+  // existing branch leaderboard.
+  const { committed, singleBranchId } = useSingleBranchScope();
   const [view, setView] = useState<View>('list');
 
-  const q = useQuery({
+  const branchListQ = useQuery({
     queryKey: ['md', 'new-returning', committed],
     queryFn: () => mdApi.newReturning(committed),
     placeholderData: keepPreviousData,
+    enabled: singleBranchId === null,
   });
 
-  const rows = q.data?.rows ?? [];
+  const doctorListQ = useQuery({
+    queryKey: ['md', 'branch-doctor-retention', singleBranchId],
+    queryFn: () => mdApi.branchDoctorRetention(singleBranchId as number),
+    placeholderData: keepPreviousData,
+    enabled: singleBranchId !== null,
+  });
+
+  const rows = branchListQ.data?.rows ?? [];
+  const doctorData = doctorListQ.data;
 
   return (
     <>
@@ -58,7 +90,7 @@ export function ClientRetentionRatePanel() {
             value={view}
             onChange={setView}
             options={[
-              { value: 'list', label: 'By Branch' },
+              { value: 'list', label: singleBranchId !== null ? 'By Doctor' : 'By Branch' },
               { value: 'trend', label: 'Trend' },
             ]}
             ariaLabel="Retention view"
@@ -67,12 +99,27 @@ export function ClientRetentionRatePanel() {
       >
         {/* Same body sizing pattern as the at-risk panel + Resource
             Utilization: fixed 480px viewport, internal scroll if the
-            list overflows. Keeps the row aligned regardless of how many
-            branches are returned. */}
+            list overflows. */}
         <div className="max-h-[480px] min-h-[480px] overflow-y-auto pr-1">
           {view === 'trend' ? (
-            <RetentionTrendView />
-          ) : q.isLoading ? (
+            <RetentionTrendView singleBranchId={singleBranchId} />
+          ) : singleBranchId !== null ? (
+            doctorListQ.isLoading ? (
+              <div className="space-y-1.5">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-6 w-full" />
+                ))}
+              </div>
+            ) : !doctorData || doctorData.rows.filter((r) => r.cohort_count > 0).length === 0 ? (
+              <MdEmpty>No doctor cohort in the matured window for this branch</MdEmpty>
+            ) : (
+              <DoctorRetentionList
+                rows={doctorData.rows}
+                totals={doctorData.totals}
+                branchName={doctorData.branch_name}
+              />
+            )
+          ) : branchListQ.isLoading ? (
             <div className="space-y-1.5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} className="h-6 w-full" />
@@ -86,6 +133,183 @@ export function ClientRetentionRatePanel() {
         </div>
       </MdPanel>
     </>
+  );
+}
+
+/**
+ * Per-doctor retention list, used when the panel is scoped to a single
+ * branch (FDM dashboard or Overview with one branch selected). Two
+ * rate columns:
+ *   - Branch  = patient returned for any treatment at this branch,
+ *               regardless of which doctor they saw the second time
+ *   - Same Dr = patient returned and was seen by the SAME doctor again
+ *               (a stickiness signal for that practitioner specifically)
+ *
+ * Branch average renders as a totals row at the bottom of the list,
+ * styled like a table footer so the eye reads "doctors above, branch
+ * average below" without parsing the layout twice. Doctors with zero
+ * cohort patients are filtered out — they have no signal in the
+ * matured 30–60 day window.
+ */
+function DoctorRetentionList({
+  rows,
+  totals,
+  branchName,
+}: {
+  rows: DoctorRetentionRow[];
+  totals: { cohort_count: number; returned_count: number; retention_rate: number | null };
+  branchName: string | null;
+}) {
+  const sorted = useMemo(
+    () =>
+      rows
+        .filter((r) => r.cohort_count > 0)
+        .slice()
+        .sort((a, b) => (b.retention_rate ?? -1) - (a.retention_rate ?? -1)),
+    [rows],
+  );
+  const peak = sorted.reduce((m, r) => Math.max(m, r.retention_rate ?? 0), 0);
+  const axisMax = Math.max(10, Math.ceil((peak * 1.2) / 5) * 5);
+
+  const totalsTier = rateTier(totals.retention_rate);
+  const totalsPct = totals.retention_rate === null
+    ? 0
+    : (Math.max(0, totals.retention_rate) / axisMax) * 100;
+
+  // Same six-column grid is reused for header / rows / totals so each
+  // cell's right edge aligns vertically.
+  const grid = 'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_3.5rem_4.5rem] gap-2';
+
+  return (
+    <div className="relative">
+      <div
+        className={cn(
+          grid,
+          'border-b border-hairline/60 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400',
+        )}
+      >
+        <span>#</span>
+        <span>Doctor</span>
+        <span>Retention</span>
+        <span
+          className="text-right"
+          title="Patient returned to this branch (any doctor)"
+        >
+          Branch
+        </span>
+        <span
+          className="text-right"
+          title="Patient returned and was seen by the SAME doctor again"
+        >
+          Same Dr
+        </span>
+        <span className="text-right">Returned</span>
+      </div>
+      <ul className="divide-y divide-hairline/25">
+        {sorted.map((d, i) => {
+          const rate = d.retention_rate;
+          const sameRate = d.same_doctor_retention_rate;
+          const pct = rate === null ? 0 : (Math.max(0, rate) / axisMax) * 100;
+          const tier = rateTier(rate);
+          return (
+            <li
+              key={d.doctor_id}
+              className={cn(
+                grid,
+                'group items-center py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70',
+              )}
+              title={
+                sameRate !== null
+                  ? `Branch retention: ${rate?.toFixed(1) ?? '—'}% (${d.returned_count}/${d.cohort_count})\nSame-doctor retention: ${sameRate.toFixed(1)}% (${d.same_doctor_returned_count}/${d.cohort_count})`
+                  : `Branch retention: ${rate?.toFixed(1) ?? '—'}% (${d.returned_count}/${d.cohort_count})`
+              }
+            >
+              <span className="tabular-nums text-slate-400">{i + 1}</span>
+              <span className="truncate font-medium text-slate-700 group-hover:text-fg">
+                {d.doctor_name}
+              </span>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/40">
+                {rate !== null && (
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${pct.toFixed(1)}%`, background: tierColor(tier) }}
+                  />
+                )}
+              </div>
+              <span
+                className={cn(
+                  'text-right tabular-nums font-semibold',
+                  rate === null ? 'text-slate-400' : 'text-slate-900',
+                )}
+              >
+                {rate === null ? '—' : `${rate.toFixed(1)}%`}
+              </span>
+              <span
+                className={cn(
+                  'text-right tabular-nums',
+                  sameRate === null ? 'text-slate-400' : 'text-slate-700',
+                )}
+              >
+                {sameRate === null ? '—' : `${sameRate.toFixed(1)}%`}
+              </span>
+              <span className="text-right tabular-nums text-slate-500">
+                {rate === null ? '—' : `${d.returned_count}/${d.cohort_count}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Branch totals — table-footer styled so the row reads as a
+          summary, not just another doctor. Anchored visually with a
+          slightly heavier top border + slate background. */}
+      <div
+        className={cn(
+          grid,
+          'mt-1 items-center rounded-sm border-t-2 border-hairline/70 bg-slate-50/70 px-1 py-1.5 text-[12px] leading-[1.4]',
+        )}
+      >
+        <span className="text-[12px] font-semibold tabular-nums text-slate-500">Σ</span>
+        <span
+          className="truncate text-[12px] font-semibold text-fg"
+          title={branchName ?? 'Branch avg'}
+        >
+          {branchName ? stripBranchPrefix(branchName) : 'Branch avg'}
+        </span>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/40">
+          {totals.retention_rate !== null && (
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${totalsPct.toFixed(1)}%`, background: tierColor(totalsTier) }}
+            />
+          )}
+        </div>
+        <span
+          className={cn(
+            'text-right tabular-nums font-semibold',
+            totals.retention_rate === null ? 'text-slate-400' : 'text-slate-900',
+          )}
+        >
+          {totals.retention_rate === null ? '—' : `${totals.retention_rate.toFixed(1)}%`}
+        </span>
+        <span className="text-right tabular-nums text-slate-300">—</span>
+        <span className="text-right tabular-nums text-slate-500">
+          {totals.returned_count}/{totals.cohort_count}
+        </span>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-[10.5px] text-slate-400">
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-amber-500" /> Check {CHECK_LABEL}
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-rose-500" /> Weak {WEAK_LABEL}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -162,13 +386,13 @@ function RetentionList({
 
       <div className="mt-2 flex flex-wrap items-center gap-3 text-[10.5px] text-slate-400">
         <span className="flex items-center gap-1">
-          <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy ≥ 50%
+          <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block size-2 rounded-full bg-amber-500" /> Check 30–50%
+          <span className="inline-block size-2 rounded-full bg-amber-500" /> Check {CHECK_LABEL}
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block size-2 rounded-full bg-rose-500" /> Weak &lt; 30%
+          <span className="inline-block size-2 rounded-full bg-rose-500" /> Weak {WEAK_LABEL}
         </span>
       </div>
     </div>
@@ -359,8 +583,8 @@ type RateTier = 'healthy' | 'check' | 'weak' | 'none';
 
 function rateTier(rate: number | null): RateTier {
   if (rate === null) return 'none';
-  if (rate >= 50) return 'healthy';
-  if (rate >= 30) return 'check';
+  if (rate >= HEALTHY_THRESHOLD) return 'healthy';
+  if (rate >= CHECK_THRESHOLD) return 'check';
   return 'weak';
 }
 
@@ -398,9 +622,18 @@ function rateTierClass(rate: number | null): string {
  * ================================================================ */
 
 const TREND_MONTHS = 6;
-const TREND_PARTIAL_FILL = '#c7d2fe'; // indigo-200 — partial-month tint
 
-function RetentionTrendView() {
+function RetentionTrendView({ singleBranchId }: { singleBranchId: number | null }) {
+  // Single-branch scope swaps to the per-doctor variant — same grid
+  // styling, doctors as rows, the branch-level trend renders as the
+  // pool/totals row at the bottom for comparison.
+  if (singleBranchId !== null) {
+    return <DoctorRetentionTrendView branchId={singleBranchId} />;
+  }
+  return <CompanyRetentionTrendView />;
+}
+
+function CompanyRetentionTrendView() {
   const q = useQuery({
     queryKey: ['md', 'retention-trend', TREND_MONTHS],
     queryFn: () => mdApi.retentionTrend(TREND_MONTHS),
@@ -435,6 +668,63 @@ function RetentionTrendView() {
   );
 }
 
+/**
+ * Per-doctor monthly retention trend for a single branch. Reuses the
+ * same `BranchRetentionTrendGrid` component but adapts the doctor
+ * rows to its row shape — the visual rhythm is identical to the
+ * company view, just with doctors instead of branches and a
+ * branch-average pool row instead of "Pool (all branches)".
+ */
+function DoctorRetentionTrendView({ branchId }: { branchId: number }) {
+  const q = useQuery({
+    queryKey: ['md', 'branch-doctor-retention-trend', branchId, TREND_MONTHS],
+    queryFn: () => mdApi.branchDoctorRetentionTrend(branchId, TREND_MONTHS),
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+  if (q.isLoading) {
+    return (
+      <div className="mt-1 space-y-1.5">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-9 w-full" />
+        ))}
+      </div>
+    );
+  }
+  if (q.isError) {
+    return <MdEmpty>Doctor retention trend unavailable</MdEmpty>;
+  }
+
+  const data = q.data;
+  if (!data || data.rows.length === 0) {
+    return <MdEmpty>No doctor cohort history for this branch</MdEmpty>;
+  }
+
+  // Adapt doctor rows to BranchTrendRow shape so we can reuse the
+  // existing grid. doctor_id stands in for branch_id (just used as a
+  // stable list key) and doctor_name stands in for the row label.
+  const adapted = data.rows.map((r) => ({
+    branch_id: r.doctor_id,
+    branch_name: r.doctor_name,
+    points: r.points,
+  }));
+
+  const poolLabel = data.branch_name ? stripBranchPrefix(data.branch_name) : 'Branch avg';
+
+  return (
+    <div className="-mt-1 flex flex-col">
+      <BranchRetentionTrendGrid
+        months={TREND_MONTHS}
+        branches={adapted}
+        pool={data.branch_pool}
+        rowLabel="Doctor"
+        poolLabel={poolLabel}
+      />
+    </div>
+  );
+}
+
 type BranchTrendRow = {
   branch_id: number;
   branch_name: string;
@@ -445,10 +735,17 @@ function BranchRetentionTrendGrid({
   months,
   branches,
   pool,
+  rowLabel = 'Branch',
+  poolLabel = 'Pool (all branches)',
 }: {
   months: number;
   branches: BranchTrendRow[];
   pool: RetentionTrendPoint[];
+  /** Column header for the row name — overridable so the same grid
+   *  serves "Branch" for company view and "Doctor" for branch view. */
+  rowLabel?: string;
+  /** Label used on the pool/totals row at the bottom. */
+  poolLabel?: string;
 }) {
   // Shared Y-axis so branch sparklines are directly comparable. Cap
   // at 100 and give a little headroom above the peak so bars don't
@@ -479,23 +776,15 @@ function BranchRetentionTrendGrid({
 
   const poolRow: BranchTrendRow = {
     branch_id: 0,
-    branch_name: 'Pool (all branches)',
+    branch_name: poolLabel,
     points: pool,
   };
 
   return (
     <div className="mt-1 flex flex-col">
-      <div className="flex items-center gap-2 pb-1 text-[10px] text-slate-500">
-        <span className="uppercase tracking-[0.06em] text-slate-400">Legend</span>
-        <BandSwatch color="bg-emerald-500" label="≥50%" />
-        <BandSwatch color="bg-amber-500" label="30–50%" />
-        <BandSwatch color="bg-rose-400" label="<30%" />
-        <BandSwatch color="bg-indigo-200" label="in progress" />
-      </div>
-
-      <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 border-b border-hairline/50 pb-0.5 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
         <span>#</span>
-        <span>Branch</span>
+        <span>{rowLabel}</span>
         <span>{months}-month trend</span>
         <span
           className="text-right"
@@ -529,12 +818,23 @@ function BranchRetentionTrendGrid({
           <BranchTrendRow branch={poolRow} rank={0} yMax={globalYMax} isPool />
         </div>
       )}
+
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-[10.5px] text-slate-400">
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-amber-500" /> Check {CHECK_LABEL}
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-rose-500" /> Weak {WEAK_LABEL}
+        </span>
+      </div>
     </div>
   );
 }
 
 type ChartRow = RetentionTrendPoint & {
-  is_current: boolean;
   is_peak: boolean;
   month_label: string;
   pct_display: number;
@@ -552,11 +852,13 @@ function BranchTrendRow({
   yMax: number;
   isPool?: boolean;
 }) {
-  const todayMonth = new Date().toISOString().slice(0, 7);
-  const completed = branch.points.filter((p) => p.month !== todayMonth);
-  const latest = completed.length > 0 ? completed[completed.length - 1] : null;
-  const previous = completed.length > 1 ? completed[completed.length - 2] : null;
-  const peakMonth = completed.reduce<RetentionTrendPoint | null>((max, p) => {
+  // Every point is fully matured by construction — the cohort is
+  // patients treated 30–60 days before the month-end anchor, so every
+  // member has had ≥30 days to rebook. There's no "in progress" point;
+  // the latest bar reads the same way as every other bar.
+  const latest = branch.points.length > 0 ? branch.points[branch.points.length - 1] : null;
+  const previous = branch.points.length > 1 ? branch.points[branch.points.length - 2] : null;
+  const peakMonth = branch.points.reduce<RetentionTrendPoint | null>((max, p) => {
     if (p.rate === null) return max;
     if (max === null || max.rate === null) return p;
     return p.rate > max.rate ? p : max;
@@ -569,7 +871,6 @@ function BranchTrendRow({
     return {
       ...p,
       month_label: formatMonthLabel(p.month),
-      is_current: p.month === todayMonth,
       is_peak: peakMonth !== null && p.month === peakMonth.month,
       pct_display: p.rate === null ? 0 : Math.min(yMax, Math.max(0, p.rate)),
       placeholder_display: shouldPlaceholder ? Math.round(yMax * 0.1) : 0,
@@ -582,19 +883,19 @@ function BranchTrendRow({
       ? latest.rate - previous.rate
       : null;
 
-  const shortName = branch.branch_name.replace(/^\s*CUTERA\s+/i, '').trim() || branch.branch_name;
+  const shortName = stripBranchPrefix(branch.branch_name);
 
   return (
     <li
       className={cn(
-        'grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 py-1',
+        'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4]',
         isPool && 'bg-slate-50/60 rounded-sm px-1',
       )}
     >
       <span
         className={cn(
           'tabular-nums',
-          isPool ? 'text-[12px] font-semibold text-slate-500' : 'text-[10.5px] text-slate-400',
+          isPool ? 'font-semibold text-slate-500' : 'text-slate-400',
         )}
       >
         {isPool ? 'Σ' : rank}
@@ -602,27 +903,15 @@ function BranchTrendRow({
       <span
         className={cn(
           'truncate',
-          isPool ? 'text-[12px] font-semibold text-fg' : 'text-[11.5px] font-medium text-slate-800',
+          isPool ? 'font-semibold text-fg' : 'font-medium text-slate-700',
         )}
         title={branch.branch_name}
       >
         {shortName}
       </span>
-      <div style={{ width: '100%', height: 22 }}>
+      <div style={{ width: '100%', height: 14 }}>
         <ResponsiveContainer>
-          <BarChart data={rows} margin={{ top: 2, right: 2, bottom: 0, left: 0 }} barCategoryGap="22%">
-            <defs>
-              <pattern
-                id={`ret-partial-hash-${branch.branch_id}`}
-                patternUnits="userSpaceOnUse"
-                width="6"
-                height="6"
-                patternTransform="rotate(45)"
-              >
-                <rect width="6" height="6" fill={TREND_PARTIAL_FILL} />
-                <line x1="0" y1="0" x2="0" y2="6" stroke="#a5b4fc" strokeWidth="2" />
-              </pattern>
-            </defs>
+          <BarChart data={rows} margin={{ top: 1, right: 2, bottom: 0, left: 0 }} barCategoryGap="22%">
             <XAxis dataKey="month_label" hide />
             <YAxis type="number" domain={[0, yMax]} hide />
             <Tooltip
@@ -637,22 +926,15 @@ function BranchTrendRow({
                 return <TrendTooltip row={row} />;
               }}
             />
-            <Bar dataKey="pct_display" radius={[2, 2, 0, 0]} maxBarSize={14} isAnimationActive={false}>
+            <Bar dataKey="pct_display" radius={[2, 2, 0, 0]} maxBarSize={10} isAnimationActive={false}>
               {rows.map((r) => (
-                <Cell
-                  key={r.month}
-                  fill={
-                    r.is_current
-                      ? `url(#ret-partial-hash-${branch.branch_id})`
-                      : bandFill(r.rate)
-                  }
-                />
+                <Cell key={r.month} fill={bandFill(r.rate)} />
               ))}
             </Bar>
             <Bar
               dataKey="placeholder_display"
               radius={[1, 1, 0, 0]}
-              maxBarSize={14}
+              maxBarSize={10}
               isAnimationActive={false}
             >
               {rows.map((r) => (
@@ -668,17 +950,15 @@ function BranchTrendRow({
       <span
         className={cn(
           'text-right font-semibold tabular-nums',
-          isPool ? 'text-[13px]' : 'text-[12px]',
           latestRate === null ? 'text-slate-400' : bandTextClass(latestRate),
         )}
         title={latest ? `${formatMonthLabel(latest.month)} — ${latest.returned}/${latest.cohort} returned` : 'No completed month yet'}
       >
-        {latestRate === null ? '—' : `${latestRate.toFixed(0)}%`}
+        {latestRate === null ? '—' : `${latestRate.toFixed(1)}%`}
       </span>
       <span
         className={cn(
           'text-right font-semibold tabular-nums',
-          isPool ? 'text-[12px]' : 'text-[10.5px]',
           deltaPct === null
             ? 'text-slate-300'
             : deltaPct > 0
@@ -713,18 +993,16 @@ function TrendTooltip({ row }: { row: ChartRow }) {
           row.rate === null ? 'text-slate-400' : bandTextClass(row.rate),
         )}
       >
-        {row.rate === null ? '—' : `${row.rate.toFixed(0)}%`}
+        {row.rate === null ? '—' : `${row.rate.toFixed(1)}%`}
       </span>
       <span className="mx-1 text-slate-300">·</span>
       <span className="text-slate-500">
         {row.returned}/{row.cohort}
       </span>
-      {(row.is_current || row.is_peak) && (
+      {row.is_peak && (
         <>
           <span className="mx-1 text-slate-300">·</span>
-          <span className={row.is_current ? 'text-indigo-500' : 'text-indigo-700'}>
-            {row.is_current ? 'in progress' : 'peak'}
-          </span>
+          <span className="text-indigo-700">peak</span>
         </>
       )}
     </div>
@@ -732,35 +1010,21 @@ function TrendTooltip({ row }: { row: ChartRow }) {
 }
 
 function bandTextClass(rate: number): string {
-  if (rate >= 50) return 'text-emerald-600';
-  if (rate >= 30) return 'text-amber-600';
+  if (rate >= HEALTHY_THRESHOLD) return 'text-emerald-600';
+  if (rate >= CHECK_THRESHOLD) return 'text-amber-600';
   return 'text-rose-600';
 }
 
 /**
- * Retention bands — green ≥50%, amber 30–50%, red <30%. Same thresholds
- * as the By-Branch tier helper so the two views agree on "healthy".
+ * Retention bands — same thresholds as the By-Branch tier helper so
+ * the two views agree on "healthy". Edit `HEALTHY_THRESHOLD` /
+ * `CHECK_THRESHOLD` at the top of the file to retune.
  */
 function bandFill(rate: number | null): string {
   if (rate === null) return '#e2e8f0';
-  if (rate >= 50) return '#10b981';
-  if (rate >= 30) return '#f59e0b';
+  if (rate >= HEALTHY_THRESHOLD) return '#10b981';
+  if (rate >= CHECK_THRESHOLD) return '#f59e0b';
   return '#fb7185';
-}
-
-function BandSwatch({
-  color,
-  label,
-}: {
-  color: string;
-  label: string;
-}) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      <span className={cn('inline-block h-2 w-3 rounded-sm', color)} />
-      <span>{label}</span>
-    </span>
-  );
 }
 
 /** 'YYYY-MM' → "Feb '26". Defensive against bad keys. */

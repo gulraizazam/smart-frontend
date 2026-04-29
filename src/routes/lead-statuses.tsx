@@ -1,10 +1,7 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
   Pencil,
   Plus,
   Power,
@@ -12,16 +9,20 @@ import {
   Search,
   Tag,
   Trash2,
-  X,
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useDataTable } from '@/lib/use-data-table';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
   TableBody,
@@ -57,69 +58,37 @@ type LeadStatusRow = {
   active: boolean | number;
 };
 
-type DatatableResponse = {
-  data: LeadStatusRow[];
-  permissions?: {
-    edit?: boolean;
-    delete?: boolean;
-    active?: boolean;
-    inactive?: boolean;
-  };
-  filter_values?: {
-    parents?: Record<string, string>;
-  };
-  meta: {
-    field: string;
-    page: number;
-    pages: number;
-    perpage: number;
-    total: number;
-    sort: string;
-  };
+type LeadStatusPermissions = {
+  edit?: boolean;
+  delete?: boolean;
+  active?: boolean;
+  inactive?: boolean;
 };
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function LeadStatusesPage() {
   const qc = useQueryClient();
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LeadStatusRow | null>(null);
   const [toggleTarget, setToggleTarget] = useState<LeadStatusRow | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
 
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, statusFilter, perPage]);
-
-  const list = useQuery({
-    queryKey: ['lead-statuses', 'datatable', page, perPage, debouncedSearch, statusFilter],
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<DatatableResponse>(
-        '/api/lead_statuses/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          query: {
-            search: {
-              name: debouncedSearch || undefined,
-              status: statusFilter || undefined,
-            },
-          },
-        },
-        { raw: true },
-      ),
+  const dt = useDataTable<LeadStatusRow, LeadStatusPermissions>({
+    feature: 'lead-statuses',
+    endpoint: '/api/lead_statuses/datatable',
+    search: {
+      name: debouncedSearch || undefined,
+      status: statusFilter || undefined,
+    },
+    filterDeps: [debouncedSearch, statusFilter],
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage, isLoading } = dt;
+  const list = dt.query;
+  const perms = dt.permissions ?? {};
+  const hasFilters = !!(debouncedSearch || statusFilter);
 
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
@@ -137,13 +106,6 @@ export default function LeadStatusesPage() {
       qc.invalidateQueries({ queryKey: ['lead-statuses', 'datatable'] });
     },
   });
-
-  const rows = list.data?.data ?? [];
-  const meta = list.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = list.data?.permissions ?? {};
-  const hasFilters = !!(debouncedSearch || statusFilter);
 
   const clearFilters = () => {
     setSearchInput('');
@@ -173,21 +135,14 @@ export default function LeadStatusesPage() {
         </div>
       </div>
 
-      {/* Command rail — same shape as Leads: search pill on the left,
-          filter pills flow inline. Shared primitives come from
-          '@/components/filters/filter-pill'. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search lead statuses"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name…"
+        searchAriaLabel="Search lead statuses"
+        hasFilters={hasFilters}
+        onClearFilters={clearFilters}
+      >
         <FilterPill
           icon={Tag}
           label="Status"
@@ -205,16 +160,7 @@ export default function LeadStatusesPage() {
             />
           }
         />
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <div className="hidden md:block">
@@ -229,7 +175,7 @@ export default function LeadStatusesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {list.isLoading && Array.from({ length: 6 }).map((_, i) => (
+              {isLoading && Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
                   <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-full max-w-[200px]" /></TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
@@ -238,7 +184,7 @@ export default function LeadStatusesPage() {
                   <TableCell />
                 </TableRow>
               ))}
-              {!list.isLoading && rows.map((row) => (
+              {!isLoading && rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell className="py-2.5 pl-4">
                     <div className="text-[13px] font-medium text-fg">{row.name}</div>
@@ -285,10 +231,10 @@ export default function LeadStatusesPage() {
         </div>
 
         <div className="divide-y divide-hairline/70 md:hidden">
-          {list.isLoading && Array.from({ length: 4 }).map((_, i) => (
+          {isLoading && Array.from({ length: 4 }).map((_, i) => (
             <div key={`m-sk-${i}`} className="p-4"><Skeleton className="h-12 w-full" /></div>
           ))}
-          {!list.isLoading && rows.map((row) => (
+          {!isLoading && rows.map((row) => (
             <div key={row.id} className="p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -312,7 +258,7 @@ export default function LeadStatusesPage() {
           ))}
         </div>
 
-        {!list.isLoading && rows.length === 0 && (
+        {!isLoading && rows.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
@@ -334,40 +280,21 @@ export default function LeadStatusesPage() {
         )}
 
         {list.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
-            Couldn’t load lead statuses: {(list.error as Error).message}
-          </div>
+          <ErrorBox className="rounded-none border-t border-hairline">
+            Couldn’t load lead statuses: {list.error.message}
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => setPerPage(Number(e.target.value))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPerPageChange={setPerPage}
+            isFetching={list.isFetching}
+          />
         )}
       </Card>
 
@@ -402,9 +329,9 @@ export default function LeadStatusesPage() {
               : undefined}
           />
           {toggleStatus.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(toggleStatus.error as Error).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
@@ -424,7 +351,7 @@ export default function LeadStatusesPage() {
               }
               disabled={toggleStatus.isPending}
             >
-              {toggleStatus.isPending && <Loader2 className="size-4 animate-spin" />}
+              {toggleStatus.isPending && <Spinner />}
               {toggleTarget?.active ? 'Deactivate' : 'Activate'}
             </Button>
           </DialogFooter>
@@ -442,9 +369,9 @@ export default function LeadStatusesPage() {
               : undefined}
           />
           {deleteRow.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(deleteRow.error as Error).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteRow.isPending}>
@@ -456,7 +383,7 @@ export default function LeadStatusesPage() {
               onClick={() => deleteTarget && deleteRow.mutate(deleteTarget.id)}
               disabled={deleteRow.isPending}
             >
-              {deleteRow.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteRow.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
@@ -484,33 +411,5 @@ function FlagBadges({ row }: { row: LeadStatusRow }) {
         <Badge key={f.key} variant={f.tone}>{f.label}</Badge>
       ))}
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }

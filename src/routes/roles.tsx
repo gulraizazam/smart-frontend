@@ -1,22 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useDataTable } from '@/lib/use-data-table';
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   Copy,
-  Loader2,
   Pencil,
   Percent,
   Plus,
-  Search,
   ShieldCheck,
   Trash2,
   Users,
-  X,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -24,9 +20,13 @@ import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
   TableBody,
@@ -41,7 +41,7 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
-import type { RolesDatatableResponse } from '@/components/roles/types';
+import type { RoleRow, RolesListPermissions } from '@/components/roles/types';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
   clearFilters,
@@ -53,8 +53,6 @@ import {
   setSearch,
   setSort,
 } from '@/store/roles-slice';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function RolesPage() {
   const navigate = useNavigate();
@@ -71,40 +69,26 @@ export default function RolesPage() {
     return () => clearTimeout(t);
   }, [searchInput, filters.name, dispatch]);
 
-  const query = useQuery({
-    queryKey: [
-      'roles',
-      'datatable',
+  const dt = useDataTable<RoleRow, RolesListPermissions>({
+    feature: 'roles',
+    endpoint: '/api/roles/datatable',
+    search: {
+      ...(filters.name ? { name: filters.name } : {}),
+      ...(filters.commission ? { commission: filters.commission } : {}),
+    },
+    filterDeps: [filters.name, filters.commission],
+    sort: { field: sort.field, dir: sort.dir },
+    pagination: {
       page,
       perPage,
-      filters.name,
-      filters.commission,
-      sort.field,
-      sort.dir,
-    ],
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<RolesDatatableResponse>(
-        '/api/roles/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sort.field, sort: sort.dir },
-          query: {
-            search: {
-              ...(filters.name ? { name: filters.name } : {}),
-              ...(filters.commission ? { commission: filters.commission } : {}),
-            },
-          },
-        },
-        { raw: true },
-      ),
+      onPageChange: (p) => dispatch(setPage(p)),
+      onPerPageChange: (p) => dispatch(setPerPage(p)),
+    },
   });
 
-  const rows = query.data?.data ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = query.data?.permissions ?? {};
+  const query = dt.query;
+  const { rows, total, totalPages } = dt;
+  const perms = dt.permissions ?? {};
 
   const canCreate = has('roles_create');
   const canDuplicate = has('roles_duplicate') && perms.duplicate !== false;
@@ -159,18 +143,14 @@ export default function RolesPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search roles"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name…"
+        searchAriaLabel="Search roles"
+        hasFilters={hasFilters}
+        onClearFilters={clearAll}
+      >
         <div className="relative w-[140px]">
           <Percent className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
           <input
@@ -183,16 +163,7 @@ export default function RolesPage() {
             className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 nums-tabular"
           />
         </div>
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <Table>
@@ -323,42 +294,21 @@ export default function RolesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load roles: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => dispatch(setPerPage(Number(e.target.value)))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => dispatch(setPage(page - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => dispatch(setPage(page + 1))}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={(p) => dispatch(setPage(p))}
+            onPerPageChange={(p) => dispatch(setPerPage(p))}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
 
@@ -382,12 +332,9 @@ export default function RolesPage() {
             }
           />
           {deleteMut.error && (
-            <div
-              role="alert"
-              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
-            >
+            <ErrorBox className="mx-5 mt-3">
               {(deleteMut.error as ApiError).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
@@ -404,7 +351,7 @@ export default function RolesPage() {
               onClick={() => dialog.kind === 'delete' && deleteMut.mutate(dialog.roleId)}
               disabled={deleteMut.isPending}
             >
-              {deleteMut.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteMut.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
@@ -445,30 +392,3 @@ function SortHeader({
   );
 }
 
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
-}

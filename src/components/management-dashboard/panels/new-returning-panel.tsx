@@ -28,7 +28,7 @@ export function NewReturningPanel() {
   return (
     <MdPanel
       title="New vs Returning"
-      subtitle="Patients split by lifetime-first visit"
+      subtitle="Per-branch mix of first-time vs repeat patients"
     >
       {q.isLoading ? (
         <div className="space-y-1.5">
@@ -68,10 +68,13 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
     if (total === 0) return null;
     const companyNewPct = (totals.new / total) * 100;
     const companyReturningPct = 100 - companyNewPct;
-    // Unweighted per-branch variance — each branch's deviation matters
-    // regardless of its patient volume.
-    const mean = rows.reduce((s, r) => s + r.new_pct, 0) / rows.length;
-    const variance = rows.reduce((s, r) => s + (r.new_pct - mean) ** 2, 0) / rows.length;
+    // Single baseline: the volume-weighted pooled average shown in the
+    // header. Stddev measures dispersion of branch new% AROUND that
+    // baseline so the displayed average and the "vs avg" column agree
+    // on the same anchor — no inconsistency between what the user sees
+    // and what the outlier detector compares against.
+    const variance =
+      rows.reduce((s, r) => s + (r.new_pct - companyNewPct) ** 2, 0) / rows.length;
     const stddev = Math.sqrt(variance);
     const healthy = rows.filter((r) => r.health === 'green').length;
     return {
@@ -80,7 +83,6 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
       total,
       newCount: totals.new,
       returningCount: totals.returning,
-      mean,
       stddev,
       healthy,
       branches: rows.length,
@@ -107,13 +109,13 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
       </div>
       <ul className="divide-y divide-hairline/25">
         {sorted.map((r, i) => {
-          const delta = summary ? r.new_pct - summary.mean : 0;
+          const delta = summary ? r.new_pct - summary.companyNewPct : 0;
           const isOutlier = summary ? Math.abs(delta) > outlierThreshold : false;
           return (
             <li
               key={r.branch_id}
               className="grid grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70"
-              title={splitTooltip(r, summary?.mean)}
+              title={splitTooltip(r, summary?.companyNewPct)}
             >
               <span className="tabular-nums text-slate-400">{i + 1}</span>
               <span className={cn('truncate font-medium', isOutlier ? 'text-slate-900' : 'text-slate-700')}>
@@ -143,7 +145,7 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
           <span className="inline-block size-2 rounded-sm bg-indigo-700" /> Returning
         </span>
         <span className="ml-auto flex items-center gap-1">
-          Outliers highlighted are &gt; {Math.round(outlierThreshold)} pts from company average
+          Outliers highlighted are &gt; {outlierThreshold.toFixed(1)} pts from company average
         </span>
       </div>
     </div>
@@ -237,16 +239,16 @@ function DeltaChip({ delta, highlight }: { delta: number; highlight: boolean }) 
   );
 }
 
-function splitTooltip(r: NewReturningRow, companyMean?: number): string {
+function splitTooltip(r: NewReturningRow, companyNewPct?: number): string {
   const total = r.new_patients + r.returning_patients;
   const parts = [
     `${r.branch_name}`,
     `${total} patients · ${r.new_pct.toFixed(1)}% new / ${r.returning_pct.toFixed(1)}% returning`,
     `Revenue from new: ${mdCurrencyCompact(r.new_revenue)} (${r.new_revenue_pct.toFixed(1)}%)`,
   ];
-  if (companyMean !== undefined) {
-    const diff = r.new_pct - companyMean;
-    parts.push(`vs company avg (${companyMean.toFixed(1)}%): ${diff > 0 ? '+' : ''}${diff.toFixed(1)} pts`);
+  if (companyNewPct !== undefined) {
+    const diff = r.new_pct - companyNewPct;
+    parts.push(`vs company avg (${companyNewPct.toFixed(1)}%): ${diff > 0 ? '+' : ''}${diff.toFixed(1)} pts`);
   }
   if (r.retention_rate !== null) {
     parts.push(`Retention (prior → now): ${r.retention_rate.toFixed(1)}% (${r.retained_from_prior}/${r.prior_active})`);

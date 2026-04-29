@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft,
   ChevronRight,
@@ -22,10 +22,9 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { OperatorEditDialog } from '@/components/operator-settings/operator-edit-dialog';
-import type {
-  OperatorIndexResponse,
-  OperatorSetting,
-} from '@/components/operator-settings/types';
+import type { OperatorSetting } from '@/components/operator-settings/types';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -36,39 +35,22 @@ export default function OperatorSettingsPage() {
   const { has } = usePermissions();
   const canManage = has('user_operator_settings_manage');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
-
-  const query = useQuery({
-    queryKey: ['operator-settings', 'index', page, perPage, search],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      return api.get<OperatorIndexResponse>(`/api/operator-settings?${qs.toString()}`);
+  const dt = useGetDataTable<OperatorSetting>({
+    feature: 'operator-settings',
+    endpoint: '/api/operator-settings',
+    params: {
+      search: search || undefined,
     },
+    filterDeps: [search],
+    enabled: canManage,
   });
-
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
   const toggleTestMode = useMutation({
     mutationFn: ({ id, next }: { id: number; next: 0 | 1 }) =>
@@ -124,10 +106,7 @@ export default function OperatorSettingsPage() {
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
+              onClick={() => setSearchInput('')}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
             >
               <X className="size-3" />
@@ -196,10 +175,7 @@ export default function OperatorSettingsPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

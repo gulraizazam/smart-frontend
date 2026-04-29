@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Loader2,
@@ -14,6 +14,7 @@ import {
   type InvoiceDiscount,
 } from '@/lib/consultations-api';
 import { toast } from '@/lib/toast';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHero } from '@/components/ui/dialog';
@@ -83,7 +84,6 @@ function paymentModeEntries(map: Record<string, string> | null | undefined): Arr
 
 export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props) {
   const open = consultancyId !== null;
-  const qc = useQueryClient();
 
   const invoiceQuery = useQuery({
     queryKey: ['consultations', 'invoice', consultancyId],
@@ -254,7 +254,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
 
   /* ───────── Save ───────── */
 
-  const saveMut = useMutation({
+  const saveMut = useFormDialogMutation<unknown, void>({
     mutationFn: () => {
       if (!invoice || !consultancyId) throw new Error('Missing invoice context.');
       const cashNum = num(cash);
@@ -274,16 +274,10 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
         is_exclusive: taxTreatmentTypeId === 2 ? 1 : 0,
       });
     },
-    onSuccess: () => {
-      toast.success('Invoice saved.');
-      onOpenChange(false);
-      qc.invalidateQueries({ queryKey: ['consultations'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
-    },
-    onError: (err) => {
-      const msg = err instanceof ApiError ? err.message : (err as Error).message;
-      toast.error(msg || 'Could not save invoice.');
-    },
+    invalidateKeys: [['consultations'], ['calendar', 'scheduled']],
+    successMessage: 'Invoice saved.',
+    errorFallback: 'Could not save invoice.',
+    onClose: () => onOpenChange(false),
   });
 
   /* ───────── Render ───────── */
@@ -420,6 +414,9 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
           )}
         </div>
 
+        {/* Custom footer: Close-only when invoiced, Close+Save otherwise.
+            FormDialogFooter doesn't support a conditional submit, so this
+            stays hand-rolled. */}
         <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={saveMut.isPending}>
             Close

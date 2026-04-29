@@ -1,20 +1,19 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CreditCard, Loader2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { CreditCard } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -37,8 +36,6 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const existing = useQuery({
     queryKey: ['payment-modes', 'edit', paymentModeId],
     queryFn: () => api.get<PaymentMode>(`/api/payment_modes/${paymentModeId}/edit`),
@@ -49,6 +46,7 @@ export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange 
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -74,25 +72,23 @@ export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange 
     if (!open) reset();
   }, [open, reset]);
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<PaymentMode, Values, Values>({
+    mutationFn: (v) => {
       const payload = {
         name: v.name,
         type: v.type,
         payment_type: Number(v.payment_type),
         active: Number(v.active),
       };
-      if (mode === 'create') {
-        return api.post('/api/payment_modes', payload);
-      }
-      return api.put(`/api/payment_modes/${paymentModeId}`, payload);
+      return mode === 'create'
+        ? api.post<PaymentMode>('/api/payment_modes', payload)
+        : api.put<PaymentMode>(`/api/payment_modes/${paymentModeId}`, payload);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Payment mode created.' : 'Payment mode updated.');
-      qc.invalidateQueries({ queryKey: ['payment-modes'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save payment mode'),
+    invalidateKeys: [['payment-modes']],
+    successMessage: mode === 'create' ? 'Payment mode created.' : 'Payment mode updated.',
+    errorFallback: 'Could not save payment mode',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   return (
@@ -113,21 +109,25 @@ export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange 
             </div>
           ) : (
             <>
-              <Field label="Name" error={errors.name?.message} required>
+              <FormField label="Name" error={errors.name?.message} required>
                 <Input {...register('name')} placeholder="e.g. Cash at counter, Visa Terminal" />
-              </Field>
+              </FormField>
 
-              <Field label="Type" error={errors.type?.message} required>
-                <Input
-                  {...register('type')}
-                  placeholder="e.g. cash, card, bank"
-                />
-                <div className="mt-1 text-[11px] text-fg-subtle">
-                  Free-form identifier used internally.
-                </div>
-              </Field>
+              <FormField
+                label="Type"
+                error={errors.type?.message}
+                required
+                description="Free-form identifier used internally."
+              >
+                <Input {...register('type')} placeholder="e.g. cash, card, bank" />
+              </FormField>
 
-              <Field label="Payment type" error={errors.payment_type?.message} required>
+              <FormField
+                label="Payment type"
+                error={errors.payment_type?.message}
+                required
+                description="Reporting bucket (Cash / Credit Card / …) this mode rolls up into."
+              >
                 <Select {...register('payment_type')} placeholder="Select category…">
                   <option value="">Select category…</option>
                   {PAYMENT_TYPE_OPTIONS.map((o) => (
@@ -136,61 +136,23 @@ export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange 
                     </option>
                   ))}
                 </Select>
-                <div className="mt-1 text-[11px] text-fg-subtle">
-                  Reporting bucket (Cash / Credit Card / …) this mode rolls up into.
-                </div>
-              </Field>
+              </FormField>
 
-              <Field label="Status" error={errors.active?.message}>
+              <FormField label="Status" error={errors.active?.message}>
                 <Switch {...register('active')} />
-              </Field>
+              </FormField>
             </>
           )}
         </form>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit((v) => mutation.mutate(v))}
-            disabled={mutation.isPending || (mode === 'edit' && existing.isLoading)}
-          >
-            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            {mode === 'create' ? 'Create' : 'Save changes'}
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          mode={mode}
+          isSubmitting={mutation.isPending}
+          submitDisabled={mode === 'edit' && existing.isLoading}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+        />
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }

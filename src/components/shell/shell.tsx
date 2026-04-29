@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Toaster } from '@/components/ui/toaster';
@@ -45,10 +45,24 @@ export function Shell() {
       >
         <Topbar onMobileMenuOpen={() => setMobileOpen(true)} />
         <main className="flex-1">
-          <Outlet />
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
       <Toaster />
+    </div>
+  );
+}
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <div
+        className="size-6 animate-spin rounded-full border-2 border-slate-200 border-t-slate-500"
+        role="status"
+        aria-label="Loading"
+      />
     </div>
   );
 }

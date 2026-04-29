@@ -1,33 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   Map,
   Pencil,
   Plus,
-  Search,
   Tag,
-  X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TownFormDialog } from '@/components/towns/town-form-dialog';
-import type { Town, TownsIndexResponse } from '@/components/towns/types';
+import type { Town } from '@/components/towns/types';
 import type { CityDropdownItem } from '@/components/cities/types';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 type DialogState =
   | { kind: 'none' }
@@ -50,23 +48,11 @@ export default function TownsPage() {
   const canActivate = has('towns_active');
   const canInactivate = has('towns_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [cityId, setCityId] = useState<string>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
 
   const citiesDropdown = useQuery({
     queryKey: ['cities', 'dropdown'],
@@ -79,25 +65,20 @@ export default function TownsPage() {
     [citiesDropdown.data],
   );
 
-  const query = useQuery({
-    queryKey: ['towns', 'index', page, perPage, search, status, cityId],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      if (cityId) qs.set('city_id', cityId);
-      return api.get<TownsIndexResponse>(`/api/towns?${qs.toString()}`);
+  const dt = useGetDataTable<Town>({
+    feature: 'towns',
+    endpoint: '/api/towns',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
+      city_id: cityId || undefined,
     },
+    filterDeps: [search, status, cityId],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
   const cityLabel = cityOptions.find((o) => o.id === cityId)?.name;
 
@@ -115,10 +96,8 @@ export default function TownsPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
     setCityId('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -154,31 +133,14 @@ export default function TownsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[260px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search towns"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name…"
+        searchAriaLabel="Search towns"
+        hasFilters={hasFilters}
+        onClearFilters={clearAll}
+      >
         <FilterPill
           icon={Building2}
           label="City"
@@ -189,10 +151,7 @@ export default function TownsPage() {
               title="City"
               options={cityOptions}
               value={cityId}
-              onChange={(v) => {
-                setCityId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setCityId(v)}
             />
           }
         />
@@ -207,24 +166,12 @@ export default function TownsPage() {
                 title="Status"
                 options={STATUS_OPTIONS}
                 value={status}
-                onChange={(v) => {
-                  setStatus((v as '' | '0' | '1') ?? '');
-                  setPage(1);
-                }}
+                onChange={(v) => setStatus(((v as '' | '0' | '1') ?? ''))}
               />
             }
           />
         )}
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <Table>
@@ -278,45 +225,21 @@ export default function TownsPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load towns: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => setPage(page - 1)}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => setPage(page + 1)}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPerPageChange={setPerPage}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
 
@@ -399,37 +322,9 @@ function TownRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
-          {canEdit && <RowIcon icon={Pencil} label="Edit" onClick={onEdit} />}
+          {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={onEdit} />}
         </div>
       </TableCell>
     </TableRow>
-  );
-}
-
-function RowIcon({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }

@@ -166,15 +166,25 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               {selectedOption?.label || resolvedPlaceholder}
             </span>
             {clearable && selectedOption && !isDisabled && (
+              // Nested <button> is invalid HTML, so this stays a span with
+              // explicit role/tabIndex/key handlers for keyboard users.
               <span
                 role="button"
                 aria-label="Clear"
+                tabIndex={0}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   commit('');
                 }}
-                className="inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    commit('');
+                  }
+                }}
+                className="inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
               >
                 <X className="size-3" />
               </span>

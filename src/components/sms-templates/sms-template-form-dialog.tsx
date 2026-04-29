@@ -1,20 +1,20 @@
 import { useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, MessageSquare } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { MessageSquare } from 'lucide-react';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { toast } from '@/lib/toast';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -114,7 +114,6 @@ function SMSTemplateFormBody({
   slug?: string | null;
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const [content, setContent] = useState(initial.content);
 
@@ -129,8 +128,8 @@ function SMSTemplateFormBody({
     defaultValues: initial,
   });
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<SMSTemplate, Values, Values>({
+    mutationFn: (v) => {
       const payload = {
         name: v.name,
         content: v.content,
@@ -140,22 +139,12 @@ function SMSTemplateFormBody({
         ? api.post<SMSTemplate>('/api/sms_templates/create', payload)
         : api.patch<SMSTemplate>(`/api/sms_templates/${templateId}`, payload);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Template created.' : 'Template updated.');
-      qc.invalidateQueries({ queryKey: ['sms-templates'] });
-      onClose();
-    },
-    onError: (err) => {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field in schema.shape) {
-            setError(field as keyof Values, { message: messages[0] });
-            return;
-          }
-        }
-      }
-      toast.error((err as ApiError).message || 'Could not save template');
-    },
+    invalidateKeys: [['sms-templates']],
+    successMessage: mode === 'create' ? 'Template created.' : 'Template updated.',
+    errorFallback: 'Could not save template',
+    setError,
+    fields: ['name', 'content', 'active'],
+    onClose,
   });
 
   // Insert a token at the textarea's current cursor position. Falls back
@@ -196,15 +185,15 @@ function SMSTemplateFormBody({
         className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr,1fr]">
-          <Field label="Name" error={errors.name?.message} required>
+          <FormField label="Name" error={errors.name?.message} required>
             <Input autoFocus {...register('name')} placeholder="e.g. Appointment reminder" />
-          </Field>
+          </FormField>
           {mode === 'edit' && slug && (
-            <Field label="Slug">
+            <FormField label="Slug">
               <div className="flex h-9 items-center rounded-lg bg-surface px-3 text-[12.5px] text-fg-muted ring-1 ring-inset ring-hairline">
                 <code className="truncate">{slug}</code>
               </div>
-            </Field>
+            </FormField>
           )}
         </div>
 
@@ -281,53 +270,17 @@ function SMSTemplateFormBody({
           </div>
         )}
 
-        <Field label="Status" error={errors.active?.message}>
+        <FormField label="Status" error={errors.active?.message}>
           <Switch defaultValue={initial.active} {...register('active')} />
-        </Field>
+        </FormField>
       </form>
 
-      <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onClose}
-          disabled={mutation.isPending}
-        >
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          onClick={handleSubmit((v) => mutation.mutate(v))}
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-          {mode === 'create' ? 'Create' : 'Save changes'}
-        </Button>
-      </DialogFooter>
+      <FormDialogFooter
+        mode={mode}
+        isSubmitting={mutation.isPending}
+        onCancel={onClose}
+        onSubmit={handleSubmit((v) => mutation.mutate(v))}
+      />
     </>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }

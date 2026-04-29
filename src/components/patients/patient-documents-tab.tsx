@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Loader2, Pencil, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { safeHref } from '@/lib/url';
 import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import {
@@ -310,9 +311,9 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
                   )}
                 </div>
               </div>
-              {d.url && (
+              {safeHref(d.url) && (
                 <a
-                  href={d.url}
+                  href={safeHref(d.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[12px] font-medium text-brand-blue hover:underline"

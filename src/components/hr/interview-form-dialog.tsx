@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -7,22 +7,20 @@ import {
   Calendar,
   CalendarDays,
   Clock,
-  Loader2,
   MessageSquare,
   Sparkles,
   Star,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
 import {
   INTERVIEW_TYPES,
@@ -91,8 +89,6 @@ const SCORE_AXES: Array<{
 ];
 
 export function InterviewFormDialog({ mode, candidateId, interview, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const interviewers = useQuery({
     queryKey: ['hr-recruitment', 'interviewers'],
     queryFn: () =>
@@ -116,6 +112,7 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
     reset,
     control,
     watch,
+    setError,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -156,8 +153,8 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
     }
   }, [open, mode, interview, reset]);
 
-  const mutation = useMutation({
-    mutationFn: (parsed: Parsed) => {
+  const mutation = useFormDialogMutation<unknown, Parsed, Values>({
+    mutationFn: (parsed) => {
       const body: Record<string, unknown> = {
         interviewer_id: Number(parsed.interviewer_id),
         interview_date: `${parsed.interview_date} ${parsed.interview_time}`,
@@ -176,12 +173,11 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
       }
       return api.patch(`/api/hr/recruitment/interviews/${interview!.id}`, body);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Interview scheduled.' : 'Interview updated.');
-      qc.invalidateQueries({ queryKey: ['hr-recruitment'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save interview'),
+    invalidateKeys: [['hr-recruitment']],
+    successMessage: mode === 'create' ? 'Interview scheduled.' : 'Interview updated.',
+    errorFallback: 'Could not save interview',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   // Live aggregates for the scorecard panel header
@@ -216,7 +212,7 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
           <section>
             <SectionHeader icon={Sparkles} title="Round details" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Type" error={errors.interview_type?.message} required>
+              <FormField label="Type" error={errors.interview_type?.message} required>
                 <Select {...register('interview_type')}>
                   {INTERVIEW_TYPES.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -224,8 +220,8 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
                     </option>
                   ))}
                 </Select>
-              </Field>
-              <Field label="Interviewer" error={errors.interviewer_id?.message} required>
+              </FormField>
+              <FormField label="Interviewer" error={errors.interviewer_id?.message} required>
                 <Select {...register('interviewer_id')} placeholder="Select interviewer…">
                   <option value="">Select interviewer…</option>
                   {interviewerOptions.map((o) => (
@@ -234,8 +230,8 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
                     </option>
                   ))}
                 </Select>
-              </Field>
-              <Field
+              </FormField>
+              <FormField
                 label="Date & time"
                 error={errors.interview_date?.message || errors.interview_time?.message}
                 required
@@ -244,8 +240,8 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
                   <IconInput icon={Calendar} type="date" {...register('interview_date')} />
                   <IconInput icon={Clock} type="time" {...register('interview_time')} />
                 </div>
-              </Field>
-              <Field label="Verdict" error={errors.verdict?.message}>
+              </FormField>
+              <FormField label="Verdict" error={errors.verdict?.message}>
                 <Select {...register('verdict')}>
                   <option value="">—</option>
                   {INTERVIEW_VERDICTS.map((v) => (
@@ -254,7 +250,7 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
                     </option>
                   ))}
                 </Select>
-              </Field>
+              </FormField>
             </div>
           </section>
 
@@ -307,25 +303,13 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
           </section>
         </form>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit((v) => mutation.mutate(v as unknown as Parsed))}
-            disabled={mutation.isPending}
-          >
-            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            {mode === 'create' ? 'Schedule' : 'Save changes'}
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          mode={mode}
+          isSubmitting={mutation.isPending}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v as unknown as Parsed))}
+          submitLabel={mode === 'create' ? 'Schedule' : 'Save changes'}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -426,29 +410,6 @@ const IconInput = React.forwardRef<
   </div>
 ));
 IconInput.displayName = 'IconInput';
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
-  );
-}
 
 function splitIsoToDateTime(iso: string | null | undefined): [string, string] {
   if (!iso) return ['', ''];

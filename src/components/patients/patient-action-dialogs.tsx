@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gift, Loader2, Ticket, UserPlus2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -46,6 +47,7 @@ interface BaseProps {
 }
 
 export function AssignMembershipDialog({ patientId, open, onOpenChange }: BaseProps) {
+  const codeId = useId();
   const [code, setCode] = useState('');
   useEffect(() => { if (open) setCode(''); }, [open]);
 
@@ -72,8 +74,9 @@ export function AssignMembershipDialog({ patientId, open, onOpenChange }: BasePr
         )}
 
         <div className="space-y-1">
-          <Label className="text-[11.5px]">Membership code</Label>
+          <Label htmlFor={codeId} className="text-[11.5px]">Membership code</Label>
           <Input
+            id={codeId}
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="e.g. CA4850"
@@ -103,6 +106,9 @@ interface AssignVoucherDialogProps extends BaseProps {
 }
 
 export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChange }: AssignVoucherDialogProps) {
+  const voucherSelectId = useId();
+  const voucherIdInputId = useId();
+  const amountId = useId();
   const [voucherId, setVoucherId] = useState('');
   const [amount, setAmount] = useState('');
   useEffect(() => { if (open) { setVoucherId(''); setAmount(''); } }, [open]);
@@ -136,8 +142,9 @@ export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChan
 
         <div className="space-y-2">
           <div className="space-y-1">
-            <Label className="text-[11.5px]">Voucher</Label>
+            <Label htmlFor={voucherSelectId} className="text-[11.5px]">Voucher</Label>
             <select
+              id={voucherSelectId}
               value={voucherId}
               onChange={(e) => setVoucherId(e.target.value)}
               className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
@@ -154,6 +161,8 @@ export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChan
             )}
             {vouchers.length === 0 && (
               <Input
+                id={voucherIdInputId}
+                aria-label="Voucher ID"
                 value={voucherId}
                 onChange={(e) => setVoucherId(e.target.value)}
                 placeholder="Voucher ID"
@@ -162,8 +171,9 @@ export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChan
             )}
           </div>
           <div className="space-y-1">
-            <Label className="text-[11.5px]">Amount</Label>
+            <Label htmlFor={amountId} className="text-[11.5px]">Amount</Label>
             <Input
+              id={amountId}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="e.g. 5000"
@@ -189,17 +199,13 @@ export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChan
 }
 
 export function AddReferralDialog({ patientId, open, onOpenChange }: BaseProps) {
+  const codeId = useId();
   const [code, setCode] = useState('');
-  const [debouncedCode, setDebouncedCode] = useState('');
-  useEffect(() => { if (open) setCode(''); }, [open]);
-
   // Debounce the code input so the lookup endpoint isn't hit on every
   // keystroke. 250ms is short enough to feel live but cheap enough to
   // not hammer the server while the user is typing.
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedCode(code.trim()), 250);
-    return () => clearTimeout(t);
-  }, [code]);
+  const debouncedCode = useDebouncedValue(code.trim(), 250);
+  useEffect(() => { if (open) setCode(''); }, [open]);
 
   type CountResponse = { code: string; count: number; max: number; limit_reached: boolean };
   const countQuery = useQuery({
@@ -240,8 +246,9 @@ export function AddReferralDialog({ patientId, open, onOpenChange }: BaseProps) 
         )}
 
         <div className="space-y-1">
-          <Label className="text-[11.5px]">Parent membership code</Label>
+          <Label htmlFor={codeId} className="text-[11.5px]">Parent membership code</Label>
           <Input
+            id={codeId}
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="e.g. CA4850"

@@ -1,27 +1,24 @@
 import { useEffect, useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useDataTable } from '@/lib/use-data-table';
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   Pencil,
   Search,
   Settings2,
   X,
 } from 'lucide-react';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { SettingEditDialog } from '@/components/settings/setting-edit-dialog';
-import type { SettingsDatatableResponse } from '@/components/settings/types';
+import type { SettingRow, SettingsListPermissions } from '@/components/settings/types';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
   clearFilters,
@@ -32,8 +29,6 @@ import {
   setSearch,
   setSort,
 } from '@/store/settings-slice';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function GlobalSettingsPage() {
   const dispatch = useAppDispatch();
@@ -49,37 +44,25 @@ export default function GlobalSettingsPage() {
     return () => clearTimeout(t);
   }, [searchInput, filters.name, dispatch]);
 
-  const query = useQuery({
-    queryKey: [
-      'settings',
-      'datatable',
+  const dt = useDataTable<SettingRow, SettingsListPermissions>({
+    feature: 'settings',
+    endpoint: '/api/settings/datatable',
+    search: filters.name ? { name: filters.name } : {},
+    filterDeps: [filters.name],
+    sort: { field: sort.field, dir: sort.dir },
+    enabled: canManage,
+    pagination: {
       page,
       perPage,
-      filters.name,
-      sort.field,
-      sort.dir,
-    ],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () =>
-      api.post<SettingsDatatableResponse>(
-        '/api/settings/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sort.field, sort: sort.dir },
-          query: {
-            search: filters.name ? { name: filters.name } : {},
-          },
-        },
-        { raw: true },
-      ),
+      onPageChange: (p) => dispatch(setPage(p)),
+      onPerPageChange: (p) => dispatch(setPerPage(p)),
+    },
   });
 
-  const rows = query.data?.data ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.pages ?? 1;
-  const canEdit = (query.data?.permissions?.edit ?? false) || has('settings_edit');
+  const query = dt.query;
+  const { rows, total } = dt;
+  const totalPages = dt.meta?.pages ?? 1;
+  const canEdit = (dt.permissions?.edit ?? false) || has('settings_edit');
 
   const onSort = (field: typeof sort.field) => {
     if (sort.field === field) {
@@ -247,42 +230,21 @@ export default function GlobalSettingsPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load settings: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => dispatch(setPerPage(Number(e.target.value)))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => dispatch(setPage(page - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => dispatch(setPage(page + 1))}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={(p) => dispatch(setPage(p))}
+            onPerPageChange={(p) => dispatch(setPerPage(p))}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
 

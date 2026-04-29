@@ -20,11 +20,11 @@ import { cn } from '@/lib/cn';
 
 type DeepView = 'funnel' | 'rescue' | 'economics';
 
-const TITLE: Record<DeepView, string> = {
+const TITLE = {
   funnel: 'Lead Conversion · Gender',
   rescue: 'Lead Rescue Potential',
   economics: 'Lead Economics · Gender',
-};
+} satisfies Record<DeepView, string>;
 
 export function LeadDeepDivePanel() {
   const { committed, state } = useManagementFilters();

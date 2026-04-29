@@ -1,30 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Boxes,
   Building,
-  ChevronLeft,
-  ChevronRight,
   Cpu,
   Loader2,
   Pencil,
   Plus,
-  Search,
   Tag,
   Trash2,
   Wrench,
-  X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   Dialog,
@@ -36,10 +35,9 @@ import { ResourceFormDialog } from '@/components/resources/resource-form-dialog'
 import type {
   Resource,
   ResourceFormData,
-  ResourcesIndexResponse,
 } from '@/components/resources/types';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 type DialogState =
   | { kind: 'none' }
@@ -64,25 +62,13 @@ export default function ResourcesPage() {
   const canActivate = has('resources_active');
   const canInactivate = has('resources_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [locationId, setLocationId] = useState<string>('');
   const [resourceTypeId, setResourceTypeId] = useState<string>('');
   const [machineTypeId, setMachineTypeId] = useState<string>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
 
   // Same form-data endpoint the create/edit dialog uses — centres,
   // resource types, and machine types. Cheap to reuse for the filter bar.
@@ -111,37 +97,22 @@ export default function ResourcesPage() {
     [formData.data?.machine_types],
   );
 
-  const query = useQuery({
-    queryKey: [
-      'resources',
-      'index',
-      page,
-      perPage,
-      search,
-      status,
-      locationId,
-      resourceTypeId,
-      machineTypeId,
-    ],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      if (locationId) qs.set('location_id', locationId);
-      if (resourceTypeId) qs.set('resource_type_id', resourceTypeId);
-      if (machineTypeId) qs.set('machine_type_id', machineTypeId);
-      return api.get<ResourcesIndexResponse>(`/api/resources?${qs.toString()}`);
+  const dt = useGetDataTable<Resource>({
+    feature: 'resources',
+    endpoint: '/api/resources',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
+      location_id: locationId || undefined,
+      resource_type_id: resourceTypeId || undefined,
+      machine_type_id: machineTypeId || undefined,
     },
+    filterDeps: [search, status, locationId, resourceTypeId, machineTypeId],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
   const locationLabel = locationOptions.find((o) => o.id === locationId)?.name;
   const resourceTypeLabel = resourceTypeOptions.find((o) => o.id === resourceTypeId)?.name;
@@ -182,12 +153,10 @@ export default function ResourcesPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
     setLocationId('');
     setResourceTypeId('');
     setMachineTypeId('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -223,31 +192,14 @@ export default function ResourcesPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[260px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search resources"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name…"
+        searchAriaLabel="Search resources"
+        hasFilters={hasFilters}
+        onClearFilters={clearAll}
+      >
         <FilterPill
           icon={Building}
           label="Centre"
@@ -258,10 +210,7 @@ export default function ResourcesPage() {
               title="Centre"
               options={locationOptions}
               value={locationId}
-              onChange={(v) => {
-                setLocationId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setLocationId(v)}
             />
           }
         />
@@ -275,10 +224,7 @@ export default function ResourcesPage() {
               title="Resource type"
               options={resourceTypeOptions}
               value={resourceTypeId}
-              onChange={(v) => {
-                setResourceTypeId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setResourceTypeId(v)}
             />
           }
         />
@@ -292,10 +238,7 @@ export default function ResourcesPage() {
               title="Machine type"
               options={machineTypeOptions}
               value={machineTypeId}
-              onChange={(v) => {
-                setMachineTypeId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setMachineTypeId(v)}
             />
           }
         />
@@ -310,24 +253,12 @@ export default function ResourcesPage() {
                 title="Status"
                 options={STATUS_OPTIONS}
                 value={status}
-                onChange={(v) => {
-                  setStatus((v as '' | '0' | '1') ?? '');
-                  setPage(1);
-                }}
+                onChange={(v) => setStatus(((v as '' | '0' | '1') ?? ''))}
               />
             }
           />
         )}
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <Table>
@@ -387,45 +318,21 @@ export default function ResourcesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load resources: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => setPage(page - 1)}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => setPage(page + 1)}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPerPageChange={setPerPage}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
 
@@ -458,9 +365,9 @@ export default function ResourcesPage() {
                 <span className="font-medium text-fg">{dialog.name}</span> will be removed.
               </p>
               {deleteMut.error && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <ErrorBox>
                   {(deleteMut.error as ApiError).message}
-                </div>
+                </ErrorBox>
               )}
             </div>
           )}
@@ -479,7 +386,7 @@ export default function ResourcesPage() {
               onClick={() => dialog.kind === 'delete' && deleteMut.mutate(dialog.id)}
               disabled={deleteMut.isPending}
             >
-              {deleteMut.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteMut.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
@@ -556,38 +463,10 @@ function ResourceRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
-          {canEdit && <RowIcon icon={Pencil} label="Edit" onClick={onEdit} />}
-          {canDelete && <RowIcon icon={Trash2} label="Delete" destructive onClick={onDelete} />}
+          {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={onEdit} />}
+          {canDelete && <RowIconAction icon={Trash2} label="Delete" destructive onClick={onDelete} />}
         </div>
       </TableCell>
     </TableRow>
-  );
-}
-
-function RowIcon({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }

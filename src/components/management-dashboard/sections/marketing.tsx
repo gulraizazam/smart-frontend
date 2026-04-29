@@ -1,27 +1,36 @@
+import { DASHBOARD_PERMS } from '@/lib/management-dashboard/permissions';
 import { ServiceInterestPanel } from '../panels/service-interest-panel';
 import { LeadDeepDivePanel } from '../panels/lead-deepdive-panel';
 import { ServiceCategoryTrendPanel } from '../panels/service-category-trend-panel';
+import { RevenueConcentrationPanel } from '../panels/revenue-concentration-panel';
+import { Gated } from '../shared/gated';
+
+const P = DASHBOARD_PERMS.marketing;
 
 /**
- * Marketing section — home for lead-acquisition and lead-quality signal.
- * Pulls the lead-oriented panels out of Overview so management can look
- * at the marketing funnel end-to-end on its own screen:
+ * Marketing section — lead-acquisition / lead-quality signal plus
+ * customer-concentration analysis.
  *
  *   • Service Interest        — what prospects enquire about
  *   • Lead Conversion         — gender funnel → rescue $ → per-lead economics
  *   • Service Category Trend  — what's actually being collected per category
- *                               (moved here from Overview to lighten that
- *                               page's first-paint cost)
+ *   • Sales Concentration     — Lorenz-style "what % of patients drive
+ *                               what % of sales". Moved here from
+ *                               Overview because it's a customer-mix
+ *                               question, more at home alongside the
+ *                               other "who's coming and converting"
+ *                               panels than in the operational rhythm.
  *
- * Both panels already read from the shared filter context, so the top-
- * bar date range + branch filter apply automatically.
+ * All panels read from the shared filter context, so the top-bar date
+ * range + branch filter apply automatically.
  */
 export function MarketingSection() {
   return (
     <div className="space-y-4">
-      <ServiceInterestPanel />
-      <LeadDeepDivePanel />
-      <ServiceCategoryTrendPanel />
+      <Gated gate={P.serviceInterest}><ServiceInterestPanel /></Gated>
+      <Gated gate={P.leadConversion}><LeadDeepDivePanel /></Gated>
+      <Gated gate={P.serviceCategoryTrend}><ServiceCategoryTrendPanel /></Gated>
+      <Gated gate={P.salesConcentration}><RevenueConcentrationPanel /></Gated>
     </div>
   );
 }

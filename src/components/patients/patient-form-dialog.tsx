@@ -1,20 +1,20 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Loader2, Info, UserRound } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Button } from '@/components/ui/button';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import type { PatientDetail } from './types';
 
@@ -58,7 +58,6 @@ interface PatientFormDialogProps {
 }
 
 export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved }: PatientFormDialogProps) {
-  const qc = useQueryClient();
   const { user } = useAuth();
   // Mirrors legacy `@can('contact')` gating around the phone field in
   // resources/views/admin/patients/edit.blade.php. Users without the
@@ -80,7 +79,7 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, dirtyFields },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { gender: '1' as const },
@@ -103,8 +102,8 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
     }
   }, [open, mode, detail.data, reset]);
 
-  const submit = useMutation({
-    mutationFn: (values: FormValues) => {
+  const submit = useFormDialogMutation<{ id?: number } | unknown, FormValues, FormValues>({
+    mutationFn: (values) => {
       const body: Record<string, unknown> = {
         name: values.name,
         phone: values.phone,
@@ -125,35 +124,22 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
         ? api.post<{ id?: number }>('/api/patients', body)
         : api.put(`/api/patients/${patientId}`, body);
     },
-    onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ['patients', 'datatable'] });
-      if (mode === 'edit' && patientId != null) {
-        qc.invalidateQueries({ queryKey: ['patients', 'detail', patientId] });
-      }
-      onOpenChange(false);
+    invalidateKeys: [
+      ['patients', 'datatable'],
+      ...(mode === 'edit' && patientId != null ? [['patients', 'detail', patientId]] : []),
+    ],
+    successMessage: mode === 'create' ? 'Patient created.' : 'Patient updated.',
+    errorFallback: mode === 'create' ? 'Could not create patient' : 'Could not update patient',
+    setError,
+    onClose: () => onOpenChange(false),
+    onSuccessExtra: (data) => {
       const newId = (data as { id?: number } | null)?.id;
       if (newId && onSaved) onSaved(newId);
     },
   });
 
-  const onSubmit = async (values: FormValues) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field in values) {
-            setError(field as keyof FormValues, { message: messages[0] });
-          }
-        }
-      }
-    }
-  };
-
   const isLoading = mode === 'edit' && detail.isLoading;
   const title = mode === 'create' ? 'Add a new patient' : 'Edit patient';
-  const submitLabel = mode === 'create' ? 'Create patient' : 'Save changes';
-  const submittingLabel = mode === 'create' ? 'Creating…' : 'Saving…';
 
   // Surface the cascading-update warning only when the user actually
   // changed name / phone / gender on edit — those are the fields that
@@ -175,99 +161,68 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
             <Loader2 className="size-4 animate-spin mr-2" /> Loading patient…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
-            {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
-              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-                {(submit.error as Error).message}
-              </div>
-            )}
-
-            {mode === 'create' && (
-              <div className="flex gap-2 rounded-lg bg-info-soft px-3 py-2 text-[11.5px] text-info ring-1 ring-inset ring-info/20">
-                <Info className="size-3.5 shrink-0 mt-0.5" />
-                <span>If a patient with this phone already exists, the form will <strong>update that record</strong> instead of creating a duplicate.</span>
-              </div>
-            )}
-
-            {cascadeWarn && (
-              <div className="flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11.5px] text-warning ring-1 ring-inset ring-warning/20">
-                <Info className="size-3.5 shrink-0 mt-0.5" />
-                <span>Changing name / phone / gender will sync to <strong>all this patient's appointments and leads</strong>.</span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
-              <Field label="Full name" required error={errors.name?.message}>
-                <Input {...register('name')} placeholder="e.g. Sara Khan" autoComplete="name" className="h-9" />
-              </Field>
-              {phoneEditable ? (
-                <Field label="Phone" required error={errors.phone?.message}>
-                  <Input {...register('phone')} placeholder="0314 115 0209" inputMode="tel" autoComplete="tel" className="h-9" />
-                </Field>
-              ) : (
-                <Field label="Phone">
-                  {/* Hidden input keeps the existing value in the submit
-                      body so the save doesn't wipe the row's phone. */}
-                  <input type="hidden" {...register('phone')} />
-                  <div className="flex h-9 items-center rounded-md border border-hairline bg-elevated px-3 text-[12.5px] italic text-fg-subtle">
-                    Hidden — requires the <code className="px-1">contact</code> permission to view or edit.
-                  </div>
-                </Field>
+          <>
+            <form onSubmit={handleSubmit((v) => submit.mutate(v))} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
+              {mode === 'create' && (
+                <div className="flex gap-2 rounded-lg bg-info-soft px-3 py-2 text-[11.5px] text-info ring-1 ring-inset ring-info/20">
+                  <Info className="size-3.5 shrink-0 mt-0.5" />
+                  <span>If a patient with this phone already exists, the form will <strong>update that record</strong> instead of creating a duplicate.</span>
+                </div>
               )}
-              <Field label="Gender" required error={errors.gender?.message}>
-                <Select {...register('gender')} className="h-9">
-                  <option value="1">Male</option>
-                  <option value="2">Female</option>
-                </Select>
-              </Field>
-              <Field label="Email" error={errors.email?.message}>
-                <Input {...register('email')} type="email" placeholder="optional" autoComplete="email" className="h-9" />
-              </Field>
-              <Field label="Date of birth" error={errors.dob?.message}>
-                <Input {...register('dob')} type="date" className="h-9" />
-              </Field>
-              <Field label="CNIC" error={errors.cnic?.message}>
-                <Input {...register('cnic')} placeholder="xxxxx-xxxxxxx-x" className="h-9" />
-              </Field>
-            </div>
 
-            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-              <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                {isSubmitting ? submittingLabel : submitLabel}
-              </Button>
-            </DialogFooter>
-          </form>
+              {cascadeWarn && (
+                <div className="flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11.5px] text-warning ring-1 ring-inset ring-warning/20">
+                  <Info className="size-3.5 shrink-0 mt-0.5" />
+                  <span>Changing name / phone / gender will sync to <strong>all this patient's appointments and leads</strong>.</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
+                <FormField label="Full name" required error={errors.name?.message}>
+                  <Input {...register('name')} placeholder="e.g. Sara Khan" autoComplete="name" className="h-9" />
+                </FormField>
+                {phoneEditable ? (
+                  <FormField label="Phone" required error={errors.phone?.message}>
+                    <Input {...register('phone')} placeholder="0314 115 0209" inputMode="tel" autoComplete="tel" className="h-9" />
+                  </FormField>
+                ) : (
+                  <FormField label="Phone">
+                    {/* Hidden input keeps the existing value in the submit
+                        body so the save doesn't wipe the row's phone. */}
+                    <input type="hidden" {...register('phone')} />
+                    <div className="flex h-9 items-center rounded-md border border-hairline bg-elevated px-3 text-[12.5px] italic text-fg-subtle">
+                      Hidden — requires the <code className="px-1">contact</code> permission to view or edit.
+                    </div>
+                  </FormField>
+                )}
+                <FormField label="Gender" required error={errors.gender?.message}>
+                  <Select {...register('gender')} className="h-9">
+                    <option value="1">Male</option>
+                    <option value="2">Female</option>
+                  </Select>
+                </FormField>
+                <FormField label="Email" error={errors.email?.message}>
+                  <Input {...register('email')} type="email" placeholder="optional" autoComplete="email" className="h-9" />
+                </FormField>
+                <FormField label="Date of birth" error={errors.dob?.message}>
+                  <Input {...register('dob')} type="date" className="h-9" />
+                </FormField>
+                <FormField label="CNIC" error={errors.cnic?.message}>
+                  <Input {...register('cnic')} placeholder="xxxxx-xxxxxxx-x" className="h-9" />
+                </FormField>
+              </div>
+            </form>
+
+            <FormDialogFooter
+              mode={mode}
+              isSubmitting={submit.isPending}
+              submitLabel={mode === 'create' ? 'Create patient' : 'Save changes'}
+              onCancel={() => onOpenChange(false)}
+              onSubmit={handleSubmit((v) => submit.mutate(v))}
+            />
+          </>
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  required,
-  error,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`space-y-1 ${className ?? ''}`}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && <span className="text-danger" aria-hidden>*</span>}
-      </Label>
-      {children}
-      {error && <p role="alert" className="text-[11px] text-danger">{error}</p>}
-    </div>
   );
 }

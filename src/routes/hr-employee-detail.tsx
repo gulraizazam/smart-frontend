@@ -29,6 +29,7 @@ import { cn } from '@/lib/cn';
 import { formatPhone, initials } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
+import { safeHref } from '@/lib/url';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -718,9 +719,9 @@ function DocumentCard({ doc }: { doc: EmployeeDocument }) {
         )}
       </div>
       <div className="flex items-center gap-0.5">
-        {doc.preview_url && (
+        {safeHref(doc.preview_url) && (
           <a
-            href={doc.preview_url}
+            href={safeHref(doc.preview_url)}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Preview"
@@ -730,9 +731,9 @@ function DocumentCard({ doc }: { doc: EmployeeDocument }) {
             <Eye className="size-3.5" />
           </a>
         )}
-        {doc.download_url && (
+        {safeHref(doc.download_url) && (
           <a
-            href={doc.download_url}
+            href={safeHref(doc.download_url)}
             aria-label="Download"
             title="Download"
             className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg"
@@ -740,9 +741,9 @@ function DocumentCard({ doc }: { doc: EmployeeDocument }) {
             <Download className="size-3.5" />
           </a>
         )}
-        {doc.google_drive_url && (
+        {safeHref(doc.google_drive_url) && (
           <a
-            href={doc.google_drive_url}
+            href={safeHref(doc.google_drive_url)}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Open in Drive"

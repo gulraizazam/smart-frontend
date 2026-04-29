@@ -1,20 +1,19 @@
 import { useEffect, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, UserCheck } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { UserCheck } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import type { RecruitmentCandidate } from './recruitment-types';
 
@@ -40,8 +39,6 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const candidate = useQuery({
     queryKey: ['hr-recruitment', 'detail', candidateId],
     queryFn: () => api.get<RecruitmentCandidate>(`/api/hr/recruitment/${candidateId}`),
@@ -75,7 +72,8 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    setError,
+    formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -112,8 +110,8 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
     if (!open) reset();
   }, [open, reset]);
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<unknown, Values, Values>({
+    mutationFn: (v) => {
       const payload: Record<string, unknown> = {
         name: v.name,
         password: v.password,
@@ -128,13 +126,11 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
       if (v.role_id) payload.role_id = Number(v.role_id);
       return api.post(`/api/hr/recruitment/${candidateId}/convert`, payload);
     },
-    onSuccess: () => {
-      toast.success('Candidate converted to employee.');
-      qc.invalidateQueries({ queryKey: ['hr-recruitment'] });
-      qc.invalidateQueries({ queryKey: ['hr-employees'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not convert candidate'),
+    invalidateKeys: [['hr-recruitment'], ['hr-employees']],
+    successMessage: 'Candidate converted to employee.',
+    errorFallback: 'Could not convert candidate',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   return (
@@ -148,25 +144,25 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
 
         <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Name" error={errors.name?.message} required>
+            <FormField label="Name" error={errors.name?.message} required>
               <Input {...register('name')} />
-            </Field>
-            <Field label="Email" error={errors.email?.message}>
+            </FormField>
+            <FormField label="Email" error={errors.email?.message}>
               <Input type="email" {...register('email')} />
-            </Field>
-            <Field label="Phone" error={errors.phone?.message}>
+            </FormField>
+            <FormField label="Phone" error={errors.phone?.message}>
               <Input {...register('phone')} />
-            </Field>
-            <Field label="Password" error={errors.password?.message} required>
+            </FormField>
+            <FormField label="Password" error={errors.password?.message} required>
               <Input type="password" {...register('password')} />
-            </Field>
-            <Field label="User type" error={errors.user_type_id?.message} required>
+            </FormField>
+            <FormField label="User type" error={errors.user_type_id?.message} required>
               <Select {...register('user_type_id')}>
                 <option value="2">Employee</option>
                 <option value="5">Doctor</option>
               </Select>
-            </Field>
-            <Field label="Department" error={errors.department_id?.message}>
+            </FormField>
+            <FormField label="Department" error={errors.department_id?.message}>
               <Select {...register('department_id')} placeholder="Select department…">
                 <option value="">—</option>
                 {(departments.data ?? []).map((d) => (
@@ -175,21 +171,21 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
                   </option>
                 ))}
               </Select>
-            </Field>
-            <Field label="Hire date" error={errors.hire_date?.message}>
+            </FormField>
+            <FormField label="Hire date" error={errors.hire_date?.message}>
               <Input type="date" {...register('hire_date')} />
-            </Field>
-            <Field label="Employment type" error={errors.employment_type?.message}>
+            </FormField>
+            <FormField label="Employment type" error={errors.employment_type?.message}>
               <Select {...register('employment_type')}>
                 <option value="full_time">Full time</option>
                 <option value="part_time">Part time</option>
                 <option value="contract">Contract</option>
               </Select>
-            </Field>
-            <Field label="Salary" error={errors.salary?.message}>
+            </FormField>
+            <FormField label="Salary" error={errors.salary?.message}>
               <Input type="number" step="0.01" min="0" {...register('salary')} />
-            </Field>
-            <Field label="Role" error={errors.role_id?.message}>
+            </FormField>
+            <FormField label="Role" error={errors.role_id?.message}>
               <Select {...register('role_id')} placeholder="Select role…">
                 <option value="">—</option>
                 {roleOptions.map((o) => (
@@ -198,49 +194,17 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
                   </option>
                 ))}
               </Select>
-            </Field>
+            </FormField>
           </div>
-
-          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending || isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={mutation.isPending || isSubmitting}>
-              {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-              Convert
-            </Button>
-          </DialogFooter>
         </form>
+
+        <FormDialogFooter
+          isSubmitting={mutation.isPending}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+          submitLabel="Convert"
+        />
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }

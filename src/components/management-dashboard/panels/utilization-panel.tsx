@@ -12,6 +12,7 @@ import {
 import { mdApi } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
 import { mdPercent, periodLabel } from '@/lib/management-dashboard/format';
+import { useSingleBranchScope } from '@/lib/management-dashboard/use-single-branch-scope';
 import type {
   UtilizationRow,
   UtilizationTrendPoint,
@@ -163,16 +164,28 @@ function UtilizationFooter({
   rows: UtilizationRow[];
   totals: { util_pct: number | null; busy_minutes: number; available_minutes: number } | undefined;
 }) {
-  const { green, amber, red } = useMemo(() => {
+  // Split into "on-rota" (had ≥1 minute scheduled in window) and
+  // "off-rota" (zero scheduled — PTO / no shifts). Bands only apply
+  // to on-rota practitioners; surfacing the off count here means the
+  // numbers reconcile (G + A + R + off = total) instead of looking
+  // broken when most of the roster is off in the window.
+  const { green, amber, red, onRota, offRota } = useMemo(() => {
     let g = 0;
     let a = 0;
     let r = 0;
+    let on = 0;
+    let off = 0;
     for (const row of rows) {
+      if (row.available_minutes <= 0) {
+        off++;
+        continue;
+      }
+      on++;
       if (row.health === 'green') g++;
       else if (row.health === 'amber') a++;
       else if (row.health === 'red') r++;
     }
-    return { green: g, amber: a, red: r };
+    return { green: g, amber: a, red: r, onRota: on, offRota: off };
   }, [rows]);
 
   return (
@@ -187,10 +200,10 @@ function UtilizationFooter({
           <span className="font-semibold text-fg">{formatHoursCompact(totals.available_minutes)}</span>
         </span>
       )}
-      <span>
+      <span title="Bands apply to on-rota practitioners (≥1 scheduled minute in window). Off-rota = no shifts in window.">
         <span className="font-semibold text-fg">{rows.length}</span>
         <span> practitioner{rows.length === 1 ? '' : 's'}</span>
-        {rows.length > 0 && (
+        {onRota > 0 && (
           <>
             <span> · </span>
             <span className="font-semibold text-emerald-600">{green}</span>
@@ -199,6 +212,13 @@ function UtilizationFooter({
             <span> amber · </span>
             <span className="font-semibold text-rose-600">{red}</span>
             <span> red</span>
+          </>
+        )}
+        {offRota > 0 && (
+          <>
+            <span> · </span>
+            <span className="font-semibold text-slate-500">{offRota}</span>
+            <span> off-rota</span>
           </>
         )}
       </span>
@@ -210,11 +230,19 @@ function Row({ row }: { row: UtilizationRow }) {
   const consult = row.mix.consult_minutes;
   const treatment = row.mix.treatment_minutes;
   const mixTotal = consult + treatment;
-  const consultShare = mixTotal > 0 ? (consult / mixTotal) * 100 : 0;
+  const consultShare = mixTotal > 0 ? Math.round((consult / mixTotal) * 100) : 0;
+  // Utilization already combines consult + treatment, so the mix
+  // doesn't need its own bar. We surface the split as: (1) a compact
+  // "C/T" caption below the % on the right, (2) a `title` on the
+  // hours line, (3) the per-day sparkline tooltip. One row, one bar.
+  const hoursTitle =
+    mixTotal > 0
+      ? `Busy ${formatHoursCompact(row.busy_minutes)} of ${formatHoursCompact(row.available_minutes)} available · Consult ${formatHoursCompact(consult)} (${consultShare}%) · Treatment ${formatHoursCompact(treatment)} (${100 - consultShare}%)`
+      : `Busy ${formatHoursCompact(row.busy_minutes)} of ${formatHoursCompact(row.available_minutes)} available`;
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3 py-1.5">
-      {/* Left column: name row above, sparkline + mix below. */}
+    <li className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-3 py-1.5">
+      {/* Left column: name row above, sparkline below. */}
       <div className="min-w-0">
         <div className="flex items-baseline gap-1.5">
           <HealthDot health={row.health} />
@@ -226,16 +254,11 @@ function Row({ row }: { row: UtilizationRow }) {
           </span>
         </div>
         <Sparkline daily={row.daily} />
-        {mixTotal > 0 && (
-          <MixStrip
-            consult={consult}
-            treatment={treatment}
-            consultShare={consultShare}
-          />
-        )}
       </div>
-      {/* Right column: util% + hours stacked tight. */}
-      <div className="flex flex-col items-end leading-[1.1]">
+      {/* Right column: util% + hours, with the consult/treatment split
+          as a compact caption so the mix info stays discoverable
+          without adding a second bar to the row. */}
+      <div className="flex flex-col items-end leading-[1.1]" title={hoursTitle}>
         <span
           className={cn(
             'text-[13px] font-semibold tabular-nums',
@@ -247,6 +270,14 @@ function Row({ row }: { row: UtilizationRow }) {
         <span className="mt-0.5 text-[10px] tabular-nums text-slate-400">
           {formatHoursCompact(row.busy_minutes)} / {formatHoursCompact(row.available_minutes)}
         </span>
+        {mixTotal > 0 && (
+          <span className="mt-0.5 text-[9.5px] tabular-nums text-slate-400">
+            <span className="text-indigo-500/80">{consultShare}%</span>
+            <span> C · </span>
+            <span className="text-slate-600">{100 - consultShare}%</span>
+            <span> T</span>
+          </span>
+        )}
       </div>
     </li>
   );
@@ -407,35 +438,6 @@ function formatSparkTip(cell: UtilizationRow['daily'][number]): string {
  * very thin (3px) so it reads as a quantitative marker next to the
  * sparkline rather than a second chart.
  */
-function MixStrip({
-  consult,
-  treatment,
-  consultShare,
-}: {
-  consult: number;
-  treatment: number;
-  consultShare: number;
-}) {
-  const treatmentShare = 100 - consultShare;
-  const total = consult + treatment;
-  const title = `Consult ${formatHoursCompact(consult)} (${Math.round(consultShare)}%) · Treatment ${formatHoursCompact(treatment)} (${Math.round(treatmentShare)}%) · Total ${formatHoursCompact(total)}`;
-  return (
-    <div
-      className="mt-0.5 flex h-[2px] w-full overflow-hidden rounded-full bg-slate-100"
-      title={title}
-      role="img"
-      aria-label={title}
-    >
-      {consultShare > 0 && (
-        <span className="h-full bg-indigo-400" style={{ width: `${consultShare}%` }} />
-      )}
-      {treatmentShare > 0 && (
-        <span className="h-full bg-slate-700" style={{ width: `${treatmentShare}%` }} />
-      )}
-    </div>
-  );
-}
-
 function utilColorClass(health: UtilizationRow['health']): string {
   if (health === 'green') return 'text-emerald-600';
   if (health === 'amber') return 'text-amber-600';
@@ -489,12 +491,62 @@ const TREND_CURRENT_COLOR = '#c7d2fe'; // indigo-200 — partial-month fill
 const TREND_MONTHS = 6;
 
 function TrendView() {
+  const { singleBranchId } = useSingleBranchScope();
+
+  // Multi-branch scope keeps the existing per-branch trend. Single-
+  // branch (FDM) auto-swaps to the per-doctor variant — same grid
+  // rendering, doctors as rows, branch totals in the pool footer.
   const qBranch = useQuery({
+    enabled: singleBranchId === null,
     queryKey: ['md', 'utilization-trend-by-branch', TREND_MONTHS],
     queryFn: () => mdApi.utilizationTrendByBranch(TREND_MONTHS),
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   });
+
+  const qDoctor = useQuery({
+    enabled: singleBranchId !== null,
+    queryKey: ['md', 'branch-doctor-utilization-trend', singleBranchId, TREND_MONTHS],
+    queryFn: () =>
+      mdApi.branchDoctorUtilizationTrend(singleBranchId as number, TREND_MONTHS),
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+  if (singleBranchId !== null) {
+    const data = qDoctor.data;
+    // Reshape doctors into the same `BranchSeriesRow` contract so the
+    // existing grid renders without forking. branch_id holds doctor_id;
+    // the only consumer that needs to disambiguate is the row label.
+    const rows: BranchSeriesRow[] = (data?.rows ?? []).map((r) => ({
+      branch_id: r.doctor_id,
+      branch_name: r.doctor_name,
+      series: r.series,
+      totals: r.totals,
+    }));
+    const poolName = data?.branch_name ?? 'Branch avg';
+    return (
+      <div className="-mt-3 flex flex-col">
+        <BranchTrendGrid
+          months={TREND_MONTHS}
+          branches={rows}
+          isLoading={qDoctor.isLoading}
+          isError={qDoctor.isError}
+          rowLabel="Doctor"
+          poolOverride={
+            data?.branch_pool
+              ? {
+                  branch_id: 0,
+                  branch_name: poolName,
+                  series: data.branch_pool.series,
+                  totals: data.branch_pool.totals,
+                }
+              : null
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="-mt-3 flex flex-col">
@@ -503,6 +555,8 @@ function TrendView() {
         branches={qBranch.data?.branches ?? []}
         isLoading={qBranch.isLoading}
         isError={qBranch.isError}
+        rowLabel="Branch"
+        poolOverride={null}
       />
     </div>
   );
@@ -638,16 +692,28 @@ function BranchTrendGrid({
   branches,
   isLoading,
   isError,
+  rowLabel = 'Branch',
+  poolOverride = null,
 }: {
   months: number;
   branches: BranchSeriesRow[];
   isLoading: boolean;
   isError: boolean;
+  rowLabel?: 'Branch' | 'Doctor';
+  /**
+   * In single-branch (per-doctor) mode the pool row should show the
+   * branch's own monthly totals, not the sum of doctor rows (which
+   * would inflate when a doctor is rostered across multiple branches
+   * during the window). Pass the branch_pool here to short-circuit
+   * the per-row sum below.
+   */
+  poolOverride?: BranchSeriesRow | null;
 }) {
   // Pool totals = sum across branches per month. Keeps pool numbers
   // consistent with what the branch rows above sum to, so the pool row
   // visibly reconciles with its constituents.
   const poolBranch = useMemo<BranchSeriesRow | null>(() => {
+    if (poolOverride) return poolOverride;
     if (branches.length === 0) return null;
     const monthKeys = branches[0].series.map((p) => p.month);
     const labelByKey = Object.fromEntries(
@@ -685,7 +751,7 @@ function BranchTrendGrid({
         util_pct: totalA > 0 ? Math.round((totalB / totalA) * 1000) / 10 : null,
       },
     };
-  }, [branches]);
+  }, [branches, poolOverride]);
 
   // Shared scale — include the pool row so the pool sparkline bars are
   // on the same axis as the branches'. Pool totals tend to dominate so
@@ -716,10 +782,10 @@ function BranchTrendGrid({
     );
   }
   if (isError) {
-    return <MdEmpty>Branch trend unavailable</MdEmpty>;
+    return <MdEmpty>{rowLabel === 'Doctor' ? 'Doctor trend' : 'Branch trend'} unavailable</MdEmpty>;
   }
   if (branches.length === 0) {
-    return <MdEmpty>No branches in this window</MdEmpty>;
+    return <MdEmpty>No {rowLabel === 'Doctor' ? 'doctors' : 'branches'} in this window</MdEmpty>;
   }
 
   return (
@@ -738,7 +804,7 @@ function BranchTrendGrid({
           header labels align directly above the numbers. */}
       <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 border-b border-hairline/50 pb-0.5 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
         <span>#</span>
-        <span>Branch</span>
+        <span>{rowLabel}</span>
         <span>{months}-month trend</span>
         <span
           className="text-right"

@@ -11,20 +11,25 @@ import { createContext, useCallback, useContext, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import type { FilterParams } from './api';
 
-type FilterState = {
+export type FilterState = {
   from: string;
   to: string;
   branches: number[];
 };
 
-type FilterContextValue = {
+export type FilterContextValue = {
   state: FilterState;
   committed: FilterParams;
   setDateRange: (from: string, to: string) => void;
   setBranches: (ids: number[]) => void;
 };
 
-const FilterContext = createContext<FilterContextValue | null>(null);
+/**
+ * Exported so sibling providers (e.g. the FDM dashboard's locked-branch
+ * + this-week scope) can supply their own values without duplicating
+ * the panels that read this context.
+ */
+export const FilterContext = createContext<FilterContextValue | null>(null);
 
 function toLocalISO(d: Date): string {
   const y = d.getFullYear();

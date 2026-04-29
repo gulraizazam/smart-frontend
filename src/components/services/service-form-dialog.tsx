@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,7 +16,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { RichTextEditor } from './rich-text-editor';
+
+// TipTap (~150 KB gz) only loads when this dialog opens.
+const RichTextEditor = lazy(() =>
+  import('./rich-text-editor').then((m) => ({ default: m.RichTextEditor })),
+);
 
 /**
  * Unified create / edit / duplicate dialog for Services.
@@ -414,11 +418,17 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
                     control={control}
                     name="description"
                     render={({ field }) => (
-                      <RichTextEditor
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        disabled={loading}
-                      />
+                      <Suspense
+                        fallback={
+                          <div className="min-h-[140px] rounded-lg ring-1 ring-inset ring-hairline" />
+                        }
+                      >
+                        <RichTextEditor
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                          disabled={loading}
+                        />
+                      </Suspense>
                     )}
                   />
                   {errors.description && (

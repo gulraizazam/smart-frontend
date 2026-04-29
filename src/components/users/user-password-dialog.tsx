@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
-import { api, ApiError, AUTH_MODE, tokenStore } from '@/lib/api';
+import { api, apiFetch, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -200,17 +200,8 @@ export function UserPasswordDialog({
  * — it hard-returns a view — so we ask for text and regex-match.
  */
 async function fetchEncryptedId(userId: number): Promise<string> {
-  const base = import.meta.env.VITE_API_BASE_URL ?? '';
-  const headers: Record<string, string> = { Accept: 'text/html' };
-  if (AUTH_MODE === 'bearer') {
-    const token = tokenStore.get();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${base}/api/users/password/${userId}`, {
-    method: 'GET',
-    credentials: AUTH_MODE === 'cookie' ? 'include' : 'same-origin',
-    headers,
+  const res = await apiFetch('GET', `/api/users/password/${userId}`, {
+    headers: { Accept: 'text/html' },
   });
 
   if (res.status === 401 || res.status === 403) {

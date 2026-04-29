@@ -500,7 +500,7 @@ function TierChip({
   );
 }
 
-const SIGNAL_CONFIG: Record<AtRiskSignal, { label: string; className: string; tooltip: string }> = {
+const SIGNAL_CONFIG = {
   cadence_break: {
     label: 'Cadence',
     className: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
@@ -519,14 +519,9 @@ const SIGNAL_CONFIG: Record<AtRiskSignal, { label: string; className: string; to
     tooltip:
       'No-showed or cancelled after their last successful visit, no rebooking — actively avoiding.',
   },
-};
+} satisfies Record<AtRiskSignal, { label: string; className: string; tooltip: string }>;
 
-const TIER_CONFIG: Record<ValueTier, {
-  label: string;
-  className: string;
-  chipClassName: string;
-  tooltip: string;
-}> = {
+const TIER_CONFIG = {
   vip: {
     label: 'VIP',
     className: 'bg-violet-100 text-violet-700 ring-violet-200',
@@ -551,7 +546,12 @@ const TIER_CONFIG: Record<ValueTier, {
     chipClassName: 'border-slate-200 text-slate-600 hover:bg-slate-50 ring-slate-300',
     tooltip: 'Bottom 30% by spending in the last 12 months.',
   },
-};
+} satisfies Record<ValueTier, {
+  label: string;
+  className: string;
+  chipClassName: string;
+  tooltip: string;
+}>;
 
 function toggleSignal(
   setter: (next: AtRiskSignal[]) => void,

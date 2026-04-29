@@ -9,16 +9,20 @@
 import { api } from '@/lib/api';
 import type {
   ArrivalRateResponse,
+  AtRiskByDoctorResponse,
   AvgValueResponse,
   BranchDoctorFeedbackResponse,
+  BranchDoctorFeedbackTrendResponse,
   AtRiskListResponse,
   AtRiskOverviewResponse,
   BranchDoctorPerformanceResponse,
   BranchDoctorRetentionResponse,
+  BranchDoctorRetentionTrendResponse,
   RetentionTrendResponse,
   AtRiskSignal,
   ValueTier,
   BranchFeedbackResponse,
+  BranchFeedbackTrendResponse,
   BranchRow,
   GenderRevenueResponse,
   LeadDeepDiveResponse,
@@ -33,6 +37,7 @@ import type {
   UtilizationResponse,
   UtilizationTrendByBranchResponse,
   UtilizationTrendResponse,
+  BranchDoctorUtilizationTrendResponse,
 } from './types';
 
 export type FilterParams = {
@@ -88,6 +93,16 @@ export const mdApi = {
       `${BASE}/branch-doctor-feedback${filterQuery(f, { branch_id: branchId })}`,
     ),
 
+  branchFeedbackTrend: (months = 6, branches: number[] = []) =>
+    api.get<BranchFeedbackTrendResponse>(
+      `${BASE}/branch-feedback-trend${buildQuery({ months, branches })}`,
+    ),
+
+  branchDoctorFeedbackTrend: (branchId: number, months = 6) =>
+    api.get<BranchDoctorFeedbackTrendResponse>(
+      `${BASE}/branch-doctor-feedback-trend${buildQuery({ branch_id: branchId, months })}`,
+    ),
+
   branchDoctorRetention: (branchId: number) =>
     api.get<BranchDoctorRetentionResponse>(
       `${BASE}/branch-doctor-retention${buildQuery({ branch_id: branchId })}`,
@@ -96,6 +111,11 @@ export const mdApi = {
   retentionTrend: (months = 6, branches: number[] = []) =>
     api.get<RetentionTrendResponse>(
       `${BASE}/retention-trend${buildQuery({ months, branches })}`,
+    ),
+
+  branchDoctorRetentionTrend: (branchId: number, months = 6) =>
+    api.get<BranchDoctorRetentionTrendResponse>(
+      `${BASE}/branch-doctor-retention-trend${buildQuery({ branch_id: branchId, months })}`,
     ),
 
   atRiskOverview: (branches: number[] = [], patientLimit = 25) =>
@@ -120,6 +140,15 @@ export const mdApi = {
         limit: opts.limit ?? 50,
         offset: opts.offset ?? 0,
       })}`,
+    ),
+
+  /** At-risk pool aggregated per owning doctor across the requested branches.
+   *  Backend reuses the per-branch pool cache, so warm path is one cache hit
+   *  per branch + a small group-by — cheap. No date range; at-risk is "as
+   *  of now". */
+  atRiskByDoctor: (branches: number[] = []) =>
+    api.get<AtRiskByDoctorResponse>(
+      `${BASE}/at-risk-by-doctor${buildQuery({ branches })}`,
     ),
 
   arrivalRate: (
@@ -190,4 +219,83 @@ export const mdApi = {
     api.get<UtilizationTrendByBranchResponse>(
       `${BASE}/utilization-trend-by-branch${buildQuery({ months })}`,
     ),
+
+  branchDoctorUtilizationTrend: (branchId: number, months = 6) =>
+    api.get<BranchDoctorUtilizationTrendResponse>(
+      `${BASE}/branch-doctor-utilization-trend${buildQuery({ branch_id: branchId, months })}`,
+    ),
+
+  // -------------------------------------------------------------------------
+  // FDM dashboard endpoints (used only by the FDM tab — branch-scoped to the
+  // user's allowedBranchIds, optional `branch_id` for the picker).
+  // -------------------------------------------------------------------------
+
+  todayStatusBoard: (branchId?: number | null) =>
+    api.get<TodayStatusBoardResponse>(
+      `${BASE}/today-status-board${buildQuery(branchId != null ? { branch_id: branchId } : {})}`,
+    ),
+
+  noShowTrend: (branchId?: number | null, weeks = 8) =>
+    api.get<NoShowTrendResponse>(
+      `${BASE}/no-show-trend${buildQuery({
+        weeks,
+        ...(branchId != null ? { branch_id: branchId } : {}),
+      })}`,
+    ),
+
+  targetPacing: (branchId?: number | null) =>
+    api.get<TargetPacingResponse>(
+      `${BASE}/target-pacing${buildQuery(branchId != null ? { branch_id: branchId } : {})}`,
+    ),
+};
+
+// =============================================================================
+// FDM-specific response types — kept in this file because they're consumed
+// only by FDM panels (no cross-cutting need to live in the shared types module).
+// =============================================================================
+
+export type TodayStatusBoardStatus = {
+  id: number;
+  name: string;
+  count: number;
+  is_arrived: boolean;
+  is_cancelled: boolean;
+  is_unscheduled: boolean;
+  is_default: boolean;
+};
+
+export type TodayStatusBoardResponse = {
+  today: string;
+  total: number;
+  statuses: TodayStatusBoardStatus[];
+};
+
+export type NoShowTrendWeek = {
+  start: string;
+  end: string;
+  total_scheduled: number;
+  arrived: number;
+  cancelled: number;
+  no_show: number;
+  cancelled_pct: number;
+  no_show_pct: number;
+  combined_pct: number;
+};
+
+export type NoShowTrendResponse = {
+  weeks: NoShowTrendWeek[];
+};
+
+export type TargetPacingResponse = {
+  month: string;
+  target: number;
+  mtd_actual: number;
+  /** null when target is unconfigured for this scope. */
+  mtd_pct: number | null;
+  projected: number;
+  projected_pct: number | null;
+  days_elapsed: number;
+  days_in_month: number;
+  /** false when no target row exists in centretargetmeta for the month/scope. */
+  configured: boolean;
 };

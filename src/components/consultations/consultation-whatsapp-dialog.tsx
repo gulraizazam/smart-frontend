@@ -4,6 +4,7 @@ import { Copy, ExternalLink, Loader2, MessageCircle } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { consultationsApi } from '@/lib/consultations-api';
 import { toast } from '@/lib/toast';
+import { safePhone } from '@/lib/url';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHero } from '@/components/ui/dialog';
 
@@ -56,13 +57,18 @@ export function ConsultationWhatsappDialog({ consultancyId, onOpenChange }: Prop
   };
 
   const sendViaWhatsapp = () => {
-    if (!phone) return;
+    // Normalize and validate the phone before it flows into a URL that we
+    // also assign to window.location.href — an unvalidated value with `&`
+    // or a different scheme prefix could navigate the user off-origin.
+    const safe = safePhone(phone);
+    if (!safe) return;
+    const phoneParam = encodeURIComponent(safe);
     const text = encodeURIComponent(draft);
     // Try the native protocol first; if WhatsApp Desktop is installed
     // it'll grab the handler. We don't get a callback when it fails,
     // so a short timeout falls back to web.whatsapp in a new tab.
-    const appUrl = `whatsapp://send?phone=${phone}&text=${text}`;
-    const webUrl = `https://web.whatsapp.com/send?phone=${phone}&text=${text}`;
+    const appUrl = `whatsapp://send?phone=${phoneParam}&text=${text}`;
+    const webUrl = `https://web.whatsapp.com/send?phone=${phoneParam}&text=${text}`;
 
     let opened = false;
     const t = setTimeout(() => {

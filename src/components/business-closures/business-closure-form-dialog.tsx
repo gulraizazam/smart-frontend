@@ -1,21 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Calendar, CalendarClock, Check, Loader2, MapPin, Search } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
+import { Calendar, CalendarClock, Check, MapPin, Search } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
   ClosureCreateLookup,
@@ -45,8 +44,6 @@ const schema = z
 type Values = z.infer<typeof schema>;
 
 export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const createLookup = useQuery({
     queryKey: ['business-closures', 'create-lookup'],
     queryFn: () => api.get<ClosureCreateLookup>('/api/business-closures/create'),
@@ -68,6 +65,7 @@ export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange 
     handleSubmit,
     control,
     reset,
+    setError,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -95,8 +93,8 @@ export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange 
     if (!open) reset();
   }, [open, reset]);
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<unknown, Values, Values>({
+    mutationFn: (v) => {
       const payload = {
         title: v.title,
         location_ids: v.location_ids,
@@ -108,12 +106,11 @@ export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange 
       }
       return api.put(`/api/business-closures/${closureId}`, payload);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Closure created.' : 'Closure updated.');
-      qc.invalidateQueries({ queryKey: ['business-closures'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save closure'),
+    invalidateKeys: [['business-closures']],
+    successMessage: mode === 'create' ? 'Closure created.' : 'Closure updated.',
+    errorFallback: 'Could not save closure',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   const loadingLookup =
@@ -133,20 +130,20 @@ export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange 
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
           className="max-h-[calc(100vh-220px)] overflow-y-auto px-5 py-4 space-y-4"
         >
-          <Field label="Title" error={errors.title?.message} required>
+          <FormField label="Title" error={errors.title?.message} required>
             <Input placeholder="e.g. Annual maintenance, Eid holidays" {...register('title')} />
-          </Field>
+          </FormField>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Start date" error={errors.start_date?.message} required>
+            <FormField label="Start date" error={errors.start_date?.message} required>
               <IconInput icon={Calendar} type="date" {...register('start_date')} />
-            </Field>
-            <Field label="End date" error={errors.end_date?.message} required>
+            </FormField>
+            <FormField label="End date" error={errors.end_date?.message} required>
               <IconInput icon={Calendar} type="date" {...register('end_date')} />
-            </Field>
+            </FormField>
           </div>
 
-          <Field
+          <FormField
             label="Locations"
             error={(errors.location_ids as { message?: string } | undefined)?.message}
             required
@@ -166,28 +163,16 @@ export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange 
                 )}
               />
             )}
-          </Field>
+          </FormField>
         </form>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit((v) => mutation.mutate(v))}
-            disabled={mutation.isPending || loadingLookup}
-          >
-            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            {mode === 'create' ? 'Create' : 'Save changes'}
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          mode={mode}
+          isSubmitting={mutation.isPending}
+          submitDisabled={loadingLookup}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -279,29 +264,6 @@ function LocationMultiSelect({
           {value.length} selected
         </div>
       )}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
     </div>
   );
 }

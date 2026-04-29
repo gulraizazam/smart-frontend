@@ -15,6 +15,7 @@ import {
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   consultationsApi,
   type CreateConsultancyInput,
@@ -229,11 +230,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
    * short strings never hit the backend. Edit mode skips this entirely.
    */
   const watchedPhone = useWatch({ control, name: 'phone' });
-  const [debouncedPhone, setDebouncedPhone] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedPhone((watchedPhone ?? '').trim()), 350);
-    return () => clearTimeout(t);
-  }, [watchedPhone]);
+  const debouncedPhone = useDebouncedValue((watchedPhone ?? '').trim(), 350);
 
   const phoneLookup = useQuery({
     queryKey: ['consultations', 'phone-lookup', debouncedPhone],
@@ -682,14 +679,9 @@ function PatientPhoneSearchField({
   onChange: (id: number) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const debounced = useDebouncedValue(query.trim(), 300);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<PatientSearchRow | null>(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 300);
-    return () => clearTimeout(t);
-  }, [query]);
 
   const search = useQuery({
     queryKey: ['patient-phone-search', debounced],

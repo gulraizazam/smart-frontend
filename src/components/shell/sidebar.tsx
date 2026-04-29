@@ -4,8 +4,7 @@ import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-reac
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
 import { recordVisit } from '@/lib/page-frecency';
-import { initials } from '@/lib/format';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { NAV, activeGroupForPath, isSubsection, type NavItem, type NavLeaf, type NavSubsection } from './sidebar-data';
 
 interface SidebarProps {
@@ -45,7 +44,6 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
 
   const filtered = useMemo(() => filterNav(NAV, query.trim().toLowerCase()), [query]);
 
-  const userInitials = initials(typeof user?.name === 'string' ? user.name : '');
   const userRole = typeof user?.role === 'string' ? user.role : 'Member';
   const userName = typeof user?.name === 'string' ? user.name : 'User';
 
@@ -241,9 +239,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
           'flex shrink-0 items-center gap-2.5 border-t border-white/5 px-3 py-3',
           collapsed && 'justify-center px-2',
         )}>
-          <Avatar className="size-8 shrink-0">
-            <AvatarFallback>{userInitials}</AvatarFallback>
-          </Avatar>
+          <UserAvatar className="size-8 shrink-0" name={userName} />
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <div className="truncate text-[12.5px] font-medium text-white">{userName}</div>

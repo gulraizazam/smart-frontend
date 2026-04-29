@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { mdApi } from '@/lib/management-dashboard/api';
-import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
-import { mdCurrencyCompact, mdCurrencyFull } from '@/lib/management-dashboard/format';
+import { mdCurrencyCompact, mdCurrencyFull, stripBranchPrefix } from '@/lib/management-dashboard/format';
+import { useSingleBranchScope } from '@/lib/management-dashboard/use-single-branch-scope';
 import type {
   AtRiskBranchRow,
+  AtRiskByDoctorRow,
   AtRiskPatientWithBranch,
   AtRiskSignal,
   ValueTier,
@@ -33,7 +34,7 @@ type PatientSort = 'recoverable' | 'spend';
  * it scoped to that branch.
  */
 export function AtRiskOverviewPanel() {
-  const { committed } = useManagementFilters();
+  const { committed, singleBranchId } = useSingleBranchScope();
   const [lens, setLens] = useState<Lens>('branches');
   const [patientSort, setPatientSort] = useState<PatientSort>('recoverable');
   const [modalBranch, setModalBranch] = useState<{ id: number; name: string } | null>(null);
@@ -41,6 +42,17 @@ export function AtRiskOverviewPanel() {
   const q = useQuery({
     queryKey: ['md', 'at-risk-overview', committed.branches],
     queryFn: () => mdApi.atRiskOverview(committed.branches ?? [], 25),
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+  // Doctor pool — only fetched when scope is single-branch and the user
+  // is on the "by branch/doctor" lens. Backend reuses the per-branch
+  // at-risk cache, so warm-path is cheap.
+  const doctorQ = useQuery({
+    enabled: singleBranchId !== null && lens === 'branches',
+    queryKey: ['md', 'at-risk-by-doctor', committed.branches],
+    queryFn: () => mdApi.atRiskByDoctor(committed.branches ?? []),
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   });
@@ -83,7 +95,7 @@ export function AtRiskOverviewPanel() {
             value={lens}
             onChange={setLens}
             options={[
-              { value: 'branches', label: 'By Branch' },
+              { value: 'branches', label: singleBranchId !== null ? 'By Doctor' : 'By Branch' },
               { value: 'patients', label: 'By Patient' },
             ]}
             ariaLabel="At-risk lens"
@@ -124,6 +136,17 @@ export function AtRiskOverviewPanel() {
                 <Skeleton key={i} className="h-10 w-full" />
               ))}
             </div>
+          ) : lens === 'branches' && singleBranchId !== null ? (
+            <DoctorView
+              rows={doctorQ.data?.rows ?? []}
+              loading={doctorQ.isLoading}
+              onOpen={() =>
+                openBranch({
+                  branch_id: singleBranchId,
+                  branch_name: branches[0]?.branch_name ?? null,
+                })
+              }
+            />
           ) : lens === 'branches' ? (
             <BranchView rows={branches} onOpen={openBranch} />
           ) : (
@@ -210,6 +233,125 @@ function RecoverableStrip({
   );
 }
 
+/**
+ * Single-branch variant of `BranchView` — same visual rhythm but rows
+ * are doctors of the selected branch. Click opens the same branch
+ * modal (no doctor-scoped patient list yet, so we surface the full
+ * branch's at-risk patients and let the operator filter from there).
+ */
+function DoctorView({
+  rows,
+  loading,
+  onOpen,
+}: {
+  rows: AtRiskByDoctorRow[];
+  loading: boolean;
+  onOpen: () => void;
+}) {
+  if (loading) {
+    return (
+      <div className="space-y-2 pt-1">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-10 w-full" />
+        ))}
+      </div>
+    );
+  }
+  if (rows.length === 0) {
+    return <MdEmpty>No at-risk patients in scope</MdEmpty>;
+  }
+
+  const max = rows.reduce((m, r) => Math.max(m, r.recoverable_value), 0);
+
+  return (
+    <ul className="divide-y divide-hairline/25">
+      {rows.map((r, i) => (
+        <DoctorRow
+          key={r.doctor_id}
+          row={r}
+          rank={i + 1}
+          maxRecoverable={max}
+          onOpen={onOpen}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function DoctorRow({
+  row: r,
+  rank,
+  maxRecoverable,
+  onOpen,
+}: {
+  row: AtRiskByDoctorRow;
+  rank: number;
+  maxRecoverable: number;
+  onOpen: () => void;
+}) {
+  const dominant = dominantDoctorBucket(r);
+  const dotCls = SEVERITY_DOT[dominant];
+  const sharePct = maxRecoverable > 0 ? (r.recoverable_value / maxRecoverable) * 100 : 0;
+  const breakdown = r.signal_breakdown;
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group relative grid h-10 w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 text-left transition-colors hover:bg-slate-50/70"
+      >
+        <span className="text-[10.5px] font-medium leading-none tabular-nums text-fg-subtle">
+          {rank.toString().padStart(2, '0')}
+        </span>
+
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className={cn('size-1.5 shrink-0 rounded-full', dotCls)} aria-hidden />
+            <span className="truncate text-[12px] font-medium leading-tight text-fg group-hover:underline">
+              {r.doctor_name}
+            </span>
+          </div>
+          <div
+            className="mt-0.5 flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-[10px] leading-tight text-fg-subtle"
+            title={`${r.at_risk_count} at-risk · ${breakdown.cadence_break} cadence · ${breakdown.abandoned_package} abandoned · ${breakdown.broken_commitment} broken`}
+          >
+            <span className="tabular-nums">{r.at_risk_count} patients</span>
+            <CountFragment n={breakdown.cadence_break} label="cadence" />
+            <CountFragment n={breakdown.abandoned_package} label="abnd" />
+            <CountFragment n={breakdown.broken_commitment} label="broken" />
+          </div>
+        </div>
+
+        <span className="shrink-0 text-[12.5px] font-medium tabular-nums text-fg/90">
+          {mdCurrencyCompact(r.recoverable_value)}
+        </span>
+
+        <span
+          className="pointer-events-none absolute bottom-0 left-1 h-[2px] rounded-full bg-teal-400/40"
+          style={{ width: `calc(${sharePct.toFixed(1)}% - 0.5rem)` }}
+          aria-hidden
+        />
+      </button>
+    </li>
+  );
+}
+
+function dominantDoctorBucket(r: AtRiskByDoctorRow): 'high' | 'abandoned' | 'cadence' | 'broken' | 'none' {
+  // Doctor rows don't carry priority_high_count today — pick the
+  // largest signal pool instead. Same fallback colour scale as branches.
+  const items = [
+    ['abandoned', r.signal_breakdown.abandoned_package],
+    ['cadence', r.signal_breakdown.cadence_break],
+    ['broken', r.signal_breakdown.broken_commitment],
+  ] as const;
+  let best: (typeof items)[number] | null = null;
+  for (const it of items) {
+    if (it[1] > 0 && (!best || it[1] > best[1])) best = it;
+  }
+  return best?.[0] ?? 'none';
+}
+
 function BranchView({
   rows,
   onOpen,
@@ -274,7 +416,7 @@ function BranchRow({
           <div className="flex items-center gap-2">
             <span className={cn('size-1.5 shrink-0 rounded-full', dotCls)} aria-hidden />
             <span className="truncate text-[12px] font-medium leading-tight text-fg group-hover:underline">
-              {stripCutera(r.branch_name)}
+              {stripBranchPrefix(r.branch_name) || '—'}
             </span>
           </div>
           <div
@@ -407,7 +549,7 @@ function PatientList({
                   className="truncate hover:text-fg hover:underline"
                   title={`Open ${r.branch_name ?? 'branch'} list`}
                 >
-                  {stripCutera(r.branch_name)}
+                  {stripBranchPrefix(r.branch_name) || '—'}
                 </button>
                 <span className="text-fg-subtle/30">·</span>
                 <span className="shrink-0" title={signal.tooltip}>
@@ -440,7 +582,7 @@ function PatientList({
   );
 }
 
-const SIGNAL_LABEL: Record<AtRiskSignal, { label: string; tooltip: string }> = {
+const SIGNAL_LABEL = {
   cadence_break: {
     label: 'Cadence break',
     tooltip: 'Past their personal visit cadence — overdue vs. own pattern.',
@@ -453,10 +595,10 @@ const SIGNAL_LABEL: Record<AtRiskSignal, { label: string; tooltip: string }> = {
     label: 'Broken commit',
     tooltip: 'No-showed or cancelled after their last visit, no rebooking.',
   },
-};
+} satisfies Record<AtRiskSignal, { label: string; tooltip: string }>;
 
 // Tier badges — desaturated, single neutral with one subtle accent for VIP.
-const TIER_LABEL: Record<ValueTier, { label: string; cls: string; tooltip: string }> = {
+const TIER_LABEL = {
   vip: {
     label: 'VIP',
     cls: 'bg-violet-50 text-violet-700 ring-1 ring-violet-100',
@@ -477,7 +619,7 @@ const TIER_LABEL: Record<ValueTier, { label: string; cls: string; tooltip: strin
     cls: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200/60',
     tooltip: 'Bottom 30% by 12-month spend.',
   },
-};
+} satisfies Record<ValueTier, { label: string; cls: string; tooltip: string }>;
 
 /**
  * Inline pill group — two standalone rounded pills (no shared track).
@@ -520,11 +662,6 @@ function MiniToggle<T extends string>({
       })}
     </div>
   );
-}
-
-function stripCutera(name: string | null | undefined): string {
-  if (!name) return '—';
-  return name.replace(/^\s*CUTERA\s+/i, '').trim() || name;
 }
 
 function formatVisitDate(iso: string): string {

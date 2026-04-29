@@ -1,17 +1,16 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { EmployeeDetail, EmployeeFormPayload } from './employee-types';
@@ -108,7 +107,6 @@ interface EmployeeFormProps {
 
 export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
   const navigate = useNavigate();
-  const qc = useQueryClient();
 
   const detail = useQuery({
     queryKey: ['hr-employees', 'detail', userId],
@@ -123,6 +121,8 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
+    // zod's default() on optional/union gives cross-generic noise in RHF;
+    // casting here keeps the resolver happy without changing runtime.
     resolver: zodResolver(buildSchema(mode)) as unknown as import('react-hook-form').Resolver<Values>,
     defaultValues: {
       name: '',
@@ -184,43 +184,26 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
     });
   }, [mode, detail.data, reset]);
 
-  const submit = useMutation({
-    mutationFn: (values: Values) => {
+  const submit = useFormDialogMutation<EmployeeDetail, Values, Values>({
+    mutationFn: (values) => {
       const body = buildPayload(values);
       if (mode === 'create') {
         return api.post<EmployeeDetail>('/api/hr/employees', body);
       }
       return api.patch<EmployeeDetail>(`/api/hr/employees/${userId}`, body);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Employee created' : 'Employee updated');
-      qc.invalidateQueries({ queryKey: ['hr-employees', 'datatable'] });
-      if (mode === 'edit' && userId != null) {
-        qc.invalidateQueries({ queryKey: ['hr-employees', 'detail', userId] });
-      }
-      navigate('/hr/employees');
-    },
-    onError: (err) => {
-      toast.error(
-        (err as Error).message ||
-          (mode === 'create' ? 'Could not create employee' : 'Could not update employee'),
-      );
-    },
+    invalidateKeys:
+      mode === 'edit' && userId != null
+        ? [['hr-employees', 'datatable'], ['hr-employees', 'detail', userId]]
+        : [['hr-employees', 'datatable']],
+    successMessage: mode === 'create' ? 'Employee created' : 'Employee updated',
+    errorFallback: mode === 'create' ? 'Could not create employee' : 'Could not update employee',
+    setError,
+    onClose: () => navigate('/hr/employees'),
   });
 
-  const onSubmit = async (values: Values) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          const key = field.split('.')[0] as keyof Values;
-          if (key in values) {
-            setError(key, { message: messages[0] });
-          }
-        }
-      }
-    }
+  const onSubmit = (values: Values) => {
+    submit.mutate(values);
   };
 
   const title =
@@ -253,8 +236,8 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/hr/employees')}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending}>
+              {(isSubmitting || submit.isPending) && <Loader2 className="size-4 animate-spin" />}
               {primaryLabel}
             </Button>
           </div>
@@ -264,108 +247,111 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
       <div className="mx-auto w-full max-w-[1100px] flex-1 space-y-4 px-4 py-5 sm:px-6 lg:px-8">
         <Section title="Profile">
           <Grid>
-            <Field label="Full name" required error={errors.name?.message}>
+            <FormField label="Full name" required error={errors.name?.message}>
               <Input {...register('name')} className="h-9" />
-            </Field>
-            <Field label="Email" required error={errors.email?.message}>
+            </FormField>
+            <FormField label="Email" required error={errors.email?.message}>
               <Input {...register('email')} type="email" className="h-9" disabled={mode === 'edit'} />
-            </Field>
-            <Field label="Phone" required={mode === 'create'} error={errors.phone?.message}>
+            </FormField>
+            <FormField label="Phone" required={mode === 'create'} error={errors.phone?.message}>
               <Input {...register('phone')} inputMode="tel" className="h-9" />
-            </Field>
-            <Field label="Gender" required error={errors.gender?.message}>
+            </FormField>
+            <FormField label="Gender" required error={errors.gender?.message}>
               <Select {...register('gender')} className="h-9">
                 <option value="1">Male</option>
                 <option value="2">Female</option>
               </Select>
-            </Field>
-            <Field label="Date of birth" error={errors.dob?.message}>
+            </FormField>
+            <FormField label="Date of birth" error={errors.dob?.message}>
               <Input {...register('dob')} type="date" className="h-9" />
-            </Field>
-            <Field label="CNIC" error={errors.cnic?.message}>
+            </FormField>
+            <FormField label="CNIC" error={errors.cnic?.message}>
               <Input {...register('cnic')} className="h-9" />
-            </Field>
-            <Field label="Address" error={errors.address?.message} className="sm:col-span-2">
+            </FormField>
+            <FormField label="Address" error={errors.address?.message} className="sm:col-span-2">
               <Input {...register('address')} className="h-9" />
-            </Field>
-            <Field label="User type id" hint="2 = application user, 5 = practitioner (leave blank otherwise)">
+            </FormField>
+            <FormField
+              label="User type id"
+              description="2 = application user, 5 = practitioner (leave blank otherwise)"
+            >
               <Input {...register('user_type_id')} type="number" className="h-9 nums-tabular" />
-            </Field>
+            </FormField>
             {mode === 'create' && (
-              <Field
+              <FormField
                 label="Password"
                 required
                 error={errors.password?.message}
                 className="sm:col-span-2"
-                hint="8+ chars with upper, lower, digit, and one of @$!%*?&#"
+                description="8+ chars with upper, lower, digit, and one of @$!%*?&#"
               >
                 <Input {...register('password')} type="password" autoComplete="new-password" className="h-9" />
-              </Field>
+              </FormField>
             )}
           </Grid>
         </Section>
 
         <Section title="Employment">
           <Grid>
-            <Field label="Department id" hint="Numeric id — lookup API pending" error={errors.department_id?.message}>
+            <FormField label="Department id" description="Numeric id — lookup API pending" error={errors.department_id?.message}>
               <Input {...register('department_id')} type="number" className="h-9 nums-tabular" />
-            </Field>
-            <Field label="Designation id" hint="Numeric id — lookup API pending" error={errors.designation_id?.message}>
+            </FormField>
+            <FormField label="Designation id" description="Numeric id — lookup API pending" error={errors.designation_id?.message}>
               <Input {...register('designation_id')} type="number" className="h-9 nums-tabular" />
-            </Field>
-            <Field label="Reporting manager id" hint="User id of manager" error={errors.reporting_manager_id?.message}>
+            </FormField>
+            <FormField label="Reporting manager id" description="User id of manager" error={errors.reporting_manager_id?.message}>
               <Input {...register('reporting_manager_id')} type="number" className="h-9 nums-tabular" />
-            </Field>
-            <Field label="Hire date" required={mode === 'create'} error={errors.hire_date?.message}>
+            </FormField>
+            <FormField label="Hire date" required={mode === 'create'} error={errors.hire_date?.message}>
               <Input {...register('hire_date')} type="date" className="h-9" />
-            </Field>
-            <Field label="Employment type" error={errors.employment_type?.message}>
+            </FormField>
+            <FormField label="Employment type" error={errors.employment_type?.message}>
               <Select {...register('employment_type')} className="h-9">
                 <option value="full_time">Full time</option>
                 <option value="part_time">Part time</option>
                 <option value="contract">Contract</option>
               </Select>
-            </Field>
-            <Field label="Shift hours" required={mode === 'create'} error={errors.shift_hours?.message} hint="0 < hours ≤ 24">
+            </FormField>
+            <FormField label="Shift hours" required={mode === 'create'} error={errors.shift_hours?.message} description="0 < hours ≤ 24">
               <Input {...register('shift_hours')} type="number" step="0.25" className="h-9 nums-tabular" />
-            </Field>
-            <Field label="Location ids" hint="Comma-separated location ids, e.g. 1,3,7" error={errors.location_ids?.message} className="sm:col-span-2">
+            </FormField>
+            <FormField label="Location ids" description="Comma-separated location ids, e.g. 1,3,7" error={errors.location_ids?.message} className="sm:col-span-2">
               <Input {...register('location_ids')} className="h-9 nums-tabular" />
-            </Field>
+            </FormField>
           </Grid>
         </Section>
 
         <Section title="Compensation">
           <Grid>
-            <Field label="Salary" error={errors.salary?.message}>
+            <FormField label="Salary" error={errors.salary?.message}>
               <Input {...register('salary')} type="number" step="0.01" className="h-9 nums-tabular" />
-            </Field>
-            <Field label="Tax id">
+            </FormField>
+            <FormField label="Tax id">
               <Input {...register('tax_id')} className="h-9" />
-            </Field>
-            <Field label="Bank name">
+            </FormField>
+            <FormField label="Bank name">
               <Input {...register('bank_name')} className="h-9" />
-            </Field>
-            <Field
+            </FormField>
+            <FormField
               label="Bank account number"
-              hint={mode === 'edit' ? 'Leave blank to keep current (value is encrypted on the server).' : undefined}
+              description={mode === 'edit' ? 'Leave blank to keep current (value is encrypted on the server).' : undefined}
             >
               <Input {...register('bank_account_number')} className="h-9 nums-tabular" />
-            </Field>
+            </FormField>
           </Grid>
         </Section>
 
         <Section title="Emergency contact">
           <Grid>
-            <Field label="Name">
+            <FormField label="Name">
               <Input {...register('emergency_contact_name')} className="h-9" />
-            </Field>
-            <Field label="Phone">
+            </FormField>
+            <FormField label="Phone">
               <Input {...register('emergency_contact_phone')} inputMode="tel" className="h-9" />
-            </Field>
-            <Field label="Relation">
+            </FormField>
+            <FormField label="Relation">
               <Input {...register('emergency_contact_relation')} className="h-9" />
-            </Field>
+            </FormField>
           </Grid>
         </Section>
       </div>
@@ -375,8 +361,8 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
           <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/hr/employees')}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+          <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending}>
+            {(isSubmitting || submit.isPending) && <Loader2 className="size-4 animate-spin" />}
             {primaryLabel}
           </Button>
         </div>
@@ -396,39 +382,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Grid({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">{children}</div>;
-}
-
-function Field({
-  label,
-  required,
-  error,
-  hint,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('space-y-1', className)}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && <span className="text-danger" aria-hidden>*</span>}
-      </Label>
-      {children}
-      {error ? (
-        <p role="alert" className="text-[11px] text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p className="text-[11px] text-fg-subtle">{hint}</p>
-      ) : null}
-    </div>
-  );
 }
 
 function buildPayload(v: Values): EmployeeFormPayload {

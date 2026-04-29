@@ -9,14 +9,11 @@ import {
   CalendarDays,
   CalendarX,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   CircleDot,
   Clock,
   Download,
   Eye,
   LayoutList,
-  Loader2,
   Search,
   Tag,
   XCircle,
@@ -24,16 +21,19 @@ import {
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, downloadBlob } from '@/lib/api';
 import type { LeaveTypeRow } from '@/components/hr/leave-type-entity-types';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   Dialog,
@@ -48,7 +48,6 @@ import type {
   LeavesIndexResponse,
   LeavesSummary,
 } from '@/components/hr/leave-types';
-import { AUTH_MODE, tokenStore } from '@/lib/api';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
   clearFilters,
@@ -63,8 +62,6 @@ import {
   setView,
   type HrLeaveStatus,
 } from '@/store/hr-leaves-slice';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function HrLeavesPage() {
   const qc = useQueryClient();
@@ -230,7 +227,7 @@ export default function HrLeavesPage() {
             </button>
           </div>
           <Button variant="secondary" size="sm" onClick={handleExport} disabled={exporting}>
-            {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            {exporting ? <Spinner className="size-3.5" decorative /> : <Download className="size-3.5" />}
             Export CSV
           </Button>
         </div>
@@ -506,42 +503,21 @@ export default function HrLeavesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load leaves: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
         {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => dispatch(setPerPage(Number(e.target.value)))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => dispatch(setPage(page - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => dispatch(setPage(page + 1))}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={(p) => dispatch(setPage(p))}
+            onPerPageChange={(n) => dispatch(setPerPage(n))}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
       )}
@@ -591,9 +567,9 @@ export default function HrLeavesPage() {
                 }
               />
               {cancelMut.error && (
-                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <ErrorBox className="mx-5 mt-3">
                   {(cancelMut.error as ApiError).message}
-                </div>
+                </ErrorBox>
               )}
               <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={cancelMut.isPending}>
@@ -605,7 +581,7 @@ export default function HrLeavesPage() {
                   onClick={() => cancelMut.mutate(dialog.applicationId)}
                   disabled={cancelMut.isPending}
                 >
-                  {cancelMut.isPending && <Loader2 className="size-4 animate-spin" />}
+                  {cancelMut.isPending && <Spinner />}
                   Cancel leave
                 </Button>
               </DialogFooter>
@@ -707,53 +683,8 @@ function formatDate(iso?: string | null): string {
 }
 
 async function downloadLeavesCsv(qs: string): Promise<void> {
-  const base = import.meta.env.VITE_API_BASE_URL ?? '';
-  const url = `${base}/api/hr/leave-applications/export${qs ? `?${qs}` : ''}`;
-
-  const headers: Record<string, string> = {};
-  if (AUTH_MODE === 'bearer') {
-    const token = tokenStore.get();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
-
-  const res = await fetch(url, { method: 'GET', headers, credentials: 'include' });
-  if (!res.ok) throw new Error(`Export failed (HTTP ${res.status}).`);
-
-  const blob = await res.blob();
-  const href = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = href;
-  a.download = `leave_applications_${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(href);
+  const path = `/api/hr/leave-applications/export${qs ? `?${qs}` : ''}`;
+  const filename = `leave_applications_${new Date().toISOString().slice(0, 10)}.csv`;
+  await downloadBlob('GET', path, undefined, filename);
 }
 
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
-}

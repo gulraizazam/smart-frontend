@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowLeft, Check, ChevronRight, Loader2, Square } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
   PermissionCategories,
@@ -52,7 +52,6 @@ interface RoleFormProps {
 
 export function RoleForm({ mode, roleId }: RoleFormProps) {
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const lookup = useQuery({
@@ -70,7 +69,7 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', commission: '' },
@@ -95,8 +94,8 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
     setSelected(new Set(Object.values(lookup.data.allowed_permissions ?? {})));
   }, [mode, lookup.data, reset]);
 
-  const submit = useMutation({
-    mutationFn: (values: Values) => {
+  const submit = useFormDialogMutation<unknown, Values, Values>({
+    mutationFn: (values) => {
       const body: RolePayload = {
         name: values.name,
         commission:
@@ -109,45 +108,25 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
       if (mode === 'duplicate') return api.post('/api/roles/duplicate', body);
       return api.put(`/api/roles/${roleId}`, body);
     },
-    onSuccess: () => {
-      toast.success(
-        mode === 'create'
-          ? 'Role created'
-          : mode === 'duplicate'
-            ? 'Role duplicated'
-            : 'Role updated',
-      );
-      qc.invalidateQueries({ queryKey: ['roles', 'datatable'] });
-      if (mode === 'edit' && roleId != null) {
-        qc.invalidateQueries({ queryKey: ['roles', 'lookup', 'edit', roleId] });
-      }
-      navigate('/roles');
-    },
-    onError: (err) => {
-      toast.error(
-        (err as Error).message ||
-          (mode === 'create'
-            ? 'Could not create role'
-            : mode === 'duplicate'
-              ? 'Could not duplicate role'
-              : 'Could not update role'),
-      );
-    },
+    invalidateKeys: [['roles']],
+    successMessage:
+      mode === 'create'
+        ? 'Role created'
+        : mode === 'duplicate'
+          ? 'Role duplicated'
+          : 'Role updated',
+    errorFallback:
+      mode === 'create'
+        ? 'Could not create role'
+        : mode === 'duplicate'
+          ? 'Could not duplicate role'
+          : 'Could not update role',
+    setError,
+    fields: ['name', 'commission'],
+    onClose: () => navigate('/roles'),
   });
 
-  const onSubmit = async (values: Values) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field === 'name' || field === 'commission') {
-            setError(field as keyof Values, { message: messages[0] });
-          }
-        }
-      }
-    }
-  };
+  const onSubmit = (values: Values) => submit.mutate(values);
 
   const categories = lookup.data?.categories ?? {};
   const totalScopes = useMemo(() => countScopes(categories), [categories]);
@@ -198,8 +177,8 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/roles')}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            <Button type="submit" size="sm" disabled={submit.isPending}>
+              {submit.isPending && <Loader2 className="size-4 animate-spin" />}
               {primaryLabel}
             </Button>
           </div>
@@ -209,17 +188,17 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
       <div className="mx-auto w-full max-w-[1100px] flex-1 space-y-4 px-4 py-5 sm:px-6 lg:px-8">
         <Card className="p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[1fr_180px]">
-            <Field label="Role name" required error={errors.name?.message}>
+            <FormField label="Role name" required error={errors.name?.message}>
               <Input {...register('name')} autoComplete="off" className="h-9" />
-            </Field>
-            <Field label="Commission %" error={errors.commission?.message}>
+            </FormField>
+            <FormField label="Commission %" error={errors.commission?.message}>
               <Input
                 {...register('commission')}
                 inputMode="decimal"
                 placeholder="0"
                 className="h-9 nums-tabular"
               />
-            </Field>
+            </FormField>
           </div>
         </Card>
 
@@ -289,8 +268,8 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
           <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/roles')}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+          <Button type="submit" size="sm" disabled={submit.isPending}>
+            {submit.isPending && <Loader2 className="size-4 animate-spin" />}
             {primaryLabel}
           </Button>
         </div>
@@ -414,39 +393,6 @@ function GroupRow({
         <div className="ml-6 mt-0.5 inline-flex items-center gap-1 text-[11px] text-fg-subtle">
           <Square className="size-2.5" /> no sub-scopes
         </div>
-      )}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  required,
-  error,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('space-y-1', className)}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && (
-          <span className="text-danger" aria-hidden>
-            *
-          </span>
-        )}
-      </Label>
-      {children}
-      {error && (
-        <p role="alert" className="text-[11px] text-danger">
-          {error}
-        </p>
       )}
     </div>
   );

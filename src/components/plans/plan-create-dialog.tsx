@@ -22,6 +22,7 @@ import {
   type StagedPlanRow,
 } from '@/lib/plan-api';
 import { ApiError } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -807,13 +808,8 @@ function PatientPicker({
   onChange: (p: PatientSearchResult | null) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const debounced = useDebouncedValue(query.trim(), 250);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 250);
-    return () => clearTimeout(t);
-  }, [query]);
 
   const results = useQuery({
     queryKey: ['plans', 'create', 'patient-search', debounced],

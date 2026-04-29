@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft,
   ChevronRight,
@@ -25,10 +25,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { ServiceNode } from '@/components/discounts/service-picker';
 import { MachineTypeFormDialog } from '@/components/machine-types/machine-type-form-dialog';
-import type {
-  MachineType,
-  MachineTypesIndexResponse,
-} from '@/components/machine-types/types';
+import type { MachineType } from '@/components/machine-types/types';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -71,23 +70,11 @@ export default function MachineTypesPage() {
   const canActivate = has('machineType_active');
   const canInactivate = has('machineType_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [serviceId, setServiceId] = useState<string>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
 
   const servicesCatalog = useQuery({
     queryKey: ['machine-types', 'services-catalog'],
@@ -100,25 +87,21 @@ export default function MachineTypesPage() {
     [servicesCatalog.data?.services],
   );
 
-  const query = useQuery({
-    queryKey: ['machine-types', 'index', page, perPage, search, status, serviceId],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      if (serviceId) qs.set('service_id', serviceId);
-      return api.get<MachineTypesIndexResponse>(`/api/machine_types?${qs.toString()}`);
+  const dt = useGetDataTable<MachineType>({
+    feature: 'machine-types',
+    endpoint: '/api/machine_types',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
+      service_id: serviceId || undefined,
     },
+    filterDeps: [search, status, serviceId],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
   const serviceLabel = serviceOptions.find((o) => o.id === serviceId)?.name;
 
@@ -136,10 +119,8 @@ export default function MachineTypesPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
     setServiceId('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -190,10 +171,7 @@ export default function MachineTypesPage() {
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
+              onClick={() => setSearchInput('')}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
             >
               <X className="size-3" />
@@ -210,10 +188,7 @@ export default function MachineTypesPage() {
               title="Service"
               options={serviceOptions}
               value={serviceId}
-              onChange={(v) => {
-                setServiceId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setServiceId(v)}
             />
           }
         />
@@ -228,10 +203,7 @@ export default function MachineTypesPage() {
                 title="Status"
                 options={STATUS_OPTIONS}
                 value={status}
-                onChange={(v) => {
-                  setStatus((v as '' | '0' | '1') ?? '');
-                  setPage(1);
-                }}
+                onChange={(v) => setStatus(((v as '' | '0' | '1') ?? ''))}
               />
             }
           />
@@ -310,10 +282,7 @@ export default function MachineTypesPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

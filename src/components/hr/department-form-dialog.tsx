@@ -1,21 +1,19 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Briefcase, Loader2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import type { DepartmentPayload, DepartmentRow } from './department-types';
 
@@ -34,8 +32,6 @@ interface Props {
 }
 
 export function DepartmentFormDialog({ mode, departmentId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const existing = useQuery({
     queryKey: ['hr-departments', 'show', departmentId],
     queryFn: () => api.get<DepartmentRow>(`/api/hr/departments/${departmentId}`),
@@ -47,8 +43,10 @@ export function DepartmentFormDialog({ mode, departmentId, open, onOpenChange }:
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<Values>({
+    // zod's default() on optional/union gives cross-generic noise in RHF;
+    // casting here keeps the resolver happy without changing runtime.
     resolver: zodResolver(schema) as unknown as import('react-hook-form').Resolver<Values>,
     defaultValues: { name: '', active: '1' },
   });
@@ -64,37 +62,21 @@ export function DepartmentFormDialog({ mode, departmentId, open, onOpenChange }:
     reset({ name: d.name, active: d.active ? '1' : '0' });
   }, [open, mode, existing.data, reset]);
 
-  const submit = useMutation({
-    mutationFn: (values: Values) => {
+  const submit = useFormDialogMutation<DepartmentRow, Values, Values>({
+    mutationFn: (values) => {
       const body: DepartmentPayload = { name: values.name, active: values.active === '1' };
       if (mode === 'create') {
         return api.post<DepartmentRow>('/api/hr/departments', body);
       }
       return api.patch<DepartmentRow>(`/api/hr/departments/${departmentId}`, body);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Department created' : 'Department updated');
-      qc.invalidateQueries({ queryKey: ['hr-departments'] });
-      // Department picker on the designation form reads this lookup too.
-      qc.invalidateQueries({ queryKey: ['hr-departments', 'lookup'] });
-      onOpenChange(false);
-    },
-    onError: (err) =>
-      toast.error((err as Error).message || 'Could not save department'),
+    // Department picker on the designation form reads the lookup too.
+    invalidateKeys: [['hr-departments'], ['hr-departments', 'lookup']],
+    successMessage: mode === 'create' ? 'Department created' : 'Department updated',
+    errorFallback: 'Could not save department',
+    setError,
+    onClose: () => onOpenChange(false),
   });
-
-  const onSubmit = async (values: Values) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          const key = field as keyof Values;
-          if (key in values) setError(key, { message: messages[0] });
-        }
-      }
-    }
-  };
 
   const isLoading = mode === 'edit' && existing.isLoading;
 
@@ -111,64 +93,25 @@ export function DepartmentFormDialog({ mode, departmentId, open, onOpenChange }:
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
-            <Field label="Name" required error={errors.name?.message}>
+          <form onSubmit={handleSubmit((v) => submit.mutate(v))} className="px-5 py-4 space-y-3" noValidate>
+            <FormField label="Name" required error={errors.name?.message}>
               <Input {...register('name')} autoComplete="off" className="h-9" />
-            </Field>
-            <Field label="Status" error={errors.active?.message}>
+            </FormField>
+            <FormField label="Status" error={errors.active?.message}>
               <Switch {...register('active')} />
-            </Field>
-            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onOpenChange(false)}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                {mode === 'create' ? 'Create department' : 'Save changes'}
-              </Button>
-            </DialogFooter>
+            </FormField>
           </form>
+        )}
+        {!isLoading && (
+          <FormDialogFooter
+            mode={mode}
+            isSubmitting={submit.isPending}
+            onCancel={() => onOpenChange(false)}
+            onSubmit={handleSubmit((v) => submit.mutate(v))}
+            submitLabel={mode === 'create' ? 'Create department' : 'Save changes'}
+          />
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  required,
-  error,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('space-y-1', className)}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && (
-          <span className="text-danger" aria-hidden>
-            *
-          </span>
-        )}
-      </Label>
-      {children}
-      {error && (
-        <p role="alert" className="text-[11px] text-danger">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

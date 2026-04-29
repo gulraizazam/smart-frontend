@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { mdApi } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
-import { mdCurrencyFull, mdPercent } from '@/lib/management-dashboard/format';
+import { mdCurrencyFull, mdPercent, stripBranchPrefix } from '@/lib/management-dashboard/format';
 import { MdEmpty } from '../shared/panel';
 import { ViewToggle } from '../shared/view-toggle';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -203,7 +203,7 @@ function BranchTable({
                 className="truncate font-medium text-slate-700"
                 title={r.branch_name}
               >
-                {stripCuteraPrefix(r.branch_name)}
+                {stripBranchPrefix(r.branch_name)}
               </span>
 
               <Money value={r.net_revenue} emphasis={metric === 'net_revenue'} />
@@ -323,7 +323,7 @@ function BranchDoctorHoverCard({
       <div className="flex items-baseline justify-between gap-3 border-b border-hairline/60 bg-slate-50/70 px-2.5 py-1.5">
         <div className="min-w-0">
           <div className="truncate text-[12px] font-semibold text-fg">
-            {stripCuteraPrefix(branchName)}
+            {stripBranchPrefix(branchName)}
           </div>
           <div className="text-[9.5px] uppercase tracking-[0.06em] text-fg-subtle">
             Doctor breakdown · {METRIC_LABEL[metric]}
@@ -462,11 +462,11 @@ function DoctorBreakdownRow({
   );
 }
 
-const METRIC_LABEL: Record<MetricKey, string> = {
+const METRIC_LABEL = {
   net_revenue: 'Sales',
   conversion_rate: 'Conversion',
   avg_value: 'Avg value',
-};
+} satisfies Record<MetricKey, string>;
 
 function formatHeadline(
   metric: MetricKey,
@@ -491,17 +491,6 @@ type BranchDoctorBreakdownTotals = {
   conversion_rate: number | null;
   avg_value: number | null;
 };
-
-/**
- * All branches are prefixed "CUTERA " in the source data — the prefix
- * tells you nothing (the whole account IS Cutera) and just eats the
- * column's horizontal space, forcing truncation. Strip it for display
- * while leaving the full title in the tooltip for disambiguation.
- */
-function stripCuteraPrefix(name: string): string {
-  return name.replace(/^\s*CUTERA\s+/i, '').trim() || name;
-}
-
 
 /**
  * Compact PKR amount rendered with the tiny-prefix convention from the

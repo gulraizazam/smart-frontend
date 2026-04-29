@@ -1,18 +1,18 @@
-import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Cpu, Loader2 } from 'lucide-react';
+import { Cpu } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -110,7 +110,6 @@ function MachineTypeFormBody({
   initialServiceIds: number[];
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
   const [selectedServices, setSelectedServices] = useState<Set<number>>(
     () => new Set(initialServiceIds),
   );
@@ -181,8 +180,8 @@ function MachineTypeFormBody({
     defaultValues: initial,
   });
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<MachineType, Values, Values>({
+    mutationFn: (v) => {
       const payload = {
         name: v.name,
         services: Array.from(selectedServices),
@@ -192,25 +191,23 @@ function MachineTypeFormBody({
         ? api.post<MachineType>('/api/machine_types/create', payload)
         : api.patch<MachineType>(`/api/machine_types/${machineTypeId}`, payload);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Machine type created.' : 'Machine type updated.');
-      qc.invalidateQueries({ queryKey: ['machine-types'] });
-      onClose();
-    },
-    onError: (err) => {
-      if (err instanceof ApiError) {
-        if (err.fieldErrors.services?.[0]) {
-          setServiceError(err.fieldErrors.services[0]);
-        }
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field in schema.shape) {
-            setError(field as keyof Values, { message: messages[0] });
-          }
-        }
-      }
-      toast.error((err as ApiError).message || 'Could not save machine type');
-    },
+    invalidateKeys: [['machine-types']],
+    successMessage: mode === 'create' ? 'Machine type created.' : 'Machine type updated.',
+    errorFallback: 'Could not save machine type',
+    setError,
+    fields: ['name', 'active'],
+    onClose,
   });
+
+  // The shared mutation hook routes 422 field errors to RHF and shows a toast,
+  // but the `services` field is owned by local state, not the form. Surface
+  // the server-side `services` error inline next to the picker.
+  useEffect(() => {
+    const err = mutation.error;
+    if (err instanceof ApiError && err.fieldErrors.services?.[0]) {
+      setServiceError(err.fieldErrors.services[0]);
+    }
+  }, [mutation.error]);
 
   const onSubmit = handleSubmit((v) => {
     if (selectedServices.size === 0) {
@@ -224,9 +221,9 @@ function MachineTypeFormBody({
   return (
     <>
       <form onSubmit={onSubmit} className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto">
-        <Field label="Name" error={errors.name?.message} required>
+        <FormField label="Name" error={errors.name?.message} required>
           <Input autoFocus {...register('name')} placeholder="e.g. Laser, Ultrasound" />
-        </Field>
+        </FormField>
 
         <div>
           <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
@@ -251,49 +248,17 @@ function MachineTypeFormBody({
           )}
         </div>
 
-        <Field label="Status" error={errors.active?.message}>
+        <FormField label="Status" error={errors.active?.message}>
           <Switch defaultValue={initial.active} {...register('active')} />
-        </Field>
+        </FormField>
       </form>
 
-      <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onClose}
-          disabled={mutation.isPending}
-        >
-          Cancel
-        </Button>
-        <Button size="sm" onClick={onSubmit} disabled={mutation.isPending}>
-          {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-          {mode === 'create' ? 'Create' : 'Save changes'}
-        </Button>
-      </DialogFooter>
+      <FormDialogFooter
+        mode={mode}
+        isSubmitting={mutation.isPending}
+        onCancel={onClose}
+        onSubmit={onSubmit}
+      />
     </>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }

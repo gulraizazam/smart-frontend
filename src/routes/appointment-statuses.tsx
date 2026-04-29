@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarCheck,
   ChevronLeft,
@@ -30,10 +30,9 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { AppointmentStatusFormDialog } from '@/components/appointment-statuses/appointment-status-form-dialog';
-import type {
-  AppointmentStatus,
-  AppointmentStatusesIndexResponse,
-} from '@/components/appointment-statuses/types';
+import type { AppointmentStatus } from '@/components/appointment-statuses/types';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -62,23 +61,11 @@ export default function AppointmentStatusesPage() {
   const canActivate = has('appointment_statuses_active');
   const canInactivate = has('appointment_statuses_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [parentId, setParentId] = useState<string>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
 
   // Parents lookup is also the source for the Parent filter options —
   // "Top-level only" (`parent_id=0`) is prepended by the filter itself.
@@ -96,27 +83,21 @@ export default function AppointmentStatusesPage() {
     [parents.data],
   );
 
-  const query = useQuery({
-    queryKey: ['appointment-statuses', 'index', page, perPage, search, status, parentId],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      if (parentId) qs.set('parent_id', parentId);
-      return api.get<AppointmentStatusesIndexResponse>(
-        `/api/appointment_statuses?${qs.toString()}`,
-      );
+  const dt = useGetDataTable<AppointmentStatus>({
+    feature: 'appointment-statuses',
+    endpoint: '/api/appointment_statuses',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
+      parent_id: parentId || undefined,
     },
+    filterDeps: [search, status, parentId],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
   const parentLabel = parentOptions.find((o) => o.id === parentId)?.name;
 
@@ -154,10 +135,8 @@ export default function AppointmentStatusesPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
     setParentId('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -208,10 +187,7 @@ export default function AppointmentStatusesPage() {
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
+              onClick={() => setSearchInput('')}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
             >
               <X className="size-3" />
@@ -228,10 +204,7 @@ export default function AppointmentStatusesPage() {
               title="Parent"
               options={parentOptions}
               value={parentId}
-              onChange={(v) => {
-                setParentId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setParentId(v)}
             />
           }
         />
@@ -246,10 +219,7 @@ export default function AppointmentStatusesPage() {
                 title="Status"
                 options={STATUS_OPTIONS}
                 value={status}
-                onChange={(v) => {
-                  setStatus((v as '' | '0' | '1') ?? '');
-                  setPage(1);
-                }}
+                onChange={(v) => setStatus(((v as '' | '0' | '1') ?? ''))}
               />
             }
           />
@@ -332,10 +302,7 @@ export default function AppointmentStatusesPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

@@ -1,10 +1,12 @@
-import { forwardRef } from 'react';
 import { cn } from '@/lib/cn';
 
-export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, type = 'text', ...props }, ref) => (
+export function Input({
+  className,
+  type = 'text',
+  ...props
+}: React.ComponentProps<'input'>) {
+  return (
     <input
-      ref={ref}
       type={type}
       className={cn(
         'flex h-10 w-full rounded-lg bg-elevated px-3 py-2 text-sm text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle transition-colors',
@@ -15,6 +17,5 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
       )}
       {...props}
     />
-  ),
-);
-Input.displayName = 'Input';
+  );
+}

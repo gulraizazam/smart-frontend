@@ -98,6 +98,8 @@ type Envelope<T> = {
 export class ApiError extends Error {
   public readonly status: number;
   public readonly errors: Record<string, string[]> | string[] | [];
+  /** Server's original message, before the 5xx redaction below. */
+  public readonly serverMessage: string;
   /**
    * Seconds until the operation can be retried, parsed from the
    * `Retry-After` response header. Present on 429 (throttle) and on
@@ -113,10 +115,16 @@ export class ApiError extends Error {
     errors: ApiError['errors'] = [],
     retryAfterSeconds: number | null = null,
   ) {
-    super(message);
+    // 5xx messages can leak server internals (stack frames, SQL, hostnames)
+    // when Laravel runs in debug mode. The server message is preserved on
+    // `.serverMessage` for debugging; what flows to toasts/UI is generic.
+    const safeMessage =
+      status >= 500 ? 'Something went wrong on our end. Please try again.' : message;
+    super(safeMessage);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.serverMessage = message;
     this.retryAfterSeconds = retryAfterSeconds;
   }
 
@@ -427,4 +435,63 @@ export async function downloadBlob(
   a.remove();
   // Revoke after a tick so Safari has time to start the download.
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
+/**
+ * Lower-level helper for endpoints that don't return the JSON envelope
+ * (HTML views, inline blob previews). Forwards the same auth + CSRF
+ * handling as `request()` so callers don't have to rebuild it. Returns
+ * the raw `Response` — caller decides whether to read it as `.text()`,
+ * `.blob()`, or `.json()`. Emits `auth:expired` on 401 just like the
+ * envelope path.
+ *
+ * Does not perform passport-mode token refresh on 401 — endpoints that
+ * need that should go through the `api.*` helpers.
+ */
+export async function apiFetch(
+  method: string,
+  path: string,
+  opts: { headers?: Record<string, string>; body?: unknown; signal?: AbortSignal } = {},
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(opts.headers ?? {}),
+  };
+
+  if (AUTH_MODE === 'bearer') {
+    const token = tokenStore.get();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  } else if (AUTH_MODE === 'passport') {
+    const tokens = passportTokenStore.get();
+    if (tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
+  } else if (MUTATING_METHODS.has(method.toUpperCase())) {
+    await ensureCsrfCookie();
+    const xsrf = readCookie('XSRF-TOKEN');
+    if (xsrf) headers['X-XSRF-TOKEN'] = xsrf;
+  }
+
+  let body: BodyInit | undefined;
+  if (opts.body !== undefined && opts.body !== null) {
+    if (opts.body instanceof FormData) {
+      body = opts.body;
+    } else {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(opts.body);
+    }
+  }
+
+  const url = path.startsWith('http') ? path : `${BASE_URL}${path}`;
+  const res = await fetch(url, {
+    method,
+    headers,
+    body,
+    signal: opts.signal,
+    credentials: 'include',
+  });
+
+  if (res.status === 401) {
+    window.dispatchEvent(new CustomEvent('auth:expired'));
+  }
+
+  return res;
 }
