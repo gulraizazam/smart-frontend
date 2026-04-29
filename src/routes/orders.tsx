@@ -6,11 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  ExternalLink,
   FileText,
   Loader2,
   Plus,
-  Receipt,
   Search,
   ShoppingBag,
   Tag,
@@ -20,7 +18,7 @@ import {
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
-import { initials } from '@/lib/format';
+import { formatTableDate, initials } from '@/lib/format';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -44,12 +42,10 @@ import {
 } from '@/components/ui/dialog';
 import {
   invoicePdfUrl,
-  invoiceViewUrl,
   useDeleteOrder,
   useOrdersDatatable,
   type OrderRow,
 } from '@/lib/orders-api';
-import { OrderRefundDialog } from '@/components/orders/order-refund-dialog';
 import { OrderCreateDialog } from '@/components/orders/order-create-dialog';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
@@ -76,7 +72,6 @@ export default function OrdersPage() {
   const [productFilter, setProductFilter] = useState<string>('');
   const [createdFrom, setCreatedFrom] = useState<string>('');
   const [createdTo, setCreatedTo] = useState<string>('');
-  const [refundFor, setRefundFor] = useState<OrderRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<OrderRow | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
@@ -276,6 +271,9 @@ export default function OrdersPage() {
               <TableHead className="hidden h-10 w-[160px] md:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Centre
               </TableHead>
+              <TableHead className="hidden h-10 lg:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                Products
+              </TableHead>
               <TableHead className="h-10 w-[120px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Total
               </TableHead>
@@ -299,6 +297,7 @@ export default function OrdersPage() {
                   </div>
                 </TableCell>
                 <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
+                <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-40" /></TableCell>
                 <TableCell className="py-2.5 text-end"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
                 <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                 <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
@@ -339,34 +338,39 @@ export default function OrdersPage() {
                 <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted md:table-cell">
                   {row.order_have || '—'}
                 </TableCell>
+                <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                  {row.product_names && row.product_names.length > 0 ? (
+                    <span className="line-clamp-2" title={row.product_names.join(', ')}>
+                      {row.product_names.join(', ')}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </TableCell>
                 <TableCell className="py-2.5 text-end text-[12.5px] nums-tabular text-fg">
-                  {row.net_amount ?? row.total ?? '—'}
+                  {row.net_amount ?? row.total_price ?? row.total ?? '—'}
                 </TableCell>
                 <TableCell className="py-2.5">
                   <StatusPill status={row.status} />
                 </TableCell>
-                <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted xl:table-cell">
-                  {row.created_at ?? '—'}
+                <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted xl:table-cell whitespace-nowrap">
+                  {(() => {
+                    const { date, time } = formatTableDate(row.created_at);
+                    return (
+                      <div className="leading-tight">
+                        <div>{date}</div>
+                        {time && <div className="text-[11.5px] text-fg-subtle">{time}</div>}
+                      </div>
+                    );
+                  })()}
                 </TableCell>
                 <TableCell className="py-2.5 pr-3 text-end">
                   <div className="flex items-center justify-end gap-0.5">
-                    <RowIconAction
-                      icon={ExternalLink}
-                      label="View invoice"
-                      onClick={() => window.open(invoiceViewUrl(row.id), '_blank', 'noopener')}
-                    />
                     <RowIconAction
                       icon={Download}
                       label="Download invoice PDF"
                       onClick={() => window.open(invoicePdfUrl(row.id, true), '_blank', 'noopener')}
                     />
-                    {perms.refund !== false && (
-                      <RowIconAction
-                        icon={Receipt}
-                        label="Issue refund"
-                        onClick={() => setRefundFor(row)}
-                      />
-                    )}
                     {perms.delete !== false && (
                       <RowIconAction
                         icon={Trash2}
@@ -425,11 +429,6 @@ export default function OrdersPage() {
       )}
 
       <OrderCreateDialog open={addOpen} onOpenChange={setAddOpen} />
-      <OrderRefundDialog
-        orderId={refundFor?.id ?? null}
-        open={!!refundFor}
-        onOpenChange={(o) => !o && setRefundFor(null)}
-      />
 
       <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && !deleteRow.isPending && setDeleteTarget(null)}>
         <DialogContent className="max-w-sm p-0 overflow-hidden">
@@ -479,7 +478,7 @@ function RowIconAction({
   onClick,
   destructive,
 }: {
-  icon: typeof Receipt;
+  icon: typeof Download;
   label: string;
   onClick: () => void;
   destructive?: boolean;

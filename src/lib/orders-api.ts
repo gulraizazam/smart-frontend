@@ -48,6 +48,8 @@ export interface OrderRow {
   order_type?: string;
   created_at?: string | null;
   updated_at?: string | null;
+  /** Flattened from `orderDetail[].product.name` — for the row's product summary cell. */
+  product_names?: string[];
   [key: string]: unknown;
 }
 
