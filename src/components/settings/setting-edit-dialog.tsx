@@ -1,18 +1,17 @@
 import { useEffect, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Loader2, Settings2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { Settings2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { SettingEditResponse, SettingFieldType } from './types';
@@ -33,8 +32,6 @@ type Values = {
 };
 
 export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const edit = useQuery({
     queryKey: ['settings', 'edit', settingId],
     queryFn: () => api.get<SettingEditResponse>(`/api/settings/${settingId}/edit`),
@@ -46,7 +43,8 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting },
+    setError,
+    formState: { errors },
   } = useForm<Values>({
     defaultValues: { name: '', data: '', min: '', max: '', pre: '', post: '' },
   });
@@ -78,8 +76,8 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
     return Object.entries(list).map(([id, name]) => ({ id: String(id), name: String(name) }));
   }, [edit.data]);
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<unknown, Values, Values>({
+    mutationFn: (v) => {
       const payload: Record<string, unknown> = { name: v.name };
       switch (fieldType) {
         case 'text':
@@ -112,13 +110,11 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
       }
       return api.put(`/api/settings/${settingId}`, payload);
     },
-    onSuccess: () => {
-      toast.success('Setting updated.');
-      qc.invalidateQueries({ queryKey: ['settings'] });
-      onOpenChange(false);
-    },
-    onError: (err) =>
-      toast.error(err instanceof ApiError ? err.message : (err as Error).message || 'Could not update'),
+    invalidateKeys: [['settings']],
+    successMessage: 'Setting updated.',
+    errorFallback: 'Could not update',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   // Live preview of what the user typed — the same formatter the list page uses,
@@ -155,18 +151,18 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
             </div>
           ) : (
             <>
-              <Field label="Name" error={errors.name?.message} required>
+              <FormField label="Name" error={errors.name?.message} required>
                 <Input {...register('name', { required: 'Name is required' })} />
-              </Field>
+              </FormField>
 
               {fieldType === 'text' && (
-                <Field label="Value" error={errors.data?.message}>
+                <FormField label="Value" error={errors.data?.message}>
                   <Input {...register('data')} placeholder="Enter value…" />
-                </Field>
+                </FormField>
               )}
 
               {fieldType === 'select' && (
-                <Field label="Value" error={errors.data?.message}>
+                <FormField label="Value" error={errors.data?.message}>
                   <Select {...register('data')}>
                     <option value="">Select…</option>
                     {selectOptions.map((o) => (
@@ -175,48 +171,48 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
                       </option>
                     ))}
                   </Select>
-                </Field>
+                </FormField>
               )}
 
               {fieldType === 'minmax' && (
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Min" error={errors.min?.message} required>
+                  <FormField label="Min" error={errors.min?.message} required>
                     <Input
                       type="number"
                       step="0.01"
                       min="0"
                       {...register('min', { required: 'Min is required' })}
                     />
-                  </Field>
-                  <Field label="Max" error={errors.max?.message} required>
+                  </FormField>
+                  <FormField label="Max" error={errors.max?.message} required>
                     <Input
                       type="number"
                       step="0.01"
                       min="0"
                       {...register('max', { required: 'Max is required' })}
                     />
-                  </Field>
+                  </FormField>
                 </div>
               )}
 
               {fieldType === 'prepost' && (
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Pre days" error={errors.pre?.message} required>
+                  <FormField label="Pre days" error={errors.pre?.message} required>
                     <Input
                       type="number"
                       step="1"
                       min="0"
                       {...register('pre', { required: 'Pre days is required' })}
                     />
-                  </Field>
-                  <Field label="Post days" error={errors.post?.message} required>
+                  </FormField>
+                  <FormField label="Post days" error={errors.post?.message} required>
                     <Input
                       type="number"
                       step="1"
                       min="0"
                       {...register('post', { required: 'Post days is required' })}
                     />
-                  </Field>
+                  </FormField>
                 </div>
               )}
 
@@ -232,50 +228,15 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
           )}
         </form>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit((v) => mutation.mutate(v))}
-            disabled={mutation.isPending || edit.isLoading || isSubmitting}
-          >
-            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            Save changes
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          mode="edit"
+          isSubmitting={mutation.isPending}
+          submitDisabled={edit.isLoading}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+        />
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }
 

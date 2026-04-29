@@ -1,162 +1,374 @@
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { User } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQueries, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { mdApi } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
 import {
-  mdCurrencyCompact,
-  mdCurrencyFull,
-  mdPercent,
-} from '@/lib/management-dashboard/format';
-import type { PeopleRow } from '@/lib/management-dashboard/types';
-import { MdPanel } from '../shared/panel';
-import { ViewToggle } from '../shared/view-toggle';
+  actionQueueRules,
+  aggregateUtilizationByResource,
+  computePeopleStats,
+  narrativeCounts,
+  type AggregatedUtilization,
+} from '@/lib/management-dashboard/practitioners/derive';
+import type {
+  AtRiskByDoctorRow,
+  PeopleRow,
+} from '@/lib/management-dashboard/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/cn';
 
-type Role = 'doctor' | 'therapist' | 'consultant';
+import { BriefingStrip, type NarrativeFilter } from '../panels/practitioners/briefing-strip';
+import { HeatStrip } from '../panels/practitioners/heat-strip';
+import { InboxPanel } from '../panels/practitioners/inbox-panel';
+import { RosterPanel } from '../panels/practitioners/roster-panel';
+import { WorkloadBalanceStrip } from '../panels/practitioners/workload-balance-strip';
+import { RetentionLeakScatter } from '../panels/practitioners/retention-leak-scatter';
+import { ConcentrationFooter } from '../panels/practitioners/concentration-footer';
+import { PractitionerDrawer } from '../panels/practitioners/practitioner-drawer';
 
 /**
- * Practitioners section — segmented role control + outlier filter
- * (±2σ on revenue, client-side) + split-pane list/detail. Detail pane is
- * a placeholder in the legacy too; kept as an explicit stub here so
- * feature parity is obvious.
+ * Practitioners section — management decision-support page.
+ *
+ * Layout (top → bottom):
+ *   1. Briefing strip (narrative paragraph, interactive bolded terms)
+ *   2. Heat strip (revenue concentration as horizontal bars)
+ *   3. Inbox (left third) + Roster (right two-thirds)
+ *   4. Workload balance strip
+ *   5. Retention vs leak scatter
+ *   6. Concentration footer (top-3 / 5 / 10 cumulative share)
+ *   7. Drawer (right pane on row/bar/point click)
+ *
+ * Spine: nationwide-aggregated `mdApi.people()` (one row per practitioner
+ * across all branches). Utilisation is fetched separately and aggregated
+ * by resource_id client-side. At-risk-by-doctor and previous-period
+ * people queries enrich the inbox + roster.
  */
 export function PractitionersSection() {
   const { committed } = useManagementFilters();
-  const [role, setRole] = useState<Role>('doctor');
-  const [outliersOnly, setOutliersOnly] = useState(false);
+  const [narrativeFilter, setNarrativeFilter] = useState<NarrativeFilter>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const q = useQuery({
-    queryKey: ['md', 'people', committed, role],
-    queryFn: () => mdApi.people(committed, role),
+  // Reset filter & selection when scope changes meaningfully.
+  useEffect(() => {
+    setNarrativeFilter(null);
+  }, [committed.from, committed.to, committed.branches?.join(',')]);
+
+  const previousRange = useMemo(
+    () => previousPeriod(committed.from, committed.to),
+    [committed.from, committed.to],
+  );
+
+  const queries = useQueries({
+    queries: [
+      {
+        queryKey: ['md', 'practitioners', 'people', committed],
+        queryFn: () => mdApi.people(committed, 'doctor'),
+        placeholderData: keepPreviousData,
+        staleTime: 60_000,
+      },
+      {
+        queryKey: ['md', 'practitioners', 'people-prev', previousRange, committed.branches],
+        queryFn: () =>
+          mdApi.people(
+            { from: previousRange.from, to: previousRange.to, branches: committed.branches },
+            'doctor',
+          ),
+        placeholderData: keepPreviousData,
+        staleTime: 60_000,
+      },
+      {
+        queryKey: ['md', 'practitioners', 'utilization', committed],
+        queryFn: () => mdApi.utilization(committed),
+        placeholderData: keepPreviousData,
+        staleTime: 60_000,
+      },
+    ],
   });
 
-  const rows = useMemo(() => {
-    const list = q.data?.rows ?? [];
-    if (!outliersOnly || list.length < 3) return list;
-    const revs = list.map((r) => r.revenue || 0);
-    const mean = revs.reduce((a, b) => a + b, 0) / revs.length;
-    const variance = revs.reduce((sum, v) => sum + (v - mean) ** 2, 0) / revs.length;
-    const stddev = Math.sqrt(variance);
-    if (stddev === 0) return list;
-    return list.filter((r) => Math.abs((r.revenue || 0) - mean) > 2 * stddev);
-  }, [q.data, outliersOnly]);
+  const [peopleQ, peoplePrevQ, utilQ] = queries;
 
-  const selected = rows.find((r) => r.resource_id === selectedId) ?? null;
+  const atRiskQ = useQuery({
+    queryKey: ['md', 'practitioners', 'at-risk-by-doctor', committed.branches],
+    queryFn: () => mdApi.atRiskByDoctor(committed.branches ?? []),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    // Stage 3 backend addition — endpoint may 404 in early stages; tolerate.
+    retry: false,
+  });
+
+  const rows: PeopleRow[] = peopleQ.data?.rows ?? [];
+  const previousRows: PeopleRow[] | null = peoplePrevQ.data?.rows ?? null;
+  const utilRows = utilQ.data?.rows ?? [];
+  const atRiskRows: AtRiskByDoctorRow[] | null = atRiskQ.data?.rows ?? null;
+
+  const utilByResource = useMemo<Map<number, AggregatedUtilization>>(
+    () => aggregateUtilizationByResource(utilRows),
+    [utilRows],
+  );
+
+  const stats = useMemo(
+    () => computePeopleStats(rows, utilByResource),
+    [rows, utilByResource],
+  );
+
+  const counts = useMemo(
+    () => narrativeCounts(rows, stats, utilByResource),
+    [rows, stats, utilByResource],
+  );
+
+  const biggestMover = useMemo(() => {
+    if (!previousRows || previousRows.length === 0 || rows.length === 0) return null;
+    const rankCurrent = new Map<number, number>();
+    rows
+      .slice()
+      .sort((a, b) => b.revenue - a.revenue)
+      .forEach((r, i) => rankCurrent.set(r.resource_id, i + 1));
+    const rankPrev = new Map<number, number>();
+    previousRows
+      .slice()
+      .sort((a, b) => b.revenue - a.revenue)
+      .forEach((r, i) => rankPrev.set(r.resource_id, i + 1));
+    let best: { row: PeopleRow; rankDelta: number } | null = null;
+    for (const r of rows) {
+      const cur = rankCurrent.get(r.resource_id);
+      const prev = rankPrev.get(r.resource_id);
+      if (cur === undefined || prev === undefined) continue;
+      const delta = prev - cur; // positive = climbed; negative = dropped
+      if (best === null || Math.abs(delta) > Math.abs(best.rankDelta)) {
+        best = { row: r, rankDelta: delta };
+      }
+    }
+    return best && Math.abs(best.rankDelta) >= 2 ? best : null;
+  }, [rows, previousRows]);
+
+  const actionItems = useMemo(
+    () =>
+      actionQueueRules({
+        current: rows,
+        previous: previousRows,
+        utilByResource,
+        atRiskByDoctor: atRiskRows,
+      }),
+    [rows, previousRows, utilByResource, atRiskRows],
+  );
+
+  const utilAggregatedRows: AggregatedUtilization[] = useMemo(
+    () => Array.from(utilByResource.values()),
+    [utilByResource],
+  );
+
+  const atRiskByDoctorMap = useMemo(() => {
+    const m = new Map<number, AtRiskByDoctorRow>();
+    if (atRiskRows) for (const r of atRiskRows) m.set(r.doctor_id, r);
+    return m;
+  }, [atRiskRows]);
+
+  const selectedRow = selectedId
+    ? rows.find((r) => r.resource_id === selectedId) ?? null
+    : null;
+
+  const openDrawer = (id: number) => {
+    setSelectedId(id);
+    setDrawerOpen(true);
+  };
+
+  const closeDrawer = (open: boolean) => {
+    setDrawerOpen(open);
+    if (!open) {
+      // Keep selectedId so heat-strip / scatter highlight persists; clear if user
+      // selects something different next time.
+    }
+  };
+
+  // Each panel is responsible for its own empty/loading state. The
+  // orchestrator only blocks the *first* paint with a single banner, then
+  // panels light up progressively as queries settle. People is the spine,
+  // so it gates the briefing/heat/inbox/roster; everything else is best-
+  // effort. This stops the whole page from sitting on skeletons for the
+  // 30s cold-cache fill.
+  const peopleLoading = peopleQ.isLoading && rows.length === 0;
 
   return (
-    <MdPanel
-      title="Practitioners"
-      actions={
-        <div className="flex items-center gap-3">
-          <ViewToggle
-            value={role}
-            onChange={setRole}
-            options={[
-              { value: 'doctor', label: 'Doctors' },
-              { value: 'therapist', label: 'Therapists' },
-              { value: 'consultant', label: 'Consultants' },
-            ]}
-            ariaLabel="Practitioner role"
-          />
-          <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] text-fg-muted">
-            <input
-              type="checkbox"
-              checked={outliersOnly}
-              onChange={(e) => setOutliersOnly(e.target.checked)}
-              className="accent-brand-blue"
-            />
-            <span>Outliers only (±2σ)</span>
-          </label>
+    <div className="space-y-3">
+      {peopleQ.isError ? (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[12.5px] text-rose-800">
+          Failed to load practitioners. {(peopleQ.error as Error)?.message ?? 'Unknown error.'} —
+          check that you're authenticated and the backend is running at <code>cutera-upgradation.test</code>.
         </div>
-      }
-    >
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div>
-          {q.isLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-7 w-full" />)}
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="flex items-center justify-center rounded-md bg-surface px-4 py-8 text-[12.5px] text-fg-subtle">
-              No people in scope
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-[12.5px]">
-                <thead>
-                  <tr className="border-b border-hairline/70 text-[11px] uppercase tracking-wide text-fg-subtle">
-                    <th className="py-1.5 text-left">Resource</th>
-                    <th className="py-1.5 text-right">Sales</th>
-                    <th className="py-1.5 text-right">Conv %</th>
-                    <th className="py-1.5 text-right">Feedback</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline/40">
-                  {rows.map((r) => (
-                    <Row
-                      key={r.resource_id}
-                      row={r}
-                      selected={r.resource_id === selectedId}
-                      onClick={() => setSelectedId(r.resource_id)}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+      ) : null}
 
-        <aside className="rounded-md bg-surface p-4">
-          {selected ? (
-            <div className="space-y-2 text-[13px]">
-              <div className="text-base font-semibold text-fg">{selected.resource_name}</div>
-              <div className="text-[11.5px] uppercase tracking-wide text-fg-subtle">{selected.resource_type}</div>
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[12.5px]">
-                <dt className="text-fg-subtle">Sales</dt>
-                <dd className="text-right tabular-nums">{mdCurrencyFull(selected.revenue)}</dd>
-                <dt className="text-fg-subtle">Conversion</dt>
-                <dd className="text-right tabular-nums">{mdPercent(selected.conversion_rate)}</dd>
-                <dt className="text-fg-subtle">Feedback</dt>
-                <dd className="text-right tabular-nums">
-                  {selected.feedback_score ? selected.feedback_score.toFixed(1) : '—'}
-                </dd>
-              </dl>
-            </div>
+      {peopleLoading && !peopleQ.isError ? (
+        <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3 text-[12.5px]">
+          <div className="flex items-center gap-2 text-fg-subtle">
+            <span className="size-1.5 animate-pulse rounded-full bg-teal-400/70" />
+            Computing practitioner cohort… first load is slow (~30s) while the
+            backend warms its caches.
+          </div>
+          {/* Diagnostic strip — shows real query states. If you see all four
+              "fetching" for >40s the request itself is hung; if any flips to
+              "error" check the message; "success" means the panel just hasn't
+              re-rendered yet (try clicking somewhere). */}
+          <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-mono text-fg-subtle/80">
+            <QueryStatePill label="people" status={peopleQ.status} fetching={peopleQ.isFetching} count={rows.length} />
+            <QueryStatePill label="people-prev" status={peoplePrevQ.status} fetching={peoplePrevQ.isFetching} count={previousRows?.length ?? 0} />
+            <QueryStatePill label="utilization" status={utilQ.status} fetching={utilQ.isFetching} count={utilRows.length} />
+            <QueryStatePill label="at-risk-by-doctor" status={atRiskQ.status} fetching={atRiskQ.isFetching} count={atRiskRows?.length ?? 0} />
+          </div>
+        </div>
+      ) : null}
+
+      {/* 1. Briefing strip */}
+      {peopleLoading ? (
+        <Skeleton className="h-16 w-full rounded-lg" />
+      ) : (
+        <BriefingStrip
+          counts={{ ...counts, biggestMover: biggestMover ? { name: biggestMover.row.resource_name, rankDelta: biggestMover.rankDelta } : null }}
+          biggestMover={biggestMover}
+          filter={narrativeFilter}
+          onFilterChange={setNarrativeFilter}
+          onOpenDoctor={openDrawer}
+        />
+      )}
+
+      {/* 2. Heat strip */}
+      {peopleLoading ? (
+        <Skeleton className="h-24 w-full rounded-lg" />
+      ) : (
+        <HeatStrip
+          rows={rows}
+          stats={stats}
+          selectedId={selectedId}
+          onSelect={openDrawer}
+        />
+      )}
+
+      {/* 3. Inbox + Roster */}
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="min-h-[480px]">
+          {peopleLoading ? (
+            <Skeleton className="h-full w-full rounded-lg" />
           ) : (
-            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-[12.5px] text-fg-subtle">
-              <User className="size-5" />
-              <span>Select a person to see their detail</span>
-            </div>
+            <InboxPanel
+              items={actionItems}
+              onOpenDoctor={openDrawer}
+              onAction={(item, kind) => {
+                if (kind === 'view') openDrawer(item.doctor_id);
+                else if (kind === 'open_at_risk') openDrawer(item.doctor_id);
+                else if (kind === 'schedule' || kind === 'reassign') {
+                  openDrawer(item.doctor_id);
+                }
+              }}
+            />
           )}
-        </aside>
+        </div>
+        <div className="min-h-[480px]">
+          {peopleLoading ? (
+            <Skeleton className="h-full w-full rounded-lg" />
+          ) : (
+            <RosterPanel
+              rows={rows}
+              stats={stats}
+              utilByResource={utilByResource}
+              atRiskByDoctor={atRiskRows}
+              selectedId={selectedId}
+              filter={narrativeFilter}
+              onSelect={openDrawer}
+              onAction={(doctorId, kind) => {
+                if (kind === 'view' || kind === 'open_at_risk' || kind === 'schedule') {
+                  openDrawer(doctorId);
+                }
+              }}
+            />
+          )}
+        </div>
       </div>
-    </MdPanel>
+
+      {/* 4. Workload balance — independent of people query */}
+      {utilQ.isLoading && utilAggregatedRows.length === 0 ? (
+        <Skeleton className="h-32 w-full rounded-lg" />
+      ) : (
+        <WorkloadBalanceStrip
+          rows={utilAggregatedRows}
+          selectedId={selectedId}
+          onSelect={openDrawer}
+        />
+      )}
+
+      {/* 5. Retention vs leak scatter */}
+      {peopleLoading ? (
+        <Skeleton className="h-64 w-full rounded-lg" />
+      ) : (
+        <RetentionLeakScatter
+          rows={rows}
+          selectedId={selectedId}
+          onSelect={openDrawer}
+        />
+      )}
+
+      {/* 6. Concentration footer */}
+      {peopleLoading ? null : <ConcentrationFooter rows={rows} />}
+
+      {/* 7. Drill drawer */}
+      <PractitionerDrawer
+        open={drawerOpen}
+        onOpenChange={closeDrawer}
+        row={selectedRow}
+        stats={stats}
+        utilByResource={utilByResource}
+        atRisk={selectedId !== null ? atRiskByDoctorMap.get(selectedId) ?? null : null}
+        onAction={(kind) => {
+          // Stub for now — wires to external systems later. Kind is ignored.
+          void kind;
+        }}
+      />
+    </div>
   );
 }
 
-function Row({
-  row,
-  selected,
-  onClick,
+function QueryStatePill({
+  label,
+  status,
+  fetching,
+  count,
 }: {
-  row: PeopleRow;
-  selected: boolean;
-  onClick: () => void;
+  label: string;
+  status: 'pending' | 'error' | 'success';
+  fetching: boolean;
+  count: number;
 }) {
+  const tone =
+    status === 'error'
+      ? 'bg-rose-50 text-rose-800 ring-rose-200'
+      : status === 'success'
+        ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+        : 'bg-amber-50 text-amber-800 ring-amber-200';
+  const display =
+    status === 'success'
+      ? `${label}: ok (${count})`
+      : status === 'error'
+        ? `${label}: error`
+        : fetching
+          ? `${label}: fetching…`
+          : `${label}: idle`;
   return (
-    <tr
-      onClick={onClick}
-      className={cn('cursor-pointer transition-colors hover:bg-surface', selected && 'bg-surface')}
-    >
-      <td className="py-1.5 text-left">{row.resource_name}</td>
-      <td className="py-1.5 text-right tabular-nums">{mdCurrencyCompact(row.revenue)}</td>
-      <td className="py-1.5 text-right tabular-nums">{mdPercent(row.conversion_rate)}</td>
-      <td className="py-1.5 text-right tabular-nums">
-        {row.feedback_score ? row.feedback_score.toFixed(1) : '—'}
-      </td>
-    </tr>
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 ring-1 ring-inset ${tone}`}>
+      {display}
+    </span>
   );
+}
+
+/** Compute the same-length previous calendar window for a given range. */
+function previousPeriod(from: string, to: string): { from: string; to: string } {
+  const f = new Date(from);
+  const t = new Date(to);
+  const days = Math.floor((t.getTime() - f.getTime()) / 86_400_000) + 1;
+  const prevTo = new Date(f.getTime() - 86_400_000);
+  const prevFrom = new Date(prevTo.getTime() - (days - 1) * 86_400_000);
+  return { from: iso(prevFrom), to: iso(prevTo) };
+}
+
+function iso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }

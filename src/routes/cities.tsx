@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpDown,
   Building2,
@@ -27,8 +27,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CityFormDialog } from '@/components/cities/city-form-dialog';
 import { CitiesSortDialog } from '@/components/cities/cities-sort-dialog';
-import type { City, CitiesIndexResponse } from '@/components/cities/types';
+import type { City } from '@/components/cities/types';
 import type { Region } from '@/components/regions/types';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -60,24 +62,12 @@ export default function CitiesPage() {
   const canActivate = has('cities_active');
   const canInactivate = has('cities_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [featured, setFeatured] = useState<'' | '0' | '1'>('');
   const [regionId, setRegionId] = useState<string>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
 
   const regionsDropdown = useQuery({
     queryKey: ['regions', 'dropdown'],
@@ -90,26 +80,22 @@ export default function CitiesPage() {
     [regionsDropdown.data],
   );
 
-  const query = useQuery({
-    queryKey: ['cities', 'index', page, perPage, search, status, featured, regionId],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      if (featured) qs.set('is_featured', featured);
-      if (regionId) qs.set('region_id', regionId);
-      return api.get<CitiesIndexResponse>(`/api/cities?${qs.toString()}`);
+  const dt = useGetDataTable<City>({
+    feature: 'cities',
+    endpoint: '/api/cities',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
+      is_featured: featured || undefined,
+      region_id: regionId || undefined,
     },
+    filterDeps: [search, status, featured, regionId],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
   const featuredLabel = FEATURED_OPTIONS.find((o) => o.id === featured)?.name;
   const regionLabel = regionOptions.find((o) => o.id === regionId)?.name;
@@ -128,11 +114,9 @@ export default function CitiesPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
     setFeatured('');
     setRegionId('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -188,10 +172,7 @@ export default function CitiesPage() {
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
+              onClick={() => setSearchInput('')}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
             >
               <X className="size-3" />
@@ -208,10 +189,7 @@ export default function CitiesPage() {
               title="Region"
               options={regionOptions}
               value={regionId}
-              onChange={(v) => {
-                setRegionId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setRegionId(v)}
             />
           }
         />
@@ -225,10 +203,7 @@ export default function CitiesPage() {
               title="Featured"
               options={FEATURED_OPTIONS}
               value={featured}
-              onChange={(v) => {
-                setFeatured((v as '' | '0' | '1') ?? '');
-                setPage(1);
-              }}
+              onChange={(v) => setFeatured(((v as '' | '0' | '1') ?? ''))}
             />
           }
         />
@@ -243,10 +218,7 @@ export default function CitiesPage() {
                 title="Status"
                 options={STATUS_OPTIONS}
                 value={status}
-                onChange={(v) => {
-                  setStatus((v as '' | '0' | '1') ?? '');
-                  setPage(1);
-                }}
+                onChange={(v) => setStatus(((v as '' | '0' | '1') ?? ''))}
               />
             }
           />
@@ -329,10 +301,7 @@ export default function CitiesPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

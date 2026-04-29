@@ -1,30 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import {
   Eye,
   EyeOff,
   Globe,
   Key,
-  Loader2,
   MessageSquare,
   Settings2,
   Sparkles,
   User,
   Wand2,
 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { toast } from '@/lib/toast';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   DropdownMenu,
@@ -56,7 +56,6 @@ type Values = {
 };
 
 export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
   const [showPassword, setShowPassword] = useState(false);
 
   const detail = useQuery({
@@ -77,6 +76,7 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
     handleSubmit,
     reset,
     setValue,
+    setError,
     watch,
     formState: { errors },
   } = useForm<Values>({
@@ -113,8 +113,8 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
     }
   }, [open, reset]);
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<OperatorSetting, Values, Values>({
+    mutationFn: (v) => {
       const payload: OperatorUpdatePayload = {
         operator_name: v.operator_name || null,
         url: v.url || null,
@@ -128,12 +128,11 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
       if (v.password) payload.password = v.password;
       return api.patch<OperatorSetting>(`/api/operator-settings/${operatorId}`, payload);
     },
-    onSuccess: () => {
-      toast.success('Operator settings saved.');
-      qc.invalidateQueries({ queryKey: ['operator-settings'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save operator'),
+    invalidateKeys: [['operator-settings']],
+    successMessage: 'Operator settings saved.',
+    errorFallback: 'Could not save operator',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   const applyTemplate = (tpl: GlobalOperatorSetting) => {
@@ -194,24 +193,25 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
               <section>
                 <SectionHeader icon={Sparkles} title="Identity" />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="Operator name" error={errors.operator_name?.message}>
+                  <FormField label="Operator name" error={errors.operator_name?.message}>
                     <Input {...register('operator_name')} />
-                  </Field>
-                  <Field label="API URL" error={errors.url?.message}>
+                  </FormField>
+                  <FormField label="API URL" error={errors.url?.message}>
                     <IconInput icon={Globe} {...register('url')} placeholder="https://…" />
-                  </Field>
+                  </FormField>
                 </div>
               </section>
 
               <section>
                 <SectionHeader icon={Key} title="Credentials" />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="Username" error={errors.username?.message}>
+                  <FormField label="Username" error={errors.username?.message}>
                     <IconInput icon={User} {...register('username')} />
-                  </Field>
-                  <Field
+                  </FormField>
+                  <FormField
                     label="Password"
                     error={errors.password?.message}
+                    description="Leave blank to keep the existing password."
                   >
                     <div className="relative">
                       <Input
@@ -229,25 +229,22 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
                         {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                       </button>
                     </div>
-                    <div className="mt-1 text-[11px] text-fg-subtle">
-                      Leave blank to keep the existing password.
-                    </div>
-                  </Field>
+                  </FormField>
                 </div>
               </section>
 
               <section>
                 <SectionHeader icon={MessageSquare} title="Payload defaults" />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="Mask / Sender ID" error={errors.mask?.message}>
+                  <FormField label="Mask / Sender ID" error={errors.mask?.message}>
                     <Input {...register('mask')} />
-                  </Field>
-                  <Field label="String 1" error={errors.string_1?.message}>
+                  </FormField>
+                  <FormField label="String 1" error={errors.string_1?.message}>
                     <Input {...register('string_1')} />
-                  </Field>
-                  <Field label="String 2" error={errors.string_2?.message} className="sm:col-span-2">
+                  </FormField>
+                  <FormField label="String 2" error={errors.string_2?.message} className="sm:col-span-2">
                     <Input {...register('string_2')} />
-                  </Field>
+                  </FormField>
                 </div>
               </section>
 
@@ -276,25 +273,13 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
           )}
         </form>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit((v) => mutation.mutate(v))}
-            disabled={mutation.isPending || detail.isLoading}
-          >
-            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            Save changes
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          mode="edit"
+          isSubmitting={mutation.isPending}
+          submitDisabled={detail.isLoading}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -349,26 +334,6 @@ function SectionHeader({
     <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
       <Icon className="size-3 text-fg-subtle" />
       {title}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  error,
-  className,
-  children,
-}: {
-  label: string;
-  error?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={className}>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">{label}</Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
     </div>
   );
 }

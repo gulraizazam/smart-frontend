@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn';
+import { EmptyState } from '@/components/ui/empty-state';
 
 /**
  * Consistent panel frame for the Management Dashboard. The header aligns
@@ -50,10 +51,11 @@ export function MdPanel({
   );
 }
 
+/**
+ * Dashboard-flavoured empty state. Thin wrapper over the shared `<EmptyState>`
+ * primitive so panel callers keep their existing import while the underlying
+ * styling stays in sync with non-dashboard empty states.
+ */
 export function MdEmpty({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-[120px] items-center justify-center rounded-md bg-surface px-4 py-8 text-center text-[12.5px] text-fg-subtle">
-      {children}
-    </div>
-  );
+  return <EmptyState>{children}</EmptyState>;
 }

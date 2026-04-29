@@ -18,8 +18,12 @@ import { SalesByCentreSection } from './branch-leaderboard-panel';
  * questions — "how much did we do this period" (tiles) and "where did
  * it come from" (per-branch list). Keeping them in one card also
  * reclaims the vertical space the tiles previously left blank.
+ *
+ * `showSalesByCentre` (default `true`) lets callers opt out of the
+ * leaderboard — the FDM dashboard sets it `false` because a single-
+ * branch FDM doesn't benefit from a per-branch ranked list.
  */
-export function StatsPanel() {
+export function StatsPanel({ showSalesByCentre = true }: { showSalesByCentre?: boolean } = {}) {
   const { committed, state } = useManagementFilters();
   const q = useQuery({
     queryKey: ['md', 'overview', committed],
@@ -75,10 +79,13 @@ export function StatsPanel() {
       </div>
 
       {/* Sales by Centre keeps its own sub-heading — the tiles above
-          don't need one (the panel title "Stats" already labels them). */}
-      <div className="mt-3">
-        <SalesByCentreSection />
-      </div>
+          don't need one (the panel title "Stats" already labels them).
+          Suppressed on the FDM dashboard via `showSalesByCentre`. */}
+      {showSalesByCentre && (
+        <div className="mt-3">
+          <SalesByCentreSection />
+        </div>
+      )}
     </MdPanel>
   );
 }

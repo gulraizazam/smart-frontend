@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CalendarRange,
@@ -32,8 +32,8 @@ import { CentreTargetFormDialog } from '@/components/centre-targets/centre-targe
 import type {
   CentreTarget,
   CentreTargetFormData,
-  CentreTargetsIndexResponse,
 } from '@/components/centre-targets/types';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -52,8 +52,6 @@ export default function CentreTargetsPage() {
   const canEdit = has('centre_targets_edit');
   const canDelete = has('centre_targets_destroy');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [year, setYear] = useState<string>('');
   const [month, setMonth] = useState<string>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
@@ -74,26 +72,20 @@ export default function CentreTargetsPage() {
     [formData.data?.years],
   );
 
-  const query = useQuery({
-    queryKey: ['centre-targets', 'index', page, perPage, year, month],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (year) qs.set('year', year);
-      if (month) qs.set('month', month);
-      return api.get<CentreTargetsIndexResponse>(
-        `/api/centre_targets?${qs.toString()}`,
-      );
+  const dt = useGetDataTable<CentreTarget>({
+    feature: 'centre-targets',
+    endpoint: '/api/centre_targets',
+    params: {
+      year: year || undefined,
+      month: month || undefined,
     },
+    filterDeps: [year, month],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const yearLabel = yearOptions.find((o) => o.id === year)?.name;
   const monthLabel = monthOptions.find((o) => o.id === month)?.name;
   const hasFilters = !!year || !!month;
@@ -116,7 +108,6 @@ export default function CentreTargetsPage() {
   const clearAll = () => {
     setYear('');
     setMonth('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -163,10 +154,7 @@ export default function CentreTargetsPage() {
               title="Year"
               options={yearOptions}
               value={year}
-              onChange={(v) => {
-                setYear(v);
-                setPage(1);
-              }}
+              onChange={(v) => setYear(v)}
             />
           }
         />
@@ -180,10 +168,7 @@ export default function CentreTargetsPage() {
               title="Month"
               options={monthOptions}
               value={month}
-              onChange={(v) => {
-                setMonth(v);
-                setPage(1);
-              }}
+              onChange={(v) => setMonth(v)}
             />
           }
         />
@@ -270,10 +255,7 @@ export default function CentreTargetsPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

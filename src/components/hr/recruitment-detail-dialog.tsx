@@ -23,7 +23,7 @@ import {
   Trash2,
   UserCircle2,
 } from 'lucide-react';
-import { api, ApiError, AUTH_MODE, tokenStore } from '@/lib/api';
+import { api, apiFetch, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
@@ -615,16 +615,10 @@ const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'danger' | 'neutral
 };
 
 async function openCv(id: number, kind: 'preview' | 'download') {
-  const base = import.meta.env.VITE_API_BASE_URL ?? '';
   const suffix = kind === 'preview' ? '' : '/download';
-  const url = `${base}/api/hr/recruitment/${id}/cv${suffix}`;
-  const headers: Record<string, string> = {};
-  if (AUTH_MODE === 'bearer') {
-    const token = tokenStore.get();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
+  const path = `/api/hr/recruitment/${id}/cv${suffix}`;
   try {
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' });
+    const res = await apiFetch('GET', path);
     if (!res.ok) throw new Error(`CV fetch failed (HTTP ${res.status})`);
     const blob = await res.blob();
     const href = URL.createObjectURL(blob);

@@ -12,6 +12,7 @@ import {
   type PatientSearchResult,
 } from '@/lib/plan-api';
 import { ApiError } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -67,7 +68,7 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
 
   const [membershipTypeId, setMembershipTypeId] = useState<string>('');
   const [codeQuery, setCodeQuery] = useState('');
-  const [debouncedCodeQuery, setDebouncedCodeQuery] = useState('');
+  const debouncedCodeQuery = useDebouncedValue(codeQuery.trim(), 250);
   const [selectedCode, setSelectedCode] = useState<MembershipCode | null>(null);
 
   const [paymentMode, setPaymentMode] = useState<string>('');
@@ -76,11 +77,6 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
   useEffect(() => {
     if (lockedPatient) setPatient(lockedPatient);
   }, [lockedPatient]);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedCodeQuery(codeQuery.trim()), 250);
-    return () => clearTimeout(t);
-  }, [codeQuery]);
 
   const appointments = useQuery({
     queryKey: ['plans', 'create', 'appointments', patient?.id, locationId],
@@ -403,13 +399,8 @@ function InlinePatientPicker({
   onChange: (p: PatientSearchResult | null) => void;
 }) {
   const [q, setQ] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const debounced = useDebouncedValue(q.trim(), 250);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 250);
-    return () => clearTimeout(t);
-  }, [q]);
 
   const results = useQuery({
     queryKey: ['plans', 'create', 'patient-search', debounced],

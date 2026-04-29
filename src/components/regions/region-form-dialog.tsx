@@ -1,20 +1,19 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, MapPin } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { MapPin } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import type { Region } from './types';
@@ -34,8 +33,6 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function RegionFormDialog({ mode, regionId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const existing = useQuery({
     queryKey: ['regions', 'detail', regionId],
     queryFn: () => api.get<Region>(`/api/regions/${regionId}`),
@@ -46,6 +43,7 @@ export function RegionFormDialog({ mode, regionId, open, onOpenChange }: Props) 
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -64,19 +62,18 @@ export function RegionFormDialog({ mode, regionId, open, onOpenChange }: Props) 
     if (!open) reset();
   }, [open, reset]);
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<Region, Values, Values>({
+    mutationFn: (v) => {
       const payload = { name: v.name, active: Number(v.active) as 0 | 1 };
       return mode === 'create'
         ? api.post<Region>('/api/regions', payload)
         : api.patch<Region>(`/api/regions/${regionId}`, payload);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Region created.' : 'Region updated.');
-      qc.invalidateQueries({ queryKey: ['regions'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save region'),
+    invalidateKeys: [['regions']],
+    successMessage: mode === 'create' ? 'Region created.' : 'Region updated.',
+    errorFallback: 'Could not save region',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   return (
@@ -96,59 +93,24 @@ export function RegionFormDialog({ mode, regionId, open, onOpenChange }: Props) 
             </div>
           ) : (
             <>
-              <Field label="Name" error={errors.name?.message} required>
+              <FormField label="Name" error={errors.name?.message} required>
                 <Input {...register('name')} placeholder="e.g. North America, APAC" />
-              </Field>
-              <Field label="Status" error={errors.active?.message}>
+              </FormField>
+              <FormField label="Status" error={errors.active?.message}>
                 <Switch {...register('active')} />
-              </Field>
+              </FormField>
             </>
           )}
         </form>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit((v) => mutation.mutate(v))}
-            disabled={mutation.isPending || (mode === 'edit' && existing.isLoading)}
-          >
-            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            {mode === 'create' ? 'Create' : 'Save changes'}
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          mode={mode}
+          isSubmitting={mutation.isPending}
+          submitDisabled={mode === 'edit' && existing.isLoading}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+        />
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }

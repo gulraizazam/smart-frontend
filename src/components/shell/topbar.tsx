@@ -3,9 +3,8 @@ import { useLocation, useNavigate } from 'react-router';
 import { Bell, ChevronRight, LogOut, Menu, Search, User } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
-import { initials } from '@/lib/format';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,9 +101,10 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
               className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
               aria-label="User menu"
             >
-              <Avatar className="size-8">
-                <AvatarFallback>{initials(typeof user?.name === 'string' ? user.name : '')}</AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                className="size-8"
+                name={typeof user?.name === 'string' ? user.name : ''}
+              />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-[12rem]">

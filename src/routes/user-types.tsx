@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useDataTable } from '@/lib/use-data-table';
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   Layers,
   Loader2,
   Pencil,
   Plus,
-  Search,
   Tag,
-  X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
@@ -21,9 +18,12 @@ import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
   TableBody,
@@ -35,7 +35,8 @@ import {
 import { UserTypeFormDialog } from '@/components/user-types/user-type-form-dialog';
 import {
   USER_TYPE_OPTIONS,
-  type UserTypesDatatableResponse,
+  type UserTypeRow,
+  type UserTypesListPermissions,
 } from '@/components/user-types/types';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
@@ -48,8 +49,6 @@ import {
   setSort,
   setType,
 } from '@/store/user-types-slice';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function UserTypesPage() {
   const dispatch = useAppDispatch();
@@ -68,34 +67,24 @@ export default function UserTypesPage() {
     return () => clearTimeout(t);
   }, [searchInput, filters.name, dispatch]);
 
-  const query = useQuery({
-    queryKey: [
-      'user-types',
-      'datatable',
+  const dt = useDataTable<UserTypeRow, UserTypesListPermissions>({
+    feature: 'user-types',
+    endpoint: '/api/user_types/datatable',
+    search: {
+      ...(filters.name ? { name: filters.name } : {}),
+      ...(filters.type ? { type: filters.type } : {}),
+    },
+    filterDeps: [filters.name, filters.type],
+    sort: { field: sort.field, dir: sort.dir },
+    pagination: {
       page,
       perPage,
-      filters.name,
-      filters.type,
-      sort.field,
-      sort.dir,
-    ],
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<UserTypesDatatableResponse>(
-        '/api/user_types/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sort.field, sort: sort.dir },
-          query: {
-            search: {
-              ...(filters.name ? { name: filters.name } : {}),
-              ...(filters.type ? { type: filters.type } : {}),
-            },
-          },
-        },
-        { raw: true },
-      ),
+      onPageChange: (p) => dispatch(setPage(p)),
+      onPerPageChange: (p) => dispatch(setPerPage(p)),
+    },
   });
+
+  const query = dt.query;
 
   // Type filter options come from a shared constant because the two
   // backend endpoints that could supply them disagree on shape
@@ -108,11 +97,8 @@ export default function UserTypesPage() {
   );
   const typeLabel = typeOptions.find((o) => o.id === filters.type)?.name;
 
-  const rows = query.data?.data ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = query.data?.permissions ?? {};
+  const { rows, total, totalPages } = dt;
+  const perms = dt.permissions ?? {};
 
   const canCreate = has('user_types_create');
   const canEdit = perms.edit !== false && has('user_types_edit');
@@ -163,18 +149,14 @@ export default function UserTypesPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search user types"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name…"
+        searchAriaLabel="Search user types"
+        hasFilters={hasFilters}
+        onClearFilters={clearAll}
+      >
         <FilterPill
           icon={Tag}
           label="Type"
@@ -189,16 +171,7 @@ export default function UserTypesPage() {
             />
           }
         />
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <Table>
@@ -328,53 +301,21 @@ export default function UserTypesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load user types: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => dispatch(setPerPage(Number(e.target.value)))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of{' '}
-                {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1 || query.isFetching}
-                onClick={() => dispatch(setPage(page - 1))}
-              >
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page >= totalPages || query.isFetching}
-                onClick={() => dispatch(setPage(page + 1))}
-              >
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={(p) => dispatch(setPage(p))}
+            onPerPageChange={(p) => dispatch(setPerPage(p))}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
 
@@ -424,30 +365,3 @@ function SortHeader({
   );
 }
 
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
-}

@@ -29,7 +29,7 @@ export function RetentionCohortsPanel() {
   return (
     <MdPanel
       title="Retention cohorts"
-      subtitle="% of new patients returning within N days of first visit"
+      subtitle="% of each monthly cohort returning within N days of first visit"
       actions={
         <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] text-slate-500">
           <input

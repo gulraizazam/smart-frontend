@@ -46,6 +46,22 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       emptyOutDir: true,
       assetsDir: 'assets',
+      rollupOptions: {
+        output: {
+          // Split heavy single-feature libs into their own chunks so the
+          // shared vendor bundle stays slim. Routes that don't touch these
+          // libs never download them.
+          manualChunks: {
+            recharts: ['recharts'],
+            tiptap: [
+              '@tiptap/react',
+              '@tiptap/starter-kit',
+              '@tiptap/extension-placeholder',
+            ],
+            dnd: ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
+          },
+        },
+      },
     },
     base: mode === 'production' ? '/admin-v2/' : '/',
   };

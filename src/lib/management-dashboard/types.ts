@@ -385,10 +385,53 @@ export type PeopleRow = {
   revenue: number;
   conversion_rate: number | null;
   feedback_score: number | null;
+  /** Already returned by the backend `ResourceLeaderboardMetric` — surfaced
+   *  here so the practitioner page can render avg client value, upsell, and
+   *  same-doctor return rate without extra round-trips. */
+  avg_client_value: number;
+  upsell_revenue: number;
+  /** Same-doctor return rate (45-day window). Existing semantic — measures
+   *  loyalty: did this doctor's treated patients come back to *this same
+   *  doctor* in 45 days? */
+  return_rate: number | null;
+  patients_seen: number;
+  /** NEW (Stage 1). Six monthly revenue points, oldest→newest. Empty until
+   *  backend ships. Used for the row sparkline + drawer trend chart. */
+  trend_series?: number[];
+  /** NEW (Stage 1). Linear-regression slope of monthly revenue, expressed as
+   *  %/month relative to mean. Null when fewer than two non-zero points. */
+  trend_slope_pct?: number | null;
+  /** NEW (Stage 2). Any-doctor return rate — did this doctor's treated
+   *  patients come back to *anyone* in the network? Higher than
+   *  `return_rate` ⇒ patient leak (practice retains, this doctor doesn't). */
+  return_rate_any_doctor?: number | null;
 };
 
 export type PeopleResponse = {
   rows: PeopleRow[];
+  /** Cohort-level averages from the backend. Used for fallback comparisons
+   *  when client-side z-scores aren't meaningful (n<3). */
+  company_avg?: Partial<Record<keyof PeopleRow, number>>;
+};
+
+/** At-risk pool aggregated by owning doctor across the user's branches.
+ *  Backed by the new `/api/management-dashboard/at-risk-by-doctor` endpoint
+ *  which reuses `AtRiskPatientsMetric`'s per-branch pool cache. */
+export type AtRiskByDoctorRow = {
+  doctor_id: number;
+  doctor_name: string;
+  at_risk_count: number;
+  recoverable_value: number;
+  prepaid_unused: number;
+  signal_breakdown: {
+    cadence_break: number;
+    abandoned_package: number;
+    broken_commitment: number;
+  };
+};
+
+export type AtRiskByDoctorResponse = {
+  rows: AtRiskByDoctorRow[];
 };
 
 /**
@@ -637,6 +680,65 @@ export type RetentionTrendResponse = {
   pool: RetentionTrendPoint[];
 };
 
+/**
+ * Per-doctor monthly retention trend for a single branch. Mirrors
+ * `RetentionTrendResponse` but rows are doctors and the pool is the
+ * branch-level series (so the SPA can render "this branch overall"
+ * alongside the doctor lines for comparison).
+ */
+export type BranchDoctorRetentionTrendResponse = {
+  branch_id: number;
+  branch_name: string | null;
+  months: string[];
+  rows: Array<{
+    doctor_id: number;
+    doctor_name: string;
+    points: RetentionTrendPoint[];
+  }>;
+  branch_pool: RetentionTrendPoint[];
+};
+
+/**
+ * Monthly feedback-rating trend. Each point is the simple average of
+ * treatment-feedback ratings whose appointment was scheduled in that
+ * calendar month — same set BranchFeedbackMetric counts, so the
+ * snapshot and trend numbers reconcile. Multi-branch view returns
+ * a row per branch + a feedback-weighted pool series.
+ */
+export type FeedbackTrendPoint = {
+  month: string; // 'YYYY-MM'
+  avg_rating: number | null;
+  total_feedback: number;
+};
+
+export type BranchFeedbackTrendResponse = {
+  months: Array<{ key: string; label: string }>;
+  rows: Array<{
+    branch_id: number;
+    branch_name: string;
+    points: FeedbackTrendPoint[];
+  }>;
+  pool: FeedbackTrendPoint[];
+};
+
+/**
+ * Per-doctor monthly feedback trend for a single branch. Inactive
+ * doctors are excluded from `rows` (current-roster view); the
+ * `branch_pool` still includes everyone so the branch-level number
+ * reconciles with the snapshot.
+ */
+export type BranchDoctorFeedbackTrendResponse = {
+  branch_id: number;
+  branch_name: string | null;
+  months: Array<{ key: string; label: string }>;
+  rows: Array<{
+    doctor_id: number;
+    doctor_name: string;
+    points: FeedbackTrendPoint[];
+  }>;
+  branch_pool: FeedbackTrendPoint[];
+};
+
 export type UtilizationTrendByBranchResponse = {
   branches: Array<{
     branch_id: number;
@@ -648,5 +750,35 @@ export type UtilizationTrendByBranchResponse = {
       util_pct: number | null;
     };
   }>;
+  window: { from: string; to: string; months: number };
+};
+
+/**
+ * Per-doctor monthly utilization trend for a single branch — powers the
+ * FDM dashboard's Trend tab. Each row is an active doctor; `branch_pool`
+ * is the branch-level series so the operator can compare doctor lines
+ * against the branch's overall trend.
+ */
+export type BranchDoctorUtilizationTrendResponse = {
+  branch_id: number;
+  branch_name: string | null;
+  rows: Array<{
+    doctor_id: number;
+    doctor_name: string;
+    series: UtilizationTrendPoint[];
+    totals: {
+      available_minutes: number;
+      busy_minutes: number;
+      util_pct: number | null;
+    };
+  }>;
+  branch_pool: {
+    series: UtilizationTrendPoint[];
+    totals: {
+      available_minutes: number;
+      busy_minutes: number;
+      util_pct: number | null;
+    };
+  };
   window: { from: string; to: string; months: number };
 };

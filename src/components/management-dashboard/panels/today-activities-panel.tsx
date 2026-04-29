@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   CalendarX,
@@ -46,15 +46,19 @@ export function TodayActivitiesPanel() {
 
   const q = useQuery({
     queryKey: ['md', 'today-activities', state.branches],
-    queryFn: async () => {
-      setExtra([]);
-      const resp = await mdApi.todayActivities(state.branches, 50);
-      setCursor(resp.next_cursor ?? null);
-      setHasMore(!!resp.has_more);
-      return resp;
-    },
+    queryFn: () => mdApi.todayActivities(state.branches, 50),
     placeholderData: keepPreviousData,
   });
+
+  // Sync paginator state with each fresh first page. setState during render
+  // (i.e. inside queryFn) tripped React's "setState while rendering" guard
+  // when a cached payload re-resolved on mount.
+  useEffect(() => {
+    if (!q.data) return;
+    setExtra([]);
+    setCursor(q.data.next_cursor ?? null);
+    setHasMore(!!q.data.has_more);
+  }, [q.data]);
 
   const initial = q.data?.rows ?? [];
   const liveRows = [...initial, ...extra];
@@ -199,7 +203,7 @@ const TYPE_STYLE: Record<ActivityType, { Icon: LucideIcon; tone: string }> = {
 
 const FALLBACK_STYLE = { Icon: CircleDot, tone: 'bg-slate-100 text-slate-500 ring-slate-200' };
 
-const AMOUNT_TONE: Record<string, 'in' | 'out' | 'neutral'> = {
+const AMOUNT_TONE = {
   payment_received: 'in',
   membership_assigned: 'in',
   membership_renewed: 'in',
@@ -210,7 +214,7 @@ const AMOUNT_TONE: Record<string, 'in' | 'out' | 'neutral'> = {
   membership_cancelled: 'neutral',
   appointment_cancelled: 'neutral',
   feedback_added: 'neutral',
-};
+} satisfies Record<ActivityType, 'in' | 'out' | 'neutral'>;
 
 /* ------------------- Dev stubs ------------------- */
 

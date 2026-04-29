@@ -24,13 +24,14 @@ import { toast } from '@/lib/toast';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { formatPhone, formatTableDate, initials } from '@/lib/format';
+import { formatPhone, formatTableDate } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -60,7 +61,7 @@ export default function PatientsPage() {
   const { has } = usePermissions();
 
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   /* Gender filter — server accepts `gender` as the raw enum value (1=Male,
      2=Female) per config/constants.gender_array. Empty string = no filter. */
@@ -77,11 +78,6 @@ export default function PatientsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editPatientId, setEditPatientId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
 
   useEffect(() => {
     setPage(1);
@@ -314,9 +310,7 @@ export default function PatientsPage() {
                 >
                   <TableCell className="py-2.5 pl-4 relative before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent-cyan before:opacity-0 group-hover:before:opacity-100 before:transition-opacity">
                     <div className="flex items-center gap-3">
-                      <Avatar className="size-8 shrink-0">
-                        <AvatarFallback>{initials(p.name)}</AvatarFallback>
-                      </Avatar>
+                      <UserAvatar className="size-8 shrink-0" name={p.name} />
                       <div className="min-w-0">
                         <div className="truncate text-[13px] font-medium text-fg">{p.name || 'Unnamed patient'}</div>
                         <div className="mt-0.5 text-[11px] text-fg-subtle nums-tabular">C-{p.id}</div>
@@ -411,9 +405,7 @@ export default function PatientsPage() {
               onClick={() => navigate(`/patients/${p.id}`)}
               className="flex w-full items-center gap-3 p-4 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
-              <Avatar className="size-10 shrink-0">
-                <AvatarFallback>{initials(p.name)}</AvatarFallback>
-              </Avatar>
+              <UserAvatar className="size-10 shrink-0" name={p.name} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <div className="truncate text-[14px] font-medium text-fg">{p.name || 'Unnamed patient'}</div>

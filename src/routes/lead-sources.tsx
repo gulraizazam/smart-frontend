@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpDown,
   ChevronLeft,
@@ -25,7 +25,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LeadSourceFormDialog } from '@/components/lead-sources/lead-source-form-dialog';
 import { LeadSourcesSortDialog } from '@/components/lead-sources/lead-sources-sort-dialog';
-import type { LeadSource, LeadSourcesIndexResponse } from '@/components/lead-sources/types';
+import type { LeadSource } from '@/components/lead-sources/types';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -52,41 +54,25 @@ export default function LeadSourcesPage() {
   const canActivate = has('lead_sources_active');
   const canInactivate = has('lead_sources_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
-
-  const query = useQuery({
-    queryKey: ['lead-sources', 'index', page, perPage, search, status],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      return api.get<LeadSourcesIndexResponse>(`/api/lead_sources?${qs.toString()}`);
+  const dt = useGetDataTable<LeadSource>({
+    feature: 'lead-sources',
+    endpoint: '/api/lead_sources',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
     },
+    filterDeps: [search, status],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
   const hasFilters = !!search || !!status;
 
@@ -102,9 +88,7 @@ export default function LeadSourcesPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -160,10 +144,7 @@ export default function LeadSourcesPage() {
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
+              onClick={() => setSearchInput('')}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
             >
               <X className="size-3" />
@@ -181,10 +162,7 @@ export default function LeadSourcesPage() {
                 title="Status"
                 options={STATUS_OPTIONS}
                 value={status}
-                onChange={(v) => {
-                  setStatus((v as '' | '0' | '1') ?? '');
-                  setPage(1);
-                }}
+                onChange={(v) => setStatus(((v as '' | '0' | '1') ?? ''))}
               />
             }
           />
@@ -263,10 +241,7 @@ export default function LeadSourcesPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

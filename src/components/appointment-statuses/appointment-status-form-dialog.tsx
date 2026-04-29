@@ -1,17 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CalendarCheck, Loader2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { CalendarCheck } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -122,8 +122,6 @@ function AppointmentStatusFormBody({
   initial: Values;
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
-
   // Parent dropdown — top-level only, excluding the row being edited so
   // it can't be set as its own parent. `skip_id` is honoured server-side.
   const parents = useQuery({
@@ -146,8 +144,8 @@ function AppointmentStatusFormBody({
     defaultValues: initial,
   });
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<AppointmentStatus, Values, Values>({
+    mutationFn: (v) => {
       const payload = {
         name: v.name,
         parent_id: v.parent_id ? Number(v.parent_id) : null,
@@ -164,24 +162,12 @@ function AppointmentStatusFormBody({
         ? api.post<AppointmentStatus>('/api/appointment_statuses/create', payload)
         : api.patch<AppointmentStatus>(`/api/appointment_statuses/${statusId}`, payload);
     },
-    onSuccess: () => {
-      toast.success(
-        mode === 'create' ? 'Appointment status created.' : 'Appointment status updated.',
-      );
-      qc.invalidateQueries({ queryKey: ['appointment-statuses'] });
-      onClose();
-    },
-    onError: (err) => {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field in schema.shape) {
-            setError(field as keyof Values, { message: messages[0] });
-            return;
-          }
-        }
-      }
-      toast.error((err as ApiError).message || 'Could not save appointment status');
-    },
+    invalidateKeys: [['appointment-statuses']],
+    successMessage:
+      mode === 'create' ? 'Appointment status created.' : 'Appointment status updated.',
+    errorFallback: 'Could not save appointment status',
+    setError,
+    onClose,
   });
 
   return (
@@ -191,10 +177,10 @@ function AppointmentStatusFormBody({
         className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Name" error={errors.name?.message} required>
+          <FormField label="Name" error={errors.name?.message} required>
             <Input autoFocus {...register('name')} placeholder="e.g. Booked, Arrived" />
-          </Field>
-          <Field label="Parent" error={errors.parent_id?.message}>
+          </FormField>
+          <FormField label="Parent" error={errors.parent_id?.message}>
             <Select
               {...register('parent_id')}
               defaultValue={initial.parent_id}
@@ -207,7 +193,7 @@ function AppointmentStatusFormBody({
                 </option>
               ))}
             </Select>
-          </Field>
+          </FormField>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -270,30 +256,17 @@ function AppointmentStatusFormBody({
           </div>
         </div>
 
-        <Field label="Status" error={errors.active?.message}>
+        <FormField label="Status" error={errors.active?.message}>
           <Switch defaultValue={initial.active} {...register('active')} />
-        </Field>
+        </FormField>
       </form>
 
-      <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onClose}
-          disabled={mutation.isPending}
-        >
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          onClick={handleSubmit((v) => mutation.mutate(v))}
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-          {mode === 'create' ? 'Create' : 'Save changes'}
-        </Button>
-      </DialogFooter>
+      <FormDialogFooter
+        mode={mode}
+        isSubmitting={mutation.isPending}
+        onCancel={onClose}
+        onSubmit={handleSubmit((v) => mutation.mutate(v))}
+      />
     </>
   );
 }
@@ -327,29 +300,6 @@ function FlagField({
           No
         </label>
       </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
     </div>
   );
 }

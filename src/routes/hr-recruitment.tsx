@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 import {
   BriefcaseBusiness,
   Building2,
@@ -50,7 +51,6 @@ import {
   CANDIDATE_STATUSES,
   type CandidateStatus,
   type RecruitmentCandidate,
-  type RecruitmentIndexResponse,
   type RecruitmentSummary,
 } from '@/components/hr/recruitment-types';
 import { useAppDispatch, useAppSelector } from '@/store';
@@ -117,32 +117,32 @@ export default function HrRecruitmentPage() {
     return Object.entries(raw).map(([id, name]) => ({ id: String(id), name: String(name) }));
   }, [locationsPull.data]);
 
-  const query = useQuery({
-    queryKey: [
-      'hr-recruitment',
-      'index',
-      page,
-      perPage,
+  const dt = useGetDataTable<RecruitmentCandidate>({
+    feature: 'hr-recruitment',
+    endpoint: '/api/hr/recruitment',
+    enabled: canView,
+    params: {
+      search: filters.search || undefined,
+      status: filters.status || undefined,
+      designation_id: filters.designationId || undefined,
+      location_id: filters.locationId || undefined,
+      only_open: filters.onlyOpen ? '1' : undefined,
+    },
+    filterDeps: [
       filters.search,
       filters.status,
       filters.designationId,
       filters.locationId,
       filters.onlyOpen,
     ],
-    placeholderData: keepPreviousData,
-    enabled: canView,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (filters.search) qs.set('search', filters.search);
-      if (filters.status) qs.set('status', filters.status);
-      if (filters.designationId) qs.set('designation_id', filters.designationId);
-      if (filters.locationId) qs.set('location_id', filters.locationId);
-      if (filters.onlyOpen) qs.set('only_open', '1');
-      return api.get<RecruitmentIndexResponse>(`/api/hr/recruitment?${qs.toString()}`);
+    pagination: {
+      page,
+      perPage,
+      onPageChange: (p) => dispatch(setPage(p)),
+      onPerPageChange: (p) => dispatch(setPerPage(p)),
     },
   });
+  const query = dt.query;
 
   const summary = useQuery({
     queryKey: ['hr-recruitment', 'summary'],
@@ -151,10 +151,7 @@ export default function HrRecruitmentPage() {
     staleTime: 15_000,
   });
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
+  const { rows, meta, total, totalPages } = dt;
 
   const statusLabel = CANDIDATE_STATUSES.find((o) => o.id === filters.status)?.name;
   const designationLabel = designationOptions.find((o) => o.id === filters.designationId)?.name;

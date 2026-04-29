@@ -113,3 +113,17 @@ export function fullMonth(yyyymm: string): string {
   const idx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
   return `${names[idx]} ${parts[0]}`;
 }
+
+/**
+ * Strip the leading "Cutera " brand prefix from a branch / centre name so
+ * dashboard rows aren't visually dominated by the same word repeated. Falls
+ * back to the original string if the prefix isn't there or the result would
+ * be empty (defensive — every branch has a real name after the prefix).
+ *
+ * Replaces 4 near-identical local copies (named `stripCutera` /
+ * `stripCuteraPrefix`) across the management-dashboard panels.
+ */
+export function stripBranchPrefix(name: string | null | undefined): string {
+  if (!name) return '';
+  return name.replace(/^\s*cutera\s+/i, '').trim() || name;
+}

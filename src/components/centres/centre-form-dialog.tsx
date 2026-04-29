@@ -1,18 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building, ImageIcon, Loader2, Upload, X } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
+import { Building, ImageIcon, Upload, X } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -164,7 +165,6 @@ function CentreFormBody({
   initialServiceIds: number[];
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(initialLogoUrl);
@@ -315,8 +315,8 @@ function CentreFormBody({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<Centre, Values, Values>({
+    mutationFn: (v) => {
       const fd = new FormData();
       fd.append('name', v.name);
       fd.append('city_id', v.city_id);
@@ -343,22 +343,11 @@ function CentreFormBody({
       fd.append('_method', 'PATCH');
       return api.post<Centre>(`/api/centres/${centreId}`, fd);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Centre created.' : 'Centre updated.');
-      qc.invalidateQueries({ queryKey: ['centres'] });
-      onClose();
-    },
-    onError: (err) => {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field in schema.shape) {
-            setError(field as keyof Values, { message: messages[0] });
-            return;
-          }
-        }
-      }
-      toast.error((err as ApiError).message || 'Could not save centre');
-    },
+    invalidateKeys: [['centres']],
+    successMessage: mode === 'create' ? 'Centre created.' : 'Centre updated.',
+    errorFallback: 'Could not save centre',
+    setError,
+    onClose,
   });
 
   return (
@@ -367,12 +356,12 @@ function CentreFormBody({
         onSubmit={handleSubmit((v) => mutation.mutate(v))}
         className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto"
       >
-        <Field label="Centre name" error={errors.name?.message} required>
+        <FormField label="Centre name" error={errors.name?.message} required>
           <Input {...register('name')} placeholder="e.g. Dubai Marina Clinic" />
-        </Field>
+        </FormField>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Region" error={errors.region_id?.message} required>
+          <FormField label="Region" error={errors.region_id?.message} required>
             <Select
               {...register('region_id')}
               defaultValue={initial.region_id}
@@ -385,8 +374,8 @@ function CentreFormBody({
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label="City" error={errors.city_id?.message} required>
+          </FormField>
+          <FormField label="City" error={errors.city_id?.message} required>
             <Select
               {...register('city_id')}
               defaultValue={initial.city_id}
@@ -407,37 +396,37 @@ function CentreFormBody({
                 </option>
               ))}
             </Select>
-          </Field>
+          </FormField>
         </div>
 
-        <Field label="Address" error={errors.address?.message} required>
+        <FormField label="Address" error={errors.address?.message} required>
           <Input {...register('address')} placeholder="Street, building, landmark…" />
-        </Field>
+        </FormField>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="FDO name" error={errors.fdo_name?.message} required>
+          <FormField label="FDO name" error={errors.fdo_name?.message} required>
             <Input {...register('fdo_name')} placeholder="Front-desk officer" />
-          </Field>
-          <Field label="FDO phone" error={errors.fdo_phone?.message} required>
+          </FormField>
+          <FormField label="FDO phone" error={errors.fdo_phone?.message} required>
             <Input {...register('fdo_phone')} placeholder="+971…" />
-          </Field>
+          </FormField>
         </div>
 
-        <Field label="Google Map URL" error={errors.google_map?.message} required>
+        <FormField label="Google Map URL" error={errors.google_map?.message} required>
           <Input
             {...register('google_map')}
             placeholder="https://maps.google.com/…"
           />
-        </Field>
+        </FormField>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="NTN" error={errors.ntn?.message} required>
+          <FormField label="NTN" error={errors.ntn?.message} required>
             <Input {...register('ntn')} />
-          </Field>
-          <Field label="STN" error={errors.stn?.message} required>
+          </FormField>
+          <FormField label="STN" error={errors.stn?.message} required>
             <Input {...register('stn')} />
-          </Field>
-          <Field label="Tax %" error={errors.tax_percentage?.message}>
+          </FormField>
+          <FormField label="Tax %" error={errors.tax_percentage?.message}>
             <Input
               type="number"
               step="0.01"
@@ -446,7 +435,7 @@ function CentreFormBody({
               {...register('tax_percentage')}
               placeholder="e.g. 5"
             />
-          </Field>
+          </FormField>
         </div>
 
         <div>
@@ -516,53 +505,17 @@ function CentreFormBody({
           </div>
         </div>
 
-        <Field label="Status" error={errors.active?.message}>
+        <FormField label="Status" error={errors.active?.message}>
           <Switch defaultValue={initial.active} {...register('active')} />
-        </Field>
+        </FormField>
       </form>
 
-      <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onClose}
-          disabled={mutation.isPending}
-        >
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          onClick={handleSubmit((v) => mutation.mutate(v))}
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-          {mode === 'create' ? 'Create' : 'Save changes'}
-        </Button>
-      </DialogFooter>
+      <FormDialogFooter
+        mode={mode}
+        isSubmitting={mutation.isPending}
+        onCancel={onClose}
+        onSubmit={handleSubmit((v) => mutation.mutate(v))}
+      />
     </>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }

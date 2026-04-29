@@ -1,19 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, Loader2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { Building2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -107,8 +106,6 @@ function CityFormBody({
   initial: Values;
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
-
   const regions = useQuery({
     queryKey: ['regions', 'dropdown'],
     queryFn: () => api.get<Region[]>('/api/regions/dropdown'),
@@ -117,14 +114,15 @@ function CityFormBody({
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: initial,
   });
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<City, Values, Values>({
+    mutationFn: (v) => {
       const payload = {
         name: v.name,
         region_id: Number(v.region_id),
@@ -135,21 +133,20 @@ function CityFormBody({
         ? api.post<City>('/api/cities/create', payload)
         : api.patch<City>(`/api/cities/${cityId}`, payload);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'City created.' : 'City updated.');
-      qc.invalidateQueries({ queryKey: ['cities'] });
-      onClose();
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save city'),
+    invalidateKeys: [['cities']],
+    successMessage: mode === 'create' ? 'City created.' : 'City updated.',
+    errorFallback: 'Could not save city',
+    setError,
+    onClose,
   });
 
   return (
     <>
       <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="px-5 py-4 space-y-3">
-        <Field label="Name" error={errors.name?.message} required>
+        <FormField label="Name" error={errors.name?.message} required>
           <Input {...register('name')} placeholder="e.g. London, Dubai" />
-        </Field>
-        <Field label="Region" error={errors.region_id?.message} required>
+        </FormField>
+        <FormField label="Region" error={errors.region_id?.message} required>
           <Select
             {...register('region_id')}
             defaultValue={initial.region_id}
@@ -162,62 +159,26 @@ function CityFormBody({
               </option>
             ))}
           </Select>
-        </Field>
-        <Field label="Featured" error={errors.is_featured?.message}>
+        </FormField>
+        <FormField label="Featured" error={errors.is_featured?.message}>
           <Switch
             defaultValue={initial.is_featured}
             {...register('is_featured')}
             onLabel="Featured"
             offLabel="Not featured"
           />
-        </Field>
-        <Field label="Status" error={errors.active?.message}>
+        </FormField>
+        <FormField label="Status" error={errors.active?.message}>
           <Switch defaultValue={initial.active} {...register('active')} />
-        </Field>
+        </FormField>
       </form>
 
-      <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onClose}
-          disabled={mutation.isPending}
-        >
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          onClick={handleSubmit((v) => mutation.mutate(v))}
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-          {mode === 'create' ? 'Create' : 'Save changes'}
-        </Button>
-      </DialogFooter>
+      <FormDialogFooter
+        mode={mode}
+        isSubmitting={mutation.isPending}
+        onCancel={onClose}
+        onSubmit={handleSubmit((v) => mutation.mutate(v))}
+      />
     </>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }

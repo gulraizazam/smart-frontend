@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarRange,
   ChevronLeft,
@@ -17,6 +17,8 @@ import {
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useDataTable } from '@/lib/use-data-table';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
@@ -80,7 +82,12 @@ type PlanRow = {
   created_at: string;
   /** ISO timestamp of latest payment / bundle update / service consumption. */
   latest_activity: string | null;
-  /** True when plan has unused sessions and patient has no future booking at the branch. */
+  /**
+   * True when the patient is in the dashboard at-risk pool (any of the three
+   * slippage signals: cadence_break, abandoned_package, broken_commitment) AND
+   * the plan still has unused sessions. Mirrors `AtRiskPatientsMetric` —
+   * see the dashboard at-risk panel.
+   */
   is_at_risk: boolean;
   membership_info: string | null;
   plan_type: 'plan' | 'bundle' | 'membership';
@@ -134,14 +141,12 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 export default function PlansPage() {
   const qc = useQueryClient();
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [createdFrom, setCreatedFrom] = useState<string>('');
   const [createdTo, setCreatedTo] = useState<string>('');
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [detailId, setDetailId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PlanRow | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -158,58 +163,59 @@ export default function PlansPage() {
 
   const createdAt = createdFrom && createdTo ? `${createdFrom} - ${createdTo}` : '';
 
+  // Selection lives outside the data-table hook, so we still need to
+  // wipe it whenever the filtered set changes (a row visible on page 3
+  // of yesterday's filter shouldn't stay "selected" once the operator
+  // narrows down to a different cohort).
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
-
-  useEffect(() => {
-    setPage(1);
     setSelected(new Set());
-  }, [debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt, perPage, presetHasBalance, presetStale90d, presetUnused, presetMostlyDone]);
+  }, [debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt, presetHasBalance, presetStale90d, presetUnused, presetMostlyDone]);
 
-  const list = useQuery({
-    queryKey: ['plans', 'global', 'datatable', page, perPage, debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt, sortField, sortDir, presetHasBalance, presetStale90d, presetUnused, presetMostlyDone],
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<DatatableResponse>(
-        '/api/plans-optimized/global/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sortField, sort: sortDir },
-          query: {
-            search: {
-              // Preset chips sit inside `search` because the backend's
-              // PlanDatatableRequest::filters() reads `query.search`
-              // preferentially; top-level keys on `query` are ignored
-              // when search is present.
-              has_balance: presetHasBalance ? 1 : undefined,
-              stale_90d: presetStale90d ? 1 : undefined,
-              unused_inventory: presetUnused ? 1 : undefined,
-              mostly_done: presetMostlyDone ? 1 : undefined,
-              // Server accepts patient_name (LIKE on name + phone) and
-              // package_id (exact). Short numeric strings (≤6 digits)
-              // look like package IDs; longer numerics are almost always
-              // phone numbers, so route them through patient_name where
-              // the backend will LIKE-match against the phone column.
-              patient_name:
-                debouncedSearch && (!/^\d+$/.test(debouncedSearch) || debouncedSearch.length > 6)
-                  ? debouncedSearch
-                  : undefined,
-              package_id:
-                debouncedSearch && /^\d+$/.test(debouncedSearch) && debouncedSearch.length <= 6
-                  ? debouncedSearch
-                  : undefined,
-              status: statusFilter || undefined,
-              plan_type: typeFilter || undefined,
-              location_id: locationFilter || undefined,
-              created_at: createdAt || undefined,
-            },
-          },
-        },
-        { raw: true },
-      ),
+  const dt = useDataTable<PlanRow, NonNullable<DatatableResponse['permissions']>, NonNullable<DatatableResponse['filter_values']>>({
+    feature: 'plans-global',
+    endpoint: '/api/plans-optimized/global/datatable',
+    search: {
+      // Preset chips sit inside `search` because the backend's
+      // PlanDatatableRequest::filters() reads `query.search`
+      // preferentially; top-level keys on `query` are ignored
+      // when search is present.
+      has_balance: presetHasBalance ? 1 : undefined,
+      stale_90d: presetStale90d ? 1 : undefined,
+      unused_inventory: presetUnused ? 1 : undefined,
+      mostly_done: presetMostlyDone ? 1 : undefined,
+      // Server accepts patient_name (LIKE on name + phone) and
+      // package_id (exact). Short numeric strings (≤6 digits)
+      // look like package IDs; longer numerics are almost always
+      // phone numbers, so route them through patient_name where
+      // the backend will LIKE-match against the phone column.
+      patient_name:
+        debouncedSearch && (!/^\d+$/.test(debouncedSearch) || debouncedSearch.length > 6)
+          ? debouncedSearch
+          : undefined,
+      package_id:
+        debouncedSearch && /^\d+$/.test(debouncedSearch) && debouncedSearch.length <= 6
+          ? debouncedSearch
+          : undefined,
+      status: statusFilter || undefined,
+      plan_type: typeFilter || undefined,
+      location_id: locationFilter || undefined,
+      created_at: createdAt || undefined,
+    },
+    filterDeps: [
+      debouncedSearch,
+      statusFilter,
+      typeFilter,
+      locationFilter,
+      createdAt,
+      presetHasBalance,
+      presetStale90d,
+      presetUnused,
+      presetMostlyDone,
+    ],
+    sort: { field: sortField, dir: sortDir },
   });
+  const list = dt.query;
+  const { page, perPage, setPage, setPerPage } = dt;
 
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
@@ -239,12 +245,13 @@ export default function PlansPage() {
     },
   });
 
-  const rows = list.data?.data ?? [];
-  const meta = list.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = list.data?.permissions ?? {};
-  const locationOptions = list.data?.filter_values?.locations ?? {};
+  const { rows, total, totalPages } = dt;
+  // The hook types `meta` as the standard envelope without `totals`,
+  // but the global plans endpoint adds a footer-totals payload here.
+  // Cast at the read site to keep the hook's type narrow elsewhere.
+  const meta = list.data?.meta as DatatableResponse['meta'] | undefined;
+  const perms = dt.permissions ?? {};
+  const locationOptions = dt.filterValues?.locations ?? {};
   const hasFilters = !!(
     debouncedSearch
     || statusFilter
@@ -640,7 +647,13 @@ export default function PlansPage() {
                       {row.is_at_risk ? (
                         <span
                           className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200"
-                          title="Unused sessions and no future booking — operationally at risk"
+                          title={
+                            'Patient is in the at-risk pool — one or more slippage signals are firing:\n' +
+                            '• Cadence break — overdue vs. their personal visit cadence (>1.5× median gap, 30d floor)\n' +
+                            '• Abandoned package — active package with unused sessions, no upcoming booking, last 6 months\n' +
+                            '• Broken commitment — no-showed or cancelled after last visit, last 90 days\n' +
+                            '\nThis plan still has unused sessions, so it sits inside the recoverable bucket.'
+                          }
                         >
                           At-risk
                         </span>
@@ -704,8 +717,8 @@ export default function PlansPage() {
               })}
             </TableBody>
           </Table>
-          {list.data?.meta?.totals && (list.data.meta.totals.plan_count > 0) && (
-            <FooterTotalsRow totals={list.data.meta.totals} />
+          {meta?.totals && (meta.totals.plan_count > 0) && (
+            <FooterTotalsRow totals={meta.totals} />
           )}
         </div>
 
@@ -779,13 +792,13 @@ export default function PlansPage() {
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+              <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage(Math.max(1, page - 1))}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
               <div className="px-2 text-[12.5px] text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>
+              <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage(page + 1)}>
                 Next <ChevronRight className="size-3.5" />
               </Button>
             </div>

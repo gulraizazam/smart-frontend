@@ -1,20 +1,19 @@
 import { useEffect, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Loader2, User } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import type { UserCreateLookup, UserEditLookup, UserFormPayload } from './types';
 
@@ -87,8 +86,6 @@ interface UserFormDialogProps {
 }
 
 export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDialogProps) {
-  const qc = useQueryClient();
-
   const createLookup = useQuery({
     queryKey: ['users', 'create-lookup'],
     queryFn: () => api.get<UserCreateLookup>('/api/users/create'),
@@ -110,7 +107,7 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
     control,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -177,8 +174,8 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
     return (raw ?? []).map((w) => ({ id: w.id, name: w.name ?? `Warehouse #${w.id}` }));
   }, [mode, createLookup.data, editLookup.data]);
 
-  const submit = useMutation({
-    mutationFn: (values: FormValues) => {
+  const submit = useFormDialogMutation<unknown, FormValues, FormValues>({
+    mutationFn: (values) => {
       const body: UserFormPayload = {
         name: values.name,
         email: values.email,
@@ -198,43 +195,12 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
       if (editLookup.data?.user.phone) body.old_phone = editLookup.data.user.phone;
       return api.put(`/api/users/${userId}`, body);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'User created' : 'User updated');
-      qc.invalidateQueries({ queryKey: ['users', 'datatable'] });
-      if (mode === 'edit' && userId != null) {
-        qc.invalidateQueries({ queryKey: ['users', 'edit-lookup', userId] });
-      }
-      onOpenChange(false);
-    },
-    onError: (err) => {
-      // Prefer the server's message verbatim — it's almost always more
-      // useful than our generic fallback. The backend sometimes returns
-      // `errors` as a flat array instead of a keyed object (see
-      // ApplicationUserRequest::failedValidation using `->all()` instead
-      // of `->toArray()`), in which case we can't attribute to a field
-      // but we can still show the text.
-      const msg = (err as Error).message;
-      toast.error(
-        msg ||
-          (mode === 'create' ? 'Could not create user' : 'Could not update user'),
-      );
-    },
+    invalidateKeys: [['users']],
+    successMessage: mode === 'create' ? 'User created' : 'User updated',
+    errorFallback: mode === 'create' ? 'Could not create user' : 'Could not update user',
+    setError,
+    onClose: () => onOpenChange(false),
   });
-
-  const onSubmit = async (values: FormValues) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          const key = (field.split('.')[0] ?? field) as keyof FormValues;
-          if (key in values) {
-            setError(key as keyof FormValues, { message: messages[0] });
-          }
-        }
-      }
-    }
-  };
 
   const isLookupLoading =
     (mode === 'create' && createLookup.isLoading) ||
@@ -257,172 +223,136 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
-            {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
-              <div
-                role="alert"
-                className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
-              >
-                {(submit.error as Error).message}
-              </div>
-            )}
+          <>
+            <form onSubmit={handleSubmit((v) => submit.mutate(v))} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
+              {submit.error != null && !(submit.error instanceof ApiError && submit.error.status === 422) && (
+                <div
+                  role="alert"
+                  className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+                >
+                  {(submit.error as Error).message}
+                </div>
+              )}
 
-            <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
-              <Field label="Full name" required error={errors.name?.message}>
-                <Input {...register('name')} autoComplete="name" className="h-9" />
-              </Field>
-              <Field label="Email" required error={errors.email?.message}>
-                <Input
-                  {...register('email')}
-                  type="email"
-                  autoComplete="email"
-                  className="h-9"
-                  disabled={mode === 'edit'}
-                />
-              </Field>
-              <Field
-                label="Phone"
-                required={mode === 'edit'}
-                error={errors.phone?.message}
-              >
-                <Input {...register('phone')} inputMode="tel" autoComplete="tel" className="h-9" />
-              </Field>
-              <Field
-                label="Gender"
-                required={mode === 'edit'}
-                error={errors.gender?.message}
-              >
-                <Select {...register('gender')} className="h-9">
-                  <option value="">Not specified</option>
-                  <option value="1">Male</option>
-                  <option value="2">Female</option>
-                </Select>
-              </Field>
+              <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
+                <FormField label="Full name" required error={errors.name?.message}>
+                  <Input {...register('name')} autoComplete="name" className="h-9" />
+                </FormField>
+                <FormField label="Email" required error={errors.email?.message}>
+                  <Input
+                    {...register('email')}
+                    type="email"
+                    autoComplete="email"
+                    className="h-9"
+                    disabled={mode === 'edit'}
+                  />
+                </FormField>
+                <FormField
+                  label="Phone"
+                  required={mode === 'edit'}
+                  error={errors.phone?.message}
+                >
+                  <Input {...register('phone')} inputMode="tel" autoComplete="tel" className="h-9" />
+                </FormField>
+                <FormField
+                  label="Gender"
+                  required={mode === 'edit'}
+                  error={errors.gender?.message}
+                >
+                  <Select {...register('gender')} className="h-9">
+                    <option value="">Not specified</option>
+                    <option value="1">Male</option>
+                    <option value="2">Female</option>
+                  </Select>
+                </FormField>
 
-              {mode === 'create' && (
-                <Field
-                  label="Password"
+                {mode === 'create' && (
+                  <FormField
+                    label="Password"
+                    required
+                    error={errors.password?.message}
+                    description="At least 8 characters with upper, lower, digit, and one of @$!%*?&#"
+                    className="sm:col-span-2"
+                  >
+                    <Input
+                      {...register('password')}
+                      type="password"
+                      autoComplete="new-password"
+                      className="h-9"
+                    />
+                  </FormField>
+                )}
+
+                <FormField
+                  label="Roles"
                   required
-                  error={errors.password?.message}
+                  error={errors.roles?.message as string | undefined}
                   className="sm:col-span-2"
                 >
-                  <Input
-                    {...register('password')}
-                    type="password"
-                    autoComplete="new-password"
-                    className="h-9"
-                  />
-                  <p className="mt-0.5 text-[11px] text-fg-subtle">
-                    At least 8 characters with upper, lower, digit, and one of @$!%*?&#
-                  </p>
-                </Field>
-              )}
-
-              <Field
-                label="Roles"
-                required
-                error={errors.roles?.message as string | undefined}
-                className="sm:col-span-2"
-              >
-                <Controller
-                  control={control}
-                  name="roles"
-                  render={({ field }) => (
-                    <MultiCheckbox<number>
-                      options={roleOptions}
-                      value={field.value}
-                      onChange={(ids) => field.onChange(ids)}
-                    />
-                  )}
-                />
-              </Field>
-
-              {locationOptions.length > 0 && (
-                <Field label="Centres" className="sm:col-span-2">
                   <Controller
                     control={control}
-                    name="centers"
-                    render={({ field }) => (
-                      <MultiCheckbox<string>
-                        options={locationOptions}
-                        value={(field.value ?? []).map(String)}
-                        onChange={(ids) => field.onChange(ids)}
-                      />
-                    )}
-                  />
-                </Field>
-              )}
-
-              {warehouseOptions.length > 0 && (
-                <Field label="Warehouses" className="sm:col-span-2">
-                  <Controller
-                    control={control}
-                    name="warehouse"
+                    name="roles"
                     render={({ field }) => (
                       <MultiCheckbox<number>
-                        options={warehouseOptions}
-                        value={(field.value ?? []).map((v) => Number(v))}
+                        options={roleOptions}
+                        value={field.value}
                         onChange={(ids) => field.onChange(ids)}
                       />
                     )}
                   />
-                </Field>
-              )}
+                </FormField>
 
-              <Field label="HR managed" className="sm:col-span-2">
-                <Select {...register('hr_managed')} className="h-9">
-                  <option value="1">Yes</option>
-                  <option value="0">No</option>
-                </Select>
-              </Field>
-            </div>
+                {locationOptions.length > 0 && (
+                  <FormField label="Centres" className="sm:col-span-2">
+                    <Controller
+                      control={control}
+                      name="centers"
+                      render={({ field }) => (
+                        <MultiCheckbox<string>
+                          options={locationOptions}
+                          value={(field.value ?? []).map(String)}
+                          onChange={(ids) => field.onChange(ids)}
+                        />
+                      )}
+                    />
+                  </FormField>
+                )}
 
-            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-              <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                {submitLabel}
-              </Button>
-            </DialogFooter>
-          </form>
+                {warehouseOptions.length > 0 && (
+                  <FormField label="Warehouses" className="sm:col-span-2">
+                    <Controller
+                      control={control}
+                      name="warehouse"
+                      render={({ field }) => (
+                        <MultiCheckbox<number>
+                          options={warehouseOptions}
+                          value={(field.value ?? []).map((v) => Number(v))}
+                          onChange={(ids) => field.onChange(ids)}
+                        />
+                      )}
+                    />
+                  </FormField>
+                )}
+
+                <FormField label="HR managed" className="sm:col-span-2">
+                  <Select {...register('hr_managed')} className="h-9">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                  </Select>
+                </FormField>
+              </div>
+            </form>
+            <FormDialogFooter
+              mode={mode}
+              isSubmitting={submit.isPending}
+              onCancel={() => onOpenChange(false)}
+              onSubmit={handleSubmit((v) => submit.mutate(v))}
+              submitLabel={submitLabel}
+            />
+          </>
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  required,
-  error,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`space-y-1 ${className ?? ''}`}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && (
-          <span className="text-danger" aria-hidden>
-            *
-          </span>
-        )}
-      </Label>
-      {children}
-      {error && (
-        <p role="alert" className="text-[11px] text-danger">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
 

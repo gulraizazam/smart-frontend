@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { CalendarRange, ChevronsUpDown, Loader2, Search, Tag, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { api, ApiError } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -634,12 +635,7 @@ function RolesMultiSelect({
   disabled?: boolean;
 }) {
   const [query, setQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim().toLowerCase()), 120);
-    return () => clearTimeout(t);
-  }, [query]);
+  const debounced = useDebouncedValue(query.trim().toLowerCase(), 120);
 
   const entries = Object.entries(options); // [id, name]
   const filtered = debounced

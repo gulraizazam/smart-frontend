@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   Archive,
@@ -20,14 +20,16 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, ApiError, downloadBlob } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
-import { formatPhone, formatTableDate, initials } from '@/lib/format';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { formatPhone, formatTableDate } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -62,7 +64,6 @@ import {
   type LeadFilterLookups,
   type LookupOption,
 } from '@/components/leads/lead-filters';
-import { tokenStore } from '@/lib/api';
 
 /* The /api/leads/datatable response uses pre-projected display fields with
    confusing names — most "_id" suffixed fields actually carry the LABEL, not
@@ -110,7 +111,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 export default function LeadsPage() {
   const [tab, setTab] = useState<'active' | 'junk'>('active');
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusId, setStatusId] = useState<string>('');
   const [filters, setFilters] = useState<LeadFilters>(EMPTY_LEAD_FILTERS);
   const [page, setPage] = useState(1);
@@ -175,56 +176,25 @@ export default function LeadsPage() {
       if (filters.createdBy) params.set('created_by', filters.createdBy);
       if (tab === 'junk') params.set('type', 'junk');
 
-      const token = tokenStore.get();
-      const res = await fetch(`/api/leads/export/excel?${params.toString()}`, {
-        headers: {
-          Accept: 'text/csv, application/octet-stream, */*',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-
-      if (res.status === 401) {
-        window.dispatchEvent(new CustomEvent('auth:expired'));
-        return;
-      }
-      if (!res.ok) {
-        // Server returns { success:false, message } on validation errors;
-        // prefer that message over the raw HTTP code.
-        let serverMessage = `Export failed (HTTP ${res.status}).`;
-        try {
-          const body = (await res.json()) as { message?: string };
-          if (body?.message) serverMessage = body.message;
-        } catch {
-          // non-JSON error body — keep the fallback
-        }
-        // eslint-disable-next-line no-alert
-        alert(serverMessage);
-        return;
-      }
-
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
       const today = new Date().toISOString().slice(0, 10);
-      a.download = `leads-${tab}-${today}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      await downloadBlob(
+        'GET',
+        `/api/leads/export/excel?${params.toString()}`,
+        undefined,
+        `leads-${tab}-${today}.csv`,
+      );
     } catch (err) {
-      // eslint-disable-next-line no-alert
-      alert(err instanceof Error ? err.message : 'Export failed.');
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Export failed.';
+      toast.error(message);
     } finally {
       setExportBusy(false);
     }
   }
-
-  // Debounce search input
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
 
   // Reset page on filter change
   useEffect(() => {
@@ -566,9 +536,7 @@ export default function LeadsPage() {
                       offset descendant content. */}
                   <TableCell className="py-2.5 pl-4 relative before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent-cyan before:opacity-0 group-hover:before:opacity-100 before:transition-opacity">
                     <div className="flex items-center gap-3">
-                      <Avatar className="size-8 shrink-0">
-                        <AvatarFallback>{initials(lead.name)}</AvatarFallback>
-                      </Avatar>
+                      <UserAvatar className="size-8 shrink-0" name={lead.name} />
                       <div className="min-w-0">
                         <div className="truncate text-[13px] font-medium text-fg">{lead.name || 'Unnamed lead'}</div>
                         {lead.phone && (
@@ -686,9 +654,7 @@ export default function LeadsPage() {
               onClick={() => setOpenLeadId(lead.id)}
               className="flex w-full items-center gap-3 p-4 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
-              <Avatar className="size-10 shrink-0">
-                <AvatarFallback>{initials(lead.name)}</AvatarFallback>
-              </Avatar>
+              <UserAvatar className="size-10 shrink-0" name={lead.name} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <div className="truncate text-[14px] font-medium text-fg">{lead.name || 'Unnamed lead'}</div>
@@ -1064,9 +1030,16 @@ function LeadDrawer({
     qc.invalidateQueries({ queryKey: ['leads', 'datatable'] });
   };
 
+  const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
+    };
+  }, []);
   const flash = (msg: string) => {
     setFeedback(msg);
-    setTimeout(() => setFeedback(null), 2500);
+    if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
+    flashTimeoutRef.current = setTimeout(() => setFeedback(null), 2500);
   };
 
   // POST /api/leads/comment — body { lead_id, comment }

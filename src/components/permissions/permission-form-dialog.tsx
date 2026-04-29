@@ -1,21 +1,19 @@
 import { useEffect, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Loader2, Shield } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type {
@@ -65,8 +63,6 @@ export function PermissionFormDialog({
   open,
   onOpenChange,
 }: PermissionFormDialogProps) {
-  const qc = useQueryClient();
-
   const lookup = useQuery({
     queryKey: ['permissions', 'form-lookup', mode, permissionId ?? 'new'],
     queryFn: () =>
@@ -84,7 +80,7 @@ export function PermissionFormDialog({
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', title: '', parent_id: '0', status: '1' },
@@ -120,8 +116,8 @@ export function PermissionFormDialog({
       .map(([id, label]) => ({ id, label }));
   }, [lookup.data, permissionId]);
 
-  const submit = useMutation({
-    mutationFn: (values: Values) => {
+  const mutation = useFormDialogMutation<unknown, Values, Values>({
+    mutationFn: (values) => {
       const body: PermissionFormPayload = {
         name: values.name,
         title: values.title || undefined,
@@ -138,36 +134,13 @@ export function PermissionFormDialog({
         ? api.post('/api/permissions', body)
         : api.put(`/api/permissions/${permissionId}`, body);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Permission created' : 'Permission updated');
-      qc.invalidateQueries({ queryKey: ['permissions', 'datatable'] });
-      qc.invalidateQueries({ queryKey: ['permissions', 'parent-groups'] });
-      if (mode === 'edit' && permissionId != null) {
-        qc.invalidateQueries({ queryKey: ['permissions', 'form-lookup', 'edit', permissionId] });
-      }
-      onOpenChange(false);
-    },
-    onError: (err) => {
-      toast.error(
-        (err as Error).message ||
-          (mode === 'create' ? 'Could not create permission' : 'Could not update permission'),
-      );
-    },
+    invalidateKeys: [['permissions']],
+    successMessage: mode === 'create' ? 'Permission created' : 'Permission updated',
+    errorFallback: mode === 'create' ? 'Could not create permission' : 'Could not update permission',
+    setError,
+    fields: ['name', 'title', 'parent_id', 'status'],
+    onClose: () => onOpenChange(false),
   });
-
-  const onSubmit = async (values: Values) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          if (field === 'name' || field === 'title' || field === 'parent_id' || field === 'status') {
-            setError(field as keyof Values, { message: messages[0] });
-          }
-        }
-      }
-    }
-  };
 
   const isLoading = lookup.isLoading;
 
@@ -185,75 +158,46 @@ export function PermissionFormDialog({
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
-            <Field label="Name" required error={errors.name?.message} hint="Machine-readable key, e.g. leads_create">
-              <Input {...register('name')} autoComplete="off" className="h-9 font-mono" />
-            </Field>
-            <Field label="Title" error={errors.title?.message} hint="Human-readable label shown on the role form">
-              <Input {...register('title')} autoComplete="off" className="h-9" />
-            </Field>
-            <Field label="Parent group" error={errors.parent_id?.message}>
-              <Select {...register('parent_id')} className="h-9">
-                {parentOptions.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Status" error={errors.status?.message}>
-              <Switch {...register('status')} />
-            </Field>
-
-            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-              <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                {mode === 'create' ? 'Create permission' : 'Save changes'}
-              </Button>
-            </DialogFooter>
-          </form>
+          <>
+            <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="px-5 py-4 space-y-3" noValidate>
+              <FormField
+                label="Name"
+                required
+                error={errors.name?.message}
+                description="Machine-readable key, e.g. leads_create"
+              >
+                <Input {...register('name')} autoComplete="off" className="h-9 font-mono" />
+              </FormField>
+              <FormField
+                label="Title"
+                error={errors.title?.message}
+                description="Human-readable label shown on the role form"
+              >
+                <Input {...register('title')} autoComplete="off" className="h-9" />
+              </FormField>
+              <FormField label="Parent group" error={errors.parent_id?.message}>
+                <Select {...register('parent_id')} className="h-9">
+                  {parentOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="Status" error={errors.status?.message}>
+                <Switch {...register('status')} />
+              </FormField>
+            </form>
+            <FormDialogFooter
+              mode={mode}
+              isSubmitting={mutation.isPending}
+              onCancel={() => onOpenChange(false)}
+              onSubmit={handleSubmit((v) => mutation.mutate(v))}
+              submitLabel={mode === 'create' ? 'Create permission' : 'Save changes'}
+            />
+          </>
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  required,
-  error,
-  hint,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('space-y-1', className)}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && (
-          <span className="text-danger" aria-hidden>
-            *
-          </span>
-        )}
-      </Label>
-      {children}
-      {error ? (
-        <p role="alert" className="text-[11px] text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p className="text-[11px] text-fg-subtle">{hint}</p>
-      ) : null}
-    </div>
   );
 }

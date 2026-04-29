@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpDown,
   Building,
@@ -34,9 +34,11 @@ import {
 } from '@/components/ui/dialog';
 import { CentreFormDialog } from '@/components/centres/centre-form-dialog';
 import { CentresSortDialog } from '@/components/centres/centres-sort-dialog';
-import type { Centre, CentresIndexResponse } from '@/components/centres/types';
+import type { Centre } from '@/components/centres/types';
 import type { Region } from '@/components/regions/types';
 import type { CityDropdownItem } from '@/components/cities/types';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -65,24 +67,12 @@ export default function CentresPage() {
   const canActivate = has('locations_active');
   const canInactivate = has('locations_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [regionId, setRegionId] = useState<string>('');
   const [cityId, setCityId] = useState<string>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
 
   const regionsDropdown = useQuery({
     queryKey: ['regions', 'dropdown'],
@@ -119,26 +109,22 @@ export default function CentresPage() {
     if (!cityOptions.some((o) => o.id === cityId)) setCityId('');
   }, [regionId, cityOptions, cityId, citiesDropdown.isLoading]);
 
-  const query = useQuery({
-    queryKey: ['centres', 'index', page, perPage, search, status, regionId, cityId],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      if (regionId) qs.set('region_id', regionId);
-      if (cityId) qs.set('city_id', cityId);
-      return api.get<CentresIndexResponse>(`/api/centres?${qs.toString()}`);
+  const dt = useGetDataTable<Centre>({
+    feature: 'centres',
+    endpoint: '/api/centres',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
+      region_id: regionId || undefined,
+      city_id: cityId || undefined,
     },
+    filterDeps: [search, status, regionId, cityId],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
   const regionLabel = regionOptions.find((o) => o.id === regionId)?.name;
   const cityLabel = cityOptions.find((o) => o.id === cityId)?.name;
@@ -174,11 +160,9 @@ export default function CentresPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
     setRegionId('');
     setCityId('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -234,10 +218,7 @@ export default function CentresPage() {
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
+              onClick={() => setSearchInput('')}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
             >
               <X className="size-3" />
@@ -254,10 +235,7 @@ export default function CentresPage() {
               title="Region"
               options={regionOptions}
               value={regionId}
-              onChange={(v) => {
-                setRegionId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setRegionId(v)}
             />
           }
         />
@@ -271,10 +249,7 @@ export default function CentresPage() {
               title="City"
               options={cityOptions}
               value={cityId}
-              onChange={(v) => {
-                setCityId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setCityId(v)}
             />
           }
         />
@@ -289,10 +264,7 @@ export default function CentresPage() {
                 title="Status"
                 options={STATUS_OPTIONS}
                 value={status}
-                onChange={(v) => {
-                  setStatus((v as '' | '0' | '1') ?? '');
-                  setPage(1);
-                }}
+                onChange={(v) => setStatus(((v as '' | '0' | '1') ?? ''))}
               />
             }
           />
@@ -377,10 +349,7 @@ export default function CentresPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

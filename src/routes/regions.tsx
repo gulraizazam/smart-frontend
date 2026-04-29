@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpDown,
   ChevronLeft,
@@ -18,6 +18,8 @@ import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,7 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { RegionFormDialog } from '@/components/regions/region-form-dialog';
 import { RegionsSortDialog } from '@/components/regions/regions-sort-dialog';
-import type { Region, RegionsIndexResponse } from '@/components/regions/types';
+import type { Region } from '@/components/regions/types';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -61,41 +63,25 @@ export default function RegionsPage() {
   const canActivate = has('regions_active');
   const canInactivate = has('regions_inactive');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const search = useDebouncedValue(searchInput.trim(), 300);
   const [status, setStatus] = useState<'' | '0' | '1'>('');
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (searchInput !== search) {
-        setSearch(searchInput.trim());
-        setPage(1);
-      }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [searchInput, search]);
-
-  const query = useQuery({
-    queryKey: ['regions', 'index', page, perPage, search, status],
-    placeholderData: keepPreviousData,
-    enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (search) qs.set('search', search);
-      if (status) qs.set('status', status);
-      return api.get<RegionsIndexResponse>(`/api/regions?${qs.toString()}`);
+  const dt = useGetDataTable<Region>({
+    feature: 'regions',
+    endpoint: '/api/regions',
+    params: {
+      search: search || undefined,
+      status: status || undefined,
     },
+    filterDeps: [search, status],
+    enabled: canManage,
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const statusLabel = STATUS_OPTIONS.find((o) => o.id === status)?.name;
 
   const hasFilters = !!search || !!status;
@@ -122,9 +108,7 @@ export default function RegionsPage() {
 
   const clearAll = () => {
     setSearchInput('');
-    setSearch('');
     setStatus('');
-    setPage(1);
   };
 
   if (!canManage) {
@@ -180,10 +164,7 @@ export default function RegionsPage() {
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-              }}
+              onClick={() => setSearchInput('')}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
             >
               <X className="size-3" />
@@ -284,10 +265,7 @@ export default function RegionsPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (

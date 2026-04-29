@@ -1,21 +1,19 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { BadgeCheck, Loader2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { DesignationPayload, DesignationRow } from './designation-types';
@@ -37,8 +35,6 @@ interface Props {
 }
 
 export function DesignationFormDialog({ mode, designationId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   // Edit hydrates from the dedicated show endpoint so stale list data
   // doesn't override a fresh update elsewhere.
   const existing = useQuery({
@@ -63,8 +59,10 @@ export function DesignationFormDialog({ mode, designationId, open, onOpenChange 
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<Values>({
+    // zod's default() on optional/union gives cross-generic noise in RHF;
+    // casting here keeps the resolver happy without changing runtime.
     resolver: zodResolver(schema) as unknown as import('react-hook-form').Resolver<Values>,
     defaultValues: { name: '', department_id: '', active: '1' },
   });
@@ -84,8 +82,8 @@ export function DesignationFormDialog({ mode, designationId, open, onOpenChange 
     });
   }, [open, mode, existing.data, reset]);
 
-  const submit = useMutation({
-    mutationFn: (values: Values) => {
+  const submit = useFormDialogMutation<DesignationRow, Values, Values>({
+    mutationFn: (values) => {
       const body: DesignationPayload = {
         name: values.name,
         department_id: values.department_id
@@ -98,29 +96,12 @@ export function DesignationFormDialog({ mode, designationId, open, onOpenChange 
       }
       return api.patch<DesignationRow>(`/api/hr/designations/${designationId}`, body);
     },
-    onSuccess: () => {
-      toast.success(
-        mode === 'create' ? 'Designation created' : 'Designation updated',
-      );
-      qc.invalidateQueries({ queryKey: ['hr-designations'] });
-      onOpenChange(false);
-    },
-    onError: (err) =>
-      toast.error((err as Error).message || 'Could not save designation'),
+    invalidateKeys: [['hr-designations']],
+    successMessage: mode === 'create' ? 'Designation created' : 'Designation updated',
+    errorFallback: 'Could not save designation',
+    setError,
+    onClose: () => onOpenChange(false),
   });
-
-  const onSubmit = async (values: Values) => {
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          const key = field as keyof Values;
-          if (key in values) setError(key, { message: messages[0] });
-        }
-      }
-    }
-  };
 
   const isLoading = mode === 'edit' && existing.isLoading;
 
@@ -137,14 +118,14 @@ export function DesignationFormDialog({ mode, designationId, open, onOpenChange 
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
-            <Field label="Name" required error={errors.name?.message}>
+          <form onSubmit={handleSubmit((v) => submit.mutate(v))} className="px-5 py-4 space-y-3" noValidate>
+            <FormField label="Name" required error={errors.name?.message}>
               <Input {...register('name')} autoComplete="off" className="h-9" />
-            </Field>
-            <Field
+            </FormField>
+            <FormField
               label="Department"
               error={errors.department_id?.message}
-              hint={departments.isLoading ? 'Loading departments…' : undefined}
+              description={departments.isLoading ? 'Loading departments…' : undefined}
             >
               <Select
                 {...register('department_id')}
@@ -164,65 +145,22 @@ export function DesignationFormDialog({ mode, designationId, open, onOpenChange 
                     </option>
                   ))}
               </Select>
-            </Field>
-            <Field label="Status" error={errors.active?.message}>
+            </FormField>
+            <FormField label="Status" error={errors.active?.message}>
               <Switch {...register('active')} />
-            </Field>
-            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onOpenChange(false)}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                {mode === 'create' ? 'Create designation' : 'Save changes'}
-              </Button>
-            </DialogFooter>
+            </FormField>
           </form>
+        )}
+        {!isLoading && (
+          <FormDialogFooter
+            mode={mode}
+            isSubmitting={submit.isPending}
+            onCancel={() => onOpenChange(false)}
+            onSubmit={handleSubmit((v) => submit.mutate(v))}
+            submitLabel={mode === 'create' ? 'Create designation' : 'Save changes'}
+          />
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  required,
-  error,
-  hint,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('space-y-1', className)}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && (
-          <span className="text-danger" aria-hidden>
-            *
-          </span>
-        )}
-      </Label>
-      {children}
-      {error ? (
-        <p role="alert" className="text-[11px] text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p className="text-[11px] text-fg-subtle">{hint}</p>
-      ) : null}
-    </div>
   );
 }

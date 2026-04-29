@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Building,
   CalendarRange,
@@ -23,6 +23,7 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatPhone, formatTableDate } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -30,9 +31,10 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { InvoiceDetailDialog } from '@/components/invoices/invoice-detail-dialog';
-import type { Invoice, InvoicesIndexResponse } from '@/components/invoices/types';
+import type { Invoice } from '@/components/invoices/types';
 import type { CentreDropdownItem } from '@/components/centres/types';
 import type { ServiceNode } from '@/components/discounts/service-picker';
+import { useGetDataTable } from '@/lib/use-get-data-table';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -70,8 +72,6 @@ export default function InvoicesPage() {
   // manage gate if the deployment hasn't split the permission out yet.
   const canResendSms = has('invoices_resend_sms') || has('invoices_manage');
 
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(25);
   const [patient, setPatient] = useState<PatientSelection | null>(null);
   const [locationId, setLocationId] = useState('');
   const [appointmentTypeId, setAppointmentTypeId] = useState('');
@@ -110,12 +110,19 @@ export default function InvoicesPage() {
     [centres.data],
   );
 
-  const query = useQuery({
-    queryKey: [
-      'invoices',
-      'index',
-      page,
-      perPage,
+  const dt = useGetDataTable<Invoice>({
+    feature: 'invoices',
+    endpoint: '/api/invoices',
+    params: {
+      patient_id: patient ? String(patient.id) : undefined,
+      location_id: locationId || undefined,
+      appointment_type_id: appointmentTypeId || undefined,
+      invoice_status_id: invoiceStatusId || undefined,
+      service_id: serviceId || undefined,
+      created_from: createdFrom || undefined,
+      created_to: createdTo || undefined,
+    },
+    filterDeps: [
       patient?.id ?? '',
       locationId,
       appointmentTypeId,
@@ -124,22 +131,11 @@ export default function InvoicesPage() {
       createdFrom,
       createdTo,
     ],
-    placeholderData: keepPreviousData,
     enabled: canManage,
-    queryFn: () => {
-      const qs = new URLSearchParams();
-      qs.set('page', String(page));
-      qs.set('per_page', String(perPage));
-      if (patient) qs.set('patient_id', String(patient.id));
-      if (locationId) qs.set('location_id', locationId);
-      if (appointmentTypeId) qs.set('appointment_type_id', appointmentTypeId);
-      if (invoiceStatusId) qs.set('invoice_status_id', invoiceStatusId);
-      if (serviceId) qs.set('service_id', serviceId);
-      if (createdFrom) qs.set('created_from', createdFrom);
-      if (createdTo) qs.set('created_to', createdTo);
-      return api.get<InvoicesIndexResponse>(`/api/invoices?${qs.toString()}`);
-    },
   });
+  const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
+  const query = dt.query;
+  const meta = dt.meta;
 
   // Service catalog for the filter picker — reuses the legacy
   // /api/locations/create endpoint (the only current source of a
@@ -175,10 +171,6 @@ export default function InvoicesPage() {
     });
   }, [query.data?.items]);
 
-  const rows = query.data?.items ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = meta?.last_page ?? 1;
   const locationLabel = centreOptions.find((o) => o.id === locationId)?.name;
   const typeLabel = APPOINTMENT_TYPE_OPTIONS.find((o) => o.id === appointmentTypeId)?.name;
 
@@ -200,7 +192,6 @@ export default function InvoicesPage() {
     setCreatedFrom('');
     setCreatedTo('');
     setRevealed([]);
-    setPage(1);
   };
 
   if (!canManage) {
@@ -232,10 +223,7 @@ export default function InvoicesPage() {
       <div className="flex flex-wrap items-center gap-1.5">
         <PatientSearch
           value={patient}
-          onChange={(p) => {
-            setPatient(p);
-            setPage(1);
-          }}
+          onChange={(p) => setPatient(p)}
         />
         <FilterPill
           icon={Building}
@@ -247,10 +235,7 @@ export default function InvoicesPage() {
               title="Centre"
               options={centreOptions}
               value={locationId}
-              onChange={(v) => {
-                setLocationId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setLocationId(v)}
             />
           }
         />
@@ -264,10 +249,7 @@ export default function InvoicesPage() {
               title="Appointment type"
               options={APPOINTMENT_TYPE_OPTIONS}
               value={appointmentTypeId}
-              onChange={(v) => {
-                setAppointmentTypeId(v);
-                setPage(1);
-              }}
+              onChange={(v) => setAppointmentTypeId(v)}
             />
           }
         />
@@ -287,7 +269,6 @@ export default function InvoicesPage() {
               onChange={(from, to) => {
                 setCreatedFrom(from);
                 setCreatedTo(to);
-                setPage(1);
               }}
             />
           }
@@ -305,12 +286,8 @@ export default function InvoicesPage() {
             onRemove={() => {
               setInvoiceStatusId('');
               hideSecondary('invoiceStatus');
-              setPage(1);
             }}
-            onClear={() => {
-              setInvoiceStatusId('');
-              setPage(1);
-            }}
+            onClear={() => setInvoiceStatusId('')}
             popover={
               statusCatalog.length === 0 ? (
                 <div className="px-3 py-3 text-[11.5px] text-fg-subtle">
@@ -321,10 +298,7 @@ export default function InvoicesPage() {
                   title="Invoice status"
                   options={statusCatalog}
                   value={invoiceStatusId}
-                  onChange={(v) => {
-                    setInvoiceStatusId(v);
-                    setPage(1);
-                  }}
+                  onChange={(v) => setInvoiceStatusId(v)}
                 />
               )
             }
@@ -339,12 +313,8 @@ export default function InvoicesPage() {
             onRemove={() => {
               setServiceId('');
               hideSecondary('service');
-              setPage(1);
             }}
-            onClear={() => {
-              setServiceId('');
-              setPage(1);
-            }}
+            onClear={() => setServiceId('')}
             popover={
               servicesCatalog.isLoading ? (
                 <div className="flex items-center gap-2 px-3 py-3 text-[11.5px] text-fg-subtle">
@@ -355,10 +325,7 @@ export default function InvoicesPage() {
                   title="Service"
                   options={serviceOptions}
                   value={serviceId}
-                  onChange={(v) => {
-                    setServiceId(v);
-                    setPage(1);
-                  }}
+                  onChange={(v) => setServiceId(v)}
                 />
               )
             }
@@ -445,10 +412,7 @@ export default function InvoicesPage() {
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
-                onChange={(e) => {
-                  setPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
+                onChange={(e) => setPerPage(Number(e.target.value))}
                 className="h-8 w-20"
               >
                 {PAGE_SIZE_OPTIONS.map((n) => (
@@ -555,14 +519,9 @@ function PatientSearch({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query.trim(), 250);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim()), 250);
-    return () => clearTimeout(t);
-  }, [query]);
 
   useEffect(() => {
     if (!open) return;

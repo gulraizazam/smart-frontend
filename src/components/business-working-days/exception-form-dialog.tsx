@@ -1,21 +1,19 @@
 import React, { useEffect } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Calendar, CalendarCheck, Loader2 } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
+import { Calendar, CalendarCheck } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import type { WorkingDayException } from './types';
 
 interface Props {
@@ -34,14 +32,13 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
-
   const {
     register,
     handleSubmit,
     watch,
     setValue,
     reset,
+    setError,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -65,8 +62,8 @@ export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Pro
     }
   }, [open, mode, exception, reset]);
 
-  const mutation = useMutation({
-    mutationFn: (v: Values) => {
+  const mutation = useFormDialogMutation<unknown, Values, Values>({
+    mutationFn: (v) => {
       const payload = {
         exception_date: v.exception_date,
         is_working: v.is_working === 'working',
@@ -81,12 +78,11 @@ export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Pro
         payload,
       );
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Exception saved.' : 'Exception updated.');
-      qc.invalidateQueries({ queryKey: ['business-working-days'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save exception'),
+    invalidateKeys: [['business-working-days']],
+    successMessage: mode === 'create' ? 'Exception saved.' : 'Exception updated.',
+    errorFallback: 'Could not save exception',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   const isWorking = watch('is_working');
@@ -104,21 +100,25 @@ export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Pro
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
           className="px-5 py-4 space-y-3"
         >
-          <Field label="Date" error={errors.exception_date?.message} required>
+          <FormField
+            label="Date"
+            error={errors.exception_date?.message}
+            required
+            description={
+              mode === 'edit'
+                ? 'Date is fixed for existing exceptions — delete and re-add to change.'
+                : undefined
+            }
+          >
             <IconInput
               icon={Calendar}
               type="date"
               {...register('exception_date')}
               disabled={mode === 'edit'}
             />
-            {mode === 'edit' && (
-              <div className="mt-1 text-[11px] text-fg-subtle">
-                Date is fixed for existing exceptions — delete and re-add to change.
-              </div>
-            )}
-          </Field>
+          </FormField>
 
-          <Field label="Kind" required>
+          <FormField label="Kind" required>
             <div className="grid grid-cols-2 gap-2">
               <KindChoice
                 value="working"
@@ -137,35 +137,22 @@ export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Pro
                 onSelect={() => setValue('is_working', 'closed')}
               />
             </div>
-          </Field>
+          </FormField>
 
-          <Field label="Title" error={errors.title?.message}>
+          <FormField label="Title" error={errors.title?.message}>
             <Input
               placeholder="e.g. Public holiday, Training day"
               {...register('title')}
             />
-          </Field>
+          </FormField>
         </form>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit((v) => mutation.mutate(v))}
-            disabled={mutation.isPending}
-          >
-            {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-            {mode === 'create' ? 'Save exception' : 'Save changes'}
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          isSubmitting={mutation.isPending}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+          submitLabel={mode === 'create' ? 'Save exception' : 'Save changes'}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -211,29 +198,6 @@ function KindChoice({
         <span className="block text-[11px] text-fg-subtle">{description}</span>
       </span>
     </button>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }
 

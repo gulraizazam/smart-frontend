@@ -1,26 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useDataTable } from '@/lib/use-data-table';
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   Briefcase,
   Building2,
-  ChevronLeft,
-  ChevronRight,
   Eye,
-  Loader2,
   Pencil,
   Phone,
   Plus,
   Power,
   PowerOff,
-  Search,
   Tag,
   Trash2,
   Users2,
-  X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { TextFilterEditor } from '@/components/filters/text-filter-editor';
@@ -30,10 +26,14 @@ import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   Dialog,
@@ -41,8 +41,8 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
-import { formatPhone, initials } from '@/lib/format';
-import type { EmployeeDatatableResponse } from '@/components/hr/employee-types';
+import { formatPhone } from '@/lib/format';
+import type { EmployeeListPermissions, EmployeeRow } from '@/components/hr/employee-types';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
   clearFilters,
@@ -56,8 +56,6 @@ import {
   setSort,
   setStatus,
 } from '@/store/hr-employees-slice';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function HrEmployeesPage() {
   const navigate = useNavigate();
@@ -74,38 +72,31 @@ export default function HrEmployeesPage() {
     return () => clearTimeout(t);
   }, [searchInput, filters.search, dispatch]);
 
-  const query = useQuery({
-    queryKey: [
-      'hr-employees',
-      'datatable',
-      page,
-      perPage,
+  const dt = useDataTable<EmployeeRow, EmployeeListPermissions>({
+    feature: 'hr-employees',
+    endpoint: '/api/hr/employees/datatable',
+    search: {
+      ...(filters.search ? { name: filters.search } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.designationId ? { designation_id: filters.designationId } : {}),
+      ...(filters.locationId ? { location_id: filters.locationId } : {}),
+    },
+    filterDeps: [
       filters.search,
       filters.status,
       filters.designationId,
       filters.locationId,
-      sort.field,
-      sort.dir,
     ],
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<EmployeeDatatableResponse>(
-        '/api/hr/employees/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sort.field, sort: sort.dir },
-          query: {
-            search: {
-              ...(filters.search ? { name: filters.search } : {}),
-              ...(filters.status ? { status: filters.status } : {}),
-              ...(filters.designationId ? { designation_id: filters.designationId } : {}),
-              ...(filters.locationId ? { location_id: filters.locationId } : {}),
-            },
-          },
-        },
-        { raw: true },
-      ),
+    sort: { field: sort.field, dir: sort.dir },
+    pagination: {
+      page,
+      perPage,
+      onPageChange: (p) => dispatch(setPage(p)),
+      onPerPageChange: (p) => dispatch(setPerPage(p)),
+    },
   });
+
+  const query = dt.query;
 
   // Centre (location) lookup — the HR datatable doesn't expose a locations
   // map in its filter_values, so we borrow the users datatable's lookup.
@@ -148,11 +139,8 @@ export default function HrEmployeesPage() {
   }));
   const designationLabel = designationOptions.find((o) => o.id === filters.designationId)?.name;
 
-  const rows = query.data?.data ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = query.data?.permissions ?? {};
+  const { rows, meta, total, totalPages } = dt;
+  const perms = dt.permissions ?? {};
 
   const canView = perms.view !== false && has('hr_employees_view');
   const canCreate = has('hr_employees_manage');
@@ -230,21 +218,14 @@ export default function HrEmployeesPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {/* Search takes all the spare horizontal space; the pill group
-            below is anchored to the right with `ml-auto` so Status /
-            Designation / Centre sit at the far edge of the shelf. */}
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search employees"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name…"
+        searchAriaLabel="Search employees"
+        hasFilters={hasFilters}
+        onClearFilters={clearAll}
+      >
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <FilterPill
             icon={Tag}
@@ -305,17 +286,7 @@ export default function HrEmployeesPage() {
             }
           />
         </div>
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <Table>
@@ -358,9 +329,7 @@ export default function HrEmployeesPage() {
                   <TableRow key={e.id} className="group">
                     <TableCell className="py-2.5 pl-4">
                       <div className="flex items-center gap-3">
-                        <Avatar className="size-8 shrink-0">
-                          <AvatarFallback>{initials(e.name)}</AvatarFallback>
-                        </Avatar>
+                        <UserAvatar className="size-8 shrink-0" name={e.name} />
                         <div className="min-w-0">
                           {canView ? (
                             <button
@@ -467,42 +436,21 @@ export default function HrEmployeesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load employees: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
         {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => dispatch(setPerPage(Number(e.target.value)))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => dispatch(setPage(page - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => dispatch(setPage(page + 1))}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={(p) => dispatch(setPage(p))}
+            onPerPageChange={(n) => dispatch(setPerPage(n))}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
 
@@ -528,9 +476,9 @@ export default function HrEmployeesPage() {
                 }
               />
               {statusMut.error && (
-                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <ErrorBox className="mx-5 mt-3">
                   {(statusMut.error as ApiError).message}
-                </div>
+                </ErrorBox>
               )}
               <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={statusMut.isPending}>
@@ -542,7 +490,7 @@ export default function HrEmployeesPage() {
                   onClick={() => statusMut.mutate({ id: dialog.userId, status: dialog.nextStatus })}
                   disabled={statusMut.isPending}
                 >
-                  {statusMut.isPending && <Loader2 className="size-4 animate-spin" />}
+                  {statusMut.isPending && <Spinner />}
                   {dialog.nextStatus === 1 ? 'Activate' : 'Deactivate'}
                 </Button>
               </DialogFooter>
@@ -568,9 +516,9 @@ export default function HrEmployeesPage() {
             }
           />
           {deleteMut.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(deleteMut.error as ApiError).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={deleteMut.isPending}>
@@ -582,7 +530,7 @@ export default function HrEmployeesPage() {
               onClick={() => dialog.kind === 'delete' && deleteMut.mutate(dialog.userId)}
               disabled={deleteMut.isPending}
             >
-              {deleteMut.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteMut.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
@@ -623,30 +571,3 @@ function SortHeader({
   );
 }
 
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
-}

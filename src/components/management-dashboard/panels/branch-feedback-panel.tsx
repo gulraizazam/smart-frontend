@@ -12,15 +12,42 @@ import {
   YAxis,
 } from 'recharts';
 import { mdApi } from '@/lib/management-dashboard/api';
-import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
-import { periodLabel } from '@/lib/management-dashboard/format';
+import { periodLabel, stripBranchPrefix } from '@/lib/management-dashboard/format';
+import { useSingleBranchScope } from '@/lib/management-dashboard/use-single-branch-scope';
 import type {
   BranchFeedbackResponse,
   BranchFeedbackRow,
   DoctorFeedbackRow,
+  FeedbackTrendPoint,
 } from '@/lib/management-dashboard/types';
 import { MdEmpty, MdPanel } from '../shared/panel';
+import { ViewToggle } from '../shared/view-toggle';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
+
+type View = 'list' | 'trend';
+
+const TREND_MONTHS = 6;
+
+/**
+ * Single source of truth for feedback-rating bands. Used by every
+ * helper in this file (tier colour, text colour, verdict, legend
+ * labels) so the snapshot bars, the trend sparkline, and the hover
+ * card all agree on "what's healthy". Tweak these thresholds to
+ * retune the bands across both views.
+ *
+ *   ≥ EXCELLENT_THRESHOLD → green / "excellent"
+ *   ≥ STRONG_THRESHOLD    → indigo / "strong"
+ *   ≥ MIXED_THRESHOLD     → amber / "mixed"
+ *   <  MIXED_THRESHOLD    → red / "weak"
+ */
+const EXCELLENT_THRESHOLD = 9.5;
+const STRONG_THRESHOLD = 9.0;
+const MIXED_THRESHOLD = 8.5;
+const EXCELLENT_LABEL = `≥ ${EXCELLENT_THRESHOLD}`;
+const STRONG_LABEL = `${STRONG_THRESHOLD}–${EXCELLENT_THRESHOLD}`;
+const MIXED_LABEL = `${MIXED_THRESHOLD}–${STRONG_THRESHOLD}`;
+const WEAK_LABEL = `< ${MIXED_THRESHOLD}`;
 
 /**
  * Branch-wise feedback score — horizontal bars, one per branch, showing
@@ -28,27 +55,60 @@ import { Skeleton } from '@/components/ui/skeleton';
  * arrived treatments) over the selected date range. Hover on a bar to see
  * the doctor-level breakdown for that branch.
  *
- * X-axis floor is lowest-score-minus-1 (not zero) so small inter-branch
- * differences are legible. Branches with zero feedback are excluded from
- * the floor calc so an empty branch doesn't drag the axis back to 0.
+ * Single-branch scope (e.g. FDM) auto-swaps to the per-doctor variant —
+ * same chart styling, doctors as rows, the branch-level number lives in
+ * the footer. The drill-down hovercard is unnecessary in that mode (the
+ * doctors *are* the rows), so the bar becomes a simpler tooltip.
+ *
+ * X-axis floor is lowest-score-minus-1 (not zero) so small inter-row
+ * differences are legible. Rows with zero feedback are excluded from the
+ * floor calc so an empty row doesn't drag the axis back to 0.
  */
 export function BranchFeedbackPanel() {
-  const { committed, state } = useManagementFilters();
-  const q = useQuery({
+  const { committed, state, singleBranchId } = useSingleBranchScope();
+  const [view, setView] = useState<View>('list');
+
+  const branchQ = useQuery({
+    enabled: singleBranchId === null,
     queryKey: ['md', 'branch-feedback', committed],
     queryFn: () => mdApi.branchFeedback(committed),
     placeholderData: keepPreviousData,
   });
 
-  const rows = q.data?.rows ?? [];
-  const coverage = q.data?.coverage;
+  const doctorScopeQ = useQuery({
+    enabled: singleBranchId !== null,
+    queryKey: ['md', 'branch-doctor-feedback', singleBranchId, committed],
+    queryFn: () => mdApi.branchDoctorFeedback(committed, singleBranchId as number),
+    placeholderData: keepPreviousData,
+  });
+
+  const isLoading = singleBranchId === null ? branchQ.isLoading : doctorScopeQ.isLoading;
+
+  // Both modes feed the same chart pipeline — shape doctor rows into the
+  // BranchFeedbackRow contract (id + name + the same numeric fields) so
+  // computeChartData and the bar render don't need to branch on mode.
+  const rows: BranchFeedbackRow[] = useMemo(() => {
+    if (singleBranchId === null) return branchQ.data?.rows ?? [];
+    const doctorRows = doctorScopeQ.data?.rows ?? [];
+    return doctorRows.map((d) => ({
+      branch_id: d.doctor_id,
+      branch_name: d.doctor_name,
+      avg_rating: d.avg_rating,
+      total_feedback: d.total_feedback,
+      treatment_count: d.treatment_count,
+      coverage_pct: d.coverage_pct,
+    }));
+  }, [singleBranchId, branchQ.data?.rows, doctorScopeQ.data?.rows]);
+
+  const coverage = singleBranchId === null ? branchQ.data?.coverage : doctorScopeQ.data?.coverage;
 
   const [hoveredBranchId, setHoveredBranchId] = useState<number | null>(null);
 
-  // Doctor breakdown for the currently-hovered branch. React Query caches
-  // per (branch, filters) so re-hovering is instant.
+  // Doctor breakdown for the currently-hovered branch — only relevant in
+  // multi-branch mode. The single-branch view already has doctors as the
+  // bar rows, so there's nothing to drill into.
   const doctorQ = useQuery({
-    enabled: hoveredBranchId !== null,
+    enabled: singleBranchId === null && hoveredBranchId !== null,
     queryKey: ['md', 'branch-doctor-feedback', hoveredBranchId, committed],
     queryFn: () => mdApi.branchDoctorFeedback(committed, hoveredBranchId as number),
     staleTime: 60_000,
@@ -67,12 +127,24 @@ export function BranchFeedbackPanel() {
     <MdPanel
       title="Branch Feedback Score"
       actions={
-        <span className="text-[12px] font-medium text-fg-subtle">
-          {periodLabel(state.from, state.to)}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] font-medium text-fg-subtle">
+            {view === 'trend' ? `Last ${TREND_MONTHS} months` : periodLabel(state.from, state.to)}
+          </span>
+          <ViewToggle
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'list', label: singleBranchId !== null ? 'By Doctor' : 'By Branch' },
+              { value: 'trend', label: 'Trend' },
+            ]}
+          />
+        </div>
       }
     >
-      {q.isLoading ? (
+      {view === 'trend' ? (
+        <FeedbackTrendView singleBranchId={singleBranchId} multiBranchScope={committed.branches} />
+      ) : isLoading ? (
         <Skeleton className="h-[220px] w-full" />
       ) : chartRows.length === 0 ? (
         <MdEmpty>No feedback in range</MdEmpty>
@@ -113,6 +185,9 @@ export function BranchFeedbackPanel() {
                     if (!active || !payload?.length) return null;
                     const row = payload[0]?.payload as ChartRow | undefined;
                     if (!row) return null;
+                    if (singleBranchId !== null) {
+                      return <SimpleScoreTooltip row={row} label="Doctor" />;
+                    }
                     const isCurrent = row.branch_id === hoveredBranchId;
                     return (
                       <DoctorHoverCard
@@ -129,6 +204,7 @@ export function BranchFeedbackPanel() {
                   isAnimationActive={false}
                   maxBarSize={18}
                   onMouseEnter={(data) => {
+                    if (singleBranchId !== null) return;
                     const r = data as unknown as ChartRow;
                     if (r?.branch_id) setHoveredBranchId(r.branch_id);
                   }}
@@ -194,7 +270,13 @@ export function BranchFeedbackPanel() {
               <span>
                 Overall{' '}
                 <span className="font-semibold text-fg">{weightedAvg.toFixed(2)}</span>
-                <span> / 10 · {chartRows.length} branch{chartRows.length === 1 ? '' : 'es'}</span>
+                <span>
+                  {' / 10 · '}
+                  {chartRows.length}{' '}
+                  {singleBranchId !== null
+                    ? `doctor${chartRows.length === 1 ? '' : 's'}`
+                    : `branch${chartRows.length === 1 ? '' : 'es'}`}
+                </span>
               </span>
             )}
             <span>{coverageSummary(coverage)}</span>
@@ -206,6 +288,36 @@ export function BranchFeedbackPanel() {
 }
 
 type ChartRow = BranchFeedbackRow & { short_name: string; score_label: string };
+
+/**
+ * Compact tooltip used in single-branch mode where each bar is a doctor.
+ * The full DoctorHoverCard isn't useful — there's nothing to drill into,
+ * the rows themselves *are* the doctors. Just a tidy score + cohort.
+ */
+function SimpleScoreTooltip({ row, label }: { row: ChartRow; label: string }) {
+  const rated = row.total_feedback > 0;
+  return (
+    <div className="rounded-md border border-hairline bg-white px-2.5 py-1.5 text-[11.5px] tabular-nums shadow-[0_4px_12px_rgb(15_23_42/0.10)]">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        {label}
+      </div>
+      <div className="mt-0.5 max-w-[220px] truncate text-[12.5px] font-semibold text-fg">
+        {row.branch_name}
+      </div>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span className={`text-[14px] font-semibold leading-none ${rated ? scoreTierClass(row.avg_rating) : 'text-slate-400'}`}>
+          {rated ? row.avg_rating.toFixed(2) : '—'}
+          <span className="ml-0.5 text-[10px] font-medium text-fg-subtle">/10</span>
+        </span>
+        <span className="text-[10.5px] text-fg-subtle">
+          {row.coverage_pct !== null
+            ? `${row.total_feedback}/${row.treatment_count} · ${row.coverage_pct.toFixed(1)}%`
+            : 'no procedures'}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function DoctorHoverCard({
   row,
@@ -351,15 +463,438 @@ function buildTicks(min: number): number[] {
 
 function scoreTierColor(avg: number, total: number): string {
   if (total === 0) return '#e2e8f0';
-  if (avg >= 9.5) return '#10b981';
-  if (avg >= 9) return '#6366f1';
-  if (avg >= 8) return '#f59e0b';
+  if (avg >= EXCELLENT_THRESHOLD) return '#10b981';
+  if (avg >= STRONG_THRESHOLD) return '#6366f1';
+  if (avg >= MIXED_THRESHOLD) return '#f59e0b';
   return '#ef4444';
 }
 
 function scoreTierClass(avg: number): string {
-  if (avg >= 9.5) return 'text-emerald-600';
-  if (avg >= 9) return 'text-indigo-600';
-  if (avg >= 8) return 'text-amber-600';
+  if (avg >= EXCELLENT_THRESHOLD) return 'text-emerald-600';
+  if (avg >= STRONG_THRESHOLD) return 'text-indigo-600';
+  if (avg >= MIXED_THRESHOLD) return 'text-amber-600';
   return 'text-red-600';
+}
+
+// =============================================================================
+// Trend view — N-month rolling avg-rating sparkline per branch / doctor
+// =============================================================================
+
+/**
+ * Trend tab — auto-swaps source based on scope:
+ *   - multi-branch  → branchFeedbackTrend  (rows are branches, pool is the aggregate)
+ *   - single-branch → branchDoctorFeedbackTrend (rows are active doctors,
+ *                      pool is the branch-level series so the operator
+ *                      can compare each doctor against the branch line)
+ *
+ * Layout mirrors the retention Trend exactly so the two panels feel
+ * like the same surface with a different number on the axis. Same
+ * column widths, same row paddings, same legend treatment.
+ */
+function FeedbackTrendView({
+  singleBranchId,
+  multiBranchScope,
+}: {
+  singleBranchId: number | null;
+  multiBranchScope: number[] | undefined;
+}) {
+  if (singleBranchId !== null) {
+    return <DoctorFeedbackTrendView branchId={singleBranchId} />;
+  }
+  return <BranchFeedbackTrendView branches={multiBranchScope ?? []} />;
+}
+
+type TrendRow = {
+  id: number;
+  name: string;
+  points: FeedbackTrendPoint[];
+};
+
+function BranchFeedbackTrendView({ branches }: { branches: number[] }) {
+  const q = useQuery({
+    queryKey: ['md', 'branch-feedback-trend', branches, TREND_MONTHS],
+    queryFn: () => mdApi.branchFeedbackTrend(TREND_MONTHS, branches),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+
+  if (q.isLoading) return <Skeleton className="h-[220px] w-full" />;
+  if (!q.data || q.data.rows.length === 0) {
+    return <MdEmpty>No feedback in range</MdEmpty>;
+  }
+
+  const rows: TrendRow[] = q.data.rows.map((r) => ({
+    id: r.branch_id,
+    name: stripBranchPrefix(r.branch_name),
+    points: r.points,
+  }));
+  const poolName = 'All branches';
+
+  return (
+    <FeedbackTrendGrid
+      rows={rows}
+      pool={q.data.pool}
+      poolName={poolName}
+      rowLabel="Branch"
+    />
+  );
+}
+
+function DoctorFeedbackTrendView({ branchId }: { branchId: number }) {
+  const q = useQuery({
+    queryKey: ['md', 'branch-doctor-feedback-trend', branchId, TREND_MONTHS],
+    queryFn: () => mdApi.branchDoctorFeedbackTrend(branchId, TREND_MONTHS),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+
+  if (q.isLoading) return <Skeleton className="h-[220px] w-full" />;
+  if (!q.data || q.data.rows.length === 0) {
+    return <MdEmpty>No feedback in range</MdEmpty>;
+  }
+
+  const rows: TrendRow[] = q.data.rows.map((r) => ({
+    id: r.doctor_id,
+    name: r.doctor_name,
+    points: r.points,
+  }));
+  const poolName = q.data.branch_name ? stripBranchPrefix(q.data.branch_name) : 'Branch avg';
+
+  return (
+    <FeedbackTrendGrid
+      rows={rows}
+      pool={q.data.branch_pool}
+      poolName={poolName}
+      rowLabel="Doctor"
+    />
+  );
+}
+
+function FeedbackTrendGrid({
+  rows,
+  pool,
+  poolName,
+  rowLabel,
+}: {
+  rows: TrendRow[];
+  pool: FeedbackTrendPoint[];
+  poolName: string;
+  rowLabel: string;
+}) {
+  // Y-axis floor = half a point below the lowest plotted rating across
+  // the whole window so small drifts read at a glance. Ignore null /
+  // zero-count points so an empty month doesn't pull the axis to 0.
+  const allRatings: number[] = [];
+  for (const r of rows) {
+    for (const p of r.points) {
+      if (p.avg_rating !== null && p.total_feedback > 0) allRatings.push(p.avg_rating);
+    }
+  }
+  for (const p of pool) {
+    if (p.avg_rating !== null && p.total_feedback > 0) allRatings.push(p.avg_rating);
+  }
+  const lowest = allRatings.length > 0 ? Math.min(...allRatings) : 8;
+  const yMin = Math.max(0, Math.min(9.5, Math.floor((lowest - 0.5) * 2) / 2));
+  const yMax = 10;
+
+  const sortedRows = [...rows].sort((a, b) => {
+    const lastA = a.points[a.points.length - 1]?.avg_rating ?? -1;
+    const lastB = b.points[b.points.length - 1]?.avg_rating ?? -1;
+    return lastB - lastA;
+  });
+
+  const poolRow: TrendRow = { id: 0, name: poolName, points: pool };
+
+  return (
+    <div className="mt-1 flex flex-col">
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+        <span>#</span>
+        <span>{rowLabel}</span>
+        <span>{TREND_MONTHS}-month trend</span>
+        <span className="text-right" title="Latest completed month's avg rating">
+          Latest
+        </span>
+        <span className="text-right" title="MoM — latest month vs previous, in points">
+          ΔMoM
+        </span>
+      </div>
+
+      <div className="max-h-[380px] overflow-y-auto pr-1">
+        <ul className="divide-y divide-hairline/25">
+          {sortedRows.map((r, i) => (
+            <FeedbackTrendRow key={r.id} row={r} rank={i + 1} yMin={yMin} yMax={yMax} />
+          ))}
+        </ul>
+      </div>
+
+      {pool.length > 0 && (
+        <div className="mt-1 border-t-2 border-hairline/70">
+          <FeedbackTrendRow row={poolRow} rank={0} yMin={yMin} yMax={yMax} isPool />
+        </div>
+      )}
+
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-[10.5px] text-slate-400">
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-emerald-500" /> {EXCELLENT_LABEL}
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-indigo-500" /> {STRONG_LABEL}
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-amber-500" /> {MIXED_LABEL}
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block size-2 rounded-full bg-red-500" /> {WEAK_LABEL}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function FeedbackTrendRow({
+  row,
+  rank,
+  yMin,
+  yMax,
+  isPool = false,
+}: {
+  row: TrendRow;
+  rank: number;
+  yMin: number;
+  yMax: number;
+  isPool?: boolean;
+}) {
+  const latest = row.points.length > 0 ? row.points[row.points.length - 1] : null;
+  const previous = row.points.length > 1 ? row.points[row.points.length - 2] : null;
+  const latestRate = latest?.avg_rating ?? null;
+  const deltaPts =
+    latest && previous && latest.avg_rating !== null && previous.avg_rating !== null
+      ? latest.avg_rating - previous.avg_rating
+      : null;
+
+  // Each bar's pct is rendered against the [yMin, yMax] window. Plain
+  // flex bars instead of recharts — one less wrapper, less reflow.
+  const span = Math.max(0.0001, yMax - yMin);
+  const cells = row.points.map((p) => {
+    const rated = p.avg_rating !== null && p.total_feedback > 0;
+    const pct = rated
+      ? Math.max(0, Math.min(100, ((p.avg_rating! - yMin) / span) * 100))
+      : 0;
+    return { ...p, pct, rated };
+  });
+
+  // Hover state — fixed-positioned tooltip so it escapes the scroll
+  // container's overflow clipping. Without this, the first few rows
+  // would have their tooltips eaten by `overflow-y-auto` above.
+  const [hovered, setHovered] = useState<{
+    idx: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const hoveredCell = hovered !== null ? cells[hovered.idx] : null;
+  const hoveredPrev =
+    hovered !== null && hovered.idx > 0 ? cells[hovered.idx - 1] : null;
+
+  return (
+    <li
+      className={cn(
+        'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4]',
+        isPool && 'bg-slate-50/60 rounded-sm px-1',
+      )}
+    >
+      <span
+        className={cn(
+          'tabular-nums',
+          isPool ? 'font-semibold text-slate-500' : 'text-slate-400',
+        )}
+      >
+        {isPool ? 'Σ' : rank}
+      </span>
+      <span
+        className={cn(
+          'truncate',
+          isPool ? 'font-semibold text-fg' : 'font-medium text-slate-700',
+        )}
+        title={row.name}
+      >
+        {row.name}
+      </span>
+      <div className="flex h-[14px] items-end gap-[2px]">
+        {cells.map((c, i) => (
+          <span
+            key={c.month}
+            className="flex-1 rounded-sm transition-opacity"
+            style={{
+              height: c.rated ? `${c.pct}%` : '8%',
+              minHeight: c.rated ? 2 : 1,
+              background: c.rated
+                ? scoreTierColor(c.avg_rating ?? 0, c.total_feedback)
+                : '#e2e8f0',
+              opacity:
+                hovered !== null && hovered.idx !== i ? 0.45 : c.rated ? 1 : 0.4,
+            }}
+            onMouseEnter={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              setHovered({
+                idx: i,
+                x: rect.left + rect.width / 2,
+                y: rect.top,
+              });
+            }}
+            onMouseLeave={() => setHovered(null)}
+          />
+        ))}
+      </div>
+      {hovered && hoveredCell && (
+        <FeedbackBarTooltip
+          x={hovered.x}
+          y={hovered.y}
+          month={hoveredCell.month}
+          rated={hoveredCell.rated}
+          rating={hoveredCell.avg_rating ?? null}
+          count={hoveredCell.total_feedback}
+          previousRating={hoveredPrev?.avg_rating ?? null}
+          previousMonth={hoveredPrev?.month ?? null}
+          rowName={row.name}
+        />
+      )}
+      <span
+        className={cn(
+          'text-right font-semibold tabular-nums',
+          latestRate === null ? 'text-slate-400' : scoreTierClass(latestRate),
+        )}
+        title={
+          latest && latestRate !== null
+            ? `${formatMonthLabel(latest.month)} · ${latestRate.toFixed(2)} (n=${latest.total_feedback})`
+            : 'No feedback in latest month'
+        }
+      >
+        {latestRate === null ? '—' : latestRate.toFixed(2)}
+      </span>
+      <span
+        className={cn(
+          'text-right font-semibold tabular-nums',
+          deltaPts === null
+            ? 'text-slate-300'
+            : deltaPts > 0
+              ? 'text-emerald-600'
+              : deltaPts < 0
+                ? 'text-rose-600'
+                : 'text-slate-400',
+        )}
+        title="MoM — latest month minus previous month, in rating points"
+      >
+        {deltaPts === null
+          ? '—'
+          : `${deltaPts > 0 ? '+' : ''}${deltaPts.toFixed(2)}`}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Bar hover tooltip — fixed-positioned so it escapes the scroll
+ * container's overflow clipping. Tells the story behind a single bar:
+ * which month, the rating + sample size, the trend direction vs the
+ * prior month, and a one-word verdict (excellent / strong / mixed /
+ * weak) so a glance is enough.
+ */
+function FeedbackBarTooltip({
+  x,
+  y,
+  month,
+  rated,
+  rating,
+  count,
+  previousRating,
+  previousMonth,
+  rowName,
+}: {
+  x: number;
+  y: number;
+  month: string;
+  rated: boolean;
+  rating: number | null;
+  count: number;
+  previousRating: number | null;
+  previousMonth: string | null;
+  rowName: string;
+}) {
+  const delta = rated && rating !== null && previousRating !== null
+    ? rating - previousRating
+    : null;
+  const verdict = rated && rating !== null ? scoreVerdict(rating) : null;
+  const cohortNote = rated
+    ? count < 5
+      ? ` · low signal (${count} feedback${count === 1 ? '' : 's'})`
+      : ''
+    : '';
+
+  return (
+    <div
+      className="pointer-events-none fixed z-50 min-w-[180px] max-w-[260px] rounded-md border border-hairline/70 bg-elevated/95 px-2.5 py-1.5 text-[11px] leading-tight tabular-nums shadow-[0_6px_18px_rgb(15_23_42/0.12)] backdrop-blur"
+      style={{
+        left: x,
+        top: y,
+        transform: 'translate(-50%, calc(-100% - 8px))',
+      }}
+    >
+      <div className="flex items-baseline justify-between gap-3 text-[10px] uppercase tracking-[0.06em] text-fg-subtle">
+        <span className="truncate font-semibold text-slate-500" title={rowName}>
+          {rowName}
+        </span>
+        <span>{formatMonthLabel(month)}</span>
+      </div>
+      {rated && rating !== null ? (
+        <>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span className={cn('text-[15px] font-semibold leading-none', scoreTierClass(rating))}>
+              {rating.toFixed(2)}
+              <span className="ml-0.5 text-[9.5px] font-medium text-fg-subtle">/10</span>
+            </span>
+            {verdict && (
+              <span className="text-[10px] font-medium text-fg-subtle">{verdict}</span>
+            )}
+          </div>
+          <div className="mt-1 text-[10.5px] text-slate-500">
+            {count} feedback{count === 1 ? '' : 's'}
+            {cohortNote}
+          </div>
+          {delta !== null && previousMonth && (
+            <div className="mt-1 text-[10.5px]">
+              <span className="text-fg-subtle">vs {formatMonthLabel(previousMonth)}: </span>
+              <span
+                className={cn(
+                  'font-semibold',
+                  delta > 0 ? 'text-emerald-600' : delta < 0 ? 'text-rose-600' : 'text-slate-500',
+                )}
+              >
+                {delta > 0 ? '+' : ''}
+                {delta.toFixed(2)}
+              </span>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="mt-1 text-[11px] text-fg-subtle">No feedback this month</div>
+      )}
+    </div>
+  );
+}
+
+function scoreVerdict(avg: number): string {
+  if (avg >= EXCELLENT_THRESHOLD) return 'excellent';
+  if (avg >= STRONG_THRESHOLD) return 'strong';
+  if (avg >= MIXED_THRESHOLD) return 'mixed';
+  return 'weak';
+}
+
+/** 'YYYY-MM' → "Feb '26". Defensive against bad keys. */
+function formatMonthLabel(ym: string): string {
+  const [yStr, mStr] = ym.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12) return ym;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${months[m - 1]} '${String(y).slice(2)}`;
 }

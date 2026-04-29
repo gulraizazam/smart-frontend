@@ -1,35 +1,32 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Building2,
   CalendarClock,
   CalendarDays,
   CalendarPlus,
   CalendarRange,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Download,
   Eye,
   List as ListIcon,
   Loader2,
+  MessageCircle,
   MessageSquare,
   MoreHorizontal,
   Pencil,
   PencilLine,
   Receipt,
-  Search,
   Stethoscope,
   Tag,
   Trash2,
   UserCog,
   UserPlus,
   UserRound,
-  X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
@@ -37,6 +34,7 @@ import { AddFilterMenu, type AddFilterItem } from '@/components/filters/add-filt
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   consultationsApi,
   type Consultancy,
@@ -53,11 +51,15 @@ import {
 } from '@/lib/lookups';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { initials } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
   TableBody,
@@ -107,8 +109,6 @@ import { Link } from 'react-router';
  * schedule remain inline-clickable on the badge / scheduled-at cell.
  */
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-
 type BadgeTone = React.ComponentProps<typeof Badge>['variant'];
 
 /**
@@ -140,7 +140,7 @@ export default function ConsultationsPage() {
   const qc = useQueryClient();
 
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [doctorFilter, setDoctorFilter] = useState<string>('');
@@ -226,14 +226,7 @@ export default function ConsultationsPage() {
     scheduled_time: string;
   } | undefined>(undefined);
 
-  // Debounce search.
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
-
-  // Reset page whenever filters or sort change — otherwise a sort flip
-  // can land the user on a page that no longer exists in the new order.
+  // Reset page whenever filters change.
   useEffect(() => {
     setPage(1);
   }, [
@@ -451,7 +444,7 @@ export default function ConsultationsPage() {
             disabled={exportLoading}
             title="Download filtered list as .xlsx"
           >
-            {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            {exportLoading ? <Spinner className="size-3.5" decorative /> : <Download className="size-3.5" />}
             Export
           </Button>
           <div className="inline-flex rounded-xl bg-elevated p-1 ring-1 ring-inset ring-hairline shadow-xs">
@@ -504,19 +497,14 @@ export default function ConsultationsPage() {
 
       {tab === 'list' && (
       <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by phone…"
-            aria-label="Search consultations"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
-
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by phone…"
+        searchAriaLabel="Search consultations"
+        hasFilters={hasFilters}
+        onClearFilters={clearFilters}
+      >
         {/* Scheduled date — primary filter, directly alongside the search.
             Standalone scheduled_date_from / scheduled_date_to window. */}
         <FilterPill
@@ -696,17 +684,7 @@ export default function ConsultationsPage() {
           revealed={revealedAdvanced}
           onAdd={(k) => setRevealedAdvanced((prev) => [...prev, k])}
         />
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <div className="hidden md:block">
@@ -1049,40 +1027,21 @@ export default function ConsultationsPage() {
         )}
 
         {list.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn’t load consultations: {(list.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
         {rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => setPerPage(Number(e.target.value))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </Select>
-              <span className="ml-2 nums-tabular">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted nums-tabular">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={(p) => setPage(p)}
+            onPerPageChange={(n) => setPerPage(n)}
+            isFetching={list.isFetching}
+          />
         )}
       </Card>
       </>
@@ -1149,9 +1108,9 @@ export default function ConsultationsPage() {
               : undefined}
           />
           {deleteMut.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(deleteMut.error as Error).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
@@ -1171,7 +1130,7 @@ export default function ConsultationsPage() {
               onClick={() => deleteTarget && deleteMut.mutate(deleteTarget.id)}
               disabled={deleteMut.isPending}
             >
-              {deleteMut.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteMut.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
@@ -1181,14 +1140,6 @@ export default function ConsultationsPage() {
   );
 }
 
-/**
- * Clickable column header with a tri-state arrow indicator: neutral
- * up-down for inactive columns, solid up/down arrow for the active one.
- *
- * The button is keyboard-accessible (real `<button>`, not a div) and
- * carries `aria-sort` so AT users hear "ascending" / "descending" /
- * "none" without us having to roll a separate live region.
- */
 function SortHeader({
   label,
   field,
@@ -1219,19 +1170,6 @@ function SortHeader({
   );
 }
 
-/**
- * "Three dots" overflow menu for the secondary row actions.
- *
- * Inline icons cover the high-frequency, single-tap actions (Invoice,
- * SMS, WhatsApp). Lower-frequency actions — open the detail drawer,
- * edit the record, delete — live behind a `MoreHorizontal` trigger so
- * the row stays visually quiet without losing capability.
- *
- * On the mobile card layout we also push SMS into the menu since there
- * isn't horizontal room for it; pass `onSmsLogs` from that callsite.
- * The destructive Delete item gets the dropdown's red styling so it
- * reads as dangerous before the operator commits.
- */
 function RowOverflowMenu({
   onView,
   onEdit,
@@ -1280,51 +1218,11 @@ function RowOverflowMenu({
   );
 }
 
-/**
- * Compact inline label/value pill rendered inside the chevron-expand
- * panel. Designed to read as `Created by  Super Admin` on one line so
- * three of them fit in a single horizontal strip without dominating
- * the row above.
- */
 function AuditChip({ label, name }: { label: string; name: string | undefined | null }) {
   return (
     <div className="inline-flex items-center gap-1.5 text-[11.5px]">
       <span className="font-medium uppercase tracking-wide text-fg-subtle">{label}</span>
       <span className="text-fg">{name ?? <span className="text-fg-subtle">—</span>}</span>
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-  spinning,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-  /** Adds the spin animation + disables the button. Used by the
-   * "Copy message" action while the WhatsApp data is in flight. */
-  spinning?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={spinning}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-        spinning && 'cursor-progress text-fg',
-      )}
-    >
-      <Icon className={cn('size-3.5', spinning && 'animate-spin')} />
-    </button>
   );
 }

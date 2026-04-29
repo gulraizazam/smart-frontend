@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 /**
  * ServicePicker — a searchable, collapsible tree picker for services.
@@ -36,12 +37,7 @@ interface Props {
 export function ServicePicker({ nodes, selected, onToggle, placeholder = 'Filter services…', emptyText }: Props) {
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim().toLowerCase()), 150);
-    return () => clearTimeout(t);
-  }, [query]);
+  const debouncedQuery = useDebouncedValue(query.trim().toLowerCase(), 150);
 
   // Flatten so the chip strip can look up names by id.
   const flatMap = useMemo(() => {

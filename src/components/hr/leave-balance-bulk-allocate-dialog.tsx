@@ -1,21 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Check, Loader2, Search, Users } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import type {
   BulkAllocateLeaveBalancePayload,
@@ -55,8 +54,6 @@ interface Props {
 }
 
 export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear }: Props) {
-  const qc = useQueryClient();
-
   const matrix = useQuery({
     queryKey: ['hr-leave-balances', 'matrix', fiscalYear],
     queryFn: () =>
@@ -113,8 +110,10 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<Values>({
+    // zod's default() on optional/union gives cross-generic noise in RHF;
+    // casting here keeps the resolver happy without changing runtime.
     resolver: zodResolver(schema) as unknown as import('react-hook-form').Resolver<Values>,
     defaultValues: { leave_type_id: '', allocated: '', fiscal_year: fiscalYear },
   });
@@ -126,8 +125,8 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
     setFilter('');
   }, [open, fiscalYear, reset]);
 
-  const submit = useMutation({
-    mutationFn: (values: Values) => {
+  const submit = useFormDialogMutation<{ allocated_count: number }, Values, Values>({
+    mutationFn: (values) => {
       const body: BulkAllocateLeaveBalancePayload = {
         user_ids: Array.from(selectedIds),
         leave_type_id: Number(values.leave_type_id),
@@ -136,16 +135,19 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
       };
       return api.post<{ allocated_count: number }>('/api/hr/leave-balances/bulk-allocate', body);
     },
-    onSuccess: (data) => {
+    invalidateKeys: [['hr-leave-balances']],
+    // Custom message uses the server-reported count, so set it dynamically below.
+    successMessage: null,
+    errorFallback: 'Could not bulk-allocate',
+    setError,
+    onClose: () => onOpenChange(false),
+    onSuccessExtra: (data) => {
       const n = (data as { allocated_count?: number } | null)?.allocated_count ?? selectedIds.size;
       toast.success(`Allocated to ${n} employee${n === 1 ? '' : 's'}`);
-      qc.invalidateQueries({ queryKey: ['hr-leave-balances'] });
-      onOpenChange(false);
     },
-    onError: (err) => toast.error((err as Error).message || 'Could not bulk-allocate'),
   });
 
-  const onSubmit = async (values: Values) => {
+  const onSubmit = (values: Values) => {
     if (selectedIds.size === 0) {
       toast.error('Pick at least one employee');
       return;
@@ -154,16 +156,7 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
       toast.error('Maximum 500 employees per bulk allocation');
       return;
     }
-    try {
-      await submit.mutateAsync(values);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
-          const key = field as keyof Values;
-          if (key in values) setError(key, { message: messages[0] });
-        }
-      }
-    }
+    submit.mutate(values);
   };
 
   return (
@@ -177,7 +170,7 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
 
         <form onSubmit={handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
           <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
-            <Field label="Leave type" required error={errors.leave_type_id?.message}>
+            <FormField label="Leave type" required error={errors.leave_type_id?.message}>
               <Select {...register('leave_type_id')} className="h-9" disabled={leaveTypesQuery.isLoading}>
                 <option value="">Select a leave type</option>
                 {leaveTypeOptions.map((t) => (
@@ -186,8 +179,8 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
                   </option>
                 ))}
               </Select>
-            </Field>
-            <Field label="Days allocated" required error={errors.allocated?.message}>
+            </FormField>
+            <FormField label="Days allocated" required error={errors.allocated?.message}>
               <Input
                 {...register('allocated')}
                 type="number"
@@ -196,10 +189,10 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
                 max={365}
                 className="h-9 nums-tabular"
               />
-            </Field>
-            <Field label="Fiscal year" required error={errors.fiscal_year?.message} className="sm:col-span-2">
+            </FormField>
+            <FormField label="Fiscal year" required error={errors.fiscal_year?.message} className="sm:col-span-2">
               <Input {...register('fiscal_year')} className="h-9 nums-tabular" />
-            </Field>
+            </FormField>
           </div>
 
           {/* Employee picker */}
@@ -267,53 +260,16 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
               )}
             </div>
           </div>
-
-          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || selectedIds.size === 0}>
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-              Allocate to {selectedIds.size} employee{selectedIds.size === 1 ? '' : 's'}
-            </Button>
-          </DialogFooter>
         </form>
+
+        <FormDialogFooter
+          isSubmitting={submit.isPending}
+          submitDisabled={selectedIds.size === 0}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit(onSubmit)}
+          submitLabel={`Allocate to ${selectedIds.size} employee${selectedIds.size === 1 ? '' : 's'}`}
+        />
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  required,
-  error,
-  children,
-  className,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('space-y-1', className)}>
-      <Label className="flex items-center gap-1 text-[11.5px]">
-        {label}
-        {required && <span className="text-danger" aria-hidden>*</span>}
-      </Label>
-      {children}
-      {error && (
-        <p role="alert" className="text-[11px] text-danger">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

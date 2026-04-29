@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useDataTable } from '@/lib/use-data-table';
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   AtSign,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   KeyRound,
-  Loader2,
   Pencil,
   Phone,
   Plus,
@@ -21,7 +19,6 @@ import {
   Tag,
   Trash2,
   Users as UsersIcon,
-  X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import {
@@ -32,14 +29,18 @@ import { TextFilterEditor } from '@/components/filters/text-filter-editor';
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { formatPhone, initials } from '@/lib/format';
+import { formatPhone } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { Spinner } from '@/components/ui/spinner';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
   TableBody,
@@ -56,7 +57,11 @@ import {
 } from '@/components/ui/dialog';
 import { UserFormDialog } from '@/components/users/user-form-dialog';
 import { UserPasswordDialog } from '@/components/users/user-password-dialog';
-import type { UsersDatatableResponse } from '@/components/users/types';
+import type {
+  UserRow,
+  UsersFilterValues,
+  UsersListPermissions,
+} from '@/components/users/types';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
   clearFilters,
@@ -84,8 +89,6 @@ import { toast } from '@/lib/toast';
  * re-fetches.
  */
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-
 export default function UsersPage() {
   const qc = useQueryClient();
   const dispatch = useAppDispatch();
@@ -109,12 +112,20 @@ export default function UsersPage() {
       ? `${filters.createdAtFrom} - ${filters.createdAtTo}`
       : '';
 
-  const query = useQuery({
-    queryKey: [
-      'users',
-      'datatable',
-      page,
-      perPage,
+  const dt = useDataTable<UserRow, UsersListPermissions, UsersFilterValues>({
+    feature: 'users',
+    endpoint: '/api/users/datatable',
+    search: {
+      ...(filters.search ? { name: filters.search } : {}),
+      ...(filters.email ? { email: filters.email } : {}),
+      ...(filters.phone ? { phone: filters.phone } : {}),
+      ...(filters.gender ? { gender: filters.gender } : {}),
+      ...(filters.roleId ? { role_id: filters.roleId } : {}),
+      ...(filters.locationId ? { location_id: filters.locationId } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(createdAtParam ? { created_at: createdAtParam } : {}),
+    },
+    filterDeps: [
       filters.search,
       filters.email,
       filters.phone,
@@ -123,39 +134,19 @@ export default function UsersPage() {
       filters.locationId,
       filters.status,
       createdAtParam,
-      sort.field,
-      sort.dir,
     ],
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<UsersDatatableResponse>(
-        '/api/users/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sort.field, sort: sort.dir },
-          query: {
-            search: {
-              ...(filters.search ? { name: filters.search } : {}),
-              ...(filters.email ? { email: filters.email } : {}),
-              ...(filters.phone ? { phone: filters.phone } : {}),
-              ...(filters.gender ? { gender: filters.gender } : {}),
-              ...(filters.roleId ? { role_id: filters.roleId } : {}),
-              ...(filters.locationId ? { location_id: filters.locationId } : {}),
-              ...(filters.status ? { status: filters.status } : {}),
-              ...(createdAtParam ? { created_at: createdAtParam } : {}),
-            },
-          },
-        },
-        { raw: true },
-      ),
+    sort: { field: sort.field, dir: sort.dir },
+    pagination: {
+      page,
+      perPage,
+      onPageChange: (p) => dispatch(setPage(p)),
+      onPerPageChange: (p) => dispatch(setPerPage(p)),
+    },
   });
 
-  const rows = query.data?.data ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = query.data?.permissions ?? {};
-  const filterValues = query.data?.filter_values;
+  const query = dt.query;
+  const { rows, total, totalPages, filterValues } = dt;
+  const perms = dt.permissions ?? {};
 
   const roleOptions = useMemo(
     () => lookupToOptions(filterValues?.roles),
@@ -256,18 +247,14 @@ export default function UsersPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search users"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+      <DataTableToolbar
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by name…"
+        searchAriaLabel="Search users"
+        hasFilters={hasFilters}
+        onClearFilters={clearAll}
+      >
         <FilterPill
           icon={Tag}
           label="Status"
@@ -402,17 +389,7 @@ export default function UsersPage() {
           revealed={revealed}
           onAdd={(k) => dispatch(revealSecondary(k))}
         />
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <X className="size-3.5" /> Clear
-          </button>
-        )}
-      </div>
+      </DataTableToolbar>
 
       <Card className="overflow-hidden">
         <div className="hidden md:block">
@@ -452,9 +429,7 @@ export default function UsersPage() {
                     <TableRow key={u.id} className="group">
                       <TableCell className="py-2.5 pl-4">
                         <div className="flex items-center gap-3">
-                          <Avatar className="size-8 shrink-0">
-                            <AvatarFallback>{initials(u.name)}</AvatarFallback>
-                          </Avatar>
+                          <UserAvatar className="size-8 shrink-0" name={u.name} />
                           <div className="min-w-0">
                             <div className="truncate text-[13px] font-medium text-fg">
                               {u.name || 'Unnamed user'}
@@ -572,9 +547,7 @@ export default function UsersPage() {
           {!query.isLoading &&
             rows.map((u) => (
               <div key={u.id} className="flex items-center gap-3 p-4">
-                <Avatar className="size-10 shrink-0">
-                  <AvatarFallback>{initials(u.name)}</AvatarFallback>
-                </Avatar>
+                <UserAvatar className="size-10 shrink-0" name={u.name} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="truncate text-[14px] font-medium text-fg">{u.name}</div>
@@ -616,53 +589,21 @@ export default function UsersPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn't load users: {(query.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => dispatch(setPerPage(Number(e.target.value)))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of{' '}
-                {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1 || query.isFetching}
-                onClick={() => dispatch(setPage(page - 1))}
-              >
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page >= totalPages || query.isFetching}
-                onClick={() => dispatch(setPage(page + 1))}
-              >
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={(p) => dispatch(setPage(p))}
+            onPerPageChange={(p) => dispatch(setPerPage(p))}
+            isFetching={query.isFetching}
+          />
         )}
       </Card>
 
@@ -708,12 +649,9 @@ export default function UsersPage() {
                 }
               />
               {statusMut.error && (
-                <div
-                  role="alert"
-                  className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
-                >
+                <ErrorBox className="mx-5 mt-3">
                   {(statusMut.error as ApiError).message}
-                </div>
+                </ErrorBox>
               )}
               <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
                 <Button
@@ -732,7 +670,7 @@ export default function UsersPage() {
                   }
                   disabled={statusMut.isPending}
                 >
-                  {statusMut.isPending && <Loader2 className="size-4 animate-spin" />}
+                  {statusMut.isPending && <Spinner />}
                   {dialog.nextStatus === 1 ? 'Activate' : 'Deactivate'}
                 </Button>
               </DialogFooter>
@@ -760,12 +698,9 @@ export default function UsersPage() {
             }
           />
           {deleteMut.error && (
-            <div
-              role="alert"
-              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
-            >
+            <ErrorBox className="mx-5 mt-3">
               {(deleteMut.error as ApiError).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
@@ -782,7 +717,7 @@ export default function UsersPage() {
               onClick={() => dialog.kind === 'delete' && deleteMut.mutate(dialog.userId)}
               disabled={deleteMut.isPending}
             >
-              {deleteMut.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteMut.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
@@ -820,34 +755,6 @@ function SortHeader({
     >
       <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
-    </button>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
     </button>
   );
 }

@@ -1,21 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Calendar, Clock, Loader2, Paperclip, UserPlus, X } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
+import { Calendar, Clock, Paperclip, UserPlus, X } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import type { RecruitmentCandidate } from './recruitment-types';
 
@@ -64,7 +63,6 @@ type CreateValues = z.infer<typeof createSchema>;
 type UpdateValues = z.infer<typeof updateSchema>;
 
 export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }: Props) {
-  const qc = useQueryClient();
   const [cvFile, setCvFile] = useState<File | null>(null);
 
   // Lookups
@@ -125,6 +123,7 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<CreateValues | UpdateValues>({
     resolver: zodResolver(schema) as never,
@@ -177,8 +176,8 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
     name: u.name,
   }));
 
-  const mutation = useMutation({
-    mutationFn: async (v: CreateValues | UpdateValues) => {
+  const mutation = useFormDialogMutation<RecruitmentCandidate, CreateValues | UpdateValues, CreateValues | UpdateValues>({
+    mutationFn: async (v) => {
       const fd = new FormData();
       fd.append('name', v.name);
       if (v.email) fd.append('email', v.email);
@@ -200,12 +199,11 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
       fd.append('_method', 'PATCH');
       return api.post<RecruitmentCandidate>(`/api/hr/recruitment/${candidateId}`, fd);
     },
-    onSuccess: () => {
-      toast.success(mode === 'create' ? 'Candidate added.' : 'Candidate updated.');
-      qc.invalidateQueries({ queryKey: ['hr-recruitment'] });
-      onOpenChange(false);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not save candidate'),
+    invalidateKeys: [['hr-recruitment']],
+    successMessage: mode === 'create' ? 'Candidate added.' : 'Candidate updated.',
+    errorFallback: 'Could not save candidate',
+    setError,
+    onClose: () => onOpenChange(false),
   });
 
   return (
@@ -224,16 +222,16 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
           className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Name" error={errors.name?.message} required>
+            <FormField label="Name" error={errors.name?.message} required>
               <Input {...register('name')} />
-            </Field>
-            <Field label="Email" error={errors.email?.message}>
+            </FormField>
+            <FormField label="Email" error={errors.email?.message}>
               <Input type="email" {...register('email')} />
-            </Field>
-            <Field label="Phone" error={errors.phone?.message}>
+            </FormField>
+            <FormField label="Phone" error={errors.phone?.message}>
               <Input {...register('phone')} />
-            </Field>
-            <Field label="Designation" error={errors.designation_id?.message} required>
+            </FormField>
+            <FormField label="Designation" error={errors.designation_id?.message} required>
               <Select {...register('designation_id')} placeholder="Select designation…">
                 <option value="">Select designation…</option>
                 {(designations.data ?? []).map((d) => (
@@ -242,8 +240,8 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
                   </option>
                 ))}
               </Select>
-            </Field>
-            <Field label="City" error={errors.city_id?.message} required>
+            </FormField>
+            <FormField label="City" error={errors.city_id?.message} required>
               <Select {...register('city_id')} placeholder="Select city…">
                 <option value="">Select city…</option>
                 {cityOptions.map((o) => (
@@ -252,8 +250,8 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
                   </option>
                 ))}
               </Select>
-            </Field>
-            <Field label="Location" error={errors.location_id?.message} required>
+            </FormField>
+            <FormField label="Location" error={errors.location_id?.message} required>
               <Select {...register('location_id')} placeholder="Select location…">
                 <option value="">Select location…</option>
                 {locationOptions.map((o) => (
@@ -262,25 +260,27 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
                   </option>
                 ))}
               </Select>
-            </Field>
+            </FormField>
           </div>
 
-          <Field label="Notes" error={errors.notes?.message}>
+          <FormField label="Notes" error={errors.notes?.message}>
             <textarea
               {...register('notes')}
               rows={3}
               className="w-full resize-none rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
-          </Field>
+          </FormField>
 
-          <Field label="CV (pdf / doc / docx, max 5MB)">
+          <FormField
+            label="CV (pdf / doc / docx, max 5MB)"
+            description={
+              mode === 'edit' && existing.data?.has_cv && !cvFile
+                ? 'CV on file — upload a new one to replace it.'
+                : undefined
+            }
+          >
             <CvFileInput file={cvFile} onChange={setCvFile} />
-            {mode === 'edit' && existing.data?.has_cv && !cvFile && (
-              <div className="mt-1 text-[11px] text-fg-subtle">
-                CV on file — upload a new one to replace it.
-              </div>
-            )}
-          </Field>
+          </FormField>
 
           {mode === 'create' && (
             <div className="rounded-lg bg-surface/50 p-3 ring-1 ring-inset ring-hairline">
@@ -288,7 +288,7 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
                 First interview
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field
+                <FormField
                   label="Type"
                   error={(errors as Partial<Record<keyof CreateValues, { message?: string }>>).interview_type?.message}
                   required
@@ -298,8 +298,8 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
                     <option value="director">Director</option>
                     <option value="hr">HR</option>
                   </Select>
-                </Field>
-                <Field
+                </FormField>
+                <FormField
                   label="Interviewer"
                   error={(errors as Partial<Record<keyof CreateValues, { message?: string }>>).interviewer_id?.message}
                   required
@@ -312,8 +312,8 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
                       </option>
                     ))}
                   </Select>
-                </Field>
-                <Field
+                </FormField>
+                <FormField
                   label="Date & time"
                   error={
                     (errors as Partial<Record<keyof CreateValues, { message?: string }>>).interview_date?.message ||
@@ -326,54 +326,20 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
                     <IconInput icon={Calendar} type="date" {...register('interview_date' as never)} />
                     <IconInput icon={Clock} type="time" {...register('interview_time' as never)} />
                   </div>
-                </Field>
+                </FormField>
               </div>
             </div>
           )}
-
-          <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={mutation.isPending}>
-              {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-              {mode === 'create' ? 'Add candidate' : 'Save changes'}
-            </Button>
-          </DialogFooter>
         </form>
+
+        <FormDialogFooter
+          isSubmitting={mutation.isPending}
+          onCancel={() => onOpenChange(false)}
+          onSubmit={handleSubmit((v) => mutation.mutate(v))}
+          submitLabel={mode === 'create' ? 'Add candidate' : 'Save changes'}
+        />
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  error,
-  required,
-  className,
-  children,
-}: {
-  label: string;
-  error?: string;
-  required?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={className}>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-      {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
-    </div>
   );
 }
 

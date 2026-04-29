@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Target } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Target } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
-import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -83,8 +83,6 @@ function CentreTargetFormBody({
   existing: CentreTarget | null;
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
-
   const formData = useQuery({
     queryKey: ['centre-targets', 'form-data'],
     queryFn: () => api.get<CentreTargetFormData>('/api/centre_targets/form-data'),
@@ -172,7 +170,7 @@ function CentreTargetFormBody({
     [amounts],
   );
 
-  const mutation = useMutation({
+  const mutation = useFormDialogMutation<unknown, void>({
     mutationFn: () => {
       // Coerce to numbers; drop empty strings so the server sees null→0
       // defaults rather than "NaN" coming through the wire.
@@ -195,19 +193,21 @@ function CentreTargetFormBody({
         ? api.post<unknown>('/api/centre_targets/create', body)
         : api.patch<unknown>(`/api/centre_targets/${centreTargetId}`, body);
     },
-    onSuccess: () => {
-      toast.success(
-        mode === 'create' ? 'Centre target saved.' : 'Centre target updated.',
-      );
-      qc.invalidateQueries({ queryKey: ['centre-targets'] });
-      onClose();
-    },
-    onError: (err) => {
-      const e = err as ApiError;
-      setFormError(e.fieldErrors.target_amount?.[0] ?? e.message ?? 'Could not save.');
-      toast.error(e.message || 'Could not save centre target');
-    },
+    invalidateKeys: [['centre-targets']],
+    successMessage:
+      mode === 'create' ? 'Centre target saved.' : 'Centre target updated.',
+    errorFallback: 'Could not save centre target',
+    onClose,
+    onSuccessExtra: () => setFormError(null),
   });
+
+  // Surface field-level error inline (no RHF here, so we capture it in
+  // local state via a side-effect on the mutation error.)
+  useEffect(() => {
+    if (!mutation.error) return;
+    const e = mutation.error as ApiError;
+    setFormError(e.fieldErrors?.target_amount?.[0] ?? e.message ?? 'Could not save.');
+  }, [mutation.error]);
 
   const disabledPickers = mode === 'edit';
 
@@ -215,7 +215,7 @@ function CentreTargetFormBody({
     <>
       <div className="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="Month" required>
+          <FormField label="Month" required>
             <Select
               value={month}
               onChange={(e) => {
@@ -232,8 +232,8 @@ function CentreTargetFormBody({
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label="Year" required>
+          </FormField>
+          <FormField label="Year" required>
             <Select
               value={year}
               onChange={(e) => {
@@ -250,8 +250,8 @@ function CentreTargetFormBody({
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label="Working days">
+          </FormField>
+          <FormField label="Working days">
             <Input
               type="number"
               min="0"
@@ -260,7 +260,7 @@ function CentreTargetFormBody({
               onChange={(e) => setWorkingDays(e.target.value)}
               placeholder="e.g. 26"
             />
-          </Field>
+          </FormField>
         </div>
 
         <div>
@@ -326,56 +326,24 @@ function CentreTargetFormBody({
         )}
       </div>
 
-      <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onClose}
-          disabled={mutation.isPending}
-        >
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => {
-            if (!month || !year) {
-              setFormError('Pick a month and year first.');
-              return;
-            }
-            if (centres.length === 0) {
-              setFormError('No centres available for this account.');
-              return;
-            }
-            setFormError(null);
-            mutation.mutate();
-          }}
-          disabled={mutation.isPending || centresQuery.isLoading}
-        >
-          {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-          {mode === 'create' ? 'Save' : 'Save changes'}
-        </Button>
-      </DialogFooter>
+      <FormDialogFooter
+        isSubmitting={mutation.isPending}
+        submitDisabled={centresQuery.isLoading}
+        submitLabel={mode === 'create' ? 'Save' : 'Save changes'}
+        onCancel={onClose}
+        onSubmit={() => {
+          if (!month || !year) {
+            setFormError('Pick a month and year first.');
+            return;
+          }
+          if (centres.length === 0) {
+            setFormError('No centres available for this account.');
+            return;
+          }
+          setFormError(null);
+          mutation.mutate();
+        }}
+      />
     </>
-  );
-}
-
-function Field({
-  label,
-  required,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
-        {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
-      </Label>
-      {children}
-    </div>
   );
 }

@@ -132,7 +132,6 @@ export const NAV: NavItem[] = [
       items: [
         { label: 'Brand', to: '/inventory/brands', implemented: true },
         { label: 'Product', to: '/inventory/products', implemented: true },
-        { label: 'Transfer', to: '/inventory/transfers' },
         { label: 'Order', to: '/inventory/orders', implemented: true },
       ],
     },

@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
-  ChevronLeft,
-  ChevronRight,
   Download,
   LayoutGrid,
   List,
   Plus,
-  Search,
   Tag,
   Users,
   Wallet,
-  X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
-import { AUTH_MODE, api, tokenStore } from '@/lib/api';
+import { api, downloadBlob } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
@@ -23,6 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBox } from '@/components/ui/error-box';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
   TableBody,
@@ -51,8 +50,6 @@ import {
   setView,
   clearFilters,
 } from '@/store/hr-leave-balances-slice';
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function HrLeaveBalancesPage() {
   const dispatch = useAppDispatch();
@@ -212,18 +209,14 @@ export default function HrLeaveBalancesPage() {
       {/* Shared filter shelf — visible above both views. Non-managers
           don't see it since they only ever see their own rows. */}
       {canManage && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative min-w-[220px] flex-1 basis-[260px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by employee…"
-              aria-label="Search employees"
-              className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-            />
-          </div>
+        <DataTableToolbar
+          searchValue={searchInput}
+          onSearchChange={setSearchInput}
+          searchPlaceholder="Search by employee…"
+          searchAriaLabel="Search employees"
+          hasFilters={hasFilters}
+          onClearFilters={clearAll}
+        >
           <FilterPill
             icon={Tag}
             label="Leave type"
@@ -238,16 +231,7 @@ export default function HrLeaveBalancesPage() {
               />
             }
           />
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={clearAll}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-            >
-              <X className="size-3.5" /> Clear
-            </button>
-          )}
-        </div>
+        </DataTableToolbar>
       )}
 
       {activeView === 'matrix' ? (
@@ -335,9 +319,9 @@ function MatrixView({
   }
   if (matrix.error) {
     return (
-      <Card className="border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+      <ErrorBox>
         Couldn't load matrix: {(matrix.error as Error).message}
-      </Card>
+      </ErrorBox>
     );
   }
   if (leaveTypes.length === 0 || rows.length === 0) {
@@ -521,43 +505,21 @@ function ListView({
       )}
 
       {list.error && (
-        <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+        <ErrorBox className="rounded-none border-t border-hairline">
           Couldn't load balances: {(list.error as Error).message}
-        </div>
+        </ErrorBox>
       )}
 
       {!!meta && items.length > 0 && (
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-          <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-            <span>Rows per page</span>
-            <Select
-              value={String(perPage)}
-              onChange={(e) => onPerPage(Number(e.target.value))}
-              className="h-8 w-20"
-              searchable={false}
-            >
-              {PAGE_SIZE_OPTIONS.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </Select>
-            <span className="ml-2">
-              {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => onPage(page - 1)}>
-              <ChevronLeft className="size-3.5" /> Prev
-            </Button>
-            <div className="px-2 text-[12.5px] text-fg-muted">
-              Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-            </div>
-            <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => onPage(page + 1)}>
-              Next <ChevronRight className="size-3.5" />
-            </Button>
-          </div>
-        </div>
+        <DataTablePagination
+          page={page}
+          perPage={perPage}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={onPage}
+          onPerPageChange={onPerPage}
+          isFetching={list.isFetching}
+        />
       )}
     </Card>
   );
@@ -611,39 +573,7 @@ function buildFiscalYearOptions(current?: string): string[] {
   return out;
 }
 
-/**
- * Hit the CSV export endpoint. The api client only speaks JSON envelopes
- * so we do a bare fetch here, forwarding the same auth the rest of the
- * app uses, and trigger a browser download.
- */
 async function downloadCsv(fiscalYear: string): Promise<void> {
-  const base = import.meta.env.VITE_API_BASE_URL ?? '';
-  const url = `${base}/api/hr/leave-balances/export?fiscal_year=${encodeURIComponent(fiscalYear)}`;
-
-  const headers: Record<string, string> = {};
-  if (AUTH_MODE === 'bearer') {
-    const token = tokenStore.get();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
-  // cookie/passport modes: credentials: 'include' covers auth.
-
-  const res = await fetch(url, {
-    method: 'GET',
-    headers,
-    credentials: 'include',
-  });
-
-  if (!res.ok) {
-    throw new Error(`Export failed (HTTP ${res.status}).`);
-  }
-
-  const blob = await res.blob();
-  const href = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = href;
-  a.download = `leave_balances_${fiscalYear}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(href);
+  const path = `/api/hr/leave-balances/export?fiscal_year=${encodeURIComponent(fiscalYear)}`;
+  await downloadBlob('GET', path, undefined, `leave_balances_${fiscalYear}.csv`);
 }
