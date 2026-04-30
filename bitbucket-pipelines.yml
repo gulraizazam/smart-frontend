@@ -1,0 +1,26 @@
+image: node:20
+
+pipelines:
+  branches:
+    main:
+      - step:
+          name: Build React App
+          caches:
+            - node
+          script:
+            - npm ci
+            - npm run build
+          artifacts:
+            - dist/**
+      - step:
+          name: Deploy to Hostinger
+          deployment: production
+          script:
+            - pipe: atlassian/ftp-deploy:0.5.0
+              variables:
+                USER: $FTP_USER
+                PASSWORD: $FTP_PASSWORD
+                SERVER: $FTP_HOST
+                REMOTE_PATH: $FTP_REMOTE_PATH
+                LOCAL_PATH: 'dist/*'
+                DELETE_FLAG: 'true'
