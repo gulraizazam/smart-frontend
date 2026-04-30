@@ -7,7 +7,7 @@ describe('sidebar IA', () => {
     const groups = NAV.filter((n) => n.type === 'group');
     expect(links).toHaveLength(1);
     expect(links[0].type === 'link' && links[0].label).toBe('Dashboard');
-    expect(groups.length).toBe(7); // Clinic, Catalog, Finance, Inventory, Reports, People, Settings
+    expect(groups.length).toBe(8); // Clinic, Catalog, Finance, Cash Flow, Inventory, Reports, People, Settings
   });
 
   it('Leads is implemented in the Clinic group', () => {
@@ -26,7 +26,7 @@ describe('sidebar IA', () => {
 describe('activeGroupForPath', () => {
   it('returns the owning group key for a leaf path', () => {
     expect(activeGroupForPath('/leads')).toBe('clinic');
-    expect(activeGroupForPath('/cashflow/expenses')).toBe('finance');
+    expect(activeGroupForPath('/cashflow/expenses')).toBe('cashflow');
     expect(activeGroupForPath('/hr/employees')).toBe('people');
     expect(activeGroupForPath('/settings/regions')).toBe('settings');
   });

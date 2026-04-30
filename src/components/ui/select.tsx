@@ -193,6 +193,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           </button>
         </PopoverTrigger>
         <PopoverContent
+          // Inline (no portal) so the popover lives inside the same scroll
+          // boundary as its trigger. Radix Dialog's react-remove-scroll
+          // blocks wheel events on body-portaled elements, which would
+          // otherwise prevent the option list from scrolling. With
+          // `inline`, the popover sits in-tree and wheel scrolling on the
+          // listbox works normally inside dialogs.
+          inline
           align="start"
           className="p-0 w-[var(--radix-popover-trigger-width)] max-w-none"
           sideOffset={4}
