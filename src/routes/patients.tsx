@@ -93,11 +93,13 @@ export default function PatientsPage() {
           pagination: { page, perpage: perPage },
           query: {
             search: {
-              // Backend filter keys are unprefixed — see
-              // PatientService::applyOptimizedFilters. Earlier versions of
-              // the SPA used `search_*` keys which silently no-op'd; this
-              // is the canonical wire format.
-              ...(debouncedSearch ? { name: debouncedSearch } : {}),
+              // `q` is the unified search field — same engine Plans uses
+              // (see PatientService::applyOptimizedFilters `q` handler):
+              // classifier routes the input to id / phone / name buckets
+              // server-side. Sending `name`/`phone`/`patient_id` instead
+              // would only match that single column (the old behaviour
+              // and the reason "03212423100" returned no rows).
+              ...(debouncedSearch ? { q: debouncedSearch } : {}),
               ...(statusFilter !== 'all' ? { status: statusFilter === 'active' ? '1' : '0' } : {}),
               ...(genderFilter ? { gender: genderFilter } : {}),
               ...(membershipFilter ? { membership: membershipFilter } : {}),
@@ -282,111 +284,155 @@ export default function PatientsPage() {
                 <TableHead className="w-[34%] pl-4">
                   <SortHeader label="Patient" field="name" current={sortField} dir={sortDir} onSort={onSort} />
                 </TableHead>
-                <TableHead className="w-[20%]">Phone</TableHead>
-                <TableHead className="w-[12%]">Status</TableHead>
-                <TableHead className="hidden w-[18%] lg:table-cell">Membership</TableHead>
-                <TableHead className="w-[14%]">
-                  <SortHeader label="Added" field="created_at" current={sortField} dir={sortDir} onSort={onSort} />
-                </TableHead>
+                <TableHead className="w-[10%] whitespace-nowrap" title="Most recent visit the patient arrived for">Last visit</TableHead>
+                <TableHead className="w-[8%] text-right" title="Active plans on this patient">Plans</TableHead>
+                <TableHead className="w-[12%] text-right" title="Total outstanding across active plans">Outstanding</TableHead>
+                <TableHead className="hidden w-[10%] text-right xl:table-cell" title="Lifetime spend (cash received)">LTV</TableHead>
+                <TableHead className="hidden w-[10%] xl:table-cell" title="Next scheduled appointment">Next visit</TableHead>
+                <TableHead className="w-[8%]">Status</TableHead>
                 <TableHead className="w-[100px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {patients.isLoading && Array.from({ length: 8 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
-                  <TableCell className="py-2.5 pl-4"><Skeleton className="h-9 w-full max-w-[220px]" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-4 w-32" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
-                  <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-5 w-24 rounded-full" /></TableCell>
+                  <TableCell className="py-2.5 pl-4"><Skeleton className="h-9 w-full max-w-[260px]" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-16" /></TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="ml-auto h-4 w-8" /></TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                  <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                  <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="h-5 w-14 rounded-full" /></TableCell>
                   <TableCell />
                 </TableRow>
               ))}
-              {!patients.isLoading && rows.map((p) => (
-                <TableRow
-                  key={p.id}
-                  className="group cursor-pointer"
-                  onClick={() => navigate(`/patients/${p.id}`)}
-                >
-                  <TableCell className="py-2.5 pl-4 relative before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent-cyan before:opacity-0 group-hover:before:opacity-100 before:transition-opacity">
-                    <div className="flex items-center gap-3">
-                      <UserAvatar className="size-8 shrink-0" name={p.name} />
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-medium text-fg">{p.name || 'Unnamed patient'}</div>
-                        <div className="mt-0.5 text-[11px] text-fg-subtle nums-tabular">C-{p.id}</div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
-                    {canViewContact ? (
-                      p.phone ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Phone className="size-3" /> {formatPhone(p.phone)}
-                        </span>
-                      ) : '—'
-                    ) : (
-                      <span className="text-fg-subtle italic">hidden</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-2.5" onClick={(e) => e.stopPropagation()}>
-                    {(() => {
-                      const isActive = !!p.active;
-                      const canToggleActive = isActive ? canInactivate : canActivate;
-                      const toggling =
-                        statusMut.isPending && statusMut.variables?.id === p.id;
-                      return (
-                        <button
-                          type="button"
-                          disabled={!canToggleActive || toggling}
-                          onClick={() =>
-                            statusMut.mutate({ id: p.id, next: isActive ? 0 : 1 })
-                          }
-                          title={
-                            canToggleActive
-                              ? isActive
-                                ? 'Click to deactivate'
-                                : 'Click to activate'
-                              : undefined
-                          }
-                          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
-                        >
-                          <Badge variant={isActive ? 'success' : 'neutral'} dot>
-                            {isActive ? 'Active' : 'Inactive'}
-                          </Badge>
-                          {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
-                        </button>
-                      );
-                    })()}
-                  </TableCell>
-                  <TableCell className="hidden py-2.5 lg:table-cell">
-                    {p.membership?.code ? (
-                      <Badge variant={p.membership.type?.toLowerCase().includes('gold') ? 'warning' : 'brand'}>
-                        {p.membership.type || 'Member'}
-                      </Badge>
-                    ) : (
-                      <span className="text-[12px] text-fg-subtle">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-subtle">
-                    {(() => {
-                      const d = formatTableDate(p.created_at);
-                      return (
-                        <div className="leading-tight">
-                          <div className="whitespace-nowrap text-fg">{d.date}</div>
-                          {d.time && <div className="whitespace-nowrap text-[11px] text-fg-subtle">{d.time}</div>}
+              {!patients.isLoading && rows.map((p) => {
+                const outstanding = Number(p.outstanding_balance ?? 0);
+                const ltv = Number(p.lifetime_value ?? 0);
+                const activePlans = Number(p.active_packages_count ?? 0);
+                return (
+                  <TableRow
+                    key={p.id}
+                    className="group cursor-pointer"
+                    onClick={() => navigate(`/patients/${p.id}`)}
+                    title={p.created_at ? `Added ${formatTableDate(p.created_at).date}` : undefined}
+                  >
+                    <TableCell className="py-2.5 pl-4 relative before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent-cyan before:opacity-0 group-hover:before:opacity-100 before:transition-opacity">
+                      <div className="flex items-center gap-3">
+                        <UserAvatar className="size-8 shrink-0" name={p.name} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                            <span className="truncate text-[13px] font-medium text-fg">
+                              {p.name || 'Unnamed patient'}
+                            </span>
+                            {p.is_at_risk && (
+                              <span
+                                className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                                title="Patient is in the dashboard at-risk pool"
+                              >
+                                At-risk
+                              </span>
+                            )}
+                            {p.membership?.code && (
+                              <Badge variant={p.membership.type?.toLowerCase().includes('gold') ? 'warning' : 'brand'}>
+                                {p.membership.type || 'Member'}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
+                            <span className="nums-tabular">C-{p.id}</span>
+                            {canViewContact && p.phone && (
+                              <>
+                                <span className="text-fg-subtle/40">·</span>
+                                <a
+                                  href={`tel:${p.phone}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 nums-tabular hover:text-fg"
+                                >
+                                  <Phone className="size-3" />
+                                  {formatPhone(p.phone)}
+                                </a>
+                              </>
+                            )}
+                          </div>
                         </div>
-                      );
-                    })()}
-                  </TableCell>
-                  <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-0.5">
-                      <RowIconAction icon={Eye} label="View patient" onClick={() => navigate(`/patients/${p.id}`)} />
-                      {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditPatientId(p.id)} />}
-                      {canDelete && <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget({ id: p.id, name: p.name })} />}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-2.5 text-[12px]">
+                      <LastVisitCell daysAgo={p.last_visit_days_ago ?? null} iso={p.last_visit_at ?? null} />
+                    </TableCell>
+                    <TableCell className="py-2.5 text-right nums-tabular">
+                      {activePlans > 0 ? (
+                        <span className="font-medium text-fg">{activePlans}</span>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-2.5 text-right nums-tabular text-[12.5px]">
+                      {outstanding > 0 ? (
+                        <span className="font-medium text-warning">{fmtPKR(outstanding)}</span>
+                      ) : outstanding < 0 ? (
+                        <span className="font-medium text-info">{fmtPKR(outstanding)}</span>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden py-2.5 text-right nums-tabular text-[12.5px] xl:table-cell">
+                      {ltv > 0 ? (
+                        <span className="text-fg">{fmtPKR(ltv)}</span>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden py-2.5 text-[12px] xl:table-cell">
+                      {p.next_appointment_at ? (
+                        <span className="whitespace-nowrap text-fg">
+                          {new Date(p.next_appointment_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                        </span>
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-2.5" onClick={(e) => e.stopPropagation()}>
+                      {(() => {
+                        const isActive = !!p.active;
+                        const canToggleActive = isActive ? canInactivate : canActivate;
+                        const toggling =
+                          statusMut.isPending && statusMut.variables?.id === p.id;
+                        return (
+                          <button
+                            type="button"
+                            disabled={!canToggleActive || toggling}
+                            onClick={() =>
+                              statusMut.mutate({ id: p.id, next: isActive ? 0 : 1 })
+                            }
+                            title={
+                              canToggleActive
+                                ? isActive
+                                  ? 'Click to deactivate'
+                                  : 'Click to activate'
+                                : undefined
+                            }
+                            className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+                          >
+                            <Badge variant={isActive ? 'success' : 'neutral'} dot>
+                              {isActive ? 'Active' : 'Inactive'}
+                            </Badge>
+                            {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
+                          </button>
+                        );
+                      })()}
+                    </TableCell>
+                    <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-0.5">
+                        <RowIconAction icon={Eye} label="View patient" onClick={() => navigate(`/patients/${p.id}`)} />
+                        {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditPatientId(p.id)} />}
+                        {canDelete && <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget({ id: p.id, name: p.name })} />}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -439,11 +485,42 @@ export default function PatientsPage() {
                     );
                   })()}
                 </div>
-                <div className="mt-0.5 flex items-center gap-2 text-[12px] text-fg-subtle">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-fg-subtle">
                   <span className="nums-tabular">C-{p.id}</span>
                   {canViewContact && p.phone && (
                     <span className="inline-flex items-center gap-1 nums-tabular">
                       · <Phone className="size-3" /> {formatPhone(p.phone)}
+                    </span>
+                  )}
+                  {p.is_at_risk && (
+                    <span className="inline-flex items-center rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200">
+                      At-risk
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px]">
+                  {(p.last_visit_days_ago ?? null) !== null && (
+                    <span className="text-fg-subtle">
+                      Last visit{' '}
+                      <span className={cn(
+                        'nums-tabular font-medium',
+                        (p.last_visit_days_ago ?? 0) <= 30 ? 'text-fg' : (p.last_visit_days_ago ?? 0) <= 90 ? 'text-amber-600' : 'text-rose-600',
+                      )}>
+                        {p.last_visit_days_ago}d ago
+                      </span>
+                    </span>
+                  )}
+                  {Number(p.active_packages_count ?? 0) > 0 && (
+                    <span className="text-fg-subtle">
+                      <span className="font-medium text-fg nums-tabular">{p.active_packages_count}</span> plans
+                    </span>
+                  )}
+                  {Number(p.outstanding_balance ?? 0) > 0 && (
+                    <span className="text-fg-subtle">
+                      Owed{' '}
+                      <span className="font-medium text-warning nums-tabular">
+                        {fmtPKR(Number(p.outstanding_balance))}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -635,4 +712,40 @@ function FlashFeedback({ type, children, onDismiss }: { type: 'success' | 'dange
       <Check className="size-3.5" /> {children}
     </div>
   );
+}
+
+/**
+ * Last-visit cell — colour-coded by recency band so lapsed patients
+ * stand out at a glance:
+ *   • neutral  ≤30d (active)
+ *   • amber    31–90d (cooling)
+ *   • rose     >90d  (lapsed — at-risk territory)
+ *   • subtle   never (no arrived appointment on file)
+ */
+function LastVisitCell({ daysAgo, iso }: { daysAgo: number | null; iso: string | null }) {
+  if (daysAgo === null || iso === null) {
+    return <span className="text-[11.5px] text-fg-subtle/70">Never</span>;
+  }
+  const tone =
+    daysAgo <= 30
+      ? 'text-fg'
+      : daysAgo <= 90
+        ? 'text-amber-600'
+        : 'text-rose-600';
+  const date = new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return (
+    <div className={cn('leading-tight', tone)} title={`Last visit on ${date}`}>
+      <div className="whitespace-nowrap nums-tabular">{daysAgo}d ago</div>
+      <div className="text-[10.5px] opacity-80">{date}</div>
+    </div>
+  );
+}
+
+/** Compact PKR formatter — "12,400" / "1.2K" / "1.4M". */
+function fmtPKR(n: number): string {
+  const abs = Math.abs(n);
+  const sign = n < 0 ? '−' : '';
+  if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(abs >= 10_000 ? 0 : 1)}K`;
+  return `${sign}${Math.round(abs).toLocaleString()}`;
 }

@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarRange,
-  ChevronLeft,
-  ChevronRight,
   Eye,
-  Loader2,
   MapPin,
-  Power,
-  PowerOff,
   Search,
   Tag,
   Trash2,
   X,
 } from 'lucide-react';
+import { MembershipBadge, type MembershipInfo } from '@/components/plans/membership-badge';
+import { classifySearch, highlightDigits, highlightMatch } from '@/lib/highlight';
+import { usePermissions } from '@/lib/permissions';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -21,9 +19,12 @@ import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useDataTable } from '@/lib/use-data-table';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
+import { ErrorBox } from '@/components/ui/error-box';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import {
   Table,
   TableBody,
@@ -38,9 +39,32 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
-import { PlanDetailDialog } from '@/components/plans/plan-detail-dialog';
-import { PlanCreateDialog } from '@/components/plans/plan-create-dialog';
-import { PlanMembershipCreateDialog } from '@/components/plans/plan-membership-create-dialog';
+// Plan dialogs are heavy (create dialog is ~900 lines + form/validation tree;
+// membership create + detail each pull their own subgraphs). They never
+// render on the list view's initial paint — only when the user opens a
+// row or hits "New". Lazy-loading them moves their code out of the
+// `plans` chunk so the list paints faster on cold cache.
+// Module-level chunk preloaders. Calling these on row hover warms
+// the lazy chunks so the first View/Manage click after a hard refresh
+// doesn't pay for both chunk-fetch AND data-fetch — the chunks are
+// already in the module cache by the time the dialog mounts. Both
+// return the same Promise import() returns, so calling them multiple
+// times is free (the bundler dedupes the network request).
+const preloadDetailChunk = () => import('@/components/plans/plan-detail-dialog');
+const preloadCreateChunk = () => import('@/components/plans/plan-create-dialog');
+const preloadMembershipChunk = () => import('@/components/plans/plan-membership-create-dialog');
+
+const PlanDetailDialog = lazy(() =>
+  preloadDetailChunk().then((m) => ({ default: m.PlanDetailDialog })),
+);
+const PlanCreateDialog = lazy(() =>
+  preloadCreateChunk().then((m) => ({ default: m.PlanCreateDialog })),
+);
+const PlanMembershipCreateDialog = lazy(() =>
+  preloadMembershipChunk().then((m) => ({
+    default: m.PlanMembershipCreateDialog,
+  })),
+);
 import { ChevronDown, Package, Pencil, Plus, Ticket } from 'lucide-react';
 
 /**
@@ -48,21 +72,25 @@ import { ChevronDown, Package, Pencil, Plus, Ticket } from 'lucide-react';
  * ("19,498") and raw values ("19498.5"); the SPA prefers raw when doing
  * math and formatted when rendering.
  *
- * Server filter keys (see PlanDatatableRequest + PlanService::addPatientFilter):
- *   patient_name   — LIKE match on patient name (supports "name - phone")
- *   package_id     — exact plan-id match
+ * Server filter keys (see PlanDatatableRequest + PlanService::applyUnifiedSearch):
+ *   q              — unified search; backend routes by shape
+ *                    (`C-<id>` / `P-<id>` → patient_id;
+ *                     digits with leading `0`/`+`/`92` → phone (FT-indexed);
+ *                     ≥7-digit numeric → phone;
+ *                     1–6-digit numeric → plan_id OR patient_id;
+ *                     text → FULLTEXT name match)
  *   location_id    — centre
- *   plan_type      — plan | bundle | membership  (applied at PlanService:1117)
+ *   plan_type      — plan | bundle | membership
  *   status         — 0 | 1
  *   created_at     — "YYYY-MM-DD - YYYY-MM-DD" range string
+ *   has_balance / stale_90d / unused_inventory / mostly_done — preset chips
  */
 type PlanRow = {
   id: number;
-  patient_id: number;
+  patient_id: number | string;
   name: string;
   phone: string | null;
   package_id: string;
-  plan_name: string;
   location_id: string;
   location_name: string;
   city_name: string;
@@ -82,25 +110,13 @@ type PlanRow = {
   created_at: string;
   /** ISO timestamp of latest payment / bundle update / service consumption. */
   latest_activity: string | null;
-  /**
-   * True when the patient is in the dashboard at-risk pool (any of the three
-   * slippage signals: cadence_break, abandoned_package, broken_commitment) AND
-   * the plan still has unused sessions. Mirrors `AtRiskPatientsMetric` —
-   * see the dashboard at-risk panel.
-   */
-  is_at_risk: boolean;
-  membership_info: string | null;
+  membership: MembershipInfo | null;
   plan_type: 'plan' | 'bundle' | 'membership';
-};
-
-type DatatableTotals = {
-  plan_count: number;
-  total_value: number;
-  total_received: number;
-  total_refunded: number;
-  total_outstanding: number;
-  total_sessions: number;
-  total_consumed: number;
+  /** Server-side delete-rule pre-check. Mirrors `PlanService::deletePlan`'s
+   *  child-record check so we can disable the row trash icon ahead of time
+   *  and surface the reason in a tooltip. */
+  can_delete: boolean;
+  delete_blocked_reason: string | null;
 };
 
 type DatatableResponse = {
@@ -129,28 +145,26 @@ type DatatableResponse = {
     perpage: number;
     total: number;
     sort: string;
-    totals?: DatatableTotals;
   };
 };
 
 type SortField = 'created_at' | 'latest_activity' | 'total' | 'session_count' | 'consumed_count';
 type SortDir = 'asc' | 'desc';
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-
 export default function PlansPage() {
   const qc = useQueryClient();
+  // Phone visibility on the listing follows the legacy `@can('contact')`
+  // gate. Derived once per render and passed down to the row renderers.
+  const { has: hasPermission } = usePermissions();
+  const canSeePhone = hasPermission('contact');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
-  const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [createdFrom, setCreatedFrom] = useState<string>('');
   const [createdTo, setCreatedTo] = useState<string>('');
   const [detailId, setDetailId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PlanRow | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [bulkOpen, setBulkOpen] = useState(false);
   const [createSubtype, setCreateSubtype] = useState<'plan' | 'bundle' | 'membership' | null>(null);
   const [editPackageId, setEditPackageId] = useState<number | null>(null);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
@@ -162,14 +176,6 @@ export default function PlansPage() {
   const [presetMostlyDone, setPresetMostlyDone] = useState(false);
 
   const createdAt = createdFrom && createdTo ? `${createdFrom} - ${createdTo}` : '';
-
-  // Selection lives outside the data-table hook, so we still need to
-  // wipe it whenever the filtered set changes (a row visible on page 3
-  // of yesterday's filter shouldn't stay "selected" once the operator
-  // narrows down to a different cohort).
-  useEffect(() => {
-    setSelected(new Set());
-  }, [debouncedSearch, statusFilter, typeFilter, locationFilter, createdAt, presetHasBalance, presetStale90d, presetUnused, presetMostlyDone]);
 
   const dt = useDataTable<PlanRow, NonNullable<DatatableResponse['permissions']>, NonNullable<DatatableResponse['filter_values']>>({
     feature: 'plans-global',
@@ -183,27 +189,18 @@ export default function PlansPage() {
       stale_90d: presetStale90d ? 1 : undefined,
       unused_inventory: presetUnused ? 1 : undefined,
       mostly_done: presetMostlyDone ? 1 : undefined,
-      // Server accepts patient_name (LIKE on name + phone) and
-      // package_id (exact). Short numeric strings (≤6 digits)
-      // look like package IDs; longer numerics are almost always
-      // phone numbers, so route them through patient_name where
-      // the backend will LIKE-match against the phone column.
-      patient_name:
-        debouncedSearch && (!/^\d+$/.test(debouncedSearch) || debouncedSearch.length > 6)
-          ? debouncedSearch
-          : undefined,
-      package_id:
-        debouncedSearch && /^\d+$/.test(debouncedSearch) && debouncedSearch.length <= 6
-          ? debouncedSearch
-          : undefined,
-      status: statusFilter || undefined,
+      // Unified search — frontend just forwards the raw input. Backend
+      // (PlanService::applyUnifiedSearch) handles all four lookup
+      // buckets via shape detection: `C-<id>` / `P-<id>` → patient,
+      // ≥7-digit numeric → phone, ≤6-digit numeric → plan id OR
+      // patient id (whichever matches), text → name FULLTEXT match.
+      q: debouncedSearch || undefined,
       plan_type: typeFilter || undefined,
       location_id: locationFilter || undefined,
       created_at: createdAt || undefined,
     },
     filterDeps: [
       debouncedSearch,
-      statusFilter,
       typeFilter,
       locationFilter,
       createdAt,
@@ -217,44 +214,20 @@ export default function PlansPage() {
   const list = dt.query;
   const { page, perPage, setPage, setPerPage } = dt;
 
-  const toggleStatus = useMutation({
-    mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
-      api.post('/api/plans/status', { id, status: active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['plans'] }),
-  });
-
   const deleteRow = useMutation({
     mutationFn: (id: number) => api.delete(`/api/plans/destroy/${id}`),
     onSuccess: () => {
       setDeleteTarget(null);
       qc.invalidateQueries({ queryKey: ['plans'] });
-    },
-  });
-
-  const bulkDelete = useMutation({
-    mutationFn: (ids: number[]) =>
-      api.post<{ success: boolean; message: string }>(
-        '/api/plans-optimized/global/datatable',
-        { delete: ids.join(',') },
-        { raw: true },
-      ),
-    onSuccess: () => {
-      setBulkOpen(false);
-      setSelected(new Set());
-      qc.invalidateQueries({ queryKey: ['plans'] });
+      qc.invalidateQueries({ queryKey: ['plans-global'] });
     },
   });
 
   const { rows, total, totalPages } = dt;
-  // The hook types `meta` as the standard envelope without `totals`,
-  // but the global plans endpoint adds a footer-totals payload here.
-  // Cast at the read site to keep the hook's type narrow elsewhere.
-  const meta = list.data?.meta as DatatableResponse['meta'] | undefined;
   const perms = dt.permissions ?? {};
   const locationOptions = dt.filterValues?.locations ?? {};
   const hasFilters = !!(
     debouncedSearch
-    || statusFilter
     || typeFilter
     || locationFilter
     || createdAt
@@ -264,34 +237,8 @@ export default function PlansPage() {
     || presetMostlyDone
   );
 
-  const visibleIds = useMemo(() => rows.map((r) => r.id), [rows]);
-  const allSelectedOnPage = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
-  const someSelectedOnPage = visibleIds.some((id) => selected.has(id));
-
-  const togglePageSelection = () => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (allSelectedOnPage) {
-        visibleIds.forEach((id) => next.delete(id));
-      } else {
-        visibleIds.forEach((id) => next.add(id));
-      }
-      return next;
-    });
-  };
-
-  const toggleRowSelection = (id: number) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const clearFilters = () => {
     setSearchInput('');
-    setStatusFilter('');
     setTypeFilter('');
     setLocationFilter('');
     setCreatedFrom('');
@@ -317,14 +264,6 @@ export default function PlansPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          {selected.size > 0 && perms.delete !== false && (
-            <>
-              <span className="text-[12.5px] text-fg-muted">{selected.size} selected</span>
-              <Button size="sm" variant="danger" onClick={() => setBulkOpen(true)}>
-                <Trash2 className="size-3.5" /> Delete selected
-              </Button>
-            </>
-          )}
           {perms.create !== false && (
             <div className="relative">
               <Button size="sm" onClick={() => setNewMenuOpen((v) => !v)}>
@@ -378,7 +317,7 @@ export default function PlansPage() {
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by patient name, phone, or plan ID…"
+            placeholder="Search by name, phone, plan ID, or client ID (C-…)"
             aria-label="Search plans"
             className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
@@ -398,23 +337,6 @@ export default function PlansPage() {
               ]}
               value={typeFilter}
               onChange={setTypeFilter}
-            />
-          }
-        />
-        <FilterPill
-          icon={Tag}
-          label="Status"
-          value={statusFilter === '1' ? 'Active' : statusFilter === '0' ? 'Inactive' : undefined}
-          onClear={() => setStatusFilter('')}
-          popover={
-            <RadioPicker
-              title="Status"
-              options={[
-                { id: '1', name: 'Active' },
-                { id: '0', name: 'Inactive' },
-              ]}
-              value={statusFilter}
-              onChange={setStatusFilter}
             />
           }
         />
@@ -521,20 +443,6 @@ export default function PlansPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                {perms.delete !== false && (
-                  <TableHead className="w-[44px] pl-4">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all on page"
-                      checked={allSelectedOnPage}
-                      ref={(el) => {
-                        if (el) el.indeterminate = !allSelectedOnPage && someSelectedOnPage;
-                      }}
-                      onChange={togglePageSelection}
-                      className="size-3.5 rounded border-hairline text-brand-blue focus:ring-2 focus:ring-accent-cyan/50"
-                    />
-                  </TableHead>
-                )}
                 <TableHead className="w-[100px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortableHeaderLabel
                     field="created_at"
@@ -544,13 +452,7 @@ export default function PlansPage() {
                     onSort={(f, d) => { setSortField(f); setSortDir(d); }}
                   />
                 </TableHead>
-                <TableHead className="min-w-[220px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient & plan</TableHead>
-                <TableHead
-                  className="w-[80px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle"
-                  title="Plan has unused sessions and no future booking at the branch"
-                >
-                  At-risk
-                </TableHead>
+                <TableHead className="min-w-[220px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient</TableHead>
                 <TableHead className="hidden w-[160px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Centre</TableHead>
                 <TableHead
                   className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right md:table-cell"
@@ -594,10 +496,8 @@ export default function PlansPage() {
             <TableBody>
               {list.isLoading && Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
-                  {perms.delete !== false && <TableCell className="pl-4"><Skeleton className="size-3.5" /></TableCell>}
                   <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-16" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-full max-w-[280px]" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
                   <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="ml-auto h-4 w-12" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
@@ -608,58 +508,40 @@ export default function PlansPage() {
               ))}
               {!list.isLoading && rows.map((row) => {
                 const balanceNum = Number(String(row.balance).replace(/,/g, ''));
-                const isSelected = selected.has(row.id);
                 return (
                   <TableRow
                     key={row.id}
-                    className={cn(
-                      'group cursor-pointer',
-                      isSelected && 'bg-surface',
-                      // Inactive plans recede so the active rows pop —
-                      // ops attention should land on what's still live.
-                      !row.active && 'opacity-60',
-                    )}
+                    className="group cursor-pointer"
                     onClick={() => setDetailId(row.id)}
+                    // Warm both the lazy chunk and the data fetch on
+                    // hover so the first View click after a hard
+                    // refresh doesn't pay for chunk-load AND data-load
+                    // sequentially. Both promises are idempotent — the
+                    // bundler/React Query dedupe re-hovers.
+                    onMouseEnter={() => {
+                      preloadDetailChunk();
+                      // Manage dialog often follows a view, so warm it
+                      // too — cheap and pre-empts the "click view then
+                      // manage" double-jump after a hard refresh.
+                      preloadCreateChunk();
+                      qc.prefetchQuery({
+                        queryKey: ['plans', 'detail', row.id],
+                        queryFn: () => api.get(`/api/plans/display/${row.id}`),
+                      });
+                    }}
                   >
-                    {perms.delete !== false && (
-                      <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Select plan #${row.package_id}`}
-                          checked={isSelected}
-                          onChange={() => toggleRowSelection(row.id)}
-                          className="size-3.5 rounded border-hairline text-brand-blue focus:ring-2 focus:ring-accent-cyan/50"
-                        />
-                      </TableCell>
-                    )}
                     <TableCell className="py-2.5 pl-4 nums-tabular text-[12.5px] text-fg-muted">
-                      #{row.package_id}
+                      #{highlightDigits(row.package_id, debouncedSearch)}
                     </TableCell>
                     <TableCell className="py-2 min-w-[200px]">
                       <PatientCell
                         name={row.name}
-                        planName={row.plan_name}
-                        membershipInfo={row.membership_info}
+                        patientId={row.patient_id}
+                        membership={row.membership}
                         phone={row.phone}
+                        search={debouncedSearch}
+                        canSeePhone={canSeePhone}
                       />
-                    </TableCell>
-                    <TableCell className="py-2.5">
-                      {row.is_at_risk ? (
-                        <span
-                          className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200"
-                          title={
-                            'Patient is in the at-risk pool — one or more slippage signals are firing:\n' +
-                            '• Cadence break — overdue vs. their personal visit cadence (>1.5× median gap, 30d floor)\n' +
-                            '• Abandoned package — active package with unused sessions, no upcoming booking, last 6 months\n' +
-                            '• Broken commitment — no-showed or cancelled after last visit, last 90 days\n' +
-                            '\nThis plan still has unused sessions, so it sits inside the recoverable bucket.'
-                          }
-                        >
-                          At-risk
-                        </span>
-                      ) : (
-                        <span className="text-[11.5px] text-fg-subtle/60">—</span>
-                      )}
                     </TableCell>
                     <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted xl:table-cell">
                       <div className="truncate">{row.city_name}</div>
@@ -677,8 +559,19 @@ export default function PlansPage() {
                     <TableCell
                       className={cn(
                         'hidden py-2.5 text-right nums-tabular text-[12.5px] lg:table-cell',
-                        balanceNum > 0 ? 'text-warning font-medium' : 'text-fg-subtle',
+                        balanceNum > 0
+                          ? 'text-warning font-medium'
+                          : balanceNum < 0
+                            ? 'text-info font-medium'
+                            : 'text-fg-subtle',
                       )}
+                      title={
+                        balanceNum > 0
+                          ? 'Patient still owes this amount'
+                          : balanceNum < 0
+                            ? 'Patient has a credit on this plan (over-paid or no services attached yet)'
+                            : 'Settled — nothing owed'
+                      }
                     >
                       {row.balance}
                     </TableCell>
@@ -691,22 +584,16 @@ export default function PlansPage() {
                         {perms.edit !== false && row.plan_type !== 'membership' && (
                           <RowIconAction
                             icon={Pencil}
-                            label="Edit plan"
+                            label="Manage plan"
                             onClick={() => setEditPackageId(row.id)}
-                          />
-                        )}
-                        {(perms.active || perms.inactive) && (
-                          <RowIconAction
-                            icon={row.active ? PowerOff : Power}
-                            label={row.active ? 'Deactivate' : 'Activate'}
-                            onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
                           />
                         )}
                         {perms.delete !== false && (
                           <RowIconAction
                             icon={Trash2}
-                            label="Delete"
+                            label={row.can_delete ? 'Delete' : (row.delete_blocked_reason ?? 'Cannot delete')}
                             destructive
+                            disabled={!row.can_delete}
                             onClick={() => setDeleteTarget(row)}
                           />
                         )}
@@ -717,9 +604,6 @@ export default function PlansPage() {
               })}
             </TableBody>
           </Table>
-          {meta?.totals && (meta.totals.plan_count > 0) && (
-            <FooterTotalsRow totals={meta.totals} />
-          )}
         </div>
 
         <div className="divide-y divide-hairline/70 md:hidden">
@@ -731,6 +615,14 @@ export default function PlansPage() {
               key={row.id}
               type="button"
               onClick={() => setDetailId(row.id)}
+              onMouseEnter={() => {
+                preloadDetailChunk();
+                preloadCreateChunk();
+                qc.prefetchQuery({
+                  queryKey: ['plans', 'detail', row.id],
+                  queryFn: () => api.get(`/api/plans/display/${row.id}`),
+                });
+              }}
               className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
             >
               <div className="min-w-0 flex-1">
@@ -738,13 +630,15 @@ export default function PlansPage() {
                   <span className="truncate text-[14px] font-medium text-fg">{row.name}</span>
                   <Badge variant={typeTone(row.plan_type)}>{row.plan_type}</Badge>
                 </div>
-                <div className="mt-0.5 truncate text-[12px] text-fg-subtle">{row.plan_name}</div>
+                <div className="mt-0.5 truncate text-[12px] text-fg-subtle nums-tabular">
+                  C-{row.patient_id} · #{row.package_id}
+                  {canSeePhone && row.phone && <> · {row.phone}</>}
+                </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
                   <span className="nums-tabular text-fg">{row.total}</span>
                   {Number(String(row.balance).replace(/,/g, '')) > 0 && (
                     <span className="nums-tabular text-warning">Balance: {row.balance}</span>
                   )}
-                  <span>{row.active ? 'Active' : 'Inactive'}</span>
                 </div>
               </div>
             </button>
@@ -773,71 +667,69 @@ export default function PlansPage() {
         )}
 
         {list.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
-            Couldn't load plans: {(list.error as Error).message}
-          </div>
+          <ErrorBox className="rounded-none border-t border-hairline">
+            Couldn't load plans: {list.error.message}
+          </ErrorBox>
         )}
 
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select value={String(perPage)} onChange={(e) => setPerPage(Number(e.target.value))} className="h-8 w-20">
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage(Math.max(1, page - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage(page + 1)}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+        {rows.length > 0 && (
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPerPageChange={setPerPage}
+            isFetching={list.isFetching}
+          />
         )}
       </Card>
 
-      <PlanCreateDialog
-        open={createSubtype === 'plan' || createSubtype === 'bundle'}
-        onOpenChange={(o) => !o && setCreateSubtype(null)}
-        subtype={createSubtype === 'bundle' ? 'bundle' : 'plan'}
-      />
-      <PlanMembershipCreateDialog
-        open={createSubtype === 'membership'}
-        onOpenChange={(o) => !o && setCreateSubtype(null)}
-      />
-      {editPackageId != null && (
-        <PlanCreateDialog
-          open
-          onOpenChange={(o) => !o && setEditPackageId(null)}
-          editPackageId={editPackageId}
-        />
-      )}
-
-      <PlanDetailDialog
-        planId={detailId ?? undefined}
-        open={detailId !== null}
-        onOpenChange={(o) => !o && setDetailId(null)}
-        canViewSmsLogs={perms.sms_log !== false}
-        canEditCash={perms.plans_cash_edit !== false}
-        canEditSoldBy={perms.plans_edit_sold_by !== false}
-        canRefund={perms.edit !== false}
-        canViewLog={perms.log !== false}
-        cashPermissions={{
-          paymentMode: perms.plans_cash_edit_payment_mode !== false,
-          amount: perms.plans_cash_edit_amount !== false,
-          date: perms.plans_cash_edit_date !== false,
-        }}
-      />
+      {/* Mount the dialog tree only once the user has opened something —
+          the list view renders much faster when these heavy chunks aren't
+          parsed/instantiated up front. The lazy boundary handles a brief
+          fallback while the chunk fetches; from a warm cache it's instant. */}
+      <Suspense fallback={null}>
+        {(createSubtype === 'plan' || createSubtype === 'bundle') && (
+          <PlanCreateDialog
+            open
+            onOpenChange={(o) => !o && setCreateSubtype(null)}
+            subtype={createSubtype === 'bundle' ? 'bundle' : 'plan'}
+          />
+        )}
+        {createSubtype === 'membership' && (
+          <PlanMembershipCreateDialog
+            open
+            onOpenChange={(o) => !o && setCreateSubtype(null)}
+          />
+        )}
+        {editPackageId != null && (
+          <PlanCreateDialog
+            open
+            onOpenChange={(o) => !o && setEditPackageId(null)}
+            editPackageId={editPackageId}
+          />
+        )}
+        {detailId !== null && (
+          <PlanDetailDialog
+            planId={detailId}
+            open
+            onOpenChange={(o) => !o && setDetailId(null)}
+            canEditCash={perms.plans_cash_edit !== false}
+            canEditSoldBy={perms.plans_edit_sold_by !== false}
+            cashPermissions={{
+              paymentMode: perms.plans_cash_edit_payment_mode !== false,
+              amount: perms.plans_cash_edit_amount !== false,
+              date: perms.plans_cash_edit_date !== false,
+            }}
+            canEdit={perms.edit !== false}
+            onEdit={(id) => {
+              setDetailId(null);
+              setEditPackageId(id);
+            }}
+          />
+        )}
+      </Suspense>
 
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent className="max-w-md p-0 overflow-hidden">
@@ -849,10 +741,15 @@ export default function PlansPage() {
               ? <>This will permanently remove plan <span className="font-medium text-fg">#{deleteTarget.package_id}</span> for <span className="font-medium text-fg">{deleteTarget.name}</span>. The server blocks deletion if any invoice or cash advance still references this plan.</>
               : undefined}
           />
+          {deleteTarget?.delete_blocked_reason && (
+            <ErrorBox className="mx-5 mt-3">
+              {deleteTarget.delete_blocked_reason}
+            </ErrorBox>
+          )}
           {deleteRow.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(deleteRow.error as Error).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleteRow.isPending}>
@@ -862,44 +759,15 @@ export default function PlansPage() {
               variant="danger"
               size="sm"
               onClick={() => deleteTarget && deleteRow.mutate(deleteTarget.id)}
-              disabled={deleteRow.isPending}
+              disabled={deleteRow.isPending || (deleteTarget?.can_delete === false)}
             >
-              {deleteRow.isPending && <Loader2 className="size-4 animate-spin" />}
+              {deleteRow.isPending && <Spinner />}
               Delete
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent className="max-w-md p-0 overflow-hidden">
-          <DialogHero
-            icon={Trash2}
-            tone="danger"
-            title={`Delete ${selected.size} plans?`}
-            description="This will permanently delete the selected plans. The server skips any plan that still has invoices or cash advances referencing it."
-          />
-          {bulkDelete.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-              {(bulkDelete.error as Error).message}
-            </div>
-          )}
-          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-            <Button variant="secondary" size="sm" onClick={() => setBulkOpen(false)} disabled={bulkDelete.isPending}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => bulkDelete.mutate(Array.from(selected))}
-              disabled={bulkDelete.isPending || selected.size === 0}
-            >
-              {bulkDelete.isPending && <Loader2 className="size-4 animate-spin" />}
-              Delete {selected.size}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -933,52 +801,57 @@ function NewMenuItem({
  */
 function PatientCell({
   name,
-  planName,
-  membershipInfo,
+  patientId,
+  membership,
   phone,
+  search,
+  canSeePhone,
 }: {
   name: string;
-  planName: string;
-  membershipInfo: string | null;
+  patientId: number | string;
+  membership: MembershipInfo | null;
   phone: string | null;
+  /** Active search query — drives substring highlighting. */
+  search: string;
+  /** Mirrors the `@can('contact')` legacy gate; hides phone when off. */
+  canSeePhone: boolean;
 }) {
-  const trimmedPlan = (planName ?? '').trim();
-  const showPlanName = trimmedPlan !== '' && trimmedPlan !== '-';
-  const trimmedMembership = (membershipInfo ?? '').trim();
-  const showMembership =
-    trimmedMembership !== '' && trimmedMembership !== 'No Membership';
+  const shape = classifySearch(search);
+
   return (
     <div className="min-w-0">
-      <div className="truncate text-[13px] font-medium text-fg" title={name}>
-        {name}
+      <div
+        className="truncate text-[13px] font-medium text-fg"
+        title={canSeePhone && phone ? `${name} · ${phone}` : name}
+      >
+        {shape.type === 'text'
+          ? highlightMatch(name, search, { tokens: true })
+          : name}
       </div>
-      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-fg-subtle">
-        {phone && (
-          <a
-            href={`tel:${phone}`}
-            onClick={(e) => e.stopPropagation()}
-            className="tabular-nums hover:text-fg"
-          >
-            {phone}
-          </a>
-        )}
-        {showPlanName && (
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
+        <span className="tabular-nums">
+          C-{shape.type === 'patient_code' || shape.type === 'short_id'
+            ? highlightDigits(String(patientId), search)
+            : patientId}
+        </span>
+        {canSeePhone && phone && (
           <>
-            {phone && <span className="text-fg-subtle/40">·</span>}
-            <span className="truncate" title={trimmedPlan}>
-              {trimmedPlan}
-            </span>
+            <span className="text-fg-subtle/40">·</span>
+            <a
+              href={`tel:${phone}`}
+              onClick={(e) => e.stopPropagation()}
+              className="tabular-nums hover:text-fg"
+            >
+              {highlightDigits(phone, search)}
+            </a>
           </>
         )}
-        {showMembership && (
-          <span
-            className="whitespace-nowrap rounded-sm bg-indigo-50 px-1 py-[1px] text-[9.5px] font-medium text-indigo-700 ring-1 ring-indigo-100"
-            title={trimmedMembership}
-          >
-            {trimmedMembership}
-          </span>
-        )}
       </div>
+      {membership && (
+        <div className="mt-1">
+          <MembershipBadge membership={membership} />
+        </div>
+      )}
     </div>
   );
 }
@@ -1105,61 +978,6 @@ function LastActivityCell({ iso }: { iso: string | null }) {
 }
 
 /**
- * Footer totals strip — sums across the FILTERED query (not just the
- * visible page) so the operator gets a magnitude check that respects
- * the current scan. Renders as a compact pill-bar below the table to
- * stay out of the way until you look for it.
- */
-function FooterTotalsRow({ totals }: { totals: DatatableTotals }) {
-  const sessionsPct = totals.total_sessions > 0
-    ? Math.round((totals.total_consumed / totals.total_sessions) * 100)
-    : 0;
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-hairline bg-slate-50/60 px-4 py-2 text-[11.5px]">
-      <span className="text-fg-subtle">
-        <span className="font-semibold text-fg tabular-nums">{totals.plan_count.toLocaleString()}</span> plans
-      </span>
-      <span className="text-fg-subtle">·</span>
-      <span className="text-fg-subtle">
-        Total <span className="font-semibold text-fg tabular-nums">{fmtPKRCompact(totals.total_value)}</span>
-      </span>
-      <span className="text-fg-subtle">·</span>
-      <span className="text-fg-subtle">
-        Received <span className="font-semibold text-emerald-700 tabular-nums">{fmtPKRCompact(totals.total_received)}</span>
-      </span>
-      <span className="text-fg-subtle">·</span>
-      <span className="text-fg-subtle">
-        Outstanding{' '}
-        <span
-          className={cn(
-            'font-semibold tabular-nums',
-            totals.total_outstanding > 0 ? 'text-warning' : 'text-fg-subtle',
-          )}
-        >
-          {fmtPKRCompact(totals.total_outstanding)}
-        </span>
-      </span>
-      <span className="text-fg-subtle">·</span>
-      <span className="text-fg-subtle">
-        Sessions{' '}
-        <span className="font-semibold text-fg tabular-nums">
-          {totals.total_consumed.toLocaleString()} / {totals.total_sessions.toLocaleString()}
-        </span>{' '}
-        <span className="text-fg-subtle">({sessionsPct}%)</span>
-      </span>
-    </div>
-  );
-}
-
-/** Compact PKR formatter for the totals pill. */
-function fmtPKRCompact(n: number): string {
-  if (!n || n <= 0) return 'PKR 0';
-  if (n >= 1e6) return `PKR ${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3) return `PKR ${(n / 1e3).toFixed(1)}K`;
-  return `PKR ${Math.round(n).toLocaleString()}`;
-}
-
-/**
  * Sessions cell — "consumed / total" with a thin progress bar so plan
  * exhaustion is scannable at a glance. Coloured by completion band:
  *   • green  ≥80% consumed (mostly done — upsell candidate)
@@ -1188,33 +1006,5 @@ function SessionsCell({ consumed, total }: { consumed: number; total: number }) 
         <span className={cn('block h-full rounded-full', tone)} style={{ width: `${pct}%` }} />
       </span>
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }

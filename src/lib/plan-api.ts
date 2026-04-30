@@ -39,16 +39,37 @@ export type PlanCreateFormData = {
   last_consultation_location_id?: number;
   last_consultation_id?: number;
   last_consultation_location_name?: string;
-  appointmentArray?: Array<{ id: number; label: string; type: 'A' | 'C' }>;
+  /**
+   * Patient's arrived/converted consultations across every accessible
+   * centre, latest first. Populated by `getCreateFormDataForPatient`.
+   * Each entry already includes the branch info baked into the label
+   * plus a numeric `location_id` so the dialog can derive the centre
+   * from the chosen consultation.
+   */
+  appointmentArray?: Array<{
+    id: string;
+    name: string;
+    doctor_id?: number;
+    location_id?: number;
+  }>;
   patient_membership?: string | null;
 };
 
-export function fetchPlanCreateData(_patientId?: number): Promise<PlanCreateFormData> {
-  // Endpoint lives under the `plans/*` namespace (routes/api/appointments-admin.php).
-  // Patient context comes from the separate getappointmentinfo call driven by
-  // the selected location. The unused _patientId keeps the call site forward-
-  // compatible if we later add a patient-scoped variant on the backend.
-  return api.get<PlanCreateFormData>('/api/plans/create');
+export function fetchPlanCreateData(patientId?: number): Promise<PlanCreateFormData> {
+  // Backend route is `GET /api/plans/{id}/createplan` (see
+  // routes/api/appointments-admin.php → PackagesController::create). The
+  // controller branches on `$patientId`:
+  //   - truthy id → calls getCreateFormDataForPatient(centres, id), which
+  //     populates `last_consultation_location_id`, `last_consultation_id`,
+  //     `appointmentArray`, `patient_membership`. This is the data the
+  //     auto-select branch logic depends on.
+  //   - 0 / falsy → falls through to getCreateFormData(centres), the
+  //     pre-patient general payload (locations, payment modes, discounts,
+  //     random_id) without the last-consultation fields.
+  // Pass `0` when the dialog opens before a patient is picked; React Query
+  // refetches automatically once `patientId` becomes real.
+  const id = patientId ?? 0;
+  return api.get<PlanCreateFormData>(`/api/plans/${id}/createplan`);
 }
 
 // ── Patient search ──────────────────────────────────────
@@ -75,12 +96,21 @@ export type PlanAppointmentEntry = {
   id: string;
   label: string;
   type: 'A' | 'N';
+  /**
+   * Branch the consultation happened at. Only populated by the
+   * `appointmentArray` block on the create-plan formdata response (which
+   * spans every centre in the patient's history). The legacy
+   * `getappointmentinfo` endpoint is location-scoped and doesn't echo it
+   * back; callers that need it should derive from the surrounding query.
+   */
+  location_id?: number;
 };
 
 type RawAppointmentEntry = {
   id: string;
   name: string;
   doctor_id?: number;
+  location_id?: number;
 };
 
 type RawAppointmentResp = {
@@ -210,22 +240,72 @@ export type ServiceInfo = {
   discount_id?: number | null;
 };
 
+/**
+ * Plan-create has two parallel "get info" endpoint families on the
+ * legacy API:
+ *
+ *   /api/packages/getserviceinfo           → looks up `bundle_id` in the
+ *      `Bundles` table (used by the bundle subtype where the catalogue
+ *      is bundles + service-bundles)
+ *   /api/packages/getserviceinfo_for_plan  → looks up `service_id` in
+ *      the `Services` table (used by the plan subtype where the
+ *      catalogue is raw services)
+ *
+ * Same split for getdiscountinfo and getdiscountinfo_custom. Hitting
+ * the wrong family silently returns `net_amount: 0` (the bundle path
+ * 404s on a raw service id; the plan path doesn't recognise a bundle
+ * id) — and the staged row ends up with Net=0/Tax=0/Total=0 in the UI.
+ *
+ * `subtype` routes to the right URL. Defaults to 'plan' since that's
+ * the dominant create flow.
+ */
+export type PlanSubtype = 'plan' | 'bundle';
+
+const serviceInfoPath = (subtype: PlanSubtype) =>
+  subtype === 'bundle' ? '/api/packages/getserviceinfo' : '/api/packages/getserviceinfo_for_plan';
+
+const discountInfoPath = (subtype: PlanSubtype) =>
+  subtype === 'bundle' ? '/api/packages/getdiscountinfo' : '/api/packages/getdiscountinfo_for_plan';
+
+const customDiscountInfoPath = (subtype: PlanSubtype) =>
+  subtype === 'bundle'
+    ? '/api/packages/getdiscountinfo_custom'
+    : '/api/packages/getdiscountinfocustom_for_plan';
+
 export async function fetchServiceInfo(params: {
   service_id: number;
   location_id: number;
+  /**
+   * Required for the plan subtype — `getserviceinfo_for_plan` reads
+   * the patient's active membership (line 801) to filter the discount
+   * list back into the response. The bundle subtype ignores it but
+   * doesn't object to its presence; pass it on every call.
+   */
+  patient_id?: number;
   discount_id?: number | null;
+  subtype?: PlanSubtype;
 }): Promise<ServiceInfo | null> {
   const qs = new URLSearchParams({
     service_id: String(params.service_id),
     location_id: String(params.location_id),
+    ...(params.patient_id ? { patient_id: String(params.patient_id) } : {}),
     ...(params.discount_id ? { discount_id: String(params.discount_id) } : {}),
   }).toString();
   try {
-    return await api.get<ServiceInfo>(`/api/packages/getserviceinfo?${qs}`);
+    return await api.get<ServiceInfo>(`${serviceInfoPath(params.subtype ?? 'plan')}?${qs}`);
   } catch {
     return null;
   }
 }
+
+export type ConfigurablePreviewRow = {
+  service_id: number;
+  service_name: string;
+  service_price: number | string;
+  net_amount: number | string;
+  discount_type: string;
+  row_type: 'buy' | 'get';
+};
 
 export type DiscountInfo = {
   discount_type: string;
@@ -233,6 +313,14 @@ export type DiscountInfo = {
   net_amount: string | number;
   custom_checked: 0 | 1;
   discount_is_voucher: boolean;
+  /** Set to true by the backend when the picked discount is a Buy/Get
+   *  configurable. The SPA branches on this in `addServiceRow` (multi-row
+   *  response) and surfaces `preview_rows` so the operator sees the
+   *  expanded BUY+GET breakdown before adding. */
+  is_configurable?: boolean;
+  preview_rows?: ConfigurablePreviewRow[];
+  total_net_amount?: number | string;
+  slug?: string;
 };
 
 export async function fetchDiscountInfo(params: {
@@ -240,6 +328,7 @@ export async function fetchDiscountInfo(params: {
   discount_id: number;
   patient_id: number;
   location_id: number;
+  subtype?: PlanSubtype;
 }): Promise<DiscountInfo | null> {
   const qs = new URLSearchParams({
     service_id: String(params.service_id),
@@ -248,7 +337,7 @@ export async function fetchDiscountInfo(params: {
     location_id: String(params.location_id),
   }).toString();
   try {
-    return await api.get<DiscountInfo>(`/api/packages/getdiscountinfo?${qs}`);
+    return await api.get<DiscountInfo>(`${discountInfoPath(params.subtype ?? 'plan')}?${qs}`);
   } catch {
     return null;
   }
@@ -270,6 +359,7 @@ export async function fetchCustomDiscountInfo(params: {
   discount_type: 'Fixed' | 'Percentage';
   patient_id: number;
   location_id: number;
+  subtype?: PlanSubtype;
 }): Promise<CustomDiscountInfo | null> {
   const qs = new URLSearchParams({
     service_id: String(params.service_id),
@@ -280,7 +370,7 @@ export async function fetchCustomDiscountInfo(params: {
     location_id: String(params.location_id),
   }).toString();
   try {
-    return await api.get<CustomDiscountInfo>(`/api/packages/getdiscountinfo_custom?${qs}`);
+    return await api.get<CustomDiscountInfo>(`${customDiscountInfoPath(params.subtype ?? 'plan')}?${qs}`);
   } catch {
     return null;
   }
@@ -320,28 +410,74 @@ export type StagedPlanRow = {
   tax_including_price: string | number;
   sold_by: number | null;
   sold_by_name: string | null;
+  /** Server-side delete-rule pre-check for this bundle. Mirrors
+   *  `PlanDiscountService::deleteConfigurablePackageService` — true when
+   *  no service in this bundle and no service in the same `config_group_id`
+   *  has been consumed yet. SPA disables the trash button when false. */
+  can_remove?: boolean;
+  remove_blocked_reason?: string | null;
+  /** Per-bundle session counts (edit-mode only). Used by the edit dialog
+   *  to render "X / N consumed" — a bundle can carry multiple sessions
+   *  with mixed consumed states, so the per-session boolean used by the
+   *  detail dialog isn't representative here. */
+  session_count?: number;
+  consumed_count?: number;
+  /** Set on rows produced by a configurable Buy/Get save. All rows
+   *  generated by the same save share the BUY row's id as their
+   *  group key, so the UI can render them together and treat a
+   *  "remove" click as removing the whole group. `null` on simple
+   *  rows. */
+  configurable_group_id?: number | null;
 };
 
-type SaveServiceResp = {
-  servicesData: {
-    bundlesData: {
-      id: number;
-      service_name: string;
-      service_price: string | number;
-      net_amount: string | number;
-      tax_percentage: string | number;
-      tax_price: string | number;
-      tax_including_price: string | number;
-    };
-    discount_name?: string | null;
-    discount_type?: string | null;
-    discount_price: string | number;
-    sold_by: number | null;
-    sold_by_name: string | null;
-    total: string | number;
+/**
+ * Response shape from the legacy `saveServiceForPlan` endpoint
+ * (PlanDiscountService.php). The plan subtype goes through the
+ * `_for_plan` family because it operates on the `services` table
+ * directly — the new SPA stub at POST /api/packages/savepackagesservice
+ * (`makePackagesServicesData` → `addServiceToPackage`) builds in-memory
+ * data with a random_int id but never INSERTs into package_bundles or
+ * package_services, which is why earlier saves landed a `packages` row
+ * with empty bundles + zero session count + zero total.
+ *
+ * Hitting the legacy endpoint persists correctly and returns the real
+ * package_bundles row id we need to bind on final save.
+ */
+type ServiceRowRaw = {
+  record: {
+    id: number;
+    net_amount: string | number;
+    tax_percentage: string | number;
+    tax_price: string | number;
+    tax_including_price: string | number;
+    tax_exclusive_net_amount?: string | number;
   };
+  record_detail?: unknown;
+  random_id?: string;
+  service_id?: number;
+  service_name: string;
+  service_price: string | number;
+  discount_name: string | null;
+  discount_type: string | null;
+  discount_price: string | number;
+  net_amount?: string | number;
+  total?: string | number;
 };
 
+type SaveServiceForPlanResp =
+  | { is_configurable?: false; myarray: ServiceRowRaw }
+  | { is_configurable: true; rows: ServiceRowRaw[]; grand_total?: string | number };
+
+/**
+ * Stage a service row on the plan. Returns an array because configurable
+ * Buy/Get discounts produce multiple rows on a single save (one BUY row
+ * + one or more GET rows). For simple discounts the array is length 1.
+ *
+ * Each returned row carries `configurable_group_id` set to the BUY row's
+ * id when applicable, so the UI can render the group together and treat
+ * a "remove BUY" click as removing the whole group (mirrors legacy
+ * `deleteConfigurablePlanRows`).
+ */
 export async function addServiceRow(payload: {
   bundle_id: number;
   discount_id: number | null;
@@ -352,28 +488,66 @@ export async function addServiceRow(payload: {
   user_id: number;
   sold_by?: number | null;
   plan_type?: 'plan' | 'bundle' | 'membership';
-}): Promise<StagedPlanRow> {
-  const resp = await api.post<SaveServiceResp>('/api/packages/savepackagesservice', {
-    ...payload,
-    plan_type: payload.plan_type ?? 'plan',
-    qty: 1,
+}): Promise<StagedPlanRow[]> {
+  // The legacy admin's plan-form.js passes the request as a GET with
+  // every field on the URL. Mirror that contract so the SPA hits the
+  // same persistence path — no duplicate logic.
+  const qs = new URLSearchParams({
+    random_id: payload.random_id,
+    service_id: String(payload.bundle_id),
+    discount_id: payload.discount_id ? String(payload.discount_id) : '',
+    discount_price: String(payload.discount_price),
+    net_amount: String(payload.net_amount),
+    location_id: String(payload.location_id),
+    user_id: String(payload.user_id),
+    is_exclusive: '0',
+    package_total: '0', // only used by the Configurable branch on the server
+    ...(payload.sold_by ? { sold_by: String(payload.sold_by) } : {}),
+  }).toString();
+
+  const resp = await api.get<SaveServiceForPlanResp>(
+    `/api/packages/savepackages_service_for_plan?${qs}`,
+  );
+
+  const sentinelOrNull = (v: string | null | undefined) =>
+    v === '-' || v === undefined || v === null ? null : v;
+
+  const toStaged = (m: ServiceRowRaw, groupId: number | null): StagedPlanRow => ({
+    id: m.record.id,
+    service_id: m.service_id ?? payload.bundle_id,
+    service_name: m.service_name,
+    service_price: m.service_price,
+    discount_name: sentinelOrNull(m.discount_name ?? null),
+    discount_type: sentinelOrNull(m.discount_type ?? null),
+    discount_price: m.discount_price,
+    net_amount: m.record.net_amount,
+    tax_percentage: m.record.tax_percentage,
+    tax_price: m.record.tax_price,
+    tax_including_price: m.record.tax_including_price,
+    sold_by: payload.sold_by ?? null,
+    // saveServiceForPlan doesn't echo the operator's name back; the
+    // staged row carries no display value here. The final-save flow
+    // re-resolves sold_by_name on the server side.
+    sold_by_name: null,
+    configurable_group_id: groupId,
   });
-  const bd = resp.servicesData.bundlesData;
-  return {
-    id: bd.id,
-    service_id: payload.bundle_id,
-    service_name: bd.service_name,
-    service_price: bd.service_price,
-    discount_name: resp.servicesData.discount_name ?? null,
-    discount_type: resp.servicesData.discount_type ?? null,
-    discount_price: resp.servicesData.discount_price,
-    net_amount: bd.net_amount,
-    tax_percentage: bd.tax_percentage,
-    tax_price: bd.tax_price,
-    tax_including_price: bd.tax_including_price,
-    sold_by: resp.servicesData.sold_by,
-    sold_by_name: resp.servicesData.sold_by_name ?? null,
-  };
+
+  // Configurable: backend returns N rows (1 BUY + GETs). The first row
+  // is always the BUY anchor — its id is the group id every other row
+  // in the same save shares, so the UI can group them visually and
+  // remove the whole set on a single delete.
+  if (resp.is_configurable && Array.isArray(resp.rows)) {
+    if (resp.rows.length === 0) return [];
+    const groupId = resp.rows[0].record.id;
+    return resp.rows.map((m) => toStaged(m, groupId));
+  }
+
+  // Simple: single row.
+  if (!resp.is_configurable && 'myarray' in resp) {
+    return [toStaged(resp.myarray, null)];
+  }
+
+  return [];
 }
 
 type BundleSaveResp = {
@@ -501,15 +675,55 @@ export type EditFormData = {
     plan_type: string;
     total_price: string | number;
     name: string;
+    active?: number | boolean | null;
+    /** Eager-loaded patient relation — needed to hydrate the patient picker
+     *  in edit mode without a second fetch. */
+    user?: {
+      id: number;
+      name: string;
+      phone?: string | null;
+    } | null;
+    /** Eager-loaded centre relation — used by the edit-mode summary strip. */
+    location?: {
+      id: number;
+      name: string;
+    } | null;
   };
   packagebundles: StagedPlanRow[];
+  /** Total session lines on the plan (pre-aggregated by the backend so the
+   *  edit-mode summary doesn't have to walk packagebundles.packageservice). */
+  session_count?: number;
+  /** Sessions already consumed. Same source as the dashboard at-risk metric. */
+  consumed_count?: number;
+  /** Pre-formatted display label for the consultation this plan is
+   *  anchored to (e.g. "Hair Loss - February 1,2022 05:15 PM - Dr Huma Akram").
+   *  Lets the edit-mode header render the consultation as read-only
+   *  context without re-querying or re-formatting client-side. */
+  selectedAppointmentLabel?: string | null;
+  /** Backend filters out `is_cancel` + `is_adjustment` server-side, so this
+   *  list is already trimmed to the rows that should appear in the edit
+   *  dialog's payment history. Same shape as the detail dialog's advance
+   *  rows so the shared `PaymentHistoryList` component renders both. */
   packageadvances: Array<{
     id: number;
     cash_flow: 'in' | 'out';
     cash_amount: number | string;
-    is_setteled: number | boolean;
+    is_setteled?: number | boolean;
+    is_refund?: number | boolean;
+    is_cancel?: number | boolean;
+    is_adjustment?: number | boolean;
+    payment_mode_id?: number;
+    created_at_formated?: string | null;
+    paymentmode?: { id: number; name: string } | null;
   }>;
   is_settled: boolean;
+  /** True when a configurable discount group on this plan was consumed
+   *  out of order. Mirrors `PlanService::validateConsumptionOrder`'s
+   *  predicate; the backend will throw on any update with new rows
+   *  while this is true. SPA disables the Add row button + renders a
+   *  banner with `add_lock_reason`. */
+  add_locked?: boolean;
+  add_lock_reason?: string | null;
 };
 
 export function fetchPlanEditData(packageId: number): Promise<EditFormData> {

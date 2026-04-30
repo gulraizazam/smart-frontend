@@ -17,6 +17,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { PlanDetailDialog } from './plan-detail-dialog';
+import { MembershipBadge, type MembershipInfo } from './membership-badge';
 import { PlanCreateDialog } from './plan-create-dialog';
 import { PlanMembershipCreateDialog } from './plan-membership-create-dialog';
 
@@ -35,7 +36,6 @@ import { PlanMembershipCreateDialog } from './plan-membership-create-dialog';
 type PlanRow = {
   id: number;
   package_id: string;
-  plan_name: string;
   total: string;
   balance: string;
   cash_receive: string;
@@ -44,7 +44,7 @@ type PlanRow = {
   plan_type: 'plan' | 'bundle' | 'membership';
   date: string;
   created_at: string;
-  membership_info: string | null;
+  membership: MembershipInfo | null;
 };
 
 type Stats = {
@@ -80,7 +80,6 @@ export function PatientPlansInner({
   const [detailId, setDetailId] = useState<number | null>(null);
   const [createSubtype, setCreateSubtype] = useState<'plan' | 'bundle' | 'membership' | null>(null);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>('');
   const [planIdFilter, setPlanIdFilter] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [createdFrom, setCreatedFrom] = useState<string>('');
@@ -90,7 +89,7 @@ export function PatientPlansInner({
 
   useEffect(() => {
     // reserved for future pagination reset on filter change
-  }, [statusFilter, planIdFilter, locationFilter, createdAt]);
+  }, [planIdFilter, locationFilter, createdAt]);
 
   const stats = useQuery({
     queryKey: ['plans', 'patient-stats', patientId],
@@ -103,7 +102,7 @@ export function PatientPlansInner({
   });
 
   const list = useQuery({
-    queryKey: ['plans', 'patient-list', patientId, statusFilter, planIdFilter, locationFilter, createdAt],
+    queryKey: ['plans', 'patient-list', patientId, planIdFilter, locationFilter, createdAt],
     queryFn: () =>
       api.post<DatatableResp>(
         `/api/plans-optimized/datatable/${patientId}`,
@@ -111,7 +110,6 @@ export function PatientPlansInner({
           pagination: { page: 1, perpage: 50 },
           query: {
             search: {
-              status: statusFilter || undefined,
               package_id: planIdFilter || undefined,
               location_id: locationFilter || undefined,
               created_at: createdAt || undefined,
@@ -125,13 +123,12 @@ export function PatientPlansInner({
   const rows = list.data?.data ?? [];
   const locationOptions = lookup.data?.locations ?? list.data?.filter_values?.locations ?? {};
   const planOptions = lookup.data?.packages ?? {};
-  const hasFilters = !!(statusFilter || planIdFilter || locationFilter || createdAt);
+  const hasFilters = !!(planIdFilter || locationFilter || createdAt);
 
   const typeTone = (t: PlanRow['plan_type']) =>
     t === 'membership' ? 'brand' : t === 'bundle' ? 'warning' : 'neutral';
 
   const clearFilters = () => {
-    setStatusFilter('');
     setPlanIdFilter('');
     setLocationFilter('');
     setCreatedFrom('');
@@ -223,23 +220,6 @@ export function PatientPlansInner({
           />
         )}
         <FilterPill
-          icon={Tag}
-          label="Status"
-          value={statusFilter === '1' ? 'Active' : statusFilter === '0' ? 'Inactive' : undefined}
-          onClear={() => setStatusFilter('')}
-          popover={
-            <RadioPicker
-              title="Status"
-              options={[
-                { id: '1', name: 'Active' },
-                { id: '0', name: 'Inactive' },
-              ]}
-              value={statusFilter}
-              onChange={setStatusFilter}
-            />
-          }
-        />
-        <FilterPill
           icon={CalendarRange}
           label="Created"
           value={createdAt || undefined}
@@ -297,12 +277,11 @@ export function PatientPlansInner({
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="w-[80px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">#</TableHead>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Plan</TableHead>
-                <TableHead className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
+                <TableHead className="w-[100px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Plan #</TableHead>
+                <TableHead className="w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Membership</TableHead>
                 <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Total</TableHead>
                 <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right sm:table-cell">Outstanding</TableHead>
-                <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
                 <TableHead className="w-[40px] pr-3" />
               </TableRow>
             </TableHeader>
@@ -311,27 +290,36 @@ export function PatientPlansInner({
                 const balanceNum = Number(String(r.balance).replace(/,/g, ''));
                 return (
                   <TableRow key={r.id} className="group cursor-pointer" onClick={() => setDetailId(r.id)}>
-                    <TableCell className="py-2.5 pl-4 nums-tabular text-[12.5px] text-fg-muted">#{r.package_id}</TableCell>
-                    <TableCell className="py-2.5">
-                      <div className="truncate text-[13px] text-fg">{r.plan_name}</div>
-                      {r.membership_info && (
-                        <div className="mt-0.5 truncate text-[11.5px] text-brand-blue">{r.membership_info}</div>
-                      )}
-                    </TableCell>
+                    <TableCell className="py-2.5 pl-4 nums-tabular text-[13px] font-medium text-fg">#{r.package_id}</TableCell>
                     <TableCell className="py-2.5">
                       <Badge variant={typeTone(r.plan_type)}>{r.plan_type}</Badge>
+                    </TableCell>
+                    <TableCell className="py-2.5">
+                      {r.membership ? (
+                        <MembershipBadge membership={r.membership} />
+                      ) : (
+                        <span className="text-[11.5px] text-fg-subtle/60">—</span>
+                      )}
                     </TableCell>
                     <TableCell className="py-2.5 text-right nums-tabular text-[13px] font-medium text-fg">{r.total}</TableCell>
                     <TableCell
                       className={cn(
                         'hidden py-2.5 text-right nums-tabular text-[12.5px] sm:table-cell',
-                        balanceNum > 0 ? 'text-warning font-medium' : 'text-fg-subtle',
+                        balanceNum > 0
+                          ? 'text-warning font-medium'
+                          : balanceNum < 0
+                            ? 'text-info font-medium'
+                            : 'text-fg-subtle',
                       )}
+                      title={
+                        balanceNum > 0
+                          ? 'Patient still owes this amount'
+                          : balanceNum < 0
+                            ? 'Patient has a credit on this plan'
+                            : 'Settled — nothing owed'
+                      }
                     >
                       {r.balance}
-                    </TableCell>
-                    <TableCell className="py-2.5">
-                      {r.active ? <Badge variant="success" dot>Active</Badge> : <Badge variant="neutral" dot>Inactive</Badge>}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
                       <button

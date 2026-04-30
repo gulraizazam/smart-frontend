@@ -19,6 +19,16 @@ export type PatientRow = {
   active?: boolean | number;
   created_at?: string;
   membership?: PatientMembership | null;
+  /* Tier-1 lifecycle enrichments — backend computes per page via
+   * PatientLifecycleMetric. is_at_risk composes AtRiskPatientsMetric
+   * so the dashboard's signal definition is the single source of truth. */
+  is_at_risk?: boolean;
+  last_visit_at?: string | null;
+  last_visit_days_ago?: number | null;
+  lifetime_value?: number;
+  outstanding_balance?: number;
+  active_packages_count?: number;
+  next_appointment_at?: string | null;
 };
 
 export type PatientMembership = {

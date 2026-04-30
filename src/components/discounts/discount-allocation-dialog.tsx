@@ -269,6 +269,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
   const commitDrafts = useMutation({
     mutationFn: async () => {
       if (!discountId) throw new Error('No discount id');
+      const existingAllocs = data.data?.discount_has_location ?? [];
 
       // For Configurable, allow save with no draft centres — the user may
       // be editing only the rules (which still needs to commit). Simple
@@ -295,6 +296,19 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
         }
         if (getRows.length === 0 || !getHasService) {
           throw new Error('Add at least one GET row with a service selected.');
+        }
+
+        // Same fail-loud guard for centre allocation: a Configurable
+        // discount with rules but zero allocations (no existing rows in
+        // `discount_has_locations` AND no pending drafts) would silently
+        // save the rules and exit — the discount then never appears in
+        // the plan dropdown because the eligibility filter requires at
+        // least one location pivot row. Block save and tell the
+        // operator they still need to pick a centre and "Add to list".
+        if (existingAllocs.length === 0 && drafts.length === 0) {
+          throw new Error(
+            'Pick a Centre below and click "Add to list" before saving — discounts need at least one centre allocation to appear in plans.',
+          );
         }
       }
 
@@ -738,8 +752,15 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
               disabled={
                 commitDrafts.isPending ||
                 // Simple: must have at least one draft to save.
-                // Configurable: may save with just a rules edit (no draft).
-                (isConfigurable ? false : drafts.length === 0)
+                // Configurable: requires at least one allocation
+                // (existing or pending draft). Saving a Configurable
+                // discount without any allocation silently committed
+                // the rules but produced a discount that never showed
+                // in the plan dropdown — blocked here so the operator
+                // sees the disabled state instead of a no-op save.
+                (isConfigurable
+                  ? existing.length === 0 && drafts.length === 0
+                  : drafts.length === 0)
               }
               onClick={() => commitDrafts.mutate()}
             >

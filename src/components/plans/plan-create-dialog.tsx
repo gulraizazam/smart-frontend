@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ClipboardList, Lock, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ClipboardList, Lock, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
   addBundleRow,
   addServiceRow,
   deleteServiceRow,
-  fetchAppointmentsForPlan,
   fetchBundlesForLocation,
   fetchCustomDiscountInfo,
   fetchDiscountInfo,
@@ -16,24 +15,27 @@ import {
   refundVoucher,
   reserveVoucher,
   savePlan,
-  searchPatients,
   updatePlan,
   type PatientSearchResult,
   type StagedPlanRow,
 } from '@/lib/plan-api';
 import { ApiError } from '@/lib/api';
-import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogHero,
+  DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PlanHeaderPicker } from './plan-header-picker';
+import { PaymentHistoryList } from './payment-history-list';
+import { PlanServicesTable } from './plan-services-table';
 
 /**
  * Plan create dialog (plan subtype only — bundle/membership follow).
@@ -77,12 +79,36 @@ export function PlanCreateDialog({
   const qc = useQueryClient();
   const isEdit = editPackageId != null;
 
-  // Lookups
+  // Header state — declared before the formData query so the query key
+  // can depend on the live `patient` selection (not just the prop). The
+  // earlier version keyed only on `lockedPatient?.id`, so picking a
+  // patient via the inline picker never re-keyed the query and the cached
+  // "no patient" payload (all centres) kept rendering.
+  const [patient, setPatient] = useState<PatientSearchResult | null>(lockedPatient ?? null);
+  const [locationId, setLocationId] = useState<string>('');
+  const [appointmentId, setAppointmentId] = useState<string>('');
+
+  // Lookups. Coalesce to `0` (not undefined) so React Query's queryKey
+  // hashing treats "no patient" as a distinct key from "patient X" —
+  // undefined values are stripped during hashing, which masked the
+  // patient-pick case as a cache hit on the no-patient response.
+  //
+  // Edit mode also needs this payload (paymentmodes, discounts catalog,
+  // service list) — but it must wait until the patient is hydrated from
+  // editData so the request goes out scoped to the correct patient.
   const formData = useQuery({
-    queryKey: ['plans', 'create', 'form-data', lockedPatient?.id],
-    queryFn: () => fetchPlanCreateData(lockedPatient?.id),
-    enabled: open && !isEdit,
+    queryKey: ['plans', 'create', 'form-data', patient?.id ?? 0],
+    queryFn: () => fetchPlanCreateData(patient?.id),
+    enabled: open && (!isEdit || !!patient?.id),
     staleTime: 60_000,
+    // Keep the previous payload visible while a new one (different
+    // patient) is in flight — without this, picking a patient flashed
+    // the entire form to a skeleton because the queryKey changed and
+    // React Query treated it as a brand-new query. The brief stale
+    // render is fine here: the only patient-scoped fields are
+    // `appointmentArray` and `locations`, both of which the operator
+    // typically interacts with AFTER the patient pick anyway.
+    placeholderData: (prev) => prev,
   });
 
   const editData = useQuery({
@@ -94,20 +120,33 @@ export function PlanCreateDialog({
   const randomId = isEdit
     ? editData.data?.package.random_id ?? ''
     : formData.data?.random_id ?? '';
-  const locations = formData.data?.locations ?? {};
   const paymentmodes = formData.data?.paymentmodes ?? {};
   const discountCatalog = formData.data?.discounts ?? [];
   const settled = isEdit && editData.data?.is_settled === true;
+  // Configurable-discount Add-lock — backend computes this from
+  // `validateConsumptionOrder`'s predicate. Disables the Add row button +
+  // shows a banner. The save mutation also throws server-side if the
+  // operator somehow bypasses, so this is a UX gate not a security gate.
+  const addLocked = isEdit && editData.data?.add_locked === true;
+  const addLockReason = editData.data?.add_lock_reason ?? null;
 
-  // Header state
-  const [patient, setPatient] = useState<PatientSearchResult | null>(lockedPatient ?? null);
-  const [locationId, setLocationId] = useState<string>('');
-  const [appointmentId, setAppointmentId] = useState<string>('');
-
-  // Prefill from edit payload
+  // Prefill from edit payload. We hydrate the patient picker straight
+  // from the eager-loaded user relation so PlanHeaderPicker doesn't sit
+  // empty waiting for the operator to re-search the patient — which
+  // would also have re-armed the patient-swap teardown effect.
   useEffect(() => {
     if (!isEdit || !editData.data) return;
     const pkg = editData.data.package;
+    if (pkg.user) {
+      setPatient((prev) => {
+        if (prev?.id === pkg.user!.id) return prev;
+        return {
+          id: pkg.user!.id,
+          name: pkg.user!.name,
+          phone: pkg.user!.phone ?? null,
+        };
+      });
+    }
     setLocationId(String(pkg.location_id));
     if (pkg.appointment_id) setAppointmentId(`${pkg.appointment_id}.A`);
     setStagedRows(editData.data.packagebundles ?? []);
@@ -117,18 +156,11 @@ export function PlanCreateDialog({
     if (lockedPatient) setPatient(lockedPatient);
   }, [lockedPatient]);
 
-  useEffect(() => {
-    // Auto-select last consultation location if backend suggests it.
-    if (formData.data?.last_consultation_location_id && !locationId) {
-      setLocationId(String(formData.data.last_consultation_location_id));
-    }
-  }, [formData.data, locationId]);
-
-  const appointments = useQuery({
-    queryKey: ['plans', 'create', 'appointments', patient?.id, locationId],
-    queryFn: () => fetchAppointmentsForPlan(patient!.id, Number(locationId)),
-    enabled: !!patient && !!locationId,
-  });
+  // Edit mode no longer fetches the per-location appointment list — the
+  // consultation is rendered as static display info inside the summary
+  // header (its label is pre-formatted server-side as
+  // `selectedAppointmentLabel`). Create mode reads its cross-branch list
+  // straight from `formData.appointmentArray` via PlanHeaderPicker.
 
   const services = useQuery({
     queryKey: ['plans', 'create', 'services', locationId, subtype],
@@ -159,6 +191,18 @@ export function PlanCreateDialog({
   const [paymentMode, setPaymentMode] = useState<string>('');
   const [cashAmount, setCashAmount] = useState<string>('');
 
+  // `Sold by` is the doctor who owns the consultation that anchors the
+  // plan — same as the legacy plan-form.js (`#add_sold_by` is pre-set
+  // from `selected_doctor_id`). We derive it from the picked
+  // appointment so each staged service row carries the right
+  // attribution; without this every package_services row was saving
+  // sold_by = NULL and the detail "Sold by" column rendered "—".
+  const soldByUserId = useMemo<number | null>(() => {
+    if (!appointmentId) return null;
+    const apt = formData.data?.appointmentArray?.find((a) => a.id === appointmentId);
+    return apt?.doctor_id ?? null;
+  }, [appointmentId, formData.data]);
+
   // Compute the net amount the legacy backend expects alongside the
   // discount_id. The discount endpoint returns the net_amount and
   // discount_price; if no discount, fall back to service price.
@@ -182,8 +226,9 @@ export function PlanCreateDialog({
           location_id: Number(locationId),
           net_amount: netAmount,
           random_id: randomId,
+          sold_by: soldByUserId,
         });
-        return { row, voucher: null };
+        return { rows: [row], voucher: null };
       }
 
       // Plan subtype — server computes tax/net via getserviceinfo/getdiscountinfo.
@@ -197,6 +242,7 @@ export function PlanCreateDialog({
           discount_id: discountId,
           patient_id: patient.id,
           location_id: Number(locationId),
+          subtype,
         });
         if (info?.custom_checked) {
           // Custom discount requires extra form input — reveal inline form
@@ -223,11 +269,13 @@ export function PlanCreateDialog({
         const info = await fetchServiceInfo({
           service_id: serviceId,
           location_id: Number(locationId),
+          patient_id: patient.id,
+          subtype,
         });
         netAmount = Number(info?.net_amount ?? info?.service_price ?? 0);
       }
 
-      const row = await addServiceRow({
+      const rows = await addServiceRow({
         bundle_id: serviceId,
         discount_id: discountId,
         discount_price: discountPrice,
@@ -235,15 +283,31 @@ export function PlanCreateDialog({
         random_id: randomId,
         location_id: Number(locationId),
         user_id: patient.id,
+        sold_by: soldByUserId,
         plan_type: 'plan',
       });
 
-      return { row, voucher: isVoucher && discountId ? { voucher_id: discountId, amount: discountPrice } : null };
+      // Voucher reservation only attaches to the BUY row (rows[0]) — GETs
+      // are server-generated freebies that can't carry a voucher of their
+      // own. Vouchers always come back as a single-row simple discount,
+      // so length-1 here is the expected case.
+      return {
+        rows,
+        voucher:
+          isVoucher && discountId && rows.length > 0
+            ? { row_id: rows[0].id, voucher_id: discountId, amount: discountPrice }
+            : null,
+      };
     },
-    onSuccess: ({ row, voucher }) => {
-      setStagedRows((prev) => [...prev, row]);
+    onSuccess: ({ rows, voucher }) => {
+      setStagedRows((prev) => [...prev, ...rows]);
       if (voucher) {
-        setVoucherLedger((prev) => new Map(prev).set(row.id, voucher));
+        setVoucherLedger((prev) =>
+          new Map(prev).set(voucher.row_id, {
+            voucher_id: voucher.voucher_id,
+            amount: voucher.amount,
+          }),
+        );
       }
       setDraftServiceId('');
       setDraftDiscountId('');
@@ -268,13 +332,14 @@ export function PlanCreateDialog({
         discount_type: customDiscountType,
         patient_id: patient.id,
         location_id: Number(locationId),
+        subtype,
       });
       if (!info) {
         throw new Error('Discount value is outside the allowed range for this service.');
       }
 
       const netAmount = Number(info.net_amount || 0);
-      const row = await addServiceRow({
+      const rows = await addServiceRow({
         bundle_id: Number(draftServiceId),
         discount_id: Number(draftDiscountId),
         discount_price: value,
@@ -282,12 +347,13 @@ export function PlanCreateDialog({
         random_id: randomId,
         location_id: Number(locationId),
         user_id: patient.id,
+        sold_by: soldByUserId,
         plan_type: 'plan',
       });
-      return row;
+      return rows;
     },
-    onSuccess: (row) => {
-      setStagedRows((prev) => [...prev, row]);
+    onSuccess: (rows) => {
+      setStagedRows((prev) => [...prev, ...rows]);
       setDraftServiceId('');
       setDraftDiscountId('');
       setCustomDiscountOpen(false);
@@ -312,14 +378,25 @@ export function PlanCreateDialog({
           /* log only; still proceed with row delete */
         }
       }
-      await deleteServiceRow(row.id, randomId);
-      return row.id;
+
+      // Configurable Buy/Get rows are saved as a group — removing the
+      // BUY anchor (or any row in the group) tears down the whole set.
+      // Mirrors legacy `deleteConfigurablePlanRows`.
+      const groupId = row.configurable_group_id ?? null;
+      const idsToDelete = groupId !== null
+        ? stagedRows.filter((r) => r.configurable_group_id === groupId).map((r) => r.id)
+        : [row.id];
+      await Promise.all(
+        idsToDelete.map((id) => deleteServiceRow(id, randomId)),
+      );
+      return idsToDelete;
     },
-    onSuccess: (rowId) => {
-      setStagedRows((prev) => prev.filter((r) => r.id !== rowId));
+    onSuccess: (deletedIds) => {
+      const ids = new Set(deletedIds);
+      setStagedRows((prev) => prev.filter((r) => !ids.has(r.id)));
       setVoucherLedger((prev) => {
         const next = new Map(prev);
-        next.delete(rowId);
+        for (const id of deletedIds) next.delete(id);
         return next;
       });
     },
@@ -330,9 +407,43 @@ export function PlanCreateDialog({
     [stagedRows],
   );
 
+  // Existing payments on this plan (edit mode only). Mirrors PlanDetailDialog's
+  // filter exactly: only `cash_flow='in'` rows that aren't adjustment/cancel
+  // bookkeeping count as revenue, and only `is_refund` outflows count as
+  // money returned. Anything else (e.g. `is_setteled` ledger entries) is
+  // internal accounting that must NOT enter the balance calc — same trap the
+  // legacy edit form fell into.
+  const existingPayments = useMemo(() => {
+    if (!isEdit) return { cashIn: 0, refundsOut: 0 };
+    const advances = editData.data?.packageadvances ?? [];
+    const truthy = (v: number | boolean | string | undefined) =>
+      v === true || v === 1 || v === '1';
+    let cashIn = 0;
+    let refundsOut = 0;
+    for (const a of advances) {
+      const amt = Number(a.cash_amount || 0);
+      if (a.cash_flow === 'in' && !truthy(a.is_adjustment) && !truthy(a.is_cancel)) {
+        cashIn += amt;
+      } else if (a.cash_flow === 'out' && truthy(a.is_refund)) {
+        refundsOut += amt;
+      }
+    }
+    return { cashIn, refundsOut };
+  }, [isEdit, editData.data]);
+
   const cashNumber = Number(cashAmount || 0);
-  const balance = total - cashNumber;
-  const overpaid = cashNumber > total + 0.01;
+  // Outstanding = plan value − money already received + refunds already paid
+  // out − the new cash being entered now. Signed: positive = patient still
+  // owes us; negative = patient has credit on the plan (e.g. a partial
+  // refund hasn't been issued yet, or the operator deleted services after
+  // payment). Matches the datatable's signed balance and the detail dialog
+  // — the three views were drifting before this change.
+  const owedBeforeNewCash = total - existingPayments.cashIn + existingPayments.refundsOut;
+  const balance = owedBeforeNewCash - cashNumber;
+  // Overpayment is a legitimate state (advance / credit) — no warning
+  // shown. The Outstanding box still goes negative + info-tone so the
+  // operator sees the credit, but we don't gate the save on it and we
+  // don't flag it as a problem.
 
   const save = useMutation({
     mutationFn: async () => {
@@ -384,6 +495,7 @@ export function PlanCreateDialog({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['plans'] });
+      qc.invalidateQueries({ queryKey: ['plans-global'] });
       // Clear local state; backend has committed the rows into a real package.
       // Voucher reservations transfer to the package on save — no refund needed.
       setStagedRows([]);
@@ -399,12 +511,23 @@ export function PlanCreateDialog({
     },
   });
 
-  // Cancel handler: if rows are staged (create only), fire deletes so they
-  // don't orphan. Also refund every pending voucher reservation. In edit
-  // mode the rows already belong to a saved package, so we leave them alone.
-  const handleClose = async () => {
-    if (save.isPending || addRow.isPending || removeRow.isPending) return;
-    if (!isEdit && stagedRows.length > 0 && randomId) {
+  // Reset every piece of in-progress plan state — server-staged rows,
+  // pending voucher reservations, draft service / discount picks,
+  // payment fields, the consultation/branch anchors. Used by both
+  // cancel and patient-change.
+  //
+  // Why patient-change must wipe everything: each staged row was saved
+  // server-side via `savepackagesservice` referencing the *previous*
+  // patient — the discount qualifier (Gold tier, role gate, etc.) was
+  // resolved against THAT patient. Carrying those rows over to a
+  // different patient would let an operator stage a Gold-tier discount
+  // for a Gold member, swap the patient to a non-member, then save —
+  // applying the discount to someone who never qualified for it. Edit
+  // mode is exempt: rows already belong to a saved package and the
+  // patient is locked.
+  const teardownStagedPlan = async () => {
+    if (isEdit) return;
+    if (stagedRows.length > 0 && randomId) {
       if (voucherLedger.size > 0 && patient) {
         await Promise.allSettled(
           Array.from(voucherLedger.values()).map((v) =>
@@ -427,8 +550,26 @@ export function PlanCreateDialog({
     setCashAmount('');
     setPaymentMode('');
     setAppointmentId('');
-    if (!lockedPatient) setPatient(null);
     setLocationId('');
+  };
+
+  // Patient change ⇒ different qualifier set ⇒ full reset. Covers the
+  // clear-X case (next === null) and the swap-to-different-patient case.
+  // Fires teardown only when the previous patient was set; on the very
+  // first pick (null → patient) there's nothing staged to reset.
+  const handlePatientChange = (next: PatientSearchResult | null) => {
+    const prevId = patient?.id ?? null;
+    const nextId = next?.id ?? null;
+    if (prevId !== null && prevId !== nextId) {
+      void teardownStagedPlan();
+    }
+    setPatient(next);
+  };
+
+  const handleClose = async () => {
+    if (save.isPending || addRow.isPending || removeRow.isPending) return;
+    await teardownStagedPlan();
+    if (!lockedPatient) setPatient(null);
     onOpenChange(false);
   };
 
@@ -437,14 +578,56 @@ export function PlanCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-4xl p-0 overflow-hidden" aria-describedby={undefined}>
-        <DialogHero
-          icon={ClipboardList}
-          title={isEdit ? `Edit plan #${editData.data?.package.name ?? editPackageId}` : subtype === 'bundle' ? 'New bundle' : 'New plan'}
-          description="Stage services, discounts, and payments, then commit as one plan."
-        />
+      <DialogContent
+        // Fixed height (not max-height) so the dialog is the same size
+        // whether the patient/services payload is loading or loaded.
+        // Eliminates the first-click "jump" the operator saw on cold
+        // cache when the dialog grew from skeleton-size to full size.
+        //
+        // `max-w-5xl` matches the detail dialog so the cross-fade
+        // between View → Manage looks like a content swap instead of a
+        // 128px width snap. Both dialogs are now geometrically
+        // identical (h-[85vh] × max-w-5xl, centered), so Radix's
+        // built-in fade animation actually looks like one.
+        className="flex h-[85vh] max-w-5xl flex-col p-0 overflow-hidden"
+        aria-describedby={undefined}
+      >
+        {isEdit ? (
+          // Always render <PlanEditHero> in edit mode — even before
+          // editData arrives — so the dialog opens at its final height
+          // on the first click. Earlier we rendered <DialogHero> as a
+          // loading shell and swapped to the rich hero on data arrival;
+          // the two had different heights and the swap caused a visible
+          // jump on the cold-cache path. Placeholder values (`Plan`,
+          // 0/—) render cleanly, and React Query's optimistic update
+          // re-renders into the real values without a relayout.
+          <PlanEditHero
+            planId={String(editData.data?.package.name ?? editPackageId)}
+            patientName={editData.data?.package.user?.name ?? null}
+            patientPhone={editData.data?.package.user?.phone ?? null}
+            consultationLabel={editData.data?.selectedAppointmentLabel ?? null}
+            total={total}
+            cashIn={existingPayments.cashIn}
+            refundsOut={existingPayments.refundsOut}
+            outstanding={total - existingPayments.cashIn + existingPayments.refundsOut}
+            sessions={editData.data?.session_count ?? 0}
+            consumed={editData.data?.consumed_count ?? 0}
+            settled={settled}
+            fmt={fmt}
+          />
+        ) : (
+          <DialogHero
+            icon={ClipboardList}
+            title={subtype === 'bundle' ? 'New bundle' : 'New plan'}
+            description="Stage services, discounts, and payments, then commit as one plan."
+          />
+        )}
 
-        <div className="px-5 py-4">
+        {/* Body — scrolls in its own flex track between the fixed hero
+            and the fixed footer, so the dialog stays at most 90vh tall
+            and the form area always has a clear scrollable boundary
+            regardless of how tall the hero ends up. */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {settled && (
           <div
             role="alert"
@@ -455,76 +638,66 @@ export function PlanCreateDialog({
           </div>
         )}
 
-        {(isEdit ? editData.isLoading : formData.isLoading) ? (
+        {/* Only show the full-body skeleton when there's NO cached
+            payload yet. Once we have anything (even from a previous
+            patient), keep the form mounted — React Query is using
+            `placeholderData: (prev) => prev` to keep `formData.data`
+            populated across query-key changes, so picking a different
+            patient doesn't flash the whole form. */}
+        {(isEdit
+          ? editData.isLoading && !editData.data
+          : formData.isLoading && !formData.data) ? (
           <Skeleton className="h-60 w-full" />
         ) : (isEdit ? editData.error : formData.error) ? (
           <ErrorBanner message={((isEdit ? editData.error : formData.error) as Error).message} />
         ) : (
-          <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
-            {/* Header: patient / centre / appointment */}
-            <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div>
-                <Label htmlFor="plan-patient">Patient</Label>
-                {lockedPatient ? (
-                  <div className="mt-1 flex items-center gap-2 rounded-md bg-surface px-3 py-2 text-[13px] text-fg">
-                    {lockedPatient.name}
-                    {lockedPatient.phone && (
-                      <span className="text-[12px] text-fg-subtle">· {lockedPatient.phone}</span>
-                    )}
-                  </div>
-                ) : (
-                  <PatientPicker
-                    id="plan-patient"
-                    value={patient}
-                    onChange={setPatient}
-                  />
-                )}
-              </div>
+          <div className="space-y-4">
+            {/* Edit-mode header — patient identity, consultation, and the
+                live financial state all live in <PlanEditHero> above this
+                container, so edit mode jumps straight into the form. */}
 
-              <div>
-                <Label htmlFor="plan-centre">Centre</Label>
-                <Select
-                  id="plan-centre"
-                  value={locationId}
-                  onChange={(e) => {
-                    setLocationId(e.target.value);
-                    setAppointmentId('');
+            {/* Create mode keeps the interactive patient + arrived
+                consultation pickers via PlanHeaderPicker. */}
+            {!isEdit && (
+              <PlanHeaderPicker
+                lockedPatient={lockedPatient ?? null}
+                patient={patient}
+                onPatientChange={handlePatientChange}
+                appointmentId={appointmentId}
+                onAppointmentChange={(nextApt, nextLoc) => {
+                  setAppointmentId(nextApt);
+                  if (nextLoc !== locationId) {
+                    setLocationId(nextLoc);
                     setDraftServiceId('');
-                  }}
-                  disabled={!patient}
-                >
-                  <option value="">Select centre…</option>
-                  {Object.entries(locations).map(([id, name]) => (
-                    <option key={id} value={id}>{name}</option>
-                  ))}
-                </Select>
-              </div>
+                  }
+                }}
+                formData={formData.data}
+                isFormDataLoading={formData.isLoading}
+                mode="create"
+              />
+            )}
 
-              <div>
-                <Label htmlFor="plan-appointment">Appointment</Label>
-                <Select
-                  id="plan-appointment"
-                  value={appointmentId}
-                  onChange={(e) => setAppointmentId(e.target.value)}
-                  disabled={!patient || !locationId || appointments.isLoading}
-                >
-                  <option value="">Select appointment…</option>
-                  {(appointments.data ?? []).map((a) => (
-                    <option key={a.id} value={a.id}>{a.label}</option>
-                  ))}
-                </Select>
-                {appointments.isError && (
-                  <div className="mt-1 text-[11.5px] text-warning">
-                    Couldn't load appointments for this centre.
-                  </div>
-                )}
+            {/* Configurable-discount Add-lock banner — surfaces the same
+                rule the backend's validateConsumptionOrder enforces, so
+                the operator sees WHY the Add row button is disabled
+                instead of getting a 400 after clicking. */}
+            {addLocked && addLockReason && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning ring-1 ring-inset ring-warning/20"
+              >
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>{addLockReason}</span>
               </div>
-            </section>
+            )}
 
-            {/* Row builder — hidden on a settled plan */}
+            {/* Row builder — hidden on a settled plan. Visual weight
+                lifted (border + elevated bg + brighter header) so the
+                section doesn't read as disabled when the operator has
+                Patient + Consultation set and the next action is here. */}
             {!settled && (
-              <section className="rounded-lg bg-surface p-3">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+              <section className="rounded-lg border border-hairline bg-elevated p-3">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
                   {subtype === 'bundle' ? 'Add bundle' : 'Add service'}
                 </div>
                 <div
@@ -562,7 +735,8 @@ export function PlanCreateDialog({
                   <Button
                     size="sm"
                     onClick={() => addRow.mutate()}
-                    disabled={!draftServiceId || addRow.isPending}
+                    disabled={!draftServiceId || addRow.isPending || addLocked}
+                    title={addLocked ? (addLockReason ?? undefined) : undefined}
                   >
                     {addRow.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
                     Add row
@@ -642,78 +816,83 @@ export function PlanCreateDialog({
             {/* Staged rows */}
             {stagedRows.length > 0 && (
               <section>
-                <div className="overflow-x-auto rounded-lg ring-1 ring-inset ring-hairline">
-                  <table className="w-full min-w-[700px] border-separate border-spacing-0 text-[12.5px]">
-                    <thead>
-                      <tr className="bg-surface">
-                        <Th>Service</Th>
-                        <Th className="w-[90px] text-right">Price</Th>
-                        <Th className="w-[140px]">Discount</Th>
-                        <Th className="w-[90px] text-right">Net</Th>
-                        <Th className="w-[80px] text-right">Tax</Th>
-                        <Th className="w-[100px] text-right">Total</Th>
-                        <Th className="w-[40px]" />
-                      </tr>
-                    </thead>
-                    <tbody className="bg-elevated">
-                      {stagedRows.map((r) => (
-                        <tr key={r.id} className="border-t border-hairline/70">
-                          <Td>{r.service_name}</Td>
-                          <Td className="text-right nums-tabular text-fg-muted">{fmt(Number(r.service_price))}</Td>
-                          <Td>
-                            {r.discount_name ? (
-                              <div>
-                                <div className="truncate">{r.discount_name}</div>
-                                {Number(r.discount_price) > 0 && (
-                                  <div className="text-[11px] text-success nums-tabular">
-                                    −{fmt(Number(r.discount_price))}
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-fg-subtle">—</span>
-                            )}
-                          </Td>
-                          <Td className="text-right nums-tabular">{fmt(Number(r.net_amount))}</Td>
-                          <Td className="text-right nums-tabular text-fg-muted">
-                            {Number(r.tax_price) > 0 ? fmt(Number(r.tax_price)) : '—'}
-                          </Td>
-                          <Td className="text-right nums-tabular font-medium text-fg">
-                            {fmt(Number(r.tax_including_price))}
-                          </Td>
-                          <Td>
-                            <button
-                              type="button"
-                              aria-label="Remove row"
-                              onClick={() => removeRow.mutate(r)}
-                              disabled={removeRow.isPending}
-                              className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
-                            >
-                              <Trash2 className="size-3" />
-                            </button>
-                          </Td>
-                        </tr>
-                      ))}
-                      <tr className="border-t-2 border-hairline bg-surface">
-                        <Td className="font-medium text-fg" colSpan={5}>
-                          Total
-                        </Td>
-                        <Td className="text-right nums-tabular text-[13px] font-semibold text-fg">
-                          {fmt(total)}
-                        </Td>
-                        <Td />
-                      </tr>
-                    </tbody>
-                  </table>
+                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+                  {isEdit ? 'Services on this plan' : 'Staged services'}
+                  <span className="text-fg-subtle">· {stagedRows.length}</span>
                 </div>
+                <PlanServicesTable
+                  rows={stagedRows.map((r) => {
+                    const taxInc = Number(r.tax_including_price);
+                    const tax = Number(r.tax_price);
+                    return {
+                      id: r.id,
+                      serviceName: r.service_name,
+                      regularPrice: Number(r.service_price),
+                      discountName: r.discount_name ?? null,
+                      discountDelta: Number(r.discount_price ?? 0),
+                      preTaxAmount: taxInc - tax,
+                      taxPrice: tax,
+                      totalPrice: taxInc,
+                      // Edit-mode aggregates: backend pre-computes per-bundle
+                      // consumed/total session counts. Newly-staged rows in
+                      // create mode have these undefined → Consumed column
+                      // renders the neutral "Pending" badge for them.
+                      consumedCount: r.consumed_count,
+                      sessionCount: r.session_count,
+                      soldByName: r.sold_by_name ?? null,
+                    };
+                  })}
+                  showConsumed={isEdit}
+                  showSoldBy={isEdit}
+                  showTotalFooter
+                  renderRowAction={(row) => {
+                    const original = stagedRows.find((s) => s.id === row.id);
+                    // Backend pre-computes `can_remove` per bundle in edit
+                    // mode (mirrors deleteConfigurablePackageService rules).
+                    // For staged-but-not-saved rows in create mode the
+                    // field is undefined → always removable.
+                    const blocked = original?.can_remove === false;
+                    const reason = original?.remove_blocked_reason ?? undefined;
+                    const label = blocked
+                      ? (reason ?? 'Cannot remove')
+                      : 'Remove row';
+                    return (
+                      <button
+                        type="button"
+                        aria-label={label}
+                        title={label}
+                        onClick={() => {
+                          if (blocked || !original) return;
+                          removeRow.mutate(original);
+                        }}
+                        disabled={removeRow.isPending || blocked}
+                        className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    );
+                  }}
+                />
+              </section>
+            )}
+
+            {/* Payment history — edit mode only. Read-only here; cash edits
+                live behind their own permission gate on the detail surface. */}
+            {isEdit && (editData.data?.packageadvances?.length ?? 0) > 0 && (
+              <section className="rounded-lg border border-hairline bg-elevated p-3">
+                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+                  Payment history
+                  <span className="text-fg-subtle">· {editData.data?.packageadvances?.length ?? 0}</span>
+                </div>
+                <PaymentHistoryList advances={editData.data?.packageadvances ?? []} />
               </section>
             )}
 
             {/* Payment */}
             {stagedRows.length > 0 && (
-              <section className="rounded-lg bg-surface p-3">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
-                  Initial payment (optional)
+              <section className="rounded-lg border border-hairline bg-elevated p-3">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+                  {isEdit ? 'Add payment' : 'Payment received'}
                 </div>
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                   <div>
@@ -743,22 +922,33 @@ export function PlanCreateDialog({
                     />
                   </div>
                   <div>
-                    <Label>Outstanding</Label>
+                    <Label>
+                      {isEdit ? 'Outstanding after payment' : 'Outstanding'}
+                    </Label>
+                    {/* Read-only indicator — flat panel, no extra ring so it
+                        sits cleanly inside the parent section without
+                        double-nesting. */}
                     <div
                       className={
-                        'mt-1 rounded-md bg-elevated px-3 py-2 text-[13px] nums-tabular ring-1 ring-inset ring-hairline ' +
-                        (balance > 0 ? 'text-warning' : 'text-fg')
+                        'mt-1 flex h-9 items-center rounded-md bg-surface px-3 text-[13px] nums-tabular ' +
+                        (balance > 0
+                          ? 'text-warning'
+                          : balance < 0
+                            ? 'text-info'
+                            : 'text-fg')
+                      }
+                      title={
+                        balance > 0
+                          ? 'Patient still owes this amount after the payment'
+                          : balance < 0
+                            ? 'Payment exceeds plan total — patient will have a credit'
+                            : 'Settled — nothing owed after this payment'
                       }
                     >
                       {fmt(balance)}
                     </div>
                   </div>
                 </div>
-                {overpaid && (
-                  <div className="mt-2 text-[11.5px] text-warning">
-                    Cash amount exceeds plan total. The server may reject this.
-                  </div>
-                )}
               </section>
             )}
 
@@ -771,7 +961,7 @@ export function PlanCreateDialog({
         )}
         </div>
 
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+        <DialogFooter className="shrink-0 border-t border-hairline bg-surface/30 px-5 py-3">
           <Button variant="secondary" size="sm" onClick={handleClose} disabled={save.isPending}>
             Cancel
           </Button>
@@ -796,116 +986,6 @@ export function PlanCreateDialog({
   );
 }
 
-// ── Patient picker (async search) ───────────────────────
-
-function PatientPicker({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: PatientSearchResult | null;
-  onChange: (p: PatientSearchResult | null) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const debounced = useDebouncedValue(query.trim(), 250);
-  const [open, setOpen] = useState(false);
-
-  const results = useQuery({
-    queryKey: ['plans', 'create', 'patient-search', debounced],
-    queryFn: () => searchPatients(debounced),
-    enabled: debounced.length >= 2 && open,
-    staleTime: 30_000,
-  });
-
-  if (value) {
-    return (
-      <div className="mt-1 flex items-center gap-2 rounded-md bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline">
-        <span className="truncate">{value.name}</span>
-        {value.phone && <span className="text-[12px] text-fg-subtle">· {value.phone}</span>}
-        <button
-          type="button"
-          aria-label="Clear patient"
-          onClick={() => {
-            onChange(null);
-            setQuery('');
-          }}
-          className="ml-auto text-fg-subtle hover:text-fg"
-        >
-          ×
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative">
-      <div className="relative mt-1">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-        <input
-          id={id}
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder="Search patient name or phone…"
-          autoComplete="off"
-          className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-        />
-      </div>
-      {open && debounced.length >= 2 && (
-        <div className="absolute z-10 mt-1 w-full max-h-56 overflow-y-auto rounded-lg bg-elevated shadow-lg ring-1 ring-inset ring-hairline">
-          {results.isLoading ? (
-            <div className="p-3"><Skeleton className="h-8 w-full" /></div>
-          ) : (results.data ?? []).length === 0 ? (
-            <div className="px-3 py-2 text-[12.5px] text-fg-muted">No matches</div>
-          ) : (
-            (results.data ?? []).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  onChange(p);
-                  setOpen(false);
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] transition-colors hover:bg-surface"
-              >
-                <span className="truncate text-fg">{p.name}</span>
-                {p.phone && <span className="text-fg-subtle">· {p.phone}</span>}
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Th({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return (
-    <th
-      className={
-        'sticky top-0 border-b border-hairline px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-fg-subtle ' +
-        (className ?? '')
-      }
-    >
-      {children}
-    </th>
-  );
-}
-
-function Td({ children, className, colSpan }: { children?: React.ReactNode; className?: string; colSpan?: number }) {
-  return (
-    <td className={'px-3 py-2 align-top ' + (className ?? '')} colSpan={colSpan}>
-      {children}
-    </td>
-  );
-}
-
 function ErrorBanner({ message }: { message: string }) {
   return (
     <div role="alert" className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
@@ -914,3 +994,177 @@ function ErrorBanner({ message }: { message: string }) {
     </div>
   );
 }
+
+interface PlanEditHeroProps {
+  planId: string;
+  patientName: string | null;
+  patientPhone: string | null;
+  consultationLabel: string | null;
+  total: number;
+  cashIn: number;
+  refundsOut: number;
+  outstanding: number;
+  sessions: number;
+  consumed: number;
+  settled: boolean;
+  fmt: (n: number) => string;
+}
+
+/**
+ * Edit-mode hero. Three zones, in order of glance priority:
+ *   1. Patient identity row — name (anchor), phone + consultation as one
+ *      tidy meta line, plan id chip pulled left-of-X so it never collides
+ *      with the dialog close button.
+ *   2. Stats grid — four mini-cards (Total / Paid / Outstanding / Sessions)
+ *      so the numbers read as framed data, not dot-separated text.
+ *   3. Hairline paid-progress fill at the bottom edge — passive cue, no
+ *      extra height.
+ */
+function PlanEditHero({
+  planId,
+  patientName,
+  patientPhone,
+  consultationLabel,
+  total,
+  cashIn,
+  refundsOut,
+  outstanding,
+  sessions,
+  consumed,
+  settled,
+  fmt,
+}: PlanEditHeroProps) {
+  const sessionsLabel = sessions > 0 ? `${consumed} / ${sessions}` : '—';
+  const outstandingTooltip =
+    outstanding > 0
+      ? `Patient still owes ${fmt(outstanding)}`
+      : outstanding < 0
+        ? `Patient has a credit of ${fmt(-outstanding)} on this plan`
+        : 'Settled — nothing owed';
+  const paidPct = total > 0 ? Math.min(100, Math.max(0, (cashIn / total) * 100)) : 0;
+  const chipClass = settled
+    ? 'bg-warning-soft text-warning ring-warning/30'
+    : 'bg-white/80 text-fg-muted ring-hairline';
+
+  return (
+    <DialogHeader className="relative shrink-0 space-y-1.5 bg-gradient-to-br from-accent-cyan/[0.08] to-brand-blue/[0.06] px-5 pb-2.5 pt-3">
+      {/* Row 1 — identity. Right padding (pr-10) clears the dialog X
+          button so the plan chip never overlaps it. */}
+      <div className="flex items-center gap-2.5 pr-10">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-accent-cyan to-brand-blue text-white shadow-sm">
+          <ClipboardList className="size-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <DialogTitle className="truncate text-[15px] font-semibold leading-tight text-fg">
+              {patientName ?? 'Plan'}
+            </DialogTitle>
+            {patientPhone && (
+              <span className="text-[11.5px] text-fg-subtle nums-tabular">
+                · {patientPhone}
+              </span>
+            )}
+          </div>
+        </div>
+        <span
+          className={
+            'shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider ring-1 ring-inset '
+            + chipClass
+          }
+        >
+          {settled && <span className="size-1.5 rounded-full bg-warning" />}
+          {settled && <span>Settled ·</span>}
+          <span className="nums-tabular">#{planId}</span>
+        </span>
+      </div>
+
+      {/* Row 2 — consultation context, single line. Always rendered
+          (with a `…` placeholder when the label hasn't loaded yet) so
+          the hero's height stays constant on the cold-cache path —
+          otherwise the consultation row appearing on data arrival
+          jumps the dialog by ~20px on the first open. */}
+      <div
+        className="flex min-w-0 items-center gap-1.5 pl-[38px] text-[11.5px] text-fg-subtle"
+        title={consultationLabel ?? undefined}
+      >
+        <CalendarCheck className="size-3 shrink-0" />
+        <span className="truncate">{consultationLabel ?? '…'}</span>
+      </div>
+
+      {/* Row 3 — financial state, plain inline pills with vertical
+          dividers. No inner boxed card; the gradient header is the
+          card. Outstanding stays color-coded so the eye lands on the
+          number operators act on. */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pl-[38px] text-[12px] nums-tabular">
+        <HeroStat label="Total" value={fmt(total)} />
+        <HeroDivider />
+        <HeroStat
+          label="Paid"
+          value={fmt(cashIn)}
+          tone={cashIn > 0 ? 'success' : 'default'}
+        />
+        {refundsOut > 0 && (
+          <>
+            <HeroDivider />
+            <HeroStat label="Refunded" value={fmt(refundsOut)} tone="warning" />
+          </>
+        )}
+        <HeroDivider />
+        <HeroStat
+          label="Outstanding"
+          value={fmt(outstanding)}
+          tone={outstanding > 0 ? 'warning' : outstanding < 0 ? 'info' : 'default'}
+          title={outstandingTooltip}
+        />
+        <HeroDivider />
+        <HeroStat label="Sessions" value={sessionsLabel} />
+      </div>
+
+      {total > 0 && (
+        <div
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-0.5 bg-hairline/60"
+        >
+          <div
+            className="h-full bg-success/60 transition-[width] duration-300"
+            style={{ width: `${paidPct}%` }}
+          />
+        </div>
+      )}
+    </DialogHeader>
+  );
+}
+
+function HeroDivider() {
+  return <span aria-hidden className="text-fg-subtle/30">·</span>;
+}
+
+function HeroStat({
+  label,
+  value,
+  tone = 'default',
+  title,
+}: {
+  label: string;
+  value: string;
+  tone?: 'default' | 'success' | 'warning' | 'info';
+  title?: string;
+}) {
+  const valueClass =
+    tone === 'success'
+      ? 'text-success'
+      : tone === 'warning'
+        ? 'text-warning'
+        : tone === 'info'
+          ? 'text-info'
+          : 'text-fg';
+  return (
+    <span title={title} className="inline-flex items-baseline gap-1 whitespace-nowrap">
+      <span className="text-[10px] uppercase tracking-wider text-fg-subtle">
+        {label}
+      </span>
+      <span className={'font-semibold ' + valueClass}>{value}</span>
+    </span>
+  );
+}
+
