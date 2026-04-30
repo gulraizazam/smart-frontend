@@ -63,6 +63,9 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    base: mode === 'production' ? '/admin-v2/' : '/',
+    // Mounted at /admin-v2/ when bundled into the Laravel public dir
+    // (`npm run deploy:laravel`); served at / on a standalone host (Hostinger
+    // subdomain). Override via VITE_BASE_PATH at build time.
+    base: env.VITE_BASE_PATH ?? (mode === 'production' ? '/admin-v2/' : '/'),
   };
 });
