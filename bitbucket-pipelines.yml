@@ -1,14 +1,42 @@
 image: node:20
 
+# Build-time env vars consumed by Vite. Sensitive values (FTP_*) live in
+# Bitbucket repo variables; non-secret build flags are inlined here so the
+# behaviour is visible in source.
+#
+# Required Bitbucket repository variables (Repository settings -> Repository
+# variables):
+#   FTP_HOST          ftp host shown in Hostinger -> Files -> FTP Accounts
+#   FTP_USER          dedicated FTP user scoped to crm2.cutera.pk's public_html
+#   FTP_PASSWORD      its password (mark as Secured)
+#   FTP_REMOTE_PATH   target dir on the server. If the FTP account is scoped
+#                     to crm2.cutera.pk/public_html, set this to "/". If it
+#                     uses the global account, set the full absolute path
+#                     /home/u572390775/domains/crm2.cutera.pk/public_html/
+
 pipelines:
   branches:
     main:
+      - step:
+          name: Verify
+          caches:
+            - node
+          script:
+            - npm ci
+            - npm run typecheck
+            - npm test
       - step:
           name: Build React App
           caches:
             - node
           script:
             - npm ci
+            # Vite reads VITE_* from the environment at build time and inlines
+            # them into the bundle. Cookie-mode Sanctum works because the SPA
+            # (crm2.cutera.pk) and API (staging.cutera.pk) share .cutera.pk.
+            - export VITE_BASE_PATH=/
+            - export VITE_AUTH_MODE=cookie
+            - export VITE_API_BASE_URL=https://staging.cutera.pk
             - npm run build
           artifacts:
             - dist/**
