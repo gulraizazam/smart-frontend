@@ -1,18 +1,14 @@
 image: node:20
 
-# Build-time env vars consumed by Vite. Sensitive values (FTP_*) live in
-# Bitbucket repo variables; non-secret build flags are inlined here so the
-# behaviour is visible in source.
-#
-# Required Bitbucket repository variables (Repository settings -> Repository
-# variables):
-#   FTP_HOST          ftp host shown in Hostinger -> Files -> FTP Accounts
-#   FTP_USER          dedicated FTP user scoped to crm2.cutera.pk's public_html
-#   FTP_PASSWORD      its password (mark as Secured)
-#   FTP_REMOTE_PATH   target dir on the server. If the FTP account is scoped
-#                     to crm2.cutera.pk/public_html, set this to "/". If it
-#                     uses the global account, set the full absolute path
-#                     /home/u572390775/domains/crm2.cutera.pk/public_html/
+# Required Bitbucket repository variables (Repository settings -> Pipelines
+# -> Repository variables):
+#   FTP_HOST       ftp host from Hostinger -> Files -> FTP Accounts
+#   FTP_USER       FTP username
+#   FTP_PASSWORD   FTP password (Secured)
+#   SERVER_DIR     target dir on the FTP server. "/" if FTP_USER is scoped
+#                  to crm2.cutera.pk/public_html, otherwise the full
+#                  absolute path /domains/crm2.cutera.pk/public_html/
+#   API_BASE_URL   https://staging.cutera.pk
 
 pipelines:
   branches:
@@ -36,7 +32,7 @@ pipelines:
             # (crm2.cutera.pk) and API (staging.cutera.pk) share .cutera.pk.
             - export VITE_BASE_PATH=/
             - export VITE_AUTH_MODE=cookie
-            - export VITE_API_BASE_URL=https://staging.cutera.pk
+            - export VITE_API_BASE_URL="$API_BASE_URL"
             - npm run build
           artifacts:
             - dist/**
@@ -47,15 +43,15 @@ pipelines:
             # Sanity check: fail loudly if any required FTP var is unset, so
             # the pipe doesn't error out with a vague "REMOTE_PATH variable
             # missing" message. The values themselves are not printed.
-            - 'test -n "$FTP_HOST"        || (echo "FTP_HOST is unset"        && exit 1)'
-            - 'test -n "$FTP_USER"        || (echo "FTP_USER is unset"        && exit 1)'
-            - 'test -n "$FTP_PASSWORD"    || (echo "FTP_PASSWORD is unset"    && exit 1)'
-            - 'test -n "$FTP_REMOTE_PATH" || (echo "FTP_REMOTE_PATH is unset" && exit 1)'
+            - 'test -n "$FTP_HOST"     || (echo "FTP_HOST is unset"     && exit 1)'
+            - 'test -n "$FTP_USER"     || (echo "FTP_USER is unset"     && exit 1)'
+            - 'test -n "$FTP_PASSWORD" || (echo "FTP_PASSWORD is unset" && exit 1)'
+            - 'test -n "$SERVER_DIR"   || (echo "SERVER_DIR is unset"   && exit 1)'
             - pipe: atlassian/ftp-deploy:0.5.0
               variables:
                 USER: $FTP_USER
                 PASSWORD: $FTP_PASSWORD
                 SERVER: $FTP_HOST
-                REMOTE_PATH: $FTP_REMOTE_PATH
+                REMOTE_PATH: $SERVER_DIR
                 LOCAL_PATH: 'dist/*'
                 DELETE_FLAG: 'true'
