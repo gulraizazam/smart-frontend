@@ -87,7 +87,10 @@ export default function VouchersPage() {
   const list = useUserVouchersDatatable({
     page,
     perpage: perPage,
-    phone: debouncedSearch || undefined,
+    // Unified `q` search — same engine the Patients / Plans / Treatments /
+    // Consultations datatables use (PatientSearchService::applyPatientFilter
+    // classifies and routes to id / phone_normalized / FT name).
+    q: debouncedSearch || undefined,
     voucher_type: voucherTypeFilter ? Number(voucherTypeFilter) : undefined,
     created_from: issuedFrom || undefined,
     created_to: issuedTo || undefined,

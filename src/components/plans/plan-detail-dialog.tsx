@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, FileText, History, MessageSquare, Pencil, RotateCcw, UserCog } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchPlanEditData } from '@/lib/plan-api';
+import { ClipboardList, Download, Pencil, Printer } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -12,10 +13,10 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
-import { PlanSmsLogsDialog } from './plan-sms-logs-dialog';
 import { PlanCashEditDialog, type PlanCashEditPermissions } from './plan-cash-edit-dialog';
 import { PlanSoldByDialog } from './plan-sold-by-dialog';
-import { PlanRefundDialog } from './plan-refund-dialog';
+import { PaymentHistoryList, type PackageAdvance } from './payment-history-list';
+import { PlanServicesTable } from './plan-services-table';
 
 /**
  * Read-only plan detail (legacy parity). Source: `GET /api/plans/display/{id}`.
@@ -26,25 +27,12 @@ import { PlanRefundDialog } from './plan-refund-dialog';
  *                     Pre-Tax (post-discount = Total − Tax), Tax, Total,
  *                     Consumed, Consumed At, Sold By
  *   - Payment history
- *   - Footer actions: SMS logs, Print/PDF, Close
+ *   - Footer actions: Manage, Print, Save PDF, Close
  *
  * Create/edit stays in the legacy admin until the follow-up PR.
  */
 
 type Named = { id: number; name: string };
-
-type PackageAdvance = {
-  id: number;
-  cash_flow: 'in' | 'out';
-  cash_amount: number;
-  is_refund: boolean;
-  is_adjustment: boolean;
-  is_cancel: boolean;
-  is_setteled: boolean;
-  payment_mode_id: number;
-  created_at_formated: string;
-  paymentmode?: Named | null;
-};
 
 type PackageServiceLine = {
   id: number;
@@ -78,7 +66,6 @@ type PackageBundle = {
 type DisplayData = {
   package: {
     id: number;
-    plan_name: string | null;
     name: string;
     total_price: number;
     plan_type: 'plan' | 'bundle' | 'membership' | string;
@@ -105,13 +92,17 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Permissions surfaced from the parent datatable response. */
-  canViewSmsLogs?: boolean;
   canPrint?: boolean;
   canEditCash?: boolean;
   canEditSoldBy?: boolean;
-  canRefund?: boolean;
-  canViewLog?: boolean;
   cashPermissions?: PlanCashEditPermissions;
+  /** Whether the operator can switch this dialog to edit mode. Membership
+   *  plans are still gated out internally — the create/edit dialog only
+   *  handles plan/bundle subtypes. */
+  canEdit?: boolean;
+  /** Fired when the operator clicks "Manage". The parent should close
+   *  the detail dialog and open the edit dialog with the same planId. */
+  onEdit?: (planId: number) => void;
 }
 
 type FlatServiceRow = PackageServiceLine & {
@@ -123,24 +114,39 @@ export function PlanDetailDialog({
   planId,
   open,
   onOpenChange,
-  canViewSmsLogs = true,
   canPrint = true,
   canEditCash = true,
   canEditSoldBy = true,
-  canRefund = true,
-  canViewLog = true,
   cashPermissions,
+  canEdit = false,
+  onEdit,
 }: Props) {
-  const [smsOpen, setSmsOpen] = useState(false);
   const [cashEditId, setCashEditId] = useState<number | null>(null);
   const [soldByServiceId, setSoldByServiceId] = useState<number | null>(null);
-  const [refundOpen, setRefundOpen] = useState(false);
+  const qc = useQueryClient();
 
   const detail = useQuery({
     queryKey: ['plans', 'detail', planId],
     queryFn: () => api.get<DisplayData>(`/api/plans/display/${planId}`),
     enabled: open && !!planId,
   });
+
+  // Eagerly warm the Manage workflow the moment the detail dialog
+  // opens. Operators very often click Manage right after viewing, and
+  // hover-prefetch on the Manage button alone misses the case where
+  // they click it immediately. Preloading the chunk + edit-form data
+  // here means the cross-fade from View → Manage hits with everything
+  // already resolved — no chunk-load gap, no data-load skeleton.
+  // React Query dedupes; the import() promise dedupes — so this is
+  // free if it's already been triggered upstream (e.g. by row hover).
+  useEffect(() => {
+    if (!open || !planId || !canEdit) return;
+    void import('@/components/plans/plan-create-dialog');
+    qc.prefetchQuery({
+      queryKey: ['plans', 'edit', 'form-data', planId],
+      queryFn: () => fetchPlanEditData(planId),
+    });
+  }, [open, planId, canEdit, qc]);
 
   const d = detail.data;
   const pkg = d?.package;
@@ -195,14 +201,43 @@ export function PlanDetailDialog({
 
   const handlePrint = () => {
     if (!planId) return;
-    window.open(`/api/packages/pdf/${planId}`, '_blank', 'noopener');
+    const url = `/api/packages/pdf/${planId}`;
+    // Browsers can't bypass the OS print dialog from web code (security
+    // boundary), but we can skip the "new tab → click the printer icon"
+    // detour: load the PDF in a hidden iframe, call print() on load. The
+    // user's default printer is pre-selected in the dialog. If kiosk-print
+    // is enabled in the browser, this prints immediately with no dialog.
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    frame.onload = () => {
+      try {
+        frame.contentWindow?.focus();
+        frame.contentWindow?.print();
+      } catch {
+        window.open(url, '_blank', 'noopener');
+      }
+      // Keep the iframe around long enough for the print dialog to consume
+      // it; the dialog detaches from the iframe once dispatched.
+      window.setTimeout(() => frame.remove(), 60_000);
+    };
+    frame.src = url;
+    document.body.appendChild(frame);
   };
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-5xl p-0 overflow-hidden" aria-describedby={undefined}>
+        <DialogContent
+          // Fixed height (not max-height) so the dialog is the same size
+          // whether data is loading or loaded. `max-h-[85vh]` is a cap;
+          // the dialog still shrunk to fit the small loading skeleton
+          // and grew when content arrived — that growth was the visible
+          // jump on cold cache. `h-[85vh]` pins it.
+          className="flex h-[85vh] max-w-5xl flex-col p-0 overflow-hidden"
+          aria-describedby={undefined}
+        >
           <DialogHero
+            className="shrink-0"
             icon={ClipboardList}
             title={
               <span className="flex flex-wrap items-center gap-2">
@@ -223,8 +258,17 @@ export function PlanDetailDialog({
             description="Services, payments, and refunds for this plan."
           />
 
-          <div className="max-h-[68vh] space-y-4 overflow-y-auto px-5 py-4">
-            {detail.isLoading && <Skeleton className="h-40 w-full" />}
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            {detail.isLoading && (
+              // Tall skeleton so the body doesn't compress on first paint —
+              // pairs with the dialog's `max-h-[85vh]` cap so the operator
+              // sees a stable surface area even while data is in flight.
+              <div className="space-y-3">
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-48 w-full" />
+                <Skeleton className="h-32 w-full" />
+              </div>
+            )}
             {detail.error && (
               <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
                 Couldn't load plan: {(detail.error as Error).message}
@@ -246,124 +290,42 @@ export function PlanDetailDialog({
                           : '—'
                     }
                   />
-                  <SummaryCell label="Plan name" value={pkg.plan_name ?? '—'} />
                   <SummaryCell label="Total" value={fmt(Number(d.grand_total))} highlight />
                   <SummaryCell label="Cash received" value={fmt(revenueIn)} tone="success" />
                   <SummaryCell label="Settled / refunded" value={fmt(cashOutDisplay)} tone="warning" />
                   <SummaryCell label="Outstanding" value={fmt(balance)} tone={balance > 0 ? 'warning' : 'default'} />
                 </section>
 
-                {/* Services */}
+                {/* Services — shared `<PlanServicesTable>` so the column
+                    set/labels stay in lockstep with the edit dialog. */}
                 <section>
                   <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
                     Services <span className="text-fg-muted">· {flatServices.length}</span>
                   </h3>
-                  {flatServices.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-[12.5px] text-fg-muted">
-                      No services on this plan.
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto rounded-lg ring-1 ring-inset ring-hairline">
-                      <table className="w-full min-w-[900px] border-separate border-spacing-0 text-[12.5px]">
-                        <thead>
-                          <tr className="bg-surface">
-                            <Th>Service</Th>
-                            <Th className="w-[90px]">Type</Th>
-                            <Th className="w-[90px] text-right">Regular</Th>
-                            <Th className="w-[150px]">Discount</Th>
-                            <Th
-                              className="w-[90px] text-right"
-                              title="Post-discount, pre-tax — equals Total minus Tax"
-                            >
-                              Pre-Tax
-                            </Th>
-                            <Th className="w-[80px] text-right">Tax</Th>
-                            <Th className="w-[100px] text-right">Total</Th>
-                            <Th className="w-[100px]">Consumed</Th>
-                            <Th className="w-[110px]">Sold by</Th>
-                          </tr>
-                        </thead>
-                        <tbody className="bg-elevated">
-                          {flatServices.map((s) => {
-                            const discountDelta = Number(s.orignal_price) - Number(s.price);
-                            return (
-                              <tr key={s.id} className="border-t border-hairline/70">
-                                <Td>
-                                  <div className="truncate text-fg">{s.service?.name ?? `Service #${s.service_id}`}</div>
-                                </Td>
-                                <Td>
-                                  {s.sourceType ? (
-                                    <Badge variant={s.sourceType === 'membership' ? 'brand' : s.sourceType === 'bundle' ? 'warning' : 'neutral'}>
-                                      {s.sourceType}
-                                    </Badge>
-                                  ) : (
-                                    <span className="text-fg-subtle">—</span>
-                                  )}
-                                </Td>
-                                <Td className="text-right nums-tabular text-fg-muted">{fmt(Number(s.orignal_price))}</Td>
-                                <Td>
-                                  {s.bundleDiscount?.name ? (
-                                    <div className="min-w-0">
-                                      {discountDelta > 0 && (
-                                        <div className="nums-tabular text-success">−{fmt(discountDelta)}</div>
-                                      )}
-                                      <div
-                                        className="truncate text-[11px] text-fg-subtle"
-                                        title={s.bundleDiscount.name}
-                                      >
-                                        {s.bundleDiscount.name}
-                                      </div>
-                                    </div>
-                                  ) : discountDelta > 0 ? (
-                                    <span className="nums-tabular text-success">−{fmt(discountDelta)}</span>
-                                  ) : (
-                                    <span className="text-fg-subtle">—</span>
-                                  )}
-                                </Td>
-                                <Td className="text-right nums-tabular">
-                                  {fmt(Number(s.tax_including_price ?? s.price) - Number(s.tax_price ?? 0))}
-                                </Td>
-                                <Td className="text-right nums-tabular text-fg-muted">
-                                  {s.tax_percentage ? `${fmt(Number(s.tax_price))}` : '—'}
-                                </Td>
-                                <Td className="text-right nums-tabular font-medium text-fg">{fmt(Number(s.tax_including_price ?? s.price))}</Td>
-                                <Td>
-                                  {s.is_consumed ? (
-                                    <div>
-                                      <Badge variant="success">Consumed</Badge>
-                                      {s.consumed_at && (
-                                        <div className="mt-0.5 text-[11px] text-fg-subtle">
-                                          {new Date(s.consumed_at).toLocaleDateString()}
-                                        </div>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <Badge variant="neutral">Pending</Badge>
-                                  )}
-                                </Td>
-                                <Td>
-                                  <div className="flex items-center gap-1">
-                                    <span className="truncate text-fg-muted">{s.sold_by?.name ?? '—'}</span>
-                                    {canEditSoldBy && !s.is_consumed && (
-                                      <button
-                                        type="button"
-                                        aria-label="Reassign sold by"
-                                        title="Reassign sold by"
-                                        onClick={() => setSoldByServiceId(s.id)}
-                                        className="ml-auto inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                                      >
-                                        <UserCog className="size-3" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </Td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  <PlanServicesTable
+                    rows={flatServices.map((s) => {
+                      const taxInc = Number(s.tax_including_price ?? s.price);
+                      const tax = Number(s.tax_price ?? 0);
+                      return {
+                        id: s.id,
+                        serviceName: s.service?.name ?? `Service #${s.service_id}`,
+                        sourceType: s.sourceType,
+                        regularPrice: Number(s.orignal_price),
+                        discountName: s.bundleDiscount?.name ?? null,
+                        discountDelta: Math.max(0, Number(s.orignal_price) - Number(s.price)),
+                        preTaxAmount: taxInc - tax,
+                        taxPrice: s.tax_percentage ? tax : 0,
+                        totalPrice: taxInc,
+                        isConsumed: !!s.is_consumed,
+                        consumedAt: s.consumed_at,
+                        soldByName: s.sold_by?.name ?? null,
+                        canEditSoldBy: canEditSoldBy && !s.is_consumed,
+                      };
+                    })}
+                    showConsumed
+                    showSoldBy
+                    onEditSoldBy={(id) => setSoldByServiceId(Number(id))}
+                  />
                 </section>
 
                 {/* Payment history */}
@@ -371,92 +333,62 @@ export function PlanDetailDialog({
                   <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
                     Payment history <span className="text-fg-muted">· {advances.length}</span>
                   </h3>
-                  {advances.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-[12.5px] text-fg-muted">
-                      No payments recorded.
-                    </div>
-                  ) : (
-                    <ul className="divide-y divide-hairline/60 rounded-lg ring-1 ring-inset ring-hairline">
-                      {advances.map((a) => (
-                        <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[12.5px]">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Badge variant={a.cash_flow === 'in' ? 'success' : 'warning'}>
-                                {a.cash_flow === 'in' ? 'Cash in' : 'Cash out'}
-                              </Badge>
-                              {a.is_refund && <Badge variant="danger">Refund</Badge>}
-                              {a.is_adjustment && <Badge variant="neutral">Adjustment</Badge>}
-                              {a.is_setteled && <Badge variant="brand">Settled</Badge>}
-                              {a.is_cancel && <Badge variant="danger">Cancelled</Badge>}
-                            </div>
-                            <div className="mt-0.5 text-[11.5px] text-fg-subtle">
-                              {a.paymentmode?.name ?? 'Unknown payment mode'} · {a.created_at_formated}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1">
-                            <div
-                              className={cn(
-                                'text-right nums-tabular font-medium',
-                                a.cash_flow === 'in' ? 'text-success' : 'text-warning',
-                              )}
-                            >
-                              {a.cash_flow === 'in' ? '+' : '−'}
-                              {fmt(Number(a.cash_amount))}
-                            </div>
-                            {canEditCash && a.cash_flow === 'in' && !a.is_cancel && !a.is_setteled && (
-                              <button
-                                type="button"
-                                aria-label="Edit payment"
-                                title="Edit payment"
-                                onClick={() => setCashEditId(a.id)}
-                                className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                              >
-                                <Pencil className="size-3" />
-                              </button>
-                            )}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <PaymentHistoryList
+                    advances={advances}
+                    onEdit={canEditCash ? (id) => setCashEditId(id) : undefined}
+                  />
                 </section>
               </>
             )}
           </div>
 
-          <DialogFooter className="gap-2 border-t border-hairline bg-surface/30 px-5 py-3 sm:justify-between">
+          <DialogFooter className="shrink-0 gap-2 border-t border-hairline bg-surface/30 px-5 py-3 sm:justify-between">
             <div className="flex flex-wrap gap-2">
-              {canViewSmsLogs && planId && (
-                <Button type="button" variant="secondary" size="sm" onClick={() => setSmsOpen(true)}>
-                  <MessageSquare className="size-3.5" />
-                  SMS logs
+              {canEdit && planId && pkg?.plan_type !== 'membership' && onEdit && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  // Warm the edit-form cache eagerly: prefetch on hover
+                  // (mouse) and focus (keyboard) so the manage dialog
+                  // opens with data already in flight or resolved. The
+                  // first-click "blink" the operator sees is the manage
+                  // dialog mounting in its loading shell, then growing
+                  // when editData arrives — prefetch closes that gap.
+                  onMouseEnter={() => {
+                    qc.prefetchQuery({
+                      queryKey: ['plans', 'edit', 'form-data', planId],
+                      queryFn: () => fetchPlanEditData(planId),
+                    });
+                  }}
+                  onFocus={() => {
+                    qc.prefetchQuery({
+                      queryKey: ['plans', 'edit', 'form-data', planId],
+                      queryFn: () => fetchPlanEditData(planId),
+                    });
+                  }}
+                  onClick={() => onEdit(planId)}
+                >
+                  <Pencil className="size-3.5" />
+                  Manage
                 </Button>
               )}
               {canPrint && planId && (
-                <Button type="button" variant="secondary" size="sm" onClick={handlePrint}>
-                  <FileText className="size-3.5" />
-                  Print / PDF
-                </Button>
-              )}
-              {canRefund && planId && advances.some((a) => a.cash_flow === 'in' && !a.is_cancel) && (
-                <Button type="button" variant="secondary" size="sm" onClick={() => setRefundOpen(true)}>
-                  <RotateCcw className="size-3.5" />
-                  Refund / Settle
-                </Button>
-              )}
-              {canViewLog && planId && (
-                <Button type="button" variant="secondary" size="sm" asChild>
-                  <a
-                    href={
-                      // Build the SPA URL respecting BASE_URL (/admin-v2 in prod, / in dev).
-                      (import.meta.env.BASE_URL.replace(/\/$/, '') || '') +
-                      `/plans/log/${planId}`
-                    }
+                <>
+                  <Button type="button" variant="secondary" size="sm" onClick={handlePrint}>
+                    <Printer className="size-3.5" />
+                    Print
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => window.open(`/api/packages/pdf/${planId}`, '_blank', 'noopener')}
                   >
-                    <History className="size-3.5" />
-                    Activity log
-                  </a>
-                </Button>
+                    <Download className="size-3.5" />
+                    Save PDF
+                  </Button>
+                </>
               )}
             </div>
             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
@@ -465,8 +397,6 @@ export function PlanDetailDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <PlanSmsLogsDialog planId={planId} open={smsOpen} onOpenChange={setSmsOpen} />
 
       {planId && (
         <PlanCashEditDialog
@@ -488,11 +418,6 @@ export function PlanDetailDialog({
         />
       )}
 
-      <PlanRefundDialog
-        planId={planId ?? null}
-        open={refundOpen}
-        onOpenChange={setRefundOpen}
-      />
     </>
   );
 }
@@ -527,28 +452,3 @@ function SummaryCell({
   );
 }
 
-function Th({
-  children,
-  className,
-  title,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  title?: string;
-}) {
-  return (
-    <th
-      title={title}
-      className={cn(
-        'sticky top-0 border-b border-hairline px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-fg-subtle',
-        className,
-      )}
-    >
-      {children}
-    </th>
-  );
-}
-
-function Td({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <td className={cn('px-3 py-2 align-top', className)}>{children}</td>;
-}

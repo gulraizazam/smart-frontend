@@ -127,6 +127,9 @@ export type ConsultancySort = {
 };
 
 export type ConsultancyListFilters = {
+  /** Unified patient search — id / phone / name routed by the backend
+   * classifier (PatientSearchService::applyPatientFilter). */
+  q?: string;
   patient_id?: number | string;
   phone?: string;
   location_id?: number | string;

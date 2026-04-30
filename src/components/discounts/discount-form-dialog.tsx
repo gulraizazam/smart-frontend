@@ -144,7 +144,7 @@ const EMPTY: FormValues = {
   end: '',
   active: true,
   roles: [],
-  customer_type_id: undefined,
+  customer_type_id: 0, // 0 = "All Patients" sentinel; mapped to NULL on submit
   buy_mode: 'service',
   sessions_buy: 1,
   base_service: undefined,
@@ -249,7 +249,10 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
         end: d.end ?? '',
         active: !!d.active,
         roles: (data.selected_roles ?? []).map(Number),
-        customer_type_id: d.customer_type_id ?? undefined,
+        // Existing discounts with NULL customer_type_id were "All Patients"
+        // in the legacy admin — preselect the sentinel so the dropdown shows
+        // that label instead of falling back to the first concrete tier.
+        customer_type_id: d.customer_type_id ?? 0,
         buy_mode: buyModeVal,
         sessions_buy: sessionsBuy,
         base_service: baseServiceVal,
@@ -281,6 +284,18 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
         // updateConfigurableDiscount doesn't wipe them when rebuilding.
         // Rules are *edited* on the allocation dialog; the form edit just
         // modifies metadata + preserves rules in the update payload.
+        //
+        // CRITICAL: every rule key MUST carry the `edit_` prefix.
+        // `updateConfigurableDiscount` calls `buildBaseServices($id,
+        // $data, true)` and `buildGetServices($id, $data, true)` —
+        // both read `edit_buy_mode` / `edit_sessions_buy` /
+        // `edit_base_service` / `edit_sessions` / `edit_services_name`
+        // / `edit_disc_type` / `edit_same_service` when `$isEdit=true`.
+        // Sending unprefixed keys is a silent rule-wipe: the service
+        // first deletes the existing BaseDiscountService +
+        // GetDiscountService rows, then the rebuild step finds null
+        // values and creates nothing — leaving the discount with zero
+        // rules and effectively un-applicable on plans.
         const sessions: Record<number, number> = {};
         const services_name: Record<number, number> = {};
         const disc_type: Record<number, string> = {};
@@ -295,14 +310,20 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
         });
         payload = {
           ...base,
-          buy_mode: values.buy_mode,
-          sessions_buy: values.sessions_buy,
-          base_service: values.base_service,
-          sessions,
-          services_name,
-          disc_type,
+          edit_buy_mode: values.buy_mode,
+          edit_sessions_buy: values.sessions_buy,
+          edit_base_service: values.base_service,
+          edit_sessions: sessions,
+          edit_services_name: services_name,
+          edit_disc_type: disc_type,
+          // `configurable_amount` is the one rule key that
+          // `buildGetServices` reads UNPREFIXED on isEdit=true (legacy
+          // inconsistency — see DiscountService.php). Send it with
+          // both keys so the discount-amount survives whether the
+          // server keeps the inconsistency or fixes it later.
           configurable_amount,
-          same_service,
+          edit_configurable_amount: configurable_amount,
+          edit_same_service: same_service,
         };
       } else {
         // Create mode: bare discount, no Buy/Get. The allocation dialog
@@ -453,12 +474,34 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
 
             <div>
               <Label htmlFor="disc-cust">Customer type</Label>
-              <Select id="disc-cust" disabled={loading} {...register('customer_type_id')}>
-                <option value="">— Any —</option>
-                {Object.entries(customerTypes).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
-                ))}
-              </Select>
+              {/* `0` is a sentinel rendered as "All Patients" — the
+                  legacy admin's universal-discount option. The custom
+                  Select primitive treats `value=""` as a placeholder
+                  rather than a selectable choice, so we use a real
+                  non-empty value and the submit handler maps `0 → null`
+                  before sending to the API.
+                  Controller (vs register) so the Select gets an explicit
+                  `value` prop and re-renders correctly when reset()
+                  populates the form in edit mode — the imperative
+                  ref-based register flow didn't always reflect the new
+                  value in this custom Select's trigger label. */}
+              <Controller
+                control={control}
+                name="customer_type_id"
+                render={({ field }) => (
+                  <Select
+                    id="disc-cust"
+                    disabled={loading}
+                    value={String(field.value ?? 0)}
+                    onChange={(e) => field.onChange(Number(e.target.value))}
+                  >
+                    <option value="0">All Patients</option>
+                    {Object.entries(customerTypes).map(([k, v]) => (
+                      <option key={k} value={k}>{v}</option>
+                    ))}
+                  </Select>
+                )}
+              />
             </div>
 
             <div>

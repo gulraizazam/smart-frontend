@@ -2,12 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Gift, Loader2, Search } from 'lucide-react';
 import {
-  fetchAppointmentsForPlan,
   fetchMembershipTypes,
   fetchPlanCreateData,
   saveMembershipPlan,
   searchMembershipCodes,
-  searchPatients,
   type MembershipCode,
   type PatientSearchResult,
 } from '@/lib/plan-api';
@@ -24,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PlanHeaderPicker } from './plan-header-picker';
 
 /**
  * Membership assign dialog.
@@ -51,20 +50,23 @@ type Props = {
 export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }: Props) {
   const qc = useQueryClient();
 
+  const [patient, setPatient] = useState<PatientSearchResult | null>(lockedPatient ?? null);
+  const [locationId, setLocationId] = useState<string>('');
+  const [appointmentId, setAppointmentId] = useState<string>('');
+
+  // Patient-aware formdata fetch — same URL convention as the
+  // plan/bundle dialog. Coalescing patient.id ?? 0 keeps "no patient"
+  // and "patient X" as distinct React Query keys (undefined would be
+  // stripped from the hash and collide with later fetches).
   const formData = useQuery({
-    queryKey: ['plans', 'create', 'form-data', 'membership'],
-    queryFn: () => fetchPlanCreateData(),
+    queryKey: ['plans', 'create', 'form-data', 'membership', patient?.id ?? 0],
+    queryFn: () => fetchPlanCreateData(patient?.id),
     enabled: open,
     staleTime: 60_000,
   });
 
   const randomId = formData.data?.random_id ?? '';
-  const locations = formData.data?.locations ?? {};
   const paymentmodes = formData.data?.paymentmodes ?? {};
-
-  const [patient, setPatient] = useState<PatientSearchResult | null>(lockedPatient ?? null);
-  const [locationId, setLocationId] = useState<string>('');
-  const [appointmentId, setAppointmentId] = useState<string>('');
 
   const [membershipTypeId, setMembershipTypeId] = useState<string>('');
   const [codeQuery, setCodeQuery] = useState('');
@@ -77,12 +79,6 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
   useEffect(() => {
     if (lockedPatient) setPatient(lockedPatient);
   }, [lockedPatient]);
-
-  const appointments = useQuery({
-    queryKey: ['plans', 'create', 'appointments', patient?.id, locationId],
-    queryFn: () => fetchAppointmentsForPlan(patient!.id, Number(locationId)),
-    enabled: !!patient && !!locationId,
-  });
 
   const membershipTypes = useQuery({
     queryKey: ['plans', 'create', 'membership-types', locationId, patient?.id],
@@ -142,6 +138,7 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['plans'] });
+      qc.invalidateQueries({ queryKey: ['plans-global'] });
       setMembershipTypeId('');
       setSelectedCode(null);
       setCodeQuery('');
@@ -181,55 +178,53 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
           <div className="px-5 py-4"><Skeleton className="h-60 w-full" /></div>
         ) : (
           <div className="max-h-[70vh] space-y-3 overflow-y-auto px-5 py-4">
-            {/* Patient / centre / appointment */}
-            <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div>
-                <Label htmlFor="ms-patient">Patient</Label>
-                {lockedPatient ? (
-                  <div className="mt-1 rounded-md bg-surface px-3 py-2 text-[13px] text-fg">
-                    {lockedPatient.name}
-                  </div>
-                ) : (
-                  <InlinePatientPicker value={patient} onChange={setPatient} />
-                )}
-              </div>
-              <div>
-                <Label htmlFor="ms-centre">Centre</Label>
-                <Select
-                  id="ms-centre"
-                  value={locationId}
-                  onChange={(e) => {
-                    setLocationId(e.target.value);
-                    setAppointmentId('');
-                    setMembershipTypeId('');
-                    setSelectedCode(null);
-                  }}
-                  disabled={!patient}
-                >
-                  <option value="">Select centre…</option>
-                  {Object.entries(locations).map(([id, name]) => (
-                    <option key={id} value={id}>{name}</option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="ms-appointment">Appointment</Label>
-                <Select
-                  id="ms-appointment"
-                  value={appointmentId}
-                  onChange={(e) => setAppointmentId(e.target.value)}
-                  disabled={!patient || !locationId || appointments.isLoading}
-                >
-                  <option value="">Select appointment…</option>
-                  {(appointments.data ?? []).map((a) => (
-                    <option key={a.id} value={a.id}>{a.label}</option>
-                  ))}
-                </Select>
-              </div>
-            </section>
+            {/* Header: patient + arrived consultation. Shared with the
+                plan/bundle dialog via PlanHeaderPicker — see its file
+                for the full state machine (auto-select, blocker, branch
+                derivation). Membership flow only needs to react to
+                appointment changes by clearing its downstream selection
+                (membership type + code). */}
+            <PlanHeaderPicker
+              lockedPatient={lockedPatient ?? null}
+              patient={patient}
+              onPatientChange={(next) => {
+                // Patient swap or clear ⇒ wipe every downstream pick. The
+                // membership type list, the unassigned code, the staged
+                // payment — all of those were resolved against the
+                // previous patient (eligibility, available codes, etc.).
+                // Carrying them over could let an operator pre-stage a
+                // Gold-tier code reservation for one patient and submit
+                // it for another. Save is the only point that hits the
+                // server, so no API teardown is needed here — just clear
+                // the local state.
+                const prevId = patient?.id ?? null;
+                const nextId = next?.id ?? null;
+                setPatient(next);
+                if (prevId !== null && prevId !== nextId) {
+                  setMembershipTypeId('');
+                  setSelectedCode(null);
+                  setCodeQuery('');
+                  setPaymentMode('');
+                  setCashAmount('');
+                  setAppointmentId('');
+                  setLocationId('');
+                }
+              }}
+              appointmentId={appointmentId}
+              onAppointmentChange={(nextApt, nextLoc) => {
+                setAppointmentId(nextApt);
+                if (nextLoc !== locationId) {
+                  setLocationId(nextLoc);
+                  setMembershipTypeId('');
+                  setSelectedCode(null);
+                }
+              }}
+              formData={formData.data}
+              isFormDataLoading={formData.isLoading}
+            />
 
             {/* Membership type + code */}
-            <section className="rounded-lg bg-surface p-3 space-y-3">
+            <section className="rounded-lg border border-hairline bg-elevated p-3 space-y-3">
               <div>
                 <Label htmlFor="ms-type">Membership type</Label>
                 <Select
@@ -308,9 +303,9 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
 
             {/* Payment */}
             {selectedType && selectedCode && (
-              <section className="rounded-lg bg-surface p-3">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
-                  Initial payment (optional)
+              <section className="rounded-lg border border-hairline bg-elevated p-3">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+                  Payment received
                 </div>
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                   <div>
@@ -388,88 +383,3 @@ export function PlanMembershipCreateDialog({ open, onOpenChange, lockedPatient }
   );
 }
 
-// Simplified patient picker; duplicated from plan-create-dialog to avoid
-// premature abstraction — if a third subtype lands, extract into its own
-// component then.
-function InlinePatientPicker({
-  value,
-  onChange,
-}: {
-  value: PatientSearchResult | null;
-  onChange: (p: PatientSearchResult | null) => void;
-}) {
-  const [q, setQ] = useState('');
-  const debounced = useDebouncedValue(q.trim(), 250);
-  const [open, setOpen] = useState(false);
-
-  const results = useQuery({
-    queryKey: ['plans', 'create', 'patient-search', debounced],
-    queryFn: () => searchPatients(debounced),
-    enabled: debounced.length >= 2 && open,
-    staleTime: 30_000,
-  });
-
-  if (value) {
-    return (
-      <div className="mt-1 flex items-center gap-2 rounded-md bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline">
-        <span className="truncate">{value.name}</span>
-        <button
-          type="button"
-          onClick={() => {
-            onChange(null);
-            setQ('');
-          }}
-          className="ml-auto text-fg-subtle hover:text-fg"
-          aria-label="Clear patient"
-        >
-          ×
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative">
-      <div className="relative mt-1">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder="Search patient…"
-          autoComplete="off"
-          className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-        />
-      </div>
-      {open && debounced.length >= 2 && (
-        <div className="absolute z-10 mt-1 w-full max-h-56 overflow-y-auto rounded-lg bg-elevated shadow-lg ring-1 ring-inset ring-hairline">
-          {results.isLoading ? (
-            <div className="p-3"><Skeleton className="h-8 w-full" /></div>
-          ) : (results.data ?? []).length === 0 ? (
-            <div className="px-3 py-2 text-[12.5px] text-fg-muted">No matches</div>
-          ) : (
-            (results.data ?? []).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  onChange(p);
-                  setOpen(false);
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] transition-colors hover:bg-surface"
-              >
-                <span className="truncate text-fg">{p.name}</span>
-                {p.phone && <span className="text-fg-subtle">· {p.phone}</span>}
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
-}

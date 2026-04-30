@@ -111,7 +111,35 @@ export function ServicePicker({ nodes, selected, onToggle, placeholder = 'Filter
         </div>
       )}
 
-      <div className="max-h-[280px] overflow-y-auto rounded-lg bg-surface p-1.5 ring-1 ring-inset ring-hairline">
+      <div
+        // Wheel handler runs BEFORE Radix Dialog's `react-remove-scroll`
+        // document-level listener. When this picker is rendered inside
+        // a popover that's portaled to body (configurable rules editor
+        // BUY/GET pickers), RemoveScroll otherwise captures every wheel
+        // event meant for the list. Manually scrolling here + stopping
+        // propagation makes the tree scroll while the dialog page stays
+        // locked. `overscroll-contain` keeps wheel events from chaining
+        // into the dialog body once we hit the top/bottom boundary.
+        onWheel={(e) => {
+          const list = e.currentTarget;
+          if (list.scrollHeight <= list.clientHeight) return;
+          const atTop = list.scrollTop <= 0 && e.deltaY < 0;
+          const atBottom =
+            list.scrollTop + list.clientHeight >= list.scrollHeight && e.deltaY > 0;
+          if (atTop || atBottom) {
+            e.stopPropagation();
+            return;
+          }
+          list.scrollTop += e.deltaY;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        // Inline style mirrors the Select dropdown — guarantees the
+        // cap survives even if a Tailwind purge drops the arbitrary
+        // value.
+        style={{ maxHeight: 280 }}
+        className="overflow-y-auto overscroll-contain rounded-lg bg-surface p-1.5 ring-1 ring-inset ring-hairline"
+      >
         <ServiceTreeLevel
           nodes={nodes}
           selected={selected}

@@ -217,10 +217,33 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             role="listbox"
             tabIndex={shouldSearch ? -1 : 0}
             onKeyDown={(e) => handleListKeyDown(e, filtered, activeIdx, setActiveIdx, commit, setOpen)}
-            // `overscroll-contain` stops wheel events from chaining into
-            // an outer scroll container (e.g. the parent Dialog's form),
-            // which would otherwise eat the scroll meant for the list.
-            className="max-h-[280px] overflow-y-auto overscroll-contain py-1 focus:outline-none"
+            // Wheel handler runs BEFORE Radix Dialog's `react-remove-scroll`
+            // document-level listener, so we get to decide what happens
+            // first. The library blocks wheel events on body to keep the
+            // dialog's underlying page from scrolling, but the popover is
+            // portaled to body too — so by default our wheel events get
+            // killed alongside the page's. Manually applying `scrollTop`
+            // here, then `stopPropagation` + `preventDefault`, makes the
+            // list scroll while keeping the page locked.
+            onWheel={(e) => {
+              const list = e.currentTarget;
+              if (list.scrollHeight <= list.clientHeight) return;
+              const atTop = list.scrollTop <= 0 && e.deltaY < 0;
+              const atBottom =
+                list.scrollTop + list.clientHeight >= list.scrollHeight && e.deltaY > 0;
+              if (atTop || atBottom) {
+                // At a boundary — let the wheel feel "soft", don't fight it.
+                e.stopPropagation();
+                return;
+              }
+              list.scrollTop += e.deltaY;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            // Inline style guarantees the cap survives even when a
+            // class purge or Tailwind config drops the arbitrary value.
+            style={{ maxHeight: 280 }}
+            className="overflow-y-auto overscroll-contain py-1 focus:outline-none"
           >
             {filtered.length === 0 ? (
               <li className="px-3 py-6 text-center text-[12.5px] text-fg-subtle">No matches.</li>

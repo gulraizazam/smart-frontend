@@ -20,6 +20,7 @@ import {
   consultationsApi,
   type CreateConsultancyInput,
 } from '@/lib/consultations-api';
+import { searchPatients } from '@/lib/plan-api';
 import { useDoctors, useLocations, useServiceCategories } from '@/lib/lookups';
 import { Button } from '@/components/ui/button';
 import {
@@ -660,10 +661,11 @@ function mapServerFieldToForm(serverField: string): keyof FormValues | null {
 
 /* ───────── PatientPhoneSearchField ─────────
  *
- * A combobox for picking an existing patient by phone. Types → debounced
- * GET /api/users/phone/search?search=X → dropdown of matches. Pick one →
- * stores the patient id via `onChange` and locks the input to the
- * patient's phone + name. Clear button resets.
+ * A combobox for picking an existing patient. Types → debounced unified
+ * patient search (same engine the picker / Plans / Patients / invoices
+ * datatables use — see PatientSearchService::classifySearchInput on the
+ * backend). Pick one → stores the patient id via `onChange` and locks
+ * the input to the patient's phone + name. Clear button resets.
  *
  * Used in the consultation form's "Referred by" field.
  */
@@ -684,12 +686,16 @@ function PatientPhoneSearchField({
   const [selected, setSelected] = useState<PatientSearchRow | null>(null);
 
   const search = useQuery({
-    queryKey: ['patient-phone-search', debounced],
+    queryKey: ['patient-search', debounced],
     queryFn: async () => {
-      const resp = await api.get<{ patients: PatientSearchRow[] }>(
-        `/api/users/phone/search?search=${encodeURIComponent(debounced)}`,
-      );
-      return resp.patients ?? [];
+      const rows = await searchPatients(debounced);
+      // searchPatients returns `phone?: string | null`; the dropdown
+      // wants a string, so coerce nulls to empty for display.
+      return rows.map((r): PatientSearchRow => ({
+        id: r.id,
+        name: r.name,
+        phone: r.phone ?? '',
+      }));
     },
     enabled: open && debounced.length >= 2,
     staleTime: 30_000,

@@ -273,9 +273,10 @@ export default function TreatmentsPage() {
 
   const filters: TreatmentListFilters = useMemo(() => {
     const f: TreatmentListFilters = { page, per_page: perPage, sort };
-    // Treat the search box as a phone query — no name-search filter on
-    // the backend today. Patient autocomplete is a follow-up.
-    if (debouncedSearch) f.phone = debouncedSearch;
+    // Unified `q` search — same engine the Patients / Plans / Consultations
+    // datatables use (PatientSearchService::applyPatientFilter classifies
+    // and routes to id / phone_normalized / FT name).
+    if (debouncedSearch) f.q = debouncedSearch;
     if (statusFilter) f.appointment_status_id = statusFilter;
     if (locationFilter) f.location_id = locationFilter;
     if (doctorFilter) f.doctor_id = doctorFilter;
