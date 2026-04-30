@@ -44,6 +44,13 @@ pipelines:
           name: Deploy to Hostinger
           deployment: production
           script:
+            # Sanity check: fail loudly if any required FTP var is unset, so
+            # the pipe doesn't error out with a vague "REMOTE_PATH variable
+            # missing" message. The values themselves are not printed.
+            - 'test -n "$FTP_HOST"        || (echo "FTP_HOST is unset"        && exit 1)'
+            - 'test -n "$FTP_USER"        || (echo "FTP_USER is unset"        && exit 1)'
+            - 'test -n "$FTP_PASSWORD"    || (echo "FTP_PASSWORD is unset"    && exit 1)'
+            - 'test -n "$FTP_REMOTE_PATH" || (echo "FTP_REMOTE_PATH is unset" && exit 1)'
             - pipe: atlassian/ftp-deploy:0.5.0
               variables:
                 USER: $FTP_USER
