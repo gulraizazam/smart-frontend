@@ -37,7 +37,10 @@ pipelines:
 
             - npm ci
             - export VITE_BASE_PATH=/
-            - export VITE_AUTH_MODE=cookie
+            # Passport (OAuth2) mode: SPA stores access/refresh tokens in
+            # sessionStorage and sends Authorization: Bearer ...; no Sanctum
+            # CSRF cookie, no shared SESSION_DOMAIN required.
+            - export VITE_AUTH_MODE=passport
             - export VITE_API_BASE_URL="$API_BASE_URL"
             - npm run build
 
