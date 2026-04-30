@@ -79,6 +79,24 @@ const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
 const DoctorRatingsReportPage = lazy(() => import('@/routes/reports-doctor-ratings'));
 const GeneralSalesReportPage = lazy(() => import('@/routes/reports-general-sales'));
 const MembershipReportPage = lazy(() => import('@/routes/reports-memberships'));
+const AppointmentsReportPage = lazy(() => import('@/routes/reports-appointments'));
+const DoctorIncentiveReportPage = lazy(() => import('@/routes/reports-doctor-incentive'));
+const CsrDashboardReportPage = lazy(() => import('@/routes/reports-csr-dashboard'));
+const NonConvertedReportPage = lazy(() => import('@/routes/reports-non-converted'));
+const ConversionReportPage = lazy(() => import('@/routes/reports-conversion'));
+const ActivityLogsReportPage = lazy(() => import('@/routes/reports-activity-logs'));
+const StaffArrivalReportPage = lazy(() => import('@/routes/reports-staff-arrival'));
+const FollowUpReportPage = lazy(() => import('@/routes/reports-follow-up'));
+const FutureTreatmentsReportPage = lazy(() => import('@/routes/reports-future-treatments'));
+const DoctorUpsellingReportPage = lazy(() => import('@/routes/reports-upselling'));
+const ConsultantRevenueReportPage = lazy(() => import('@/routes/reports-consultant-revenue'));
+const DoctorRatingsDetailPage = lazy(() => import('@/routes/reports-doctor-ratings-detail'));
+const DoctorRevenueReportPage = lazy(() => import('@/routes/reports-doctor-revenue'));
+const InventoryReportPage = lazy(() => import('@/routes/reports-inventory'));
+const TaxCalculationReportPage = lazy(() => import('@/routes/reports-tax'));
+const CelebrationsReportPage = lazy(() => import('@/routes/reports-celebrations'));
+const RefundsPage = lazy(() => import('@/routes/refunds'));
+const PatientRefundsPage = lazy(() => import('@/routes/patient-refunds'));
 const DesignSystemPage = lazy(() => import('@/routes/design'));
 const ComingSoonPage = lazy(() => import('@/routes/coming-soon'));
 
@@ -162,6 +180,24 @@ const router = createBrowserRouter([
       { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
       { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },
       { path: 'reports/memberships', element: <MembershipReportPage /> },
+      { path: 'reports/appointments', element: <AppointmentsReportPage /> },
+      { path: 'reports/doctor-incentive', element: <DoctorIncentiveReportPage /> },
+      { path: 'reports/csr', element: <CsrDashboardReportPage /> },
+      { path: 'reports/non-converted', element: <NonConvertedReportPage /> },
+      { path: 'reports/conversion', element: <ConversionReportPage /> },
+      { path: 'reports/activity-logs', element: <ActivityLogsReportPage /> },
+      { path: 'reports/staff-arrival', element: <StaffArrivalReportPage /> },
+      { path: 'reports/follow-up', element: <FollowUpReportPage /> },
+      { path: 'reports/future-treatments', element: <FutureTreatmentsReportPage /> },
+      { path: 'reports/upselling', element: <DoctorUpsellingReportPage /> },
+      { path: 'reports/consultant-revenue', element: <ConsultantRevenueReportPage /> },
+      { path: 'reports/feedback-detail', element: <DoctorRatingsDetailPage /> },
+      { path: 'reports/doctor-revenue', element: <DoctorRevenueReportPage /> },
+      { path: 'reports/inventory', element: <InventoryReportPage /> },
+      { path: 'reports/tax', element: <TaxCalculationReportPage /> },
+      { path: 'reports/celebrations', element: <CelebrationsReportPage /> },
+      { path: 'refunds', element: <RefundsPage /> },
+      { path: 'patients/:id/refunds', element: <PatientRefundsPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them

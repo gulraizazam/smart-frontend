@@ -1,0 +1,79 @@
+import { api } from '../api';
+
+export type UpsellingFilters = {
+  locations: Array<{ id: number; name: string }>;
+};
+
+export type DoctorUpsellingRow = {
+  doctor_id: number;
+  doctor_name: string;
+  total_upselling_amount: number;
+};
+
+export type DoctorUpsellingResponse = {
+  rows: DoctorUpsellingRow[];
+  meta: { start_date: string; end_date: string; count: number; elapsed_ms?: number };
+};
+
+export type ConsultantRevenueRow = {
+  consultant_id: number;
+  consultant_name: string;
+  total_consultation_revenue: number;
+  total_consumed_amount: number;
+};
+
+export type ConsultantRevenueResponse = {
+  rows: ConsultantRevenueRow[];
+  meta: {
+    empty: boolean;
+    message: string | null;
+    start_date: string;
+    end_date: string;
+    count: number;
+    elapsed_ms?: number;
+  };
+};
+
+export type UpsellingRequest = {
+  location_id?: number[];
+  date_range?: string;
+};
+
+export async function fetchUpsellingFilters(signal?: AbortSignal): Promise<UpsellingFilters> {
+  return api.get<UpsellingFilters>('/api/reports/upselling/filters', { signal });
+}
+
+export async function fetchDoctorUpsellingReport(
+  payload: UpsellingRequest,
+  signal?: AbortSignal,
+): Promise<DoctorUpsellingResponse> {
+  return api.post<DoctorUpsellingResponse>('/api/reports/upselling/doctor', buildBody(payload), { signal });
+}
+
+export async function fetchConsultantRevenueReport(
+  payload: UpsellingRequest,
+  signal?: AbortSignal,
+): Promise<ConsultantRevenueResponse> {
+  return api.post<ConsultantRevenueResponse>(
+    '/api/reports/upselling/consultant-revenue',
+    buildBody(payload),
+    { signal },
+  );
+}
+
+export function buildDateRange(from: string, to: string): string {
+  return `${from} - ${to}`;
+}
+
+export function buildExportBody(
+  payload: UpsellingRequest & { format: 'pdf' | 'excel' },
+): Record<string, unknown> {
+  return { ...buildBody(payload), format: payload.format };
+}
+
+function buildBody(payload: UpsellingRequest): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (payload.location_id && payload.location_id.length > 0) body.location_id = payload.location_id;
+  if (payload.date_range) body.date_range = payload.date_range;
+  return body;
+}

@@ -3,6 +3,7 @@
     "allow": [
       "Bash(git push:*)"
        "Read(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",
+       "Read(C:/laragon/www/cutera-upgradation/**)",
         "Bash(cd /Users/shah4moon/Documents/cutera/cutera-upgradation*)",
         "Bash(php artisan *)",
         "Bash(php /Users/shah4moon/Documents/cutera/cutera-upgradation/**)"
