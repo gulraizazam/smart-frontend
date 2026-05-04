@@ -7,3 +7,7 @@ dist
 *.log
 .vite
 *.tsbuildinfo
+
+# Playwright e2e artifacts
+playwright-report/
+test-results/
