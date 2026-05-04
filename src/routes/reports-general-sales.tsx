@@ -4,6 +4,8 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
+  FileSpreadsheet,
+  FileText,
   Filter,
   ListChecks,
   ReceiptText,
@@ -12,7 +14,7 @@ import {
   UserSquare,
   X,
 } from 'lucide-react';
-import { ApiError } from '@/lib/api';
+import { ApiError, downloadBlob } from '@/lib/api';
 import {
   type DoctorWiseSummaryRow,
   type GenderWiseRevenueRow,
@@ -23,6 +25,7 @@ import {
   type SalesSummaryRow,
   type ServicesSoldRow,
   buildDateRange,
+  buildGeneralSalesExportBody,
   fetchDoctorsForCentres,
   fetchGeneralSalesFilters,
   fetchGeneralSalesReport,
@@ -309,7 +312,37 @@ export default function GeneralSalesReportPage() {
               <X className="size-3.5" /> Reset
             </button>
           )}
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={!dateFrom || !dateTo}
+              onClick={() =>
+                downloadBlob(
+                  'POST',
+                  '/api/reports/general-sales/export',
+                  buildGeneralSalesExportBody({ ...buildPayload(), format: 'pdf' }),
+                ).catch((e) => toast.error((e as ApiError).message || 'Could not export PDF'))
+              }
+            >
+              <FileText className="size-3.5" /> PDF
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={!dateFrom || !dateTo}
+              onClick={() =>
+                downloadBlob(
+                  'POST',
+                  '/api/reports/general-sales/export',
+                  buildGeneralSalesExportBody({ ...buildPayload(), format: 'excel' }),
+                ).catch((e) => toast.error((e as ApiError).message || 'Could not export Excel'))
+              }
+            >
+              <FileSpreadsheet className="size-3.5" /> Excel
+            </Button>
             <Button
               size="sm"
               onClick={() => report.mutate(undefined)}

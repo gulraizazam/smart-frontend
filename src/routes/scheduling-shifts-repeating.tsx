@@ -3,26 +3,33 @@ import { useNavigate, useSearchParams, Link } from 'react-router';
 import {
   CalendarClock,
   ChevronLeft,
+  ChevronsUpDown,
   Clock,
   Copy,
   Loader2,
   MapPin,
   Plus,
   Repeat,
+  Search,
   Trash2,
+  Users,
+  X,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
 import {
+  useResourcesForLocation,
   useStoreRepeatingShifts,
   type RepeatingShiftsBody,
+  type ScheduleResource,
 } from '@/lib/schedule-api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select } from '@/components/ui/select';
 import {
   TIME_OPTIONS_24H,
@@ -118,9 +125,22 @@ export default function SchedulingShiftsRepeatingPage() {
   const [startDate, setStartDate] = useState(seedDate);
   const [endDate, setEndDate] = useState(addDays(seedDate, 30));
   const [days, setDays] = useState<Record<DayKey, DayState>>(buildDefaults);
+  const [additionalIds, setAdditionalIds] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const mut = useStoreRepeatingShifts();
+
+  // Other doctors at the same location, used to populate the "also apply
+  // to" multiselect. Filter out the primary doctor — copying the schedule
+  // back to themselves is a no-op and would be confusing in the UI.
+  const resourcesQuery = useResourcesForLocation({
+    locationId,
+    resourceTypeId: 2,
+  });
+  const otherDoctors = useMemo<ScheduleResource[]>(() => {
+    const list = resourcesQuery.data?.resources ?? [];
+    return list.filter((r) => r.id !== resourceId);
+  }, [resourcesQuery.data, resourceId]);
 
   // Reflect the URL change → reset the form (e.g. operator opens repeating
   // for a different doctor without unmounting the page).
@@ -128,6 +148,7 @@ export default function SchedulingShiftsRepeatingPage() {
     setStartDate(seedDate);
     setEndDate(addDays(seedDate, 30));
     setDays(buildDefaults());
+    setAdditionalIds([]);
     setError(null);
   }, [seedDate, resourceId]);
 
@@ -254,11 +275,17 @@ export default function SchedulingShiftsRepeatingPage() {
         enabled: days[d.key].enabled,
         shifts: days[d.key].enabled ? days[d.key].shifts : [],
       })),
+      ...(additionalIds.length > 0 ? { additional_resource_ids: additionalIds } : {}),
     };
 
     try {
       const res = await mut.mutateAsync(body);
-      toast.success(`Saved ${res.shifts_created} shift${res.shifts_created === 1 ? '' : 's'}.`);
+      const doctorCount = res.resources_processed ?? 1;
+      const doctorPart =
+        doctorCount > 1 ? ` across ${doctorCount} doctors` : '';
+      toast.success(
+        `Saved ${res.shifts_created} shift${res.shifts_created === 1 ? '' : 's'}${doctorPart}.`,
+      );
       navigate(`/scheduling-shifts?date=${res.start_date}&location_id=${locationId}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : (err as Error).message);
@@ -318,6 +345,22 @@ export default function SchedulingShiftsRepeatingPage() {
               <Label htmlFor="rep-end">End date</Label>
               <Input id="rep-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             </div>
+          </Card>
+
+          <Card className="p-4 space-y-2">
+            <div className="flex items-center gap-2 text-[12.5px] font-medium text-fg-muted">
+              <Users className="size-3.5 text-fg-subtle" /> Also apply to
+            </div>
+            <DoctorsMultiSelect
+              options={otherDoctors}
+              value={additionalIds}
+              onChange={setAdditionalIds}
+              loading={resourcesQuery.isLoading}
+              disabled={mut.isPending}
+            />
+            <p className="text-[11.5px] text-fg-subtle">
+              Optional. The same weekly pattern will be saved for every selected doctor at this location.
+            </p>
           </Card>
 
           <Card className="p-4 bg-accent-cyan/5 ring-accent-cyan/20">
@@ -448,5 +491,156 @@ export default function SchedulingShiftsRepeatingPage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Compact multi-select for picking other doctors at the same location.
+ * Trigger shows up to 3 selected names as chips with a "+N more" overflow
+ * badge. Popover has a search filter, scrollable list, and Select-all /
+ * Clear-all helpers — same shape as the discounts page's roles picker.
+ */
+function DoctorsMultiSelect({
+  options,
+  value,
+  onChange,
+  loading,
+  disabled,
+}: {
+  options: ScheduleResource[];
+  value: number[];
+  onChange: (next: number[]) => void;
+  loading?: boolean;
+  disabled?: boolean;
+}) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? options.filter((o) => o.name.toLowerCase().includes(q))
+    : options;
+
+  const selectedSet = new Set(value);
+  const selectedEntries = options.filter((o) => selectedSet.has(o.id));
+  const visibleChips = selectedEntries.slice(0, 3);
+  const overflow = selectedEntries.length - visibleChips.length;
+
+  const toggle = (id: number) => {
+    const next = new Set(value);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange(Array.from(next));
+  };
+
+  const allChecked = options.length > 0 && selectedSet.size === options.length;
+  const selectAll = () => onChange(options.map((o) => o.id));
+  const clearAll = () => onChange([]);
+
+  const triggerDisabled = disabled || loading || options.length === 0;
+  const placeholder = loading
+    ? 'Loading doctors…'
+    : options.length === 0
+      ? 'No other doctors at this location'
+      : 'Select doctors…';
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={triggerDisabled}
+          aria-label="Select additional doctors"
+          className={
+            'flex min-h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 py-1 text-left text-[13px] ring-1 ring-inset ring-hairline ' +
+            'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 ' +
+            'disabled:cursor-not-allowed disabled:opacity-60'
+          }
+        >
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+            {selectedEntries.length === 0 ? (
+              <span className="text-fg-subtle">{placeholder}</span>
+            ) : (
+              <>
+                {visibleChips.map((o) => (
+                  <span
+                    key={o.id}
+                    className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-1.5 py-0.5 text-[11.5px] text-brand-blue"
+                  >
+                    <span className="truncate max-w-[140px]">{o.name}</span>
+                  </span>
+                ))}
+                {overflow > 0 && (
+                  <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-[11.5px] text-fg-muted ring-1 ring-inset ring-hairline">
+                    +{overflow} more
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+          <ChevronsUpDown className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[300px] p-0" align="start">
+        <div className="border-b border-hairline p-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter doctors…"
+              aria-label="Filter doctors"
+              autoFocus
+              className="h-8 w-full rounded-md bg-elevated pl-7 pr-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            />
+          </div>
+        </div>
+        <ul className="max-h-60 overflow-y-auto p-1">
+          {filtered.length === 0 ? (
+            <li className="px-2 py-1.5 text-[12.5px] text-fg-muted">No matches.</li>
+          ) : (
+            filtered.map((o) => {
+              const checked = selectedSet.has(o.id);
+              return (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggle(o.id)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors hover:bg-surface"
+                  >
+                    <input
+                      type="checkbox"
+                      tabIndex={-1}
+                      readOnly
+                      checked={checked}
+                      className="size-3.5 rounded border-hairline text-brand-blue pointer-events-none"
+                    />
+                    <span className="truncate">{o.name}</span>
+                  </button>
+                </li>
+              );
+            })
+          )}
+        </ul>
+        <div className="flex items-center justify-between border-t border-hairline p-2 text-[11.5px]">
+          <button
+            type="button"
+            onClick={allChecked ? clearAll : selectAll}
+            className="font-medium text-fg-subtle hover:text-fg"
+            disabled={options.length === 0}
+          >
+            {allChecked ? 'Clear all' : 'Select all'}
+          </button>
+          {selectedEntries.length > 0 && !allChecked && (
+            <button
+              type="button"
+              onClick={clearAll}
+              className="inline-flex items-center gap-1 font-medium text-fg-subtle hover:text-fg"
+            >
+              <X className="size-3" /> Clear ({selectedEntries.length})
+            </button>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
