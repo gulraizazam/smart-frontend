@@ -79,8 +79,12 @@ const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
 const DoctorRatingsReportPage = lazy(() => import('@/routes/reports-doctor-ratings'));
 const GeneralSalesReportPage = lazy(() => import('@/routes/reports-general-sales'));
 const MembershipReportPage = lazy(() => import('@/routes/reports-memberships'));
+const WrongConversionsPage = lazy(() => import('@/routes/wrong-conversions'));
 const DesignSystemPage = lazy(() => import('@/routes/design'));
 const ComingSoonPage = lazy(() => import('@/routes/coming-soon'));
+const PlanPrintPage = lazy(() => import('@/routes/plan-print'));
+const ForgotPasswordPage = lazy(() => import('@/routes/forgot-password'));
+const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
 
 // Router basename mirrors Vite's BASE_URL. Dev → '/', production → '/admin-v2'
 // so visiting http://host/admin-v2/leads routes correctly without prefix
@@ -89,6 +93,25 @@ const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Forgot/reset are public so an unauthenticated user from a reset
+  // email link can land here. Backend endpoints (/api/password/email
+  // and /api/password/reset) handle their own throttling and token
+  // validation; the broker is the source of truth for token validity.
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password/:token', element: <ResetPasswordPage /> },
+  // Print routes render bare (no Shell chrome) so the printable fills
+  // the page and `window.print()` doesn't capture a sidebar. We don't
+  // wrap in RequireAuth here: the AuthProvider's session cache lives in
+  // `sessionStorage` which is per-tab, so a new tab opened via
+  // `window.open` boots with no cached user and RequireAuth fires its
+  // redirect before `/api/user` resolves the session cookie. The page's
+  // backend endpoint is gated by `managePlans` already — an
+  // unauthenticated visitor gets a 401 from the data fetch and the page
+  // redirects to /login from there.
+  {
+    path: '/plans/:id/print',
+    element: <PlanPrintPage />,
+  },
   {
     element: (
       <RequireAuth>
@@ -162,6 +185,7 @@ const router = createBrowserRouter([
       { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
       { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },
       { path: 'reports/memberships', element: <MembershipReportPage /> },
+      { path: 'wrong-conversions', element: <WrongConversionsPage /> },
       { path: '_design', element: <DesignSystemPage /> },
       { path: 'coming-soon', element: <ComingSoonPage /> },
       // Catch all unimplemented sidebar destinations and route them

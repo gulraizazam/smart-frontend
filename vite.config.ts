@@ -17,22 +17,24 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
-      // Proxy /api → Laravel during dev so the browser sees a single origin
-      // (no CORS preflight overhead for the local dev loop). Override via
-      // VITE_API_PROXY_TARGET in .env.local.
+      // Proxy /api and /sanctum → Laravel during dev so the browser
+      // sees a single origin (no CORS preflight overhead for the local
+      // dev loop). Override via VITE_API_PROXY_TARGET in .env.local. In
+      // prod the SPA is mounted at /admin-v2/ on the same host, so the
+      // relative URL hits Laravel directly.
       //
-      // /admin/invoices/pdf/* is also forwarded so the SPA's "Print Invoice"
-      // / "Print Consultation Form" buttons can `window.open()` the legacy
-      // Blade-rendered print pages in a new tab without hardcoding the
-      // backend origin. In prod the SPA is mounted at /admin-v2/ on the
-      // same host, so the relative URL hits Laravel directly.
+      // `/sanctum` is required in cookie-mode: api.ts calls
+      // `/sanctum/csrf-cookie` to seed the XSRF-TOKEN cookie before
+      // every mutating write. Without this proxy entry the request hits
+      // Vite's static handler in dev, returns HTML, no cookie is set,
+      // and Laravel rejects the next POST/PATCH/DELETE with HTTP 419.
       proxy: {
         '/api': {
           target: apiTarget,
           changeOrigin: true,
           secure: false,
         },
-        '/admin/invoices': {
+        '/sanctum': {
           target: apiTarget,
           changeOrigin: true,
           secure: false,

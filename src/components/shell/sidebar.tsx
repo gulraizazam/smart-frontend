@@ -71,9 +71,11 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
           collapsed ? 'justify-center px-2' : 'justify-between px-4',
         )}>
           {/* Collapsed state shows a compact mark; expanded renders the
-              same `public/logo.png` asset the legacy sidebar does (served
-              from the Laravel root, not Vite's base). Height-capped so
-              the wordmark doesn't outgrow the h-14 header. */}
+              SPA's own `public/logo.png` resolved via Vite's BASE_URL so
+              the asset path follows the SPA's mount (/admin-v2/ in prod,
+              / in dev) and never falls back to the Laravel-served logo
+              that the Blade frontend used. Height-capped so the wordmark
+              doesn't outgrow the h-14 header. */}
           {collapsed ? (
             <div
               aria-label="Cutera"
@@ -82,14 +84,14 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
               C
             </div>
           ) : (
-            <a href="/admin-v2/" className="inline-flex items-center" aria-label="Cutera home">
+            <NavLink to="/" className="inline-flex items-center" aria-label="Cutera home">
               {/* Explicit 120×auto to match legacy `.cs-brand-logo img`
                   (resources/views/admin/partials/sidebar-v2.blade.php:182).
                   Inline style beats any resets that may target the <img>
                   from a global CSS layer — Tailwind classes were being
                   overridden to natural size in practice. */}
               <img
-                src="/logo.png"
+                src={`${import.meta.env.BASE_URL}logo.png`}
                 alt="Cutera"
                 width={120}
                 height={15}
@@ -97,7 +99,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                 className="block select-none"
                 draggable={false}
               />
-            </a>
+            </NavLink>
           )}
           <button
             type="button"

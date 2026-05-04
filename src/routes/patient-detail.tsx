@@ -12,13 +12,11 @@ import {
   Gift,
   History,
   Loader2,
-  Phone,
   Pencil,
   Plus,
   Power,
   PowerOff,
   Receipt,
-  ScrollText,
   Stethoscope,
   Syringe,
   Ticket,
@@ -29,6 +27,7 @@ import { cn } from '@/lib/cn';
 import { formatPhone, formatTableDate, initials } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { PhoneLink } from '@/components/ui/phone-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -170,11 +169,7 @@ export default function PatientDetailPage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-fg-muted">
-              {showPhone && patient.phone && (
-                <span className="inline-flex items-center gap-1 nums-tabular">
-                  <Phone className="size-3" /> {formatPhone(patient.phone)}
-                </span>
-              )}
+              {showPhone && patient.phone && <PhoneLink phone={formatPhone(patient.phone)} />}
               {patient.email && <span className="truncate">{patient.email}</span>}
               {patient.gender_label && <span>· {patient.gender_label}</span>}
               {created && <span>· joined {created.date}</span>}
@@ -282,12 +277,13 @@ export default function PatientDetailPage() {
       </Card>
 
       {/* Modals */}
-      <PatientFormDialog
-        mode="edit"
-        patientId={editOpen ? patient.id : undefined}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-      />
+      {editOpen && (
+        <PatientFormDialog
+          patientId={patient.id}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+        />
+      )}
       <AssignMembershipDialog patientId={patient.id} open={membershipOpen} onOpenChange={setMembershipOpen} />
       <AssignVoucherDialog patientId={patient.id} patientName={patient.name} open={voucherOpen} onOpenChange={setVoucherOpen} />
       <AddReferralDialog patientId={patient.id} open={referralOpen} onOpenChange={setReferralOpen} />
@@ -391,17 +387,6 @@ function ProfileTab({
         </Card>
 
         <PatientVouchersSummaryCard patientId={patient.id} onAssignVoucher={onAssignVoucher} canAssign={permissions.edit !== false} />
-
-        <Card className="p-4">
-          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">Quick actions</div>
-          <div className="mt-2 grid grid-cols-1 gap-1.5">
-            <Button variant="secondary" size="sm" className="justify-start" asChild>
-              <a href={`/admin/patients/${patient.id}/card`} target="_blank" rel="noopener noreferrer">
-                <ScrollText className="size-3.5" /> Open in legacy admin
-              </a>
-            </Button>
-          </div>
-        </Card>
       </aside>
     </div>
   );

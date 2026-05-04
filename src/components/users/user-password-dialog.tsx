@@ -1,10 +1,10 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
-import { api, apiFetch, ApiError } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -17,14 +17,16 @@ import {
 import { Label } from '@/components/ui/label';
 
 /**
- * Change password — two-step flow forced by the legacy endpoint contract:
+ * Change password — single-call JSON flow.
  *
- *   1. GET  /api/users/password/{id}  → returns the legacy modal **HTML**
- *      with a hidden <input name="id" value="{{ encrypt($user->id) }}">.
- *      We fetch that HTML and scrape the encrypted id.
- *   2. PATCH /api/users/password       { id, password, password_confirmation }
- *      Server decrypts the id (DecryptException → 500 with a generic msg)
- *      and updates the password.
+ *   PATCH /api/users/{id}/password   { password, password_confirmation }
+ *
+ * Replaces a previous two-step dance against the legacy Blade endpoint
+ * (GET an HTML modal, scrape an `encrypt($user->id)` hidden input,
+ * PATCH /api/users/password with the encrypted id). The encryption was
+ * never a security boundary — server-side `findByAccountId` is what
+ * keeps cross-tenant edits out — so pinning the user id in the URL
+ * path is equivalent and removes the SPA's HTML scrape entirely.
  *
  * Client-side password rules mirror Laravel's Password::min(8)->mixedCase()
  * ->numbers()->symbols(). UX note: we don't gate submit on confirmation
@@ -61,21 +63,12 @@ export function UserPasswordDialog({
   open,
   onOpenChange,
 }: UserPasswordDialogProps) {
-
-  // Step 1 — fetch the legacy blade modal and scrape the encrypted id.
-  const idQuery = useQuery({
-    queryKey: ['users', 'encrypted-id', userId],
-    queryFn: () => fetchEncryptedId(userId),
-    enabled: open,
-    staleTime: 30_000,
-  });
-
   const {
     register,
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { password: '', password_confirmation: '' },
@@ -86,14 +79,11 @@ export function UserPasswordDialog({
   }, [open, reset]);
 
   const submit = useMutation({
-    mutationFn: async (values: Values) => {
-      if (!idQuery.data) throw new Error('Could not resolve the user — try again.');
-      return api.patch('/api/users/password', {
-        id: idQuery.data,
+    mutationFn: (values: Values) =>
+      api.patch(`/api/users/${userId}/password`, {
         password: values.password,
         password_confirmation: values.password_confirmation,
-      });
-    },
+      }),
     onSuccess: () => {
       toast.success('Password changed');
       onOpenChange(false);
@@ -129,97 +119,59 @@ export function UserPasswordDialog({
             description={<>Set a new password for <span className="font-medium text-fg">{userName}</span>.</>}
           />
 
-          {idQuery.isLoading ? (
-            <div className="flex items-center justify-center px-5 py-6 text-fg-muted text-[13px]">
-              <Loader2 className="size-4 animate-spin mr-2" /> Preparing…
-            </div>
-          ) : idQuery.error ? (
-            <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-              {(idQuery.error as Error).message}
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
-              {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
-                <div
-                  role="alert"
-                  className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
-                >
-                  {(submit.error as Error).message}
-                </div>
+          <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
+            {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
+              <div
+                role="alert"
+                className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+              >
+                {(submit.error as Error).message}
+              </div>
+            )}
+            <div className="space-y-1">
+              <Label className="text-[11.5px]">New password</Label>
+              <PasswordInput
+                {...register('password')}
+                autoComplete="new-password"
+                className="h-9"
+              />
+              {errors.password && (
+                <p role="alert" className="text-[11px] text-danger">
+                  {errors.password.message}
+                </p>
               )}
-              <div className="space-y-1">
-                <Label className="text-[11.5px]">New password</Label>
-                <PasswordInput
-                  {...register('password')}
-                  autoComplete="new-password"
-                  className="h-9"
-                />
-                {errors.password && (
-                  <p role="alert" className="text-[11px] text-danger">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <Label className="text-[11.5px]">Confirm password</Label>
-                <PasswordInput
-                  {...register('password_confirmation')}
-                  autoComplete="new-password"
-                  className="h-9"
-                />
-                {errors.password_confirmation && (
-                  <p role="alert" className="text-[11px] text-danger">
-                    {errors.password_confirmation.message}
-                  </p>
-                )}
-              </div>
-              <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onOpenChange(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm" disabled={isSubmitting || !idQuery.data}>
-                  {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                  Save password
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11.5px]">Confirm password</Label>
+              <PasswordInput
+                {...register('password_confirmation')}
+                autoComplete="new-password"
+                className="h-9"
+              />
+              {errors.password_confirmation && (
+                <p role="alert" className="text-[11px] text-danger">
+                  {errors.password_confirmation.message}
+                </p>
+              )}
+            </div>
+            <DialogFooter className="-mx-5 -mb-4 mt-4 border-t border-hairline bg-surface/30 px-5 py-3">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={isSubmitting || !isDirty}>
+                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                Save password
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
   );
-}
-
-/**
- * Hit the legacy modal endpoint and pull the encrypted id out of the
- * returned blade markup. The endpoint does not accept Accept: application/json
- * — it hard-returns a view — so we ask for text and regex-match.
- */
-async function fetchEncryptedId(userId: number): Promise<string> {
-  const res = await apiFetch('GET', `/api/users/password/${userId}`, {
-    headers: { Accept: 'text/html' },
-  });
-
-  if (res.status === 401 || res.status === 403) {
-    throw new Error("You don't have permission to change this password.");
-  }
-  if (res.status === 404) {
-    throw new Error('User not found.');
-  }
-  if (!res.ok) {
-    throw new Error(`Failed to load password form (HTTP ${res.status}).`);
-  }
-
-  const html = await res.text();
-  const match = html.match(/name=["']id["']\s+value=["']([^"']+)["']/i);
-  if (!match) {
-    throw new Error('Server did not return an encrypted user id.');
-  }
-  return match[1];
 }
 
 /**

@@ -62,7 +62,62 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Cached user profile is read on first render of every tab so the UI
+ * doesn't flash "not authenticated" before /api/user resolves. We
+ * persist the cache to **both** localStorage and sessionStorage:
+ *
+ *   • localStorage  — shared across tabs/windows of the same origin, so
+ *                     opening any SPA URL in a new tab re-hydrates
+ *                     immediately instead of bouncing to /login (the
+ *                     auth cookie is also same-origin so /api/user
+ *                     refresh succeeds in the background).
+ *   • sessionStorage — kept as a fallback so existing sessions migrating
+ *                     from the old key path still warm-boot. Removed at
+ *                     logout/expired alongside localStorage.
+ *
+ * The cache holds the **profile only** (id/name/email/role/perms) —
+ * never a token. Auth credentials are server-managed (Sanctum cookie)
+ * or in sessionStorage (bearer/passport) and unaffected by this.
+ */
 const USER_CACHE_KEY = 'cutera.user';
+
+function readUserCache(): AuthUser | null {
+  try {
+    const raw =
+      localStorage.getItem(USER_CACHE_KEY) ?? sessionStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeUserCache(user: AuthUser): void {
+  const json = JSON.stringify(user);
+  try {
+    localStorage.setItem(USER_CACHE_KEY, json);
+  } catch {
+    /* storage full / disabled — best effort */
+  }
+  try {
+    sessionStorage.setItem(USER_CACHE_KEY, json);
+  } catch {
+    /* storage full / disabled — best effort */
+  }
+}
+
+function clearUserCache(): void {
+  try {
+    localStorage.removeItem(USER_CACHE_KEY);
+  } catch {
+    /* ignore */
+  }
+  try {
+    sessionStorage.removeItem(USER_CACHE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -74,16 +129,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Warm the UI immediately from any cached user so the first paint
     // isn't "not authenticated". The cache is trusted optimistically;
     // the server is the authority and the next API call will 401 if
-    // the session/token is stale.
-    const cached = sessionStorage.getItem(USER_CACHE_KEY);
-    if (cached) {
-      try {
-        const u = JSON.parse(cached) as AuthUser;
-        setUser(u);
-        setFrecencyUser(u.id);
-      } catch {
-        /* ignore malformed cache */
-      }
+    // the session/token is stale. Reads from localStorage first so a
+    // new tab opened from this origin gets the cached user even
+    // though sessionStorage is empty.
+    const cachedUser = readUserCache();
+    if (cachedUser) {
+      setUser(cachedUser);
+      setFrecencyUser(cachedUser.id);
     }
 
     const finish = () => {
@@ -99,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .get<AuthUser>('/api/user')
         .then((fresh) => {
           if (cancelled || !fresh) return;
-          sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(fresh));
+          writeUserCache(fresh);
           setUser(fresh);
           setFrecencyUser(fresh.id);
         })
@@ -120,7 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const onExpired = () => {
       if (AUTH_MODE === 'bearer') tokenStore.clear();
       if (AUTH_MODE === 'passport') passportTokenStore.clear();
-      sessionStorage.removeItem(USER_CACHE_KEY);
+      clearUserCache();
       setFrecencyUser(null);
       setUser(null);
     };
@@ -157,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             refreshToken: data.refresh_token,
             expiresAt: Date.now() + data.expires_in * 1000,
           });
-          sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
+          writeUserCache(data.user);
           setFrecencyUser(data.user.id);
           setUser(data.user);
           return;
@@ -178,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const { api_token: _omit, ...rest } = data;
         void _omit;
-        sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(rest));
+        writeUserCache(rest as AuthUser);
         setFrecencyUser(rest.id);
         setUser(rest as AuthUser);
       },
@@ -194,7 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (AUTH_MODE === 'bearer') tokenStore.clear();
         if (AUTH_MODE === 'passport') passportTokenStore.clear();
-        sessionStorage.removeItem(USER_CACHE_KEY);
+        clearUserCache();
         clearFrecency();
         setFrecencyUser(null);
         setUser(null);

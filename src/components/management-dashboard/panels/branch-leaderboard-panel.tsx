@@ -355,7 +355,7 @@ function BranchDoctorHoverCard({
               <span className={cn('text-right', metric === 'net_revenue' && 'text-fg')}>Sales</span>
               <span
                 className="text-right"
-                title="Validated conversion revenue — matches /admin/reports/conversion"
+                title="Validated conversion revenue"
               >
                 Conv $
               </span>

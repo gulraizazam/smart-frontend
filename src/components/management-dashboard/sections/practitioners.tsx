@@ -192,7 +192,7 @@ export function PractitionersSection() {
       {peopleQ.isError ? (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[12.5px] text-rose-800">
           Failed to load practitioners. {(peopleQ.error as Error)?.message ?? 'Unknown error.'} —
-          check that you're authenticated and the backend is running at <code>cutera-upgradation.test</code>.
+          check that you&rsquo;re authenticated and the backend is reachable.
         </div>
       ) : null}
 
