@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
+import { ListPageHeader } from '@/components/ui/list-page-header';
 import {
   DateRangePicker,
   formatDateRangeLabel,
@@ -209,16 +210,7 @@ export default function InvoicesPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-      </div>
+      <ListPageHeader title="Invoices" total={total} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <PatientSearch

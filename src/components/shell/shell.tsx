@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Outlet } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Toaster } from '@/components/ui/toaster';
+import { useDocumentTitle } from '@/lib/use-document-title';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 
@@ -18,6 +19,11 @@ const COLLAPSED_KEY = 'cutera.sidebar.collapsed';
    container for page content. The Topbar uses `position: sticky` so it
    pins to the top of the viewport as the body scrolls. */
 export function Shell() {
+  // Reflect the active route in the browser tab title so multiple
+  // SPA tabs are distinguishable. Pages that need dynamic titles
+  // (record names, invoice numbers) call the hook themselves.
+  useDocumentTitle();
+
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {

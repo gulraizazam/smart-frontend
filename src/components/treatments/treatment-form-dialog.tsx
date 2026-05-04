@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import {
   CheckCircle2,
@@ -11,8 +12,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { snapToInterval } from '@/lib/time';
 import {
   treatmentsApi,
   type CreateTreatmentInput,
@@ -37,24 +38,19 @@ import { Select } from '@/components/ui/select';
  *   GET  /api/treatment/{id}        fetch for edit prefill
  *   PUT  /api/treatment/{id}        update
  *
- * The create form supports two patient flows:
- *   1. `Existing patient` (default) — user types a phone, we hit
- *      `/api/appointments/load/lead` to look up the patient. If found,
- *      the patient_id gets attached. If not, we stay in phone-only mode
- *      and the backend validates `new_patient` below.
- *   2. `New patient` toggle — reveals name/email/gender fields and
- *      submits `new_patient: true` so the backend creates the patient
- *      inline.
+ * Patient policy: treatments may be booked ONLY for an already-
+ * registered patient. The phone field hits
+ * `/api/appointments/load/lead` to confirm the patient exists. If no
+ * patient is found, the form blocks the submit and surfaces a CTA
+ * routing the user to consultation booking — patient creation in this
+ * system is reserved for the consultation flow
+ * (AppointmentService::createAppointment on the backend).
  */
 
 const schema = z.object({
   service_id: z.coerce.number().int().positive('Select a service category.'),
-  referred_by: z.coerce.number().int().nonnegative().optional(),
   phone: z.string().max(30).optional().or(z.literal('')),
-  new_patient: z.boolean().default(false),
   patient_name: z.string().max(255).optional().or(z.literal('')),
-  email: z.string().email('Enter a valid email.').optional().or(z.literal('')),
-  gender: z.enum(['0', '1', '2', '']).optional(),
 
   /** Treatment-specific machine (Resources row). 0 = unset. */
   resource_id: z.coerce.number().int().nonnegative().optional().default(0),
@@ -90,12 +86,8 @@ interface Props {
 
 const EMPTY: FormValues = {
   service_id: 0,
-  referred_by: 0,
   phone: '',
-  new_patient: false,
   patient_name: '',
-  email: '',
-  gender: '',
   resource_id: 0,
   location_id: 0,
   doctor_id: 0,
@@ -116,6 +108,7 @@ type LookupResp = {
 
 export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, prefill }: Props) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const locations = useLocations({ enabled: open });
   // Treatments book against a *leaf* service (not a category). The
@@ -135,7 +128,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
     control,
     setError,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: EMPTY,
@@ -193,12 +186,8 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
     if (!d) return;
     reset({
       service_id: d.service?.id ?? 0,
-      referred_by: 0,
       phone: d.phone ?? '',
-      new_patient: false,
       patient_name: d.patient?.name ?? d.name ?? '',
-      email: '',
-      gender: '',
       resource_id: d.resource?.id ?? d.resource_id ?? 0,
       location_id: d.location?.id ?? 0,
       doctor_id: d.doctor?.id ?? 0,
@@ -215,11 +204,11 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
    * The phone field doubles as a patient lookup. We debounce keystrokes
    * into `debouncedPhone`, feed that into a react-query that hits
    * `/api/appointments/load/lead`, and use the response to decide:
-   *   • status === 0 + patient_id → existing patient found. Fill name /
-   *     email / gender, force `new_patient = false`, lock the name.
-   *   • status === 1 → not in the leads table. Flip `new_patient = true`
-   *     so the Email / Gender fields appear and the user can create the
-   *     patient inline.
+   *   • status === 0 + patient_id → existing patient found. Fill name,
+   *     lock it, allow the booking to proceed.
+   *   • otherwise → patient is not registered. The submit button is
+   *     disabled and the not-found banner offers a CTA to open the
+   *     consultation form (the only path that may register a patient).
    *
    * The query only runs in create mode with at least 5 phone digits —
    * short strings never hit the backend. Edit mode skips this entirely.
@@ -249,14 +238,11 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
 
     if (resp.status === 0 && resp.patient_id) {
       setValue('patient_name', resp.name ?? '', { shouldDirty: true });
-      setValue('email', resp.email ?? '', { shouldDirty: true });
-      if (resp.gender != null && ['0', '1', '2'].includes(String(resp.gender))) {
-        setValue('gender', String(resp.gender) as FormValues['gender'], { shouldDirty: true });
-      }
-      setValue('new_patient', false, { shouldDirty: true });
     } else {
-      // Clear any stale name from a previous match and open the new-patient fields.
-      setValue('new_patient', true, { shouldDirty: true });
+      // Patient unknown — clear any stale name from a previous match.
+      // The not-found banner will surface the consultation CTA; no
+      // form state changes are needed beyond clearing the name.
+      setValue('patient_name', '', { shouldDirty: true });
     }
   }, [phoneLookup.data, debouncedPhone, lastAppliedPhone, mode, setValue]);
 
@@ -432,18 +418,13 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
         return treatmentsApi.update(treatmentId!, payload);
       }
 
-      // Create — full patient + treatment payload.
+      // Create — patient must already exist (the phone lookup
+      // resolved to one). The backend rejects unknown phones with
+      // PATIENT_NOT_REGISTERED; the submit gate above prevents us
+      // from getting here in that state.
       const payload: CreateTreatmentInput = {
         phone: values.phone,
         service_id: values.service_id || null,
-        // `referred_by` is intentionally NOT sent right now. Backend
-        // `AppointmentHelper::prepareAppointmentData` merges the whole
-        // request into the appointments insert, and `appointments` has
-        // no `referred_by` column → SQLSTATE[42S22] on create. Unblock
-        // this by omitting it until the backend filters to appointment
-        // columns (or moves `referred_by` to the patient/lead step only).
-        // TODO: restore once backend accepts it without blowing up.
-        // referred_by: values.referred_by || null,
         resource_id: values.resource_id || null,
         location_id: values.location_id || null,
         doctor_id: effectiveDoctorId,
@@ -451,14 +432,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
         scheduled_time: normalizedTime,
         reason: values.reason || null,
         name: values.patient_name || null,
-        // gender is always sent — the backend copies it into the leads
-        // row, which has a NOT NULL constraint.
-        gender: values.gender ? (Number(values.gender) as 0 | 1 | 2) : null,
       };
-      if (values.new_patient) {
-        payload.new_patient = true;
-        payload.email = values.email || null;
-      }
 
       return treatmentsApi.create(payload);
     },
@@ -494,6 +468,13 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
       }
       if (!values.patient_name || values.patient_name.trim().length === 0) {
         setError('patient_name', { message: 'Name is required.' });
+        return;
+      }
+      // Hard-stop: patient creation is consultancy-only. The backend
+      // rejects unknown phones with PATIENT_NOT_REGISTERED; we mirror
+      // that here so the user gets a clearer message + the right CTA.
+      if (phoneStatus === 'not-found') {
+        toast.error('No registered patient with this phone. Book a consultation first.');
         return;
       }
     }
@@ -547,7 +528,11 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
           description="Patient details, who's seeing them, and when."
         />
 
-        <form onSubmit={onSubmit} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-4">
+        {/* `noValidate` suppresses the browser's native step-mismatch
+            popup on the time inputs — we snap typed-in off-grid values
+            to the nearest 15-min slot ourselves on blur (see the
+            `register('scheduled_time', { onBlur: ... })` calls below). */}
+        <form onSubmit={onSubmit} noValidate className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-4">
           {/* Service category — first field, every treatment belongs to one */}
           <section className="rounded-lg bg-elevated p-3 ring-1 ring-inset ring-hairline">
             <Label htmlFor="c-service">
@@ -630,7 +615,16 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                     id="c-sched-time-edit"
                     type="time"
                     step={60 * 15}
-                    {...register('scheduled_time')}
+                    {...register('scheduled_time', {
+                      onBlur: (e) => {
+                        const v = e.target.value;
+                        if (!v) return;
+                        const snapped = snapToInterval(v, 15);
+                        if (snapped !== v) {
+                          setValue('scheduled_time', snapped, { shouldDirty: true, shouldValidate: true });
+                        }
+                      },
+                    })}
                   />
                   {errors.scheduled_time && (
                     <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
@@ -666,19 +660,30 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   </div>
                 </div>
                 {errors.phone && <p className="mt-1 text-[12px] text-danger">{errors.phone.message}</p>}
-                {phoneStatus !== 'idle' && !errors.phone && (
-                  <p
-                    className={cn(
-                      'mt-1 text-[11.5px]',
-                      phoneStatus === 'searching' && 'text-fg-muted',
-                      phoneStatus === 'found' && 'text-success',
-                      phoneStatus === 'not-found' && 'text-accent-cyan-hover',
-                    )}
-                  >
-                    {phoneStatus === 'searching' && 'Searching patient records…'}
-                    {phoneStatus === 'found' && <>Found <span className="font-medium">{foundName || 'patient'}</span> — name &amp; gender filled in below.</>}
-                    {phoneStatus === 'not-found' && 'No patient on this number — fill in the new-patient details below.'}
+                {phoneStatus === 'searching' && !errors.phone && (
+                  <p className="mt-1 text-[11.5px] text-fg-muted">Searching patient records…</p>
+                )}
+                {phoneStatus === 'found' && !errors.phone && (
+                  <p className="mt-1 text-[11.5px] text-success">
+                    Found <span className="font-medium">{foundName || 'patient'}</span> — name filled in below.
                   </p>
+                )}
+                {phoneStatus === 'not-found' && !errors.phone && (
+                  <div className="mt-1.5 rounded-md bg-warning-soft px-2 py-1.5 ring-1 ring-inset ring-warning/40">
+                    <p className="text-[11.5px] text-warning">
+                      No registered patient with this phone. Patients can only be added through a consultation booking.
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-1 text-[11.5px] font-medium text-accent-cyan-hover underline-offset-2 hover:underline"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate('/consultations');
+                      }}
+                    >
+                      Book a consultation instead →
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -712,7 +717,16 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   id="c-sched-time"
                   type="time"
                   step={60 * 15}
-                  {...register('scheduled_time')}
+                  {...register('scheduled_time', {
+                    onBlur: (e) => {
+                      const v = e.target.value;
+                      if (!v) return;
+                      const snapped = snapToInterval(v, 15);
+                      if (snapped !== v) {
+                        setValue('scheduled_time', snapped, { shouldDirty: true, shouldValidate: true });
+                      }
+                    },
+                  })}
                 />
                 {errors.scheduled_time && (
                   <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
@@ -738,8 +752,21 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
             <Button
               type="submit"
               size="sm"
-              disabled={isSubmitting || mutation.isPending || loading || !!lastTreatmentBlock}
-              title={lastTreatmentBlock ?? undefined}
+              disabled={
+                isSubmitting
+                || mutation.isPending
+                || loading
+                || !!lastTreatmentBlock
+                || !isDirty
+                || (mode === 'create' && (phoneStatus === 'not-found' || phoneStatus === 'searching'))
+              }
+              title={
+                mode === 'create' && phoneStatus === 'not-found'
+                  ? 'No registered patient with this phone — book a consultation first.'
+                  : mode === 'create' && phoneStatus === 'searching'
+                    ? 'Looking up the patient — wait for the search to finish.'
+                    : lastTreatmentBlock ?? undefined
+              }
             >
               {(isSubmitting || mutation.isPending) && <Loader2 className="size-3.5 animate-spin" />}
               {mode === 'create' ? 'Create' : 'Save changes'}
@@ -830,11 +857,8 @@ function mapServerFieldToForm(serverField: string): keyof FormValues | null {
   const flat = serverField.split('.')[0];
   const known: Record<string, keyof FormValues> = {
     service_id: 'service_id',
-    referred_by: 'referred_by',
     phone: 'phone',
     name: 'patient_name',
-    email: 'email',
-    gender: 'gender',
     resource_id: 'resource_id',
     location_id: 'location_id',
     doctor_id: 'doctor_id',

@@ -80,7 +80,7 @@ export function PermissionFormDialog({
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', title: '', parent_id: '0', status: '1' },
@@ -191,6 +191,7 @@ export function PermissionFormDialog({
             <FormDialogFooter
               mode={mode}
               isSubmitting={mutation.isPending}
+              isDirty={isDirty}
               onCancel={() => onOpenChange(false)}
               onSubmit={handleSubmit((v) => mutation.mutate(v))}
               submitLabel={mode === 'create' ? 'Create permission' : 'Save changes'}

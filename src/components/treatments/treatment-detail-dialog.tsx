@@ -142,6 +142,18 @@ export function TreatmentDetailDialog({ id, onOpenChange }: Props) {
                 />
                 <Cell label="Type" value={d.appointment_type?.name ?? 'Treatment'} />
               </InfoRow>
+              {/* Audit trail — moved here from the per-row chevron-expand
+                  on the treatments list. The list's audit strip was
+                  only useful 1-in-200 rows; surfacing it inside the
+                  detail dialog frees the listing of an unused control. */}
+              <InfoRow>
+                <Cell label="Created By" value={d.created_by?.name ?? '—'} />
+                <Cell label="Updated By" value={d.updated_by?.name ?? '—'} />
+              </InfoRow>
+              <InfoRow>
+                <Cell label="Rescheduled By" value={d.rescheduled_by?.name ?? '—'} />
+                <Cell label="Created At" value={d.created_at ?? '—'} />
+              </InfoRow>
             </div>
           )}
 

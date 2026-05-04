@@ -1,19 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { PopoverClose } from '@/components/ui/popover';
 
 /**
- * Shared date-range picker — preset shortcuts + explicit From/To inputs.
- * Extracted from the Leads filter shelf so other modules (users, reports,
- * …) render the same shape without reimplementing preset maths.
+ * Shared date-range picker — preset chips + a real inline mini-calendar.
  *
- * All presets yield ≤ 31 days (except Last 30 & This/Last month by design);
- * if a consumer needs larger windows they should cap their own inputs, the
- * picker intentionally leaves the raw type="date" inputs unconstrained.
- *
- * Dates are YYYY-MM-DD strings in the user's **local** time zone.
- * `toISOString()` would shift the day for users east/west of GMT around
- * midnight; the `toLocalISO()` helper keeps the calendar day stable.
+ * Used by every list-page filter shelf in the app (treatments, vouchers,
+ * orders, reports, cashflow, …); changes here ripple everywhere. The
+ * picker is the single source of truth, so:
+ *   - **All preset maths live here.** Don't reimplement "last 7 days" in a
+ *     consumer; use the `presets` prop or a manual `presetRange` call if
+ *     you really need a custom shape.
+ *   - **The calendar is keyboard- and screen-reader-accessible.** Each
+ *     day is a real `<button>` with an aria-label of its ISO date so AT
+ *     reads "May 4 2026" rather than just "4".
+ *   - **Selection is a two-click range.** First click sets `from` (and
+ *     clears `to`); the second click sets `to` (swapping if it's earlier
+ *     than the start). Apply happens on the second click — no separate
+ *     Apply button. Presets short-circuit and apply immediately.
+ *   - **Local time zone, not UTC.** `toISOString()` would shift the day
+ *     for users east/west of GMT around midnight; `toLocalISO()` keeps
+ *     the calendar day stable.
  */
 
 export type DateRangePresetKey =
@@ -54,6 +62,14 @@ interface DateRangePickerProps {
   weekStartsOn?: 0 | 1;
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const WEEKDAY_LABELS_MON = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const WEEKDAY_LABELS_SUN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
 export function DateRangePicker({
   from,
   to,
@@ -61,42 +77,120 @@ export function DateRangePicker({
   presets = DEFAULT_DATE_PRESETS,
   weekStartsOn = 1,
 }: DateRangePickerProps) {
-  const [localFrom, setLocalFrom] = useState(from);
-  const [localTo, setLocalTo] = useState(to);
+  /* Selection state machine:
+     - both empty, or both filled  → next day-click sets `from` (start over)
+     - only `from` filled          → next day-click sets `to` (or swaps) */
+  const [pendingStart, setPendingStart] = useState<string | null>(
+    from && !to ? from : null,
+  );
 
   useEffect(() => {
-    setLocalFrom(from);
-    setLocalTo(to);
+    if (from && !to) {
+      setPendingStart(from);
+    } else {
+      setPendingStart(null);
+    }
   }, [from, to]);
 
-  const resolved = useMemo(
+  /* Visible month — anchored to `from` if present, else today. The user
+     can navigate freely with the prev/next chevrons; navigating doesn't
+     touch the selection. */
+  const initialAnchor = useMemo(() => {
+    if (from) return parseLocalISO(from);
+    return today();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
+
+  const [view, setView] = useState({
+    year: initialAnchor.getFullYear(),
+    month: initialAnchor.getMonth(),
+  });
+
+  /* When the start date changes externally (e.g. preset clicked, or the
+     consumer reset the value), jump the calendar to that month so the
+     selection is visible. Don't fight the user's manual nav otherwise. */
+  useEffect(() => {
+    if (!from) return;
+    const d = parseLocalISO(from);
+    setView((prev) => {
+      if (prev.year === d.getFullYear() && prev.month === d.getMonth()) return prev;
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  }, [from]);
+
+  const todayISO = useMemo(() => toLocalISO(new Date()), []);
+
+  const resolvedPresets = useMemo(
     () => presets.map((key) => ({ key, ...presetRange(key, weekStartsOn) })),
     [presets, weekStartsOn],
   );
 
   const activePreset = useMemo<DateRangePresetKey | null>(() => {
     if (!from || !to) return null;
-    return resolved.find((p) => p.from === from && p.to === to)?.key ?? null;
-  }, [from, to, resolved]);
+    return resolvedPresets.find((p) => p.from === from && p.to === to)?.key ?? null;
+  }, [from, to, resolvedPresets]);
 
-  const apply = () => onChange(localFrom, localTo);
-  const clear = () => {
-    setLocalFrom('');
-    setLocalTo('');
-    onChange('', '');
+  /* 6 × 7 = 42 cells, always — keeps the popover height stable across
+     months that span 5 vs 6 visual weeks. */
+  const cells = useMemo(() => {
+    const firstOfMonth = new Date(view.year, view.month, 1);
+    const dow = firstOfMonth.getDay();
+    const offset = (dow - weekStartsOn + 7) % 7;
+    const start = addDays(firstOfMonth, -offset);
+    const out: { date: Date; iso: string; otherMonth: boolean }[] = [];
+    for (let i = 0; i < 42; i++) {
+      const d = addDays(start, i);
+      out.push({
+        date: d,
+        iso: toLocalISO(d),
+        otherMonth: d.getMonth() !== view.month,
+      });
+    }
+    return out;
+  }, [view, weekStartsOn]);
+
+  const handleDayClick = (iso: string) => {
+    if (!pendingStart) {
+      setPendingStart(iso);
+      onChange(iso, '');
+      return;
+    }
+    if (iso < pendingStart) {
+      onChange(iso, pendingStart);
+    } else {
+      onChange(pendingStart, iso);
+    }
+    setPendingStart(null);
   };
 
-  const invalid = !!(localFrom && localTo && localFrom > localTo);
-  const incomplete = !localFrom || !localTo;
+  const goPrev = () =>
+    setView(({ year, month }) =>
+      month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 },
+    );
+  const goNext = () =>
+    setView(({ year, month }) =>
+      month === 11 ? { year: year + 1, month: 0 } : { year, month: month + 1 },
+    );
+
+  const clear = () => {
+    onChange('', '');
+    setPendingStart(null);
+  };
+
+  const summary = useMemo(() => {
+    if (from && to) return `${formatShort(from)} → ${formatShort(to)} · ${dayCount(from, to)}d`;
+    if (pendingStart) return `Start: ${formatShort(pendingStart)} — pick end date`;
+    return 'Pick a date or range';
+  }, [from, to, pendingStart]);
+
+  const weekdays = weekStartsOn === 1 ? WEEKDAY_LABELS_MON : WEEKDAY_LABELS_SUN;
+  const hasAnySelection = !!(from || to || pendingStart);
 
   return (
     <div className="flex flex-col">
+      {/* Preset chips — wrap so we can fit 6–7 without growing tall. */}
       <div className="border-b border-hairline p-2">
-        <div className="mb-1.5 px-1 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Quick ranges
-        </div>
-        <div className="grid grid-cols-2 gap-1">
-          {resolved.map((p) => {
+        <div className="flex flex-wrap gap-1">
+          {resolvedPresets.map((p) => {
             const active = activePreset === p.key;
             return (
               <PopoverClose asChild key={p.key}>
@@ -104,8 +198,8 @@ export function DateRangePicker({
                   type="button"
                   onClick={() => onChange(p.from, p.to)}
                   className={cn(
-                    'rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors',
-                    'focus-visible:outline-none focus-visible:bg-surface',
+                    'rounded-md px-2 py-1 text-[11.5px] transition-colors',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
                     active
                       ? 'bg-accent-cyan/10 text-fg font-medium ring-1 ring-inset ring-accent-cyan/30'
                       : 'text-fg-muted hover:bg-surface hover:text-fg',
@@ -118,76 +212,134 @@ export function DateRangePicker({
           })}
         </div>
       </div>
-      <div className="flex flex-col gap-2 p-3">
-        <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Custom range
+
+      {/* Calendar */}
+      <div className="px-3 pt-2.5 pb-1.5">
+        <div className="mb-2 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label="Previous month"
+            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <div className="text-[12.5px] font-medium text-fg tabular-nums">
+            {MONTH_NAMES[view.month]} {view.year}
+          </div>
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label="Next month"
+            className="rounded p-1 text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+          >
+            <ChevronRight className="size-4" />
+          </button>
         </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-[11.5px] text-fg-subtle">From</span>
-          <input
-            type="date"
-            value={localFrom}
-            max={localTo || undefined}
-            onChange={(e) => setLocalFrom(e.target.value)}
-            className="h-9 rounded-lg bg-surface px-2.5 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-accent-cyan/50"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[11.5px] text-fg-subtle">To</span>
-          <input
-            type="date"
-            value={localTo}
-            min={localFrom || undefined}
-            onChange={(e) => setLocalTo(e.target.value)}
-            className="h-9 rounded-lg bg-surface px-2.5 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-accent-cyan/50"
-          />
-        </label>
-        {invalid ? (
-          <p role="alert" className="text-[11.5px] text-danger">
-            "From" must be on or before "To".
-          </p>
-        ) : incomplete ? (
-          <p className="text-[11.5px] text-fg-subtle">Pick both dates to apply.</p>
-        ) : null}
-        <div className="flex items-center justify-between gap-2 pt-1">
+
+        <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-semibold uppercase tracking-wide text-fg-subtle">
+          {weekdays.map((d) => (
+            <div key={d} className="py-1">
+              {d}
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-y-0.5">
+          {cells.map((cell) => {
+            const isToday = cell.iso === todayISO;
+            const isStart = from === cell.iso;
+            const isEnd = to === cell.iso;
+            const inRange = !!(from && to && cell.iso > from && cell.iso < to);
+            const isPending = pendingStart === cell.iso && !to;
+            const isSelected = isStart || isEnd || isPending;
+            const isSingleDay = !!(from && to && from === to && (isStart || isEnd));
+
+            return (
+              <button
+                key={cell.iso}
+                type="button"
+                onClick={() => handleDayClick(cell.iso)}
+                aria-label={cell.iso}
+                aria-current={isToday ? 'date' : undefined}
+                aria-pressed={isSelected}
+                className={cn(
+                  'relative h-8 text-[12px] tabular-nums transition-colors',
+                  'focus-visible:outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+                  cell.otherMonth ? 'text-fg-subtle/40' : 'text-fg',
+                  /* Soft fill for in-range cells (between start and end). */
+                  inRange && 'bg-accent-cyan/10 text-fg',
+                  /* Continuous look at the endpoints — extend the soft
+                     fill on the inside half so it visually merges with
+                     the in-range cells. */
+                  isStart && !isSingleDay && 'bg-gradient-to-r from-transparent to-accent-cyan/10 to-50%',
+                  isEnd && !isSingleDay && 'bg-gradient-to-l from-transparent to-accent-cyan/10 to-50%',
+                  /* Hover — only when not part of the selection. */
+                  !isSelected && !inRange && 'hover:bg-surface',
+                )}
+              >
+                {/* Today indicator: subtle dot under the number when
+                    today is not part of the selection. */}
+                {isToday && !isSelected && (
+                  <span
+                    aria-hidden
+                    className="absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-accent-cyan/60"
+                  />
+                )}
+                {/* Filled accent pill for endpoints + pending start. */}
+                {isSelected && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-0.5 inset-x-0.5 rounded-md bg-accent-cyan"
+                  />
+                )}
+                <span className={cn('relative', isSelected && 'text-white font-medium')}>
+                  {cell.date.getDate()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Footer — summary + clear, no Apply button (range applies on the
+          second day-click; presets apply on click). */}
+      <div className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
+        <div className="min-w-0 flex-1 truncate text-[11.5px] text-fg-subtle">
+          {summary}
+        </div>
+        {hasAnySelection && (
           <button
             type="button"
             onClick={clear}
-            className="text-[12px] font-medium text-fg-subtle transition-colors hover:text-fg"
+            className="shrink-0 text-[11.5px] font-medium text-fg-subtle transition-colors hover:text-fg focus-visible:outline-none focus-visible:text-fg"
           >
             Clear
           </button>
-          <PopoverClose asChild>
-            <button
-              type="button"
-              disabled={invalid || incomplete}
-              onClick={apply}
-              className="rounded-md bg-accent-cyan px-3 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-accent-cyan-hover disabled:opacity-50 disabled:pointer-events-none"
-            >
-              Apply
-            </button>
-          </PopoverClose>
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
-/** Pill label for a `{ from, to }` pair — "Apr 18 → Apr 24" / "From …" / "Until …". */
+/** Pill label for a `{ from, to }` pair — "Apr 18 → Apr 24" / "Apr 18, 26"
+ *  (when from === to) / "From …" / "Until …". */
 export function formatDateRangeLabel(from: string, to: string): string | undefined {
   if (!from && !to) return undefined;
   const fmt = (s: string, withYear = true) => {
     if (!s) return '…';
-    return new Date(s).toLocaleDateString('en-US', {
+    return parseLocalISO(s).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
       ...(withYear ? { year: '2-digit' } : {}),
     });
   };
   if (from && to) {
-    const fy = new Date(from).getFullYear();
-    const ty = new Date(to).getFullYear();
-    const sameYear = fy === ty;
+    // Single-day range (e.g. the "Today" / "Yesterday" presets) — collapse
+    // to one date so the pill reads "May 1, 26" rather than the silly
+    // "May 1 → May 1, 26".
+    if (from === to) return fmt(from);
+    const sameYear = parseLocalISO(from).getFullYear() === parseLocalISO(to).getFullYear();
     return `${fmt(from, !sameYear)} → ${fmt(to)}`;
   }
   if (from) return `From ${fmt(from)}`;
@@ -201,6 +353,12 @@ function toLocalISO(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/** Parse a YYYY-MM-DD string as a local-tz date at midnight, avoiding the
+ * UTC interpretation that `new Date('2026-05-02')` triggers. */
+function parseLocalISO(iso: string): Date {
+  return new Date(`${iso}T00:00:00`);
 }
 
 function addDays(d: Date, n: number): Date {
@@ -217,7 +375,6 @@ function today(): Date {
 }
 
 function startOfWeek(d: Date, weekStartsOn: 0 | 1): Date {
-  // Monday=1 … Sunday=0. Compute how many days back we need to step.
   const day = d.getDay();
   const offset = (day - weekStartsOn + 7) % 7;
   return addDays(d, -offset);
@@ -253,4 +410,17 @@ function presetRange(
       return { from: toLocalISO(start), to: toLocalISO(end) };
     }
   }
+}
+
+function formatShort(iso: string): string {
+  return parseLocalISO(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function dayCount(from: string, to: string): number {
+  const a = parseLocalISO(from).getTime();
+  const b = parseLocalISO(to).getTime();
+  return Math.round((b - a) / 86_400_000) + 1;
 }

@@ -33,7 +33,20 @@ export type PlanCreateFormData = {
   paymentmodes: Record<string, string>;
   range: [string | number, string | number];
   discount_type: Record<string, string>;
-  discounts: Array<{ id: number; name: string }>;
+  discounts: Array<{
+    id: number;
+    name: string;
+    /** Discount kind on the `discounts.type` enum — 'Fixed' / 'Percentage'
+     *  for simple discounts, 'Configurable' for Buy/Get groups. */
+    type: string;
+    /** Services this discount is allocated to. The dropdown only shows
+     *  the discount when the operator's selected service is in this
+     *  list. Sourced from:
+     *    • Configurable → `base_discount_services` (BUY anchors only;
+     *      the backend auto-applies the GET portions at save time).
+     *    • Simple       → `discount_has_locations` allocations. */
+    service_ids: number[];
+  }>;
   patient_specific_data_loaded?: boolean;
   patient_name?: string;
   last_consultation_location_id?: number;
@@ -142,6 +155,46 @@ export async function fetchAppointmentsForPlan(
   }));
 }
 
+/** "Sold by" candidate set for a (patient, centre) pair. The list is
+ *  the eligible-staff dropdown the legacy plan form renders next to
+ *  Add — sourced server-side by `PlanService::getAppointmentInfo`:
+ *    • universe = doctors with `doctor_has_locations.is_allocated = 1`
+ *      at this centre,
+ *    • visible  = the consultation's doctor (auto-pick) ∪ doctors who
+ *      treated this patient at this centre in the last 30 days,
+ *    • selectedDoctorId = the auto-pick (most-recent consultation's
+ *      doctor, only if still allocated to the centre — otherwise null).
+ *
+ *  Use this exact response shape across every Add-row surface (plan
+ *  service add, bundle add, membership add) so attribution rules stay
+ *  in lockstep with the legacy admin and there's a single backend
+ *  source of truth. */
+export type SoldByCandidates = {
+  /** Map of user_id (string) → display name. Empty when the centre
+   *  has no allocated doctors AND no recent treatments. */
+  users: Record<string, string>;
+  /** Auto-pick — the most-recent consultation's doctor, if still
+   *  eligible at this centre. */
+  selectedDoctorId: number | null;
+};
+
+export async function fetchSoldByCandidates(
+  patientId: number,
+  locationId: number,
+): Promise<SoldByCandidates> {
+  const qs = new URLSearchParams({
+    patient_id: String(patientId),
+    location_id: String(locationId),
+  }).toString();
+  const resp = await api.get<RawAppointmentResp>(
+    `/api/packages/getappointmentinfo?${qs}`,
+  );
+  return {
+    users: resp.users ?? {},
+    selectedDoctorId: resp.selected_doctor_id ?? null,
+  };
+}
+
 // ── Service + discount lookup ───────────────────────────
 
 export type ServiceCatalogItem = {
@@ -163,6 +216,17 @@ export type BundleCatalogItem = {
   id: number;
   name: string;
   price: string | number;
+  /** Catalog regular total — sum of component services at full rate
+   *  for `bundle`s, or `service.price × sessions` for `service_bundle`s.
+   *  Backend `getbundles` returns this as `regular_price`; we surface
+   *  it on the staged row so the edit dialog's "Regular" column reads
+   *  the catalog value immediately after Add (before the row is saved
+   *  and re-fetched with the eager-loaded bundle relation). */
+  regular_price?: number | string;
+  /** `bundle` (Bundles table) | `service_bundle` (multi-session pack
+   *  of one service). The add path needs both to populate the right
+   *  shape on the staged row's eager-loaded-relation surrogate. */
+  source_type?: 'bundle' | 'service_bundle';
   tax_treatment_type_id?: number;
 };
 
@@ -177,7 +241,12 @@ export async function fetchBundlesForLocation(locationId: number): Promise<Bundl
 export type MembershipTypeItem = {
   id: number;
   name: string;
-  amount: string | number;
+  /** Backend `getMembershipTypes` selects `amount as price` — this is
+   *  the catalog list price for the membership type before any
+   *  patient-specific discount or tax. The earlier type definition
+   *  expected `amount`, which silently resolved to `undefined` and
+   *  rendered the dropdown subtitle as "NaN". */
+  price: string | number;
 };
 
 export async function fetchMembershipTypes(
@@ -396,6 +465,32 @@ export async function refundVoucher(params: {
 
 // ── Row create / delete ─────────────────────────────────
 
+/**
+ * One service inside a bundle. The bundle's tax-including-price is the sum
+ * of its children's tax-including-prices (`Bundles::calculatePrices`
+ * distributes proportionally + last-session absorbs rounding). Both the
+ * `addBundleService` create-mode response and the `getEditFormData`
+ * eager-loaded `packageservice` relation map onto this shape — see the
+ * mappers below.
+ */
+export type BundleChildRow = {
+  service_id: number;
+  name: string;
+  tax_including_price: string | number;
+  tax_price: string | number;
+  tax_exclusive_price?: string | number;
+  is_consumed?: boolean;
+  sold_by_name?: string | null;
+  /** Per-session consumption queue position for configurable Buy/Get
+   *  groups: 1 = BUY, 2 = priced GET, 3 = complimentary GET. The
+   *  backend rejects out-of-order consumes (BUY must clear before
+   *  GETs), so surfacing the order in the UI lets the operator see
+   *  which session they're allowed to consume next without trial-
+   *  and-error against a 4xx. Zero / undefined on non-configurable
+   *  rows where the order is irrelevant. */
+  consumption_order?: number;
+};
+
 export type StagedPlanRow = {
   id: number;
   service_id: number;
@@ -410,6 +505,15 @@ export type StagedPlanRow = {
   tax_including_price: string | number;
   sold_by: number | null;
   sold_by_name: string | null;
+  /** Bundle children — present on `package_bundles` rows whose
+   *  `source_type` is 'bundle' or 'service_bundle'. Mirrors how
+   *  legacy `display.blade.php` and `edit-bundle.blade.php` reconstruct
+   *  the parent → child grouping by joining `package_services` to
+   *  `package_bundles` via `package_bundle_id`. The bundle parent row
+   *  carries the bundle's tax-including total; children carry their
+   *  own per-session breakdown for display only — they don't add to
+   *  the plan total (the parent's total already includes them). */
+  children?: BundleChildRow[];
   /** Server-side delete-rule pre-check for this bundle. Mirrors
    *  `PlanDiscountService::deleteConfigurablePackageService` — true when
    *  no service in this bundle and no service in the same `config_group_id`
@@ -427,7 +531,47 @@ export type StagedPlanRow = {
    *  group key, so the UI can render them together and treat a
    *  "remove" click as removing the whole group. `null` on simple
    *  rows. */
+  /** Server-side column is `package_bundles.config_group_id` and the
+   *  edit-data payload echoes that name verbatim — keep this matching
+   *  so grouping works on the edit dialog. The save-row path
+   *  (`addServiceRow`) tagged it `configurable_group_id` historically;
+   *  we accept either when reading legacy responses. */
+  config_group_id?: number | null;
   configurable_group_id?: number | null;
+  /** For configurable Buy/Get group rows ONLY — the queue position
+   *  the operator must consume in (1 = BUY, 2 = priced GET, 3 =
+   *  complimentary GET). Bubbled up from the first
+   *  `package_services` child by `fetchPlanEditData` since each
+   *  configurable bundle holds exactly one session. Zero / undefined
+   *  on non-configurable rows. */
+  consumption_order?: number;
+  /** Membership-only fields (present when the bundle row is a
+   *  `package_bundles.membership_type_id != null`). Surfaced flat by
+   *  `getEditFormData` so the membership edit dialog can render the
+   *  type name + assigned code chip without an extra fetch. */
+  membership_type_id?: number | null;
+  membership_code_id?: number | null;
+  membership_type_name?: string | null;
+  membership_code?: string | null;
+  /** Eager-loaded bundle catalog row. `services_price` is the sum of
+   *  component services at FULL catalog rate (the "Regular" column on
+   *  /bundles); `price` is the bundle's sold price. The edit dialog's
+   *  Regular column must read `bundle.services_price`, NOT the row-level
+   *  `service_price` (which is the already-distributed sold price stored
+   *  on `package_bundles`). Without this, identical-price bundles would
+   *  read Regular = Sold and the discount column would collapse to "—". */
+  bundle?: {
+    id: number;
+    name?: string;
+    services_price?: number | string | null;
+    price?: number | string | null;
+  } | null;
+  /** Eager-loaded service_bundle row (multi-session pack of a single
+   *  service). Catalog regular = `service.price × session_count`. */
+  service_bundle?: {
+    id: number;
+    service?: { id: number; price?: number | string | null } | null;
+  } | null;
 };
 
 /**
@@ -529,6 +673,7 @@ export async function addServiceRow(payload: {
     // staged row carries no display value here. The final-save flow
     // re-resolves sold_by_name on the server side.
     sold_by_name: null,
+    config_group_id: groupId,
     configurable_group_id: groupId,
   });
 
@@ -551,16 +696,49 @@ export async function addServiceRow(payload: {
 }
 
 type BundleSaveResp = {
-  bundlesData: {
-    id: number;
-    service_name: string;
-    service_price: string | number;
-    net_amount: string | number;
-    tax_percentage: string | number;
-    tax_price: string | number;
-    tax_including_price: string | number;
+  // Backend `PlanService::addBundleService` returns the row under
+  // `servicesData.bundlesData` — same envelope as `savepackages_service_for_plan`.
+  // Reading the top-level `bundlesData` produced "Cannot read properties
+  // of undefined (reading 'id')" when adding a bundle row to a new plan.
+  servicesData: {
+    service_name?: string;
+    service_price?: string | number;
+    bundlesData: {
+      id: number;
+      service_name: string;
+      service_price: string | number;
+      net_amount: string | number;
+      tax_percentage: string | number;
+      tax_price: string | number;
+      tax_including_price: string | number;
+    };
+    // Per-service breakdown of the bundle — same field-naming as the
+    // backend's `addBundleService` response. Each entry maps onto a
+    // `BundleChildRow` via `mapPackageServicesData` below.
+    packageServicesData?: Array<{
+      name: string;
+      service_id: number;
+      tax_exclusive_price: string | number;
+      tax_price: string | number;
+      tax_including_price: string | number;
+      is_consumed?: boolean | number;
+      actual_price?: string | number;
+    }>;
   };
 };
+
+function mapPackageServicesData(
+  rows: BundleSaveResp['servicesData']['packageServicesData'],
+): BundleChildRow[] {
+  return (rows ?? []).map((s) => ({
+    service_id: s.service_id,
+    name: s.name,
+    tax_including_price: s.tax_including_price,
+    tax_price: s.tax_price,
+    tax_exclusive_price: s.tax_exclusive_price,
+    is_consumed: !!s.is_consumed,
+  }));
+}
 
 export async function addBundleRow(payload: {
   bundle_id: number;
@@ -568,12 +746,55 @@ export async function addBundleRow(payload: {
   net_amount: number;
   random_id: string;
   sold_by?: number | null;
+  /** Catalog regular total + source type from the dropdown selection.
+   *  When provided, the returned StagedPlanRow carries a synthetic
+   *  `bundle` (or `service_bundle`) shape so the edit dialog's
+   *  Regular column shows the catalog value immediately on Add —
+   *  without waiting for the saved-then-refetched payload that would
+   *  arrive with the eager-loaded relation. */
+  catalog_regular_price?: number;
+  catalog_source_type?: 'bundle' | 'service_bundle';
 }): Promise<StagedPlanRow> {
+  // `stage_draft: 1` opts into the SPA-side persistence flow. Backend
+  // creates a draft PackageBundles + PackageService set with random_id
+  // and package_id=null, returning the persisted PackageBundles.id.
+  // The final savePlan call then sends those ids and the simple-id
+  // branch in storePackageBundlesOptimized binds them by random_id.
+  // Without this flag, addBundleService falls back to legacy behaviour
+  // (no DB writes; bundlesData.id is the catalog bundle id) which the
+  // legacy create-bundle.js still relies on and the simple-id save
+  // path cannot match.
   const resp = await api.post<BundleSaveResp>('/api/packages/savebundle_service', {
     ...payload,
     source_type: 'bundle',
+    stage_draft: 1,
   });
-  const bd = resp.bundlesData;
+  const bd = resp.servicesData.bundlesData;
+  // Surrogate for the eager-loaded relations the edit-data endpoint
+  // returns. Only `services_price` matters to the UI's Regular column;
+  // populating it here means a freshly-staged bundle row reads the
+  // catalog regular without a round-trip refetch. service_bundle rows
+  // get a `service.price` of (regular ÷ sessions) so the same
+  // `service.price × sessions` math used by the saved-row path lands
+  // on the same number.
+  const catalogRegular = payload.catalog_regular_price;
+  const sourceType = payload.catalog_source_type;
+  let bundleRel: StagedPlanRow['bundle'] = null;
+  let serviceBundleRel: StagedPlanRow['service_bundle'] = null;
+  if (catalogRegular !== undefined && sourceType === 'bundle') {
+    bundleRel = {
+      id: payload.bundle_id,
+      name: bd.service_name,
+      services_price: catalogRegular,
+      price: bd.service_price,
+    };
+  } else if (catalogRegular !== undefined && sourceType === 'service_bundle') {
+    const childCount = (resp.servicesData.packageServicesData ?? []).length || 1;
+    serviceBundleRel = {
+      id: payload.bundle_id,
+      service: { id: payload.bundle_id, price: catalogRegular / childCount },
+    };
+  }
   return {
     id: bd.id,
     service_id: payload.bundle_id,
@@ -588,17 +809,79 @@ export async function addBundleRow(payload: {
     tax_including_price: bd.tax_including_price,
     sold_by: payload.sold_by ?? null,
     sold_by_name: null,
+    bundle: bundleRel,
+    service_bundle: serviceBundleRel,
+    children: mapPackageServicesData(resp.servicesData.packageServicesData),
   };
+}
+
+/**
+ * Atomic cascade delete for a configurable Buy/Get group (or any
+ * batch of rows that should rise/fall together). Wraps voucher
+ * refunds + per-row deletes in a single backend DB transaction so a
+ * mid-batch failure rolls back EVERYTHING — closes the historical
+ * "voucher refunded but row still here" / "rows 1–3 gone, row 4
+ * fails" half-state problem the sequential loop produced.
+ *
+ * Falls back to the per-row `deleteServiceRow` only when the caller
+ * is deleting a single non-grouped row (orphan in create mode); for
+ * any group teardown, prefer this endpoint so the transactional
+ * guarantee holds.
+ */
+export async function cascadeDeleteGroup(payload: {
+  ids: number[];
+  random_id?: string;
+  package_total?: number | string;
+  patient_id?: number;
+  vouchers?: Array<{ voucher_id: number; amount: number }>;
+}): Promise<{ removed_ids: number[]; voucher_refunds: number }> {
+  return api.post<{ removed_ids: number[]; voucher_refunds: number }>(
+    '/api/plans/cascade-delete',
+    payload,
+  );
 }
 
 export async function deleteServiceRow(
   packageBundleId: number,
   randomId: string,
+  packageTotal?: number | string,
 ): Promise<void> {
+  // Backend (`PlanService::deletePackageService`) reads `id`, not
+  // `package_bundle_id`. The mismatch silently failed the SPA's
+  // edit-mode delete: the trash fired but nothing happened because
+  // the server couldn't find the bundle. Mirrors the legacy admin's
+  // plan-form.js / create-plan.js call shape.
   await api.post('/api/packages/deletepackagesservice', {
-    package_bundle_id: packageBundleId,
+    id: packageBundleId,
     random_id: randomId,
+    package_total: packageTotal ?? 0,
+    update_status: 1,
   });
+}
+
+/**
+ * Delete a cash advance (payment row) from a saved plan. Routes to
+ * `PackagesController::deletepackageadvancescash` →
+ * `PlanService::deletePayment`. The server enforces a "cash_in must
+ * still cover cash_out" rule and refuses if deleting this row would
+ * leave consumed services uncovered.
+ */
+export async function deletePackageAdvance(params: {
+  packageAdvanceId: number;
+  /** Sum of all current cash inflows on the plan (legacy backend uses
+   *  this to recompute the post-delete remaining-cash figure). */
+  cashReceiveRemain?: number | string;
+}): Promise<{ status?: boolean; message?: string; data?: { id: number; cash_receveive_remain?: string } }> {
+  return api.post<{ status?: boolean; message?: string; data?: { id: number; cash_receveive_remain?: string } }>(
+    '/api/packages/delete/cash',
+    {
+      package_advance_id: params.packageAdvanceId,
+      // Backend column has the legacy "receveive" typo — mirror it
+      // to stay wire-compatible.
+      cash_receveive_remain: params.cashReceiveRemain ?? 0,
+    },
+    { raw: true },
+  );
 }
 
 // ── Final save ──────────────────────────────────────────
@@ -626,19 +909,91 @@ export async function savePlan(payload: SavePlanPayload): Promise<{ status: bool
   );
 }
 
-// ── Membership save ────────────────────────────────────
+// ── Membership pre-stage + save ─────────────────────────
+
+/**
+ * Server-computed pricing breakdown for a membership row. Mirrors
+ * `PlanService::addMembershipService:4028` — tax is computed
+ * tax-inclusive against the location's `tax_percentage`. The SPA needs
+ * `tax_price` and `tax_including_price` to populate the legacy
+ * `Tax` / `Total` fields on the final-save payload; sending them as
+ * `'0'` / undefined caused `storeMembershipData` to throw on
+ * `Undefined array key "Total"` and silently inserted zero tax.
+ */
+export type MembershipRowBreakdown = {
+  membership_type_id: number;
+  service_name: string;
+  service_price: string | number;
+  net_amount: string | number;
+  tax_percentage: string | number;
+  tax_exclusive_net_amount: string | number;
+  tax_price: string | number;
+  tax_including_price: string | number;
+};
+
+type MembershipServiceResp = {
+  servicesData: {
+    membershipsData: {
+      id: number;
+      membership_type_id: number;
+      service_name: string;
+      service_price: string | number;
+      net_amount: string | number;
+      tax_percentage: string | number;
+      tax_exclusive_net_amount: string | number;
+      tax_price: string | number;
+      tax_including_price: string | number;
+    };
+  };
+};
+
+/**
+ * Pre-stage a membership row to get the tax breakdown (no DB writes —
+ * mirrors how legacy create-membership.js calls savemembership_service
+ * to populate the table before the final save). Returns the calculated
+ * `tax_price`/`tax_including_price` the save payload needs.
+ */
+export async function addMembershipRow(payload: {
+  membership_id: number;
+  location_id: number;
+  net_amount: number;
+  sold_by?: number | null;
+}): Promise<MembershipRowBreakdown> {
+  const resp = await api.post<MembershipServiceResp>(
+    '/api/packages/savemembership_service',
+    payload,
+  );
+  const md = resp.servicesData.membershipsData;
+  return {
+    membership_type_id: md.membership_type_id,
+    service_name: md.service_name,
+    service_price: md.service_price,
+    net_amount: md.net_amount,
+    tax_percentage: md.tax_percentage,
+    tax_exclusive_net_amount: md.tax_exclusive_net_amount,
+    tax_price: md.tax_price,
+    tax_including_price: md.tax_including_price,
+  };
+}
 
 export type MembershipLine = {
   /** Matches PlanService::storeMembershipData expectations (field names follow
-   *  legacy PascalCase form keys). */
+   *  legacy PascalCase form keys). All keys are required by the backend —
+   *  in particular `Total` must be present (storeMembershipData does
+   *  `str_replace(',', '', $membership['Total'])` with no null-coalesce
+   *  and throws on undefined). `Tax` must be the server-computed value
+   *  from `addMembershipRow`, not `'0'`. */
   membershipId: number;
   membershipCodeId: number;
   RegularPrice: string;
   Amount: string;
   Tax: string;
+  Total: string;
+  serviceName?: string;
   DiscountName?: string | null;
   Type?: string | null;
-  DiscountValue?: number;
+  DiscountValue?: string;
+  sold_by?: number | null;
 };
 
 export type SaveMembershipPayload = {
@@ -653,12 +1008,134 @@ export type SaveMembershipPayload = {
   cash_amount?: number;
 };
 
+/** File-validation rules that mirror the backend's
+ *  `StudentVerificationService::isAllowedFile` exactly. Surfaced here so
+ *  the membership dialog can client-side validate before upload, giving
+ *  the operator immediate feedback instead of silent server-side skips. */
+export const STUDENT_DOC_RULES = {
+  allowedExtensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'] as const,
+  allowedMimes: [
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+    'application/pdf',
+  ] as const,
+  maxFileSizeBytes: 10 * 1024 * 1024,
+  /** Cap the upload at 2 documents per submit — typical pair is the
+   *  student card front + back / institution ID; more usually means
+   *  the operator is dumping unrelated files into the verification
+   *  record. */
+  maxFiles: 2,
+} as const;
+
 export async function saveMembershipPlan(
   payload: SaveMembershipPayload,
+  studentDocuments?: File[],
 ): Promise<{ status: boolean; package_id?: number; message?: string }> {
+  // Multipart path when student documents are attached. The backend
+  // (`PackagesController::savepackages`) reads `student_documents[]`
+  // off `$request->file(...)` and stores them immediately under
+  // storage/app/student_verifications, then carries the resulting
+  // paths into `PlanService::storeMembershipData` via the
+  // `pre_stored_document_paths` data key. Nested arrays (notably
+  // `package_memberships`) get JSON-stringified into a single form
+  // field — the backend already handles both array-and-string-shaped
+  // inputs at that key.
+  if (studentDocuments && studentDocuments.length > 0) {
+    const fd = new FormData();
+    fd.append('random_id', payload.random_id);
+    fd.append('patient_id', String(payload.patient_id));
+    fd.append('location_id', String(payload.location_id));
+    fd.append('appointment_id', payload.appointment_id);
+    fd.append('plan_type', payload.plan_type);
+    fd.append('total', payload.total);
+    fd.append('package_memberships', JSON.stringify(payload.package_memberships));
+    if (payload.payment_mode_id != null) fd.append('payment_mode_id', String(payload.payment_mode_id));
+    if (payload.cash_amount != null) fd.append('cash_amount', String(payload.cash_amount));
+    fd.append('has_student_documents', '1');
+    for (const file of studentDocuments) {
+      fd.append('student_documents[]', file);
+    }
+    return await api.post<{ status: boolean; package_id?: number; message?: string }>(
+      '/api/packages/savepackages',
+      fd,
+      { raw: true },
+    );
+  }
+
   return await api.post<{ status: boolean; package_id?: number; message?: string }>(
     '/api/packages/savepackages',
     payload,
+    { raw: true },
+  );
+}
+
+/**
+ * Edit/update an existing membership plan. Maps to the legacy
+ * `PackagesController::updateMembershipPlan` (POST
+ * `/api/packages/update_membership_plan`).
+ *
+ * Backend handles three orthogonal operations in one request:
+ *   1. Document removal — `documents_to_remove` is a JSON-stringified
+ *      array of file paths to delete from `student_verifications`.
+ *   2. Document upload — `student_documents[]` files are stored and
+ *      appended to (or initialise) the verification record.
+ *   3. Payment add — when `payment_mode_id` + `cash_amount > 0` are
+ *      present, a new `package_advances` row is written.
+ *
+ * After the writes the backend recomputes paid-status. If the plan is
+ * fully paid (and, for student memberships, has at least one document),
+ * the membership is consumed (is_consumed=1, start/end dates set on the
+ * `memberships` row, assigned_at stamped). Operator never has to flip
+ * activation manually.
+ */
+export type UpdateMembershipPlanPayload = {
+  packageId: number;
+  patientId: number;
+  locationId: number;
+  appointmentId: number | string | null;
+  membershipTypeId: number;
+  isStudentMembership: boolean;
+  /** Server-relative paths to remove from `student_verifications`. */
+  documentsToRemove: string[];
+  /** New documents to upload. */
+  studentDocuments: File[];
+  paymentModeId: number | null;
+  cashAmount: number;
+  /** Currently-known plan total — used by the backend to guard the
+   *  consume-on-fully-paid check. Pass the same `taxIncluding` total
+   *  the dialog displays. */
+  grandTotal: number;
+};
+
+export async function updateMembershipPlan(
+  payload: UpdateMembershipPlanPayload,
+): Promise<{ status: boolean; message?: string; consumed?: boolean }> {
+  const fd = new FormData();
+  fd.append('package_id', String(payload.packageId));
+  fd.append('patient_id', String(payload.patientId));
+  fd.append('location_id', String(payload.locationId));
+  if (payload.appointmentId != null) {
+    fd.append('appointment_id', String(payload.appointmentId));
+  }
+  fd.append('membership_type_id', String(payload.membershipTypeId));
+  fd.append('is_student_membership', payload.isStudentMembership ? '1' : '0');
+  if (payload.documentsToRemove.length > 0) {
+    fd.append('documents_to_remove', JSON.stringify(payload.documentsToRemove));
+  }
+  for (const file of payload.studentDocuments) {
+    fd.append('student_documents[]', file);
+  }
+  if (payload.paymentModeId != null && payload.cashAmount > 0) {
+    fd.append('payment_mode_id', String(payload.paymentModeId));
+    fd.append('cash_amount', String(payload.cashAmount));
+  }
+  fd.append('grand_total', String(payload.grandTotal));
+
+  return await api.post<{ status: boolean; message?: string; consumed?: boolean }>(
+    '/api/packages/update_membership_plan',
+    fd,
     { raw: true },
   );
 }
@@ -724,15 +1201,98 @@ export type EditFormData = {
    *  banner with `add_lock_reason`. */
   add_locked?: boolean;
   add_lock_reason?: string | null;
+  /** Doctor on the consultation that anchors this plan. Used by the
+   *  add-row flow as a fallback when `formData.appointmentArray`
+   *  doesn't yet (or doesn't ever) carry the matching entry — without
+   *  this, newly staged `package_services.sold_by` would silently
+   *  resolve to `null` and the rows would drop out of upsell reports. */
+  appointment_doctor_id?: number | null;
+  /** "Sold by" candidate set already resolved server-side at edit
+   *  load time — same shape as `fetchSoldByCandidates`, so the dialog
+   *  can populate the dropdown without a second roundtrip. The
+   *  backend keys this `users` and `selectedUserId` (legacy naming).
+   *  Mirrored in this type as the same field names. */
+  users?: Record<string, string>;
+  selectedUserId?: number | null;
+  /** Membership-only: paths of student verification documents already
+   *  on the server for this plan. Backend resolves these from the
+   *  `student_verifications` row keyed by `package_id`; empty array
+   *  when no verification record exists. The membership edit dialog
+   *  uses this to seed previews and to compute `documents_to_remove`
+   *  on save. */
+  student_documents?: string[];
 };
 
-export function fetchPlanEditData(packageId: number): Promise<EditFormData> {
+export async function fetchPlanEditData(packageId: number): Promise<EditFormData> {
   // Route is registered under the `plans/*` prefix
   // (routes/api/appointments-admin.php:146), not `packages/*`. The earlier
   // `packages/edit/{id}` path 404'd because no route with that prefix is
   // defined — `packages.edit_cash` and `packages.refund.edit` exist but are
   // different endpoints.
-  return api.get<EditFormData>(`/api/plans/edit/${packageId}`);
+  type RawPackageService = {
+    service_id: number;
+    service?: { id: number; name: string } | null;
+    tax_including_price: string | number;
+    tax_price: string | number;
+    tax_exclusive_price?: string | number;
+    is_consumed?: boolean | number;
+    // Per-session consumption queue position for configurable Buy/Get
+    // groups: 1 = BUY, 2 = priced GET, 3 = complimentary GET. Zero on
+    // non-configurable sessions. Pulled through to `BundleChildRow`
+    // and bubbled up to `StagedPlanRow.consumption_order` for
+    // configurable groups so the UI can show the queue order.
+    consumption_order?: number;
+    // Laravel's default `$snakeAttributes = true` snake-cases the
+    // `soldBy()` relation key on toJson, so the eager-loaded User
+    // lands here as `sold_by` (overwriting the int column of the same
+    // name). The earlier `soldBy` lookup always read undefined and
+    // every child row's "Sold by" column rendered "—" even when the
+    // DB had a name on it.
+    sold_by?: { id: number; name: string } | number | null;
+  };
+  type RawEditData = Omit<EditFormData, 'packagebundles'> & {
+    packagebundles: Array<StagedPlanRow & { packageservice?: RawPackageService[] }>;
+  };
+
+  const raw = await api.get<RawEditData>(`/api/plans/edit/${packageId}`);
+  // Eager-loaded `packageservice` relation lands as a sibling array on
+  // each bundle row (see `PlanService::getEditFormData` lines 1234,
+  // 1260). Reshape it into `children` so the staged-row consumers
+  // (plan create/edit dialog → PlanServicesTable) can render parent +
+  // indented child services without each surface re-deriving the
+  // structure.
+  return {
+    ...raw,
+    packagebundles: (raw.packagebundles ?? []).map(({ packageservice, ...pb }) => {
+      const children = (packageservice ?? []).map((ps) => ({
+        service_id: ps.service_id,
+        name: ps.service?.name ?? `Service #${ps.service_id}`,
+        tax_including_price: ps.tax_including_price,
+        tax_price: ps.tax_price,
+        tax_exclusive_price: ps.tax_exclusive_price,
+        is_consumed: !!ps.is_consumed,
+        consumption_order: ps.consumption_order ?? 0,
+        // `sold_by` is either the eager-loaded User (when the relation
+        // was loaded) or the int column (when it wasn't). Only pull
+        // the name when it's the User shape.
+        sold_by_name:
+          ps.sold_by && typeof ps.sold_by === 'object' ? ps.sold_by.name ?? null : null,
+      }));
+      // Bubble the configurable consumption order up to the bundle
+      // row so the table can render a queue-position badge without
+      // expanding children. Configurable bundles are 1 session each,
+      // so the first child's order IS the bundle's order. Zero on
+      // non-configurable rows.
+      const bubbleOrder = pb.config_group_id != null
+        ? (children[0]?.consumption_order ?? 0)
+        : 0;
+      return {
+        ...pb,
+        consumption_order: bubbleOrder,
+        children,
+      };
+    }),
+  };
 }
 
 /**

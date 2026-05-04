@@ -8,7 +8,6 @@ import {
   Plus,
   Power,
   PowerOff,
-  Search,
   Tag,
   Trash2,
   X,
@@ -18,6 +17,8 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { formatCurrency } from '@/lib/format';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { ListSearchInput } from '@/components/ui/list-search-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -122,38 +123,27 @@ export default function MembershipTypesPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Membership Types</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {perms.create !== false && (
+      <ListPageHeader
+        title="Membership Types"
+        total={total}
+        actions={
+          perms.create !== false && (
             <Button size="sm" onClick={() => setAddOpen(true)}>
               <Plus className="size-3.5" />
               <span className="hidden xs:inline">Add membership type</span>
               <span className="xs:hidden">Add</span>
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search membership types"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by name…"
+          ariaLabel="Search membership types"
+        />
         <FilterPill
           icon={Tag}
           label="Status"

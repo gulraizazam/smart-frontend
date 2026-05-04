@@ -18,21 +18,10 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import type { PatientDetail } from './types';
 
-/**
- * Patient create + edit form. Mirrors the legacy admin's modal:
- *   resources/views/admin/patients/{create,edit}.blade.php
- *
- * Server contract — POST /api/patients or PUT /api/patients/{id}:
- *   { name*, phone*, gender*, email?, dob?, address?, cnic?, old_phone? }
- *
- * Behaviour quirks honoured:
- *   • Create with a duplicate phone silently UPSERTS the existing patient
- *     (PatientService::create line 282). We surface a hint so the user
- *     understands they're not adding a fresh row.
- *   • Edit cascades the new name/phone/gender to all related Appointments
- *     and Leads (PatientService::update line 323-330). Edit form shows a
- *     subtle warning so users know the change isn't local.
- */
+// Edit-only. Patients are never created directly through a form in this
+// CRM — they come into existence as a side-effect of booking a
+// consultation, appointment, or treatment. PUT /api/patients/{id}
+// cascades name/phone/gender to related Appointments and Leads.
 
 const schema = z.object({
   name: z.string().min(1, 'Name is required').max(255),
@@ -45,33 +34,24 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-type Mode = 'create' | 'edit';
-
 interface PatientFormDialogProps {
-  mode: Mode;
-  /** Required when mode === 'edit' */
-  patientId?: number | string;
+  patientId: number | string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Optional callback after successful create/edit (for nav transitions) */
-  onSaved?: (patientId: number) => void;
 }
 
-export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved }: PatientFormDialogProps) {
+export function PatientFormDialog({ patientId, open, onOpenChange }: PatientFormDialogProps) {
   const { user } = useAuth();
-  // Mirrors legacy `@can('contact')` gating around the phone field in
-  // resources/views/admin/patients/edit.blade.php. Users without the
-  // `contact` permission can't read or modify a patient's phone number.
-  // Create stays editable so a new patient can be added at all (the field
-  // is required server-side); edit hides the input but keeps the existing
-  // value in the submit body so the row's phone isn't wiped on save.
-  const canSeePhone = !!user?.permissions?.includes('contact');
-  const phoneEditable = mode === 'create' || canSeePhone;
+  // Mirrors legacy `@can('contact')` gating around the phone field.
+  // Users without the `contact` permission can't read or modify a
+  // patient's phone number; the input is hidden but the existing value
+  // is kept in the submit body so the save doesn't wipe the row's phone.
+  const phoneEditable = !!user?.permissions?.includes('contact');
 
   const detail = useQuery({
     queryKey: ['patients', 'detail', patientId],
     queryFn: () => api.get<{ patient: PatientDetail }>(`/api/patients/${patientId}`),
-    enabled: open && mode === 'edit' && patientId != null,
+    enabled: open && patientId != null,
   });
 
   const {
@@ -79,7 +59,7 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
     handleSubmit,
     reset,
     setError,
-    formState: { errors, dirtyFields },
+    formState: { errors, dirtyFields, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { gender: '1' as const },
@@ -87,9 +67,7 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
 
   useEffect(() => {
     if (!open) return;
-    if (mode === 'create') {
-      reset({ gender: '1' as const });
-    } else if (detail.data?.patient) {
+    if (detail.data?.patient) {
       const p = detail.data.patient;
       reset({
         name: p.name ?? '',
@@ -100,9 +78,9 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
         cnic: p.cnic ?? '',
       });
     }
-  }, [open, mode, detail.data, reset]);
+  }, [open, detail.data, reset]);
 
-  const submit = useFormDialogMutation<{ id?: number } | unknown, FormValues, FormValues>({
+  const submit = useFormDialogMutation<unknown, FormValues, FormValues>({
     mutationFn: (values) => {
       const body: Record<string, unknown> = {
         name: values.name,
@@ -115,45 +93,37 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
         dob: values.dob || undefined,
         cnic: values.cnic || undefined,
       };
-      // Preserve the old phone so the server can run its dedupe / cascade
-      // logic correctly (PatientService line 302-307, 326-330).
-      if (mode === 'edit' && detail.data?.patient.phone) {
+      // Preserve the old phone so the server can run its cascade
+      // logic correctly (PatientService update path).
+      if (detail.data?.patient.phone) {
         body.old_phone = detail.data.patient.phone;
       }
-      return mode === 'create'
-        ? api.post<{ id?: number }>('/api/patients', body)
-        : api.put(`/api/patients/${patientId}`, body);
+      return api.put(`/api/patients/${patientId}`, body);
     },
     invalidateKeys: [
       ['patients', 'datatable'],
-      ...(mode === 'edit' && patientId != null ? [['patients', 'detail', patientId]] : []),
+      ['patients', 'detail', patientId],
     ],
-    successMessage: mode === 'create' ? 'Patient created.' : 'Patient updated.',
-    errorFallback: mode === 'create' ? 'Could not create patient' : 'Could not update patient',
+    successMessage: 'Patient updated.',
+    errorFallback: 'Could not update patient',
     setError,
     onClose: () => onOpenChange(false),
-    onSuccessExtra: (data) => {
-      const newId = (data as { id?: number } | null)?.id;
-      if (newId && onSaved) onSaved(newId);
-    },
   });
 
-  const isLoading = mode === 'edit' && detail.isLoading;
-  const title = mode === 'create' ? 'Add a new patient' : 'Edit patient';
+  const isLoading = detail.isLoading;
 
   // Surface the cascading-update warning only when the user actually
-  // changed name / phone / gender on edit — those are the fields that
-  // cascade to appointments + leads server-side.
-  const cascadeWarn =
-    mode === 'edit' && (dirtyFields.name || dirtyFields.phone || dirtyFields.gender);
+  // changed name / phone / gender — those are the fields that cascade
+  // to appointments + leads server-side.
+  const cascadeWarn = dirtyFields.name || dirtyFields.phone || dirtyFields.gender;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl p-0 overflow-hidden">
         <DialogHero
           icon={UserRound}
-          title={title}
-          description={mode === 'create' ? 'Capture a new patient record.' : 'Update patient details.'}
+          title="Edit patient"
+          description="Update patient details."
         />
 
         {isLoading ? (
@@ -163,13 +133,6 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
         ) : (
           <>
             <form onSubmit={handleSubmit((v) => submit.mutate(v))} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
-              {mode === 'create' && (
-                <div className="flex gap-2 rounded-lg bg-info-soft px-3 py-2 text-[11.5px] text-info ring-1 ring-inset ring-info/20">
-                  <Info className="size-3.5 shrink-0 mt-0.5" />
-                  <span>If a patient with this phone already exists, the form will <strong>update that record</strong> instead of creating a duplicate.</span>
-                </div>
-              )}
-
               {cascadeWarn && (
                 <div className="flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11.5px] text-warning ring-1 ring-inset ring-warning/20">
                   <Info className="size-3.5 shrink-0 mt-0.5" />
@@ -214,9 +177,10 @@ export function PatientFormDialog({ mode, patientId, open, onOpenChange, onSaved
             </form>
 
             <FormDialogFooter
-              mode={mode}
+              mode="edit"
               isSubmitting={submit.isPending}
-              submitLabel={mode === 'create' ? 'Create patient' : 'Save changes'}
+              isDirty={isDirty}
+              submitLabel="Save changes"
               onCancel={() => onOpenChange(false)}
               onSubmit={handleSubmit((v) => submit.mutate(v))}
             />

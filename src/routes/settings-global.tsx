@@ -9,6 +9,7 @@ import {
   Settings2,
   X,
 } from 'lucide-react';
+import { ListPageHeader } from '@/components/ui/list-page-header';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { Badge } from '@/components/ui/badge';
@@ -92,16 +93,7 @@ export default function GlobalSettingsPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Global Settings</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-      </div>
+      <ListPageHeader title="Global Settings" total={total} />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="relative min-w-[260px] flex-1">

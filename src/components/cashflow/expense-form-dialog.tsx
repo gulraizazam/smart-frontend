@@ -219,7 +219,7 @@ function CreateExpenseDialog({
     setError,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
     defaultValues: {
@@ -324,6 +324,7 @@ function CreateExpenseDialog({
         <FormDialogFooter
           mode="create"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={formDataLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
@@ -362,7 +363,7 @@ function EditExpenseDialog({
     setError,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<ModeValues>({
     resolver: zodResolver(schemaForMode) as never,
     defaultValues: expenseToFormValues(expense, true) as ModeValues,
@@ -456,6 +457,7 @@ function EditExpenseDialog({
           mode="edit"
           submitLabel={isResubmit ? 'Resubmit' : 'Save changes'}
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={formDataLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

@@ -47,7 +47,7 @@ export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange 
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', type: '', payment_type: '', active: '1' },
@@ -148,6 +148,7 @@ export function PaymentModeFormDialog({ mode, paymentModeId, open, onOpenChange 
         <FormDialogFooter
           mode={mode}
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={mode === 'edit' && existing.isLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

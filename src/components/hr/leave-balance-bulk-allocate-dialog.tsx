@@ -110,7 +110,7 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     // zod's default() on optional/union gives cross-generic noise in RHF;
     // casting here keeps the resolver happy without changing runtime.
@@ -264,6 +264,7 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
 
         <FormDialogFooter
           isSubmitting={submit.isPending}
+          isDirty={isDirty}
           submitDisabled={selectedIds.size === 0}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit(onSubmit)}

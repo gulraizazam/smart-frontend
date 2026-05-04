@@ -39,7 +39,7 @@ export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Pro
     setValue,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -149,6 +149,7 @@ export function ExceptionFormDialog({ mode, exception, open, onOpenChange }: Pro
 
         <FormDialogFooter
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
           submitLabel={mode === 'create' ? 'Save exception' : 'Save changes'}

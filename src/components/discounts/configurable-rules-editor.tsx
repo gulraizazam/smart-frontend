@@ -280,6 +280,16 @@ export function collapseRulesFromServer(
 
   // GET rows compress N duplicate rows into { sessions: N } per
   // (service_id + disc_type + discount_amount + same_service) key.
+  //
+  // Wire vs UI: backend stores `discount_type` as one of
+  // `complimentory|fixed|percentage` with the actual percent in
+  // `discount_amount`. The Select in this editor uses the percent string
+  // directly as its option value (`'5'..'50'`) so users see "15%" not
+  // "percentage". Map wire → UI here; `rulesToLegacyPayload` does UI →
+  // wire on save. Older rows persisted before the strict validation
+  // landed may carry the percent string in `discount_type` itself —
+  // tolerate that by falling back to the raw value when it's not one of
+  // the enum strings.
   const grouped = new Map<
     string,
     {
@@ -292,7 +302,15 @@ export function collapseRulesFromServer(
   >();
   for (const r of gets) {
     const sameService = Number(r.same_service) === 1;
-    const key = `${sameService ? 'same' : r.service_id}|${r.discount_type}|${r.discount_amount}`;
+    const rawType = String(r.discount_type);
+    const amount = Number(r.discount_amount);
+    const uiDiscType =
+      rawType === 'complimentory'
+        ? 'complimentory'
+        : rawType === 'percentage' || rawType === 'fixed'
+          ? String(amount)
+          : rawType;
+    const key = `${sameService ? 'same' : r.service_id}|${uiDiscType}|${amount}`;
     const existing = grouped.get(key);
     if (existing) {
       existing.sessions += 1;
@@ -301,8 +319,8 @@ export function collapseRulesFromServer(
         sessions: 1,
         same_service: sameService,
         services_name: Number(r.service_id),
-        disc_type: String(r.discount_type),
-        configurable_amount: Number(r.discount_amount),
+        disc_type: uiDiscType,
+        configurable_amount: amount,
       });
     }
   }
@@ -334,19 +352,25 @@ export function rulesToLegacyPayload(
   value.get_rows.forEach((r, i) => {
     sessions[i] = r.sessions;
     services_name[i] = r.services_name ?? 0;
-    disc_type[i] = r.disc_type;
-    // `discount_amount` drives the "N% Off" display string on the server
-    // side. With the UI now offering only a finite preset list (5..50 in
-    // 5% steps + Complimentary), derive the numeric amount from disc_type
-    // so display stays consistent. Complimentary → 0 (server renders
-    // "Complimentary" instead of a percent).
+    // The UI's `disc_type` carries the percent value directly (`'5'..'50'`)
+    // so the Select shows "15%" not "percentage". Backend validation
+    // (`UpdateDiscountRequest`) requires the enum `complimentory|fixed|
+    // percentage`, with the numeric amount in `configurable_amount`.
+    // Translate here.
+    const isComp = r.disc_type === 'complimentory';
     const parsed = Number(r.disc_type);
-    configurable_amount[i] = r.disc_type === 'complimentory' ? 0 : (Number.isFinite(parsed) ? parsed : 0);
+    disc_type[i] = isComp ? 'complimentory' : 'percentage';
+    configurable_amount[i] = isComp ? 0 : Number.isFinite(parsed) ? parsed : 0;
     // "Same as BUY service" toggle removed from the UI; always send '0'.
     // Legacy rows with same_service=1 will round-trip as separate service
     // selections on edit since the picker shows the actual services_name.
     same_service[i] = '0';
   });
+  // `configurable_amount` is the one field that stays unprefixed on edit:
+  // both `UpdateDiscountRequest` validation and `DiscountService::buildGet
+  // Services()` read `configurable_amount[i]` directly without any
+  // `edit_` lookup. Sending it as `edit_configurable_amount` made
+  // validation report "configurable amount.0 is required".
   return {
     [`${p}buy_mode`]: value.buy_mode,
     [`${p}sessions_buy`]: value.sessions_buy,
@@ -354,7 +378,7 @@ export function rulesToLegacyPayload(
     [`${p}sessions`]: sessions,
     [`${p}services_name`]: services_name,
     [`${p}disc_type`]: disc_type,
-    [`${p}configurable_amount`]: configurable_amount,
+    configurable_amount,
     [`${p}same_service`]: same_service,
   };
 }

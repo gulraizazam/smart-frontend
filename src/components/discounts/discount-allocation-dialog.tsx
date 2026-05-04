@@ -115,13 +115,17 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
     enabled: open && !!discountId,
   });
 
+  // Single global service tree — categories + nested services. Same
+  // source of truth that the Configurable rules editor uses (see
+  // `rulesCatalog` below), so the operator gets the same picker UX in
+  // both flows. Replaces the legacy per-location `getDservice` query
+  // which depended on location-specific service binding and didn't
+  // surface category nodes.
   const services = useQuery({
-    queryKey: ['discounts', 'services-for-location', discountId, locationId],
+    queryKey: ['discounts', 'configurable-services'],
     queryFn: () =>
-      api.get<{ services: ServiceNode[] }>(
-        `/api/discounts/getDservice?discount_id=${discountId}&location_id=${locationId}`,
-      ),
-    enabled: open && !!discountId && !!locationId && data.data?.discount.type !== 'Configurable',
+      api.get<{ services: ServiceNode[] }>('/api/discounts/services-for-configurable'),
+    enabled: open && data.data?.discount.type !== 'Configurable',
   });
 
   // Full discount record, including current Buy/Get rules. Used for

@@ -9,7 +9,6 @@ import {
   FileText,
   Loader2,
   Plus,
-  Search,
   ShoppingBag,
   Tag,
   Trash2,
@@ -20,6 +19,8 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { formatTableDate, initials } from '@/lib/format';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { ListSearchInput } from '@/components/ui/list-search-input';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -152,38 +153,27 @@ export default function OrdersPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {perms.create !== false && (
+      <ListPageHeader
+        title="Orders"
+        total={total}
+        actions={
+          perms.create !== false && (
             <Button size="sm" onClick={() => setAddOpen(true)}>
               <Plus className="size-3.5" />
               <span className="hidden xs:inline">New order</span>
               <span className="xs:hidden">New</span>
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by patient phone…"
-            aria-label="Search orders by patient phone"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by patient phone…"
+          ariaLabel="Search orders by patient phone"
+        />
         <FilterPill
           icon={ShoppingBag}
           label="Centre"

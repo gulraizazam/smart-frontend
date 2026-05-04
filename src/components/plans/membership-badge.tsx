@@ -11,6 +11,10 @@ export type MembershipInfo = {
   code: string | null;
   status: 'Active' | 'Inactive' | 'Expired';
   is_referral: boolean;
+  /** ISO date — the membership's expiry. NULL while the card has never
+   *  been activated (status = 'Inactive'); otherwise drives the tooltip
+   *  hint about how long the card lasts. */
+  end_date?: string | null;
 };
 
 const TONE_STYLES = {
@@ -69,9 +73,31 @@ export function MembershipBadge({ membership }: { membership: MembershipInfo }) 
 
   // Referrals are always Gold-tier by definition, so the underlying type
   // adds no information — just say "Ref" and let the code carry the
-  // identity. Non-referrals keep their explicit type ("Gold", "Student",
-  // etc.) since that's the differentiator there.
-  const label = isReferral ? 'Ref' : membership.type;
+  // identity. Non-referrals: rephrase the catalog name to describe the
+  // *patient* ("Gold Member") rather than the product ("Gold Membership").
+  // Reads more naturally in a list of patient rows where the badge is
+  // describing who the patient is, not what they bought.
+  const label = isReferral
+    ? 'Ref'
+    : membership.type.replace(/Membership/gi, 'Member');
+
+  // Tooltip suffix from end_date — phrasing depends on status:
+  //   • Active  → "expires May 2, 2027"
+  //   • Expired → "expired Apr 15, 2024"
+  //   • Inactive → "not activated yet" (no date — the clock starts at
+  //     full payment, see PlanService::storeMembershipData)
+  const expirySuffix = (() => {
+    if (membership.status === 'Inactive') return 'not activated yet';
+    if (!membership.end_date) return null;
+    const date = new Date(membership.end_date);
+    if (Number.isNaN(date.getTime())) return null;
+    const formatted = date.toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+    return membership.status === 'Expired' ? `expired ${formatted}` : `expires ${formatted}`;
+  })();
 
   return (
     <span
@@ -81,7 +107,7 @@ export function MembershipBadge({ membership }: { membership: MembershipInfo }) 
         styles.ring,
         styles.text,
       )}
-      title={`${isReferral ? 'Referral · ' : ''}${membership.type}${membership.code ? ` · ${membership.code}` : ''} · ${membership.status}`}
+      title={`${isReferral ? 'Referral · ' : ''}${membership.type}${membership.code ? ` · ${membership.code}` : ''} · ${membership.status}${expirySuffix ? ` · ${expirySuffix}` : ''}`}
     >
       <Icon className={cn('size-3 shrink-0', styles.iconText)} />
       <span className="font-semibold">{label}</span>

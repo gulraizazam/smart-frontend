@@ -124,7 +124,7 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CreateValues | UpdateValues>({
     resolver: zodResolver(schema) as never,
     defaultValues: {
@@ -334,6 +334,7 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
 
         <FormDialogFooter
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
           submitLabel={mode === 'create' ? 'Add candidate' : 'Save changes'}

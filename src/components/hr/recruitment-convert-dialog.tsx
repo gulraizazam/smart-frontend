@@ -73,7 +73,7 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -200,6 +200,7 @@ export function RecruitmentConvertDialog({ candidateId, open, onOpenChange }: Pr
 
         <FormDialogFooter
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
           submitLabel="Convert"

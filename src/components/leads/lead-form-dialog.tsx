@@ -140,7 +140,7 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
     setError,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { gender: '1' as const },
@@ -378,6 +378,7 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
             <FormDialogFooter
               mode={mode}
               isSubmitting={submit.isPending}
+              isDirty={isDirty}
               submitLabel={mode === 'create' ? 'Create lead' : 'Save changes'}
               onCancel={() => onOpenChange(false)}
               onSubmit={handleSubmit((v) => submit.mutate(v))}

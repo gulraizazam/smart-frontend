@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Wallet } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -95,11 +95,28 @@ export function PlanCashEditDialog({
       qc.invalidateQueries({ queryKey: ['plans', 'detail', packageId] });
       qc.invalidateQueries({ queryKey: ['plans', 'global'] });
       qc.invalidateQueries({ queryKey: ['plans', 'patient-list'] });
+      // Editing a payment may re-trigger the lead/leads_services
+      // converted cascade (PackageAdvances::updateLeadStatusToConverted
+      // runs on every cash-in write, now gated by appointment state).
+      qc.invalidateQueries({ queryKey: ['leads'] });
       onOpenChange(false);
     },
   });
 
   const paymentModes = data.data?.paymentmodes ?? [];
+
+  // Disable Save until at least one field actually moved off the loaded
+  // value. Without this the button stayed enabled the moment the dialog
+  // hydrated, inviting an idle click that posted the same payload back.
+  const hasChanges = useMemo(() => {
+    const adv = data.data?.pack_adv_info;
+    if (!adv) return false;
+    return (
+      paymentMode !== String(adv.payment_mode_id)
+      || amount !== String(adv.cash_amount ?? '')
+      || createdAt !== (adv.created_at ?? '').slice(0, 10)
+    );
+  }, [paymentMode, amount, createdAt, data.data]);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !save.isPending && onOpenChange(false)}>
@@ -171,7 +188,15 @@ export function PlanCashEditDialog({
           <Button
             size="sm"
             onClick={() => save.mutate()}
-            disabled={save.isPending || data.isLoading || !paymentMode || !amount || !createdAt}
+            disabled={
+              save.isPending
+              || data.isLoading
+              || !paymentMode
+              || !amount
+              || !createdAt
+              || !hasChanges
+            }
+            title={!hasChanges ? 'No changes to save' : undefined}
           >
             {save.isPending && <Loader2 className="size-4 animate-spin" />}
             Save

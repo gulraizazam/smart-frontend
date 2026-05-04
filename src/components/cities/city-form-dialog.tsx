@@ -115,7 +115,7 @@ function CityFormBody({
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: initial,
@@ -176,6 +176,7 @@ function CityFormBody({
       <FormDialogFooter
         mode={mode}
         isSubmitting={mutation.isPending}
+        isDirty={isDirty}
         onCancel={onClose}
         onSubmit={handleSubmit((v) => mutation.mutate(v))}
       />

@@ -13,6 +13,12 @@ import { MembershipBadge, type MembershipInfo } from '@/components/plans/members
 import { classifySearch, highlightDigits, highlightMatch } from '@/lib/highlight';
 import { usePermissions } from '@/lib/permissions';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { ListSearchInput } from '@/components/ui/list-search-input';
+import { PhoneLink } from '@/components/ui/phone-link';
+import { CopyableId } from '@/components/ui/copyable-id';
+import { SortHeader } from '@/components/ui/sort-header';
+import { PresetChip } from '@/components/ui/preset-chip';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -53,6 +59,8 @@ import {
 const preloadDetailChunk = () => import('@/components/plans/plan-detail-dialog');
 const preloadCreateChunk = () => import('@/components/plans/plan-create-dialog');
 const preloadMembershipChunk = () => import('@/components/plans/plan-membership-create-dialog');
+const preloadMembershipEditChunk = () =>
+  import('@/components/plans/plan-membership-edit-dialog');
 
 const PlanDetailDialog = lazy(() =>
   preloadDetailChunk().then((m) => ({ default: m.PlanDetailDialog })),
@@ -63,6 +71,11 @@ const PlanCreateDialog = lazy(() =>
 const PlanMembershipCreateDialog = lazy(() =>
   preloadMembershipChunk().then((m) => ({
     default: m.PlanMembershipCreateDialog,
+  })),
+);
+const PlanMembershipEditDialog = lazy(() =>
+  preloadMembershipEditChunk().then((m) => ({
+    default: m.PlanMembershipEditDialog,
   })),
 );
 import { ChevronDown, Package, Pencil, Plus, Ticket } from 'lucide-react';
@@ -167,6 +180,9 @@ export default function PlansPage() {
   const [deleteTarget, setDeleteTarget] = useState<PlanRow | null>(null);
   const [createSubtype, setCreateSubtype] = useState<'plan' | 'bundle' | 'membership' | null>(null);
   const [editPackageId, setEditPackageId] = useState<number | null>(null);
+  // Membership edits go through their own dialog — `plan-create-dialog`
+  // is wired only to the plan/bundle subtypes.
+  const [editMembershipId, setEditMembershipId] = useState<number | null>(null);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [sortField, setSortField] = useState<SortField>('created_at');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -214,6 +230,20 @@ export default function PlansPage() {
   const list = dt.query;
   const { page, perPage, setPage, setPerPage } = dt;
 
+  /** Adapter for the shared `<SortHeader>` — flips direction when the
+   * active column is clicked, otherwise switches to the new column at
+   * desc (most-recent / largest first is the conventional first-click
+   * direction for the columns plans exposes). */
+  const sortState = { field: sortField, sort: sortDir };
+  const toggleSort = (f: SortField) => {
+    if (sortField === f) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(f);
+      setSortDir('desc');
+    }
+  };
+
   const deleteRow = useMutation({
     mutationFn: (id: number) => api.delete(`/api/plans/destroy/${id}`),
     onSuccess: () => {
@@ -254,17 +284,11 @@ export default function PlansPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Plans</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {perms.create !== false && (
+      <ListPageHeader
+        title="Plans"
+        total={total}
+        actions={
+          perms.create !== false && (
             <div className="relative">
               <Button size="sm" onClick={() => setNewMenuOpen((v) => !v)}>
                 <Plus className="size-3.5" /> New
@@ -306,22 +330,17 @@ export default function PlansPage() {
                 </>
               )}
             </div>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name, phone, plan ID, or client ID (C-…)"
-            aria-label="Search plans"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by name, phone, plan ID, or client ID (C-…)"
+          ariaLabel="Search plans"
+        />
         <FilterPill
           icon={Tag}
           label="Type"
@@ -444,13 +463,7 @@ export default function PlansPage() {
             <TableHeader>
               <TableRow className="border-b border-hairline">
                 <TableHead className="w-[100px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-                  <SortableHeaderLabel
-                    field="created_at"
-                    label="Plan #"
-                    activeField={sortField}
-                    activeDir={sortDir}
-                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
-                  />
+                  <SortHeader field="created_at" label="Plan #" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="min-w-[220px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient</TableHead>
                 <TableHead className="hidden w-[160px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Centre</TableHead>
@@ -458,37 +471,17 @@ export default function PlansPage() {
                   className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right md:table-cell"
                   title="Consumed sessions / total sessions on this plan"
                 >
-                  <SortableHeaderLabel
-                    field="consumed_count"
-                    label="Sessions"
-                    align="right"
-                    activeField={sortField}
-                    activeDir={sortDir}
-                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
-                  />
+                  <SortHeader field="consumed_count" label="Sessions" align="right" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">
-                  <SortableHeaderLabel
-                    field="total"
-                    label="Total"
-                    align="right"
-                    activeField={sortField}
-                    activeDir={sortDir}
-                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
-                  />
+                  <SortHeader field="total" label="Total" align="right" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Outstanding</TableHead>
                 <TableHead
                   className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell"
                   title="Latest payment, bundle update, or session consumed"
                 >
-                  <SortableHeaderLabel
-                    field="latest_activity"
-                    label="Last activity"
-                    activeField={sortField}
-                    activeDir={sortDir}
-                    onSort={(f, d) => { setSortField(f); setSortDir(d); }}
-                  />
+                  <SortHeader field="latest_activity" label="Activity" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[130px] pr-3 text-end" />
               </TableRow>
@@ -586,6 +579,13 @@ export default function PlansPage() {
                             icon={Pencil}
                             label="Manage plan"
                             onClick={() => setEditPackageId(row.id)}
+                          />
+                        )}
+                        {perms.edit !== false && row.plan_type === 'membership' && (
+                          <RowIconAction
+                            icon={Pencil}
+                            label="Manage membership"
+                            onClick={() => setEditMembershipId(row.id)}
                           />
                         )}
                         {perms.delete !== false && (
@@ -710,6 +710,14 @@ export default function PlansPage() {
             editPackageId={editPackageId}
           />
         )}
+        {editMembershipId != null && (
+          <PlanMembershipEditDialog
+            packageId={editMembershipId}
+            open
+            onOpenChange={(o) => !o && setEditMembershipId(null)}
+            canEditCash={perms.plans_cash_edit !== false}
+          />
+        )}
         {detailId !== null && (
           <PlanDetailDialog
             planId={detailId}
@@ -724,8 +732,15 @@ export default function PlansPage() {
             }}
             canEdit={perms.edit !== false}
             onEdit={(id) => {
+              // Route by plan_type — bundle/plan goes to the standard
+              // edit dialog; membership uses its dedicated edit dialog.
+              const row = rows.find((r) => r.id === id);
               setDetailId(null);
-              setEditPackageId(id);
+              if (row?.plan_type === 'membership') {
+                setEditMembershipId(id);
+              } else {
+                setEditPackageId(id);
+              }
             }}
           />
         )}
@@ -817,6 +832,10 @@ function PatientCell({
   canSeePhone: boolean;
 }) {
   const shape = classifySearch(search);
+  const idDigits =
+    shape.type === 'patient_code' || shape.type === 'short_id'
+      ? highlightDigits(String(patientId), search)
+      : patientId;
 
   return (
     <div className="min-w-0">
@@ -829,21 +848,16 @@ function PatientCell({
           : name}
       </div>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
-        <span className="tabular-nums">
-          C-{shape.type === 'patient_code' || shape.type === 'short_id'
-            ? highlightDigits(String(patientId), search)
-            : patientId}
-        </span>
+        <CopyableId
+          value={String(patientId)}
+          ariaLabel={`Copy patient id C-${patientId}`}
+        >
+          C-{idDigits}
+        </CopyableId>
         {canSeePhone && phone && (
           <>
             <span className="text-fg-subtle/40">·</span>
-            <a
-              href={`tel:${phone}`}
-              onClick={(e) => e.stopPropagation()}
-              className="tabular-nums hover:text-fg"
-            >
-              {highlightDigits(phone, search)}
-            </a>
+            <PhoneLink phone={phone} search={search} />
           </>
         )}
       </div>
@@ -853,98 +867,6 @@ function PatientCell({
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * Quick-filter preset chip. Toggles a boolean filter on the server
- * (has_balance / stale_90d / unused_inventory / mostly_done). When
- * active, renders with a filled accent; inactive chips are outlined.
- */
-function PresetChip({
-  label,
-  active,
-  onToggle,
-  tone = 'slate',
-  title,
-}: {
-  label: string;
-  active: boolean;
-  onToggle: () => void;
-  tone?: 'slate' | 'amber' | 'rose' | 'emerald';
-  title?: string;
-}) {
-  const toneActive =
-    tone === 'amber'
-      ? 'bg-amber-100 text-amber-800 ring-amber-300'
-      : tone === 'rose'
-        ? 'bg-rose-100 text-rose-800 ring-rose-300'
-        : tone === 'emerald'
-          ? 'bg-emerald-100 text-emerald-800 ring-emerald-300'
-          : 'bg-slate-200 text-slate-800 ring-slate-300';
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      title={title}
-      className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium transition',
-        active
-          ? cn('ring-1', toneActive)
-          : 'bg-elevated text-fg-subtle ring-1 ring-hairline hover:ring-slate-300 hover:text-fg',
-      )}
-    >
-      {label}
-      {active && <span className="text-[10px] opacity-70">✕</span>}
-    </button>
-  );
-}
-
-/**
- * Sortable header label — click toggles direction, second click on a
- * different field switches to that field at desc. Indicator arrow only
- * shows on the active field.
- */
-function SortableHeaderLabel({
-  field,
-  label,
-  align = 'left',
-  activeField,
-  activeDir,
-  onSort,
-}: {
-  field: SortField;
-  label: string;
-  align?: 'left' | 'right';
-  activeField: SortField;
-  activeDir: SortDir;
-  onSort: (f: SortField, d: SortDir) => void;
-}) {
-  const isActive = activeField === field;
-  const handleClick = () => {
-    if (isActive) {
-      onSort(field, activeDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      onSort(field, 'desc');
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      className={cn(
-        'inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle hover:text-fg',
-        align === 'right' && 'flex-row-reverse',
-      )}
-      title={`Sort by ${label}`}
-    >
-      <span>{label}</span>
-      {isActive && (
-        <span aria-hidden className="text-[9px]">
-          {activeDir === 'asc' ? '▲' : '▼'}
-        </span>
-      )}
-    </button>
   );
 }
 
@@ -962,6 +884,9 @@ function LastActivityCell({ iso }: { iso: string | null }) {
   }
   const ms = Date.now() - new Date(iso).getTime();
   const days = Math.max(0, Math.floor(ms / 86400000));
+  // Recency band: muted (active) → amber (cooling) → rose (cold/at-risk).
+  // Active plans use the default muted text — only stale ones recruit
+  // a colour, so the at-risk signal pops without painting every row.
   const tone =
     days <= 30
       ? 'text-fg-muted'
@@ -972,7 +897,7 @@ function LastActivityCell({ iso }: { iso: string | null }) {
   return (
     <div className={cn('text-[11.5px] tabular-nums', tone)} title={`Last activity: ${dateStr} (${days}d ago)`}>
       <div>{dateStr}</div>
-      <div className="text-[10.5px] opacity-80">{days}d ago</div>
+      <div className="text-[10.5px]">{days}d ago</div>
     </div>
   );
 }

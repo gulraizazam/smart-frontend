@@ -69,7 +69,7 @@ export function DoctorPasswordDialog({
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { password: '', password_confirmation: '' },
@@ -154,7 +154,7 @@ export function DoctorPasswordDialog({
               <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
+              <Button type="submit" size="sm" disabled={isSubmitting || !isDirty}>
                 {isSubmitting && <Loader2 className="size-4 animate-spin" />}
                 Save password
               </Button>

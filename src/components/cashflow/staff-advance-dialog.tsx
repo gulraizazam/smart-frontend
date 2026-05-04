@@ -93,7 +93,7 @@ function CreateAdvanceForm({ open, onOpenChange, preselectUserId }: AdvanceCreat
     reset,
     setError,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CreateAdvanceValues>({
     resolver: zodResolver(createAdvanceSchema),
     defaultValues: { user_id: preselectUserId ?? 0, pool_id: 0, amount: 0, description: '' },
@@ -209,6 +209,7 @@ function CreateAdvanceForm({ open, onOpenChange, preselectUserId }: AdvanceCreat
           mode="create"
           submitLabel="Record advance"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={lookups.loading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
@@ -229,7 +230,7 @@ function EditAdvanceForm({ open, onOpenChange, advance, staffName }: AdvanceEdit
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<EditAdvanceValues>({
     resolver: zodResolver(editAdvanceSchema),
     defaultValues: {
@@ -321,6 +322,7 @@ function EditAdvanceForm({ open, onOpenChange, advance, staffName }: AdvanceEdit
           mode="edit"
           submitLabel="Save changes"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={lookups.loading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
@@ -342,7 +344,7 @@ function CreateReturnForm({ open, onOpenChange, preselectUserId }: ReturnCreateP
     reset,
     setError,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CreateReturnValues>({
     resolver: zodResolver(createReturnSchema),
     defaultValues: { user_id: preselectUserId ?? 0, pool_id: 0, amount: 0, description: '' },
@@ -458,6 +460,7 @@ function CreateReturnForm({ open, onOpenChange, preselectUserId }: ReturnCreateP
           mode="create"
           submitLabel="Record return"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={lookups.loading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

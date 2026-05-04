@@ -48,7 +48,7 @@ export function LeaveTypeFormDialog({ mode, leaveTypeId, open, onOpenChange }: P
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', is_paid: '1', active: '1' },
@@ -109,6 +109,7 @@ export function LeaveTypeFormDialog({ mode, leaveTypeId, open, onOpenChange }: P
         <FormDialogFooter
           mode={mode}
           isSubmitting={submit.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => submit.mutate(v))}
           submitLabel={mode === 'create' ? 'Create leave type' : 'Save changes'}

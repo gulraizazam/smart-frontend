@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react';
+import { Pencil, Trash2, Undo2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 
@@ -35,9 +35,21 @@ const fmt = (n: number) =>
 interface Props {
   advances: PackageAdvance[];
   /** When provided, renders a pencil button on each eligible row (cash_flow=in,
-   *  not cancelled, not settled). Detail dialog passes this; edit dialog
-   *  doesn't (cash edit lives behind its own permission gate and surface). */
+   *  not cancelled, not settled). Permission-gated by the parent. */
   onEdit?: (id: number) => void;
+  /** When provided, renders a trash button on each eligible row (same gate
+   *  as edit). Permission-gated by the parent. The callback is invoked
+   *  for both mark-for-removal and undo-removal — the parent decides
+   *  the toggle direction from `pendingRemovedIds`. */
+  onDelete?: (id: number) => void;
+  /** When true, both edit + delete buttons are visually disabled (e.g. while
+   *  another mutation is mid-flight). Defaults to false. */
+  busy?: boolean;
+  /** Edit-mode only: ids the operator has marked for removal in the
+   *  current dialog session. Marked rows render struck-through and the
+   *  trash button flips to an undo affordance — Update plan flushes the
+   *  set, Cancel discards it. */
+  pendingRemovedIds?: Set<number>;
   emptyMessage?: string;
 }
 
@@ -49,9 +61,27 @@ interface Props {
 export function PaymentHistoryList({
   advances,
   onEdit,
+  onDelete,
+  busy = false,
+  pendingRemovedIds,
   emptyMessage = 'No payments recorded.',
 }: Props) {
-  if (advances.length === 0) {
+  // Suppress the legacy 0-amount cash-in placeholder rows that
+  // `AppointmentInvoiceController::saveinvoice` writes on every
+  // consumption regardless of whether new cash was tendered. When a
+  // prepaid session is settled, the controller emits:
+  //   ┌ in  | 0       (placeholder — no money moved)
+  //   ├ out | service portion (settle, real ledger)
+  //   └ out | tax portion     (settle, real ledger)
+  // The cash-in row carries no information — every aggregator already
+  // skips it via `cash_amount > 0` filters, the SMS path is gated on
+  // cash > 0, and the cash_out pair already records the invoice link.
+  // Keeping it visible just clutters the operator's payment history.
+  const visibleAdvances = advances.filter(
+    (a) => !(a.cash_flow === 'in' && Number(a.cash_amount) === 0),
+  );
+
+  if (visibleAdvances.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-[12.5px] text-fg-muted">
         {emptyMessage}
@@ -61,16 +91,24 @@ export function PaymentHistoryList({
 
   return (
     <ul className="divide-y divide-hairline/60 rounded-lg ring-1 ring-inset ring-hairline">
-      {advances.map((a) => {
-        const editable =
-          !!onEdit
-          && a.cash_flow === 'in'
+      {visibleAdvances.map((a) => {
+        // Edit + delete share the same business gate: only un-cancelled,
+        // un-settled cash-in rows are mutable. Same rule the legacy
+        // plan-form.js renders the buttons under.
+        const isMutable =
+          a.cash_flow === 'in'
           && !truthy(a.is_cancel)
           && !truthy(a.is_setteled);
+        const editable = !!onEdit && isMutable;
+        const deletable = !!onDelete && isMutable;
+        const isMarkedForRemoval = !!pendingRemovedIds?.has(a.id);
         return (
           <li
             key={a.id}
-            className="flex items-center gap-2 px-3 py-1.5 text-[12.5px]"
+            className={cn(
+              'flex items-center gap-2 px-3 py-1.5 text-[12.5px]',
+              isMarkedForRemoval && 'opacity-60 [&>*:not(:last-child)]:line-through',
+            )}
           >
             <Badge variant={a.cash_flow === 'in' ? 'success' : 'warning'}>
               {a.cash_flow === 'in' ? 'Cash in' : 'Cash out'}
@@ -106,9 +144,27 @@ export function PaymentHistoryList({
                   aria-label="Edit payment"
                   title="Edit payment"
                   onClick={() => onEdit!(a.id)}
-                  className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  disabled={busy || isMarkedForRemoval}
+                  className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Pencil className="size-3" />
+                </button>
+              )}
+              {deletable && (
+                <button
+                  type="button"
+                  aria-label={isMarkedForRemoval ? 'Undo removal' : 'Delete payment'}
+                  title={isMarkedForRemoval ? 'Undo removal' : 'Delete payment'}
+                  onClick={() => onDelete!(a.id)}
+                  disabled={busy}
+                  className={cn(
+                    'inline-flex size-6 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-50',
+                    isMarkedForRemoval
+                      ? 'text-warning hover:bg-surface hover:text-fg'
+                      : 'text-fg-subtle hover:bg-surface hover:text-danger',
+                  )}
+                >
+                  {isMarkedForRemoval ? <Undo2 className="size-3" /> : <Trash2 className="size-3" />}
                 </button>
               )}
             </div>

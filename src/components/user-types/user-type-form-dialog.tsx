@@ -70,7 +70,7 @@ export function UserTypeFormDialog({
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', type: '' },
@@ -143,6 +143,7 @@ export function UserTypeFormDialog({
             <FormDialogFooter
               mode={mode}
               isSubmitting={mutation.isPending}
+              isDirty={isDirty}
               onCancel={() => onOpenChange(false)}
               onSubmit={handleSubmit((v) => mutation.mutate(v))}
               submitLabel={mode === 'create' ? 'Create user type' : 'Save changes'}

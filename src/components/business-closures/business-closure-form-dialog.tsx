@@ -66,7 +66,7 @@ export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange 
     control,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -169,6 +169,7 @@ export function BusinessClosureFormDialog({ mode, closureId, open, onOpenChange 
         <FormDialogFooter
           mode={mode}
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={loadingLookup}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

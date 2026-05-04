@@ -174,7 +174,7 @@ function MachineTypeFormBody({
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: initial,
@@ -256,6 +256,7 @@ function MachineTypeFormBody({
       <FormDialogFooter
         mode={mode}
         isSubmitting={mutation.isPending}
+        isDirty={isDirty}
         onCancel={onClose}
         onSubmit={onSubmit}
       />

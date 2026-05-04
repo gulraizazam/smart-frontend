@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { ListPageHeader } from '@/components/ui/list-page-header';
 import { api, ApiError, downloadBlob } from '@/lib/api';
 import type { LeaveTypeRow } from '@/components/hr/leave-type-entity-types';
 import { cn } from '@/lib/cn';
@@ -194,44 +195,40 @@ export default function HrLeavesPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Leave Applications</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <div className="inline-flex rounded-lg bg-elevated p-0.5 ring-1 ring-inset ring-hairline">
-            <button
-              type="button"
-              onClick={() => dispatch(setView('list'))}
-              className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
-                view === 'list' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
-              )}
-            >
-              <LayoutList className="size-3.5" /> List
-            </button>
-            <button
-              type="button"
-              onClick={() => dispatch(setView('calendar'))}
-              className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
-                view === 'calendar' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
-              )}
-            >
-              <CalendarDays className="size-3.5" /> Calendar
-            </button>
-          </div>
-          <Button variant="secondary" size="sm" onClick={handleExport} disabled={exporting}>
-            {exporting ? <Spinner className="size-3.5" decorative /> : <Download className="size-3.5" />}
-            Export CSV
-          </Button>
-        </div>
-      </div>
+      <ListPageHeader
+        title="Leave Applications"
+        total={total}
+        actions={
+          <>
+            <div className="inline-flex rounded-lg bg-elevated p-0.5 ring-1 ring-inset ring-hairline">
+              <button
+                type="button"
+                onClick={() => dispatch(setView('list'))}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
+                  view === 'list' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
+                )}
+              >
+                <LayoutList className="size-3.5" /> List
+              </button>
+              <button
+                type="button"
+                onClick={() => dispatch(setView('calendar'))}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
+                  view === 'calendar' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
+                )}
+              >
+                <CalendarDays className="size-3.5" /> Calendar
+              </button>
+            </div>
+            <Button variant="secondary" size="sm" onClick={handleExport} disabled={exporting}>
+              {exporting ? <Spinner className="size-3.5" decorative /> : <Download className="size-3.5" />}
+              Export CSV
+            </Button>
+          </>
+        }
+      />
 
       {has('hr_leave_view') && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

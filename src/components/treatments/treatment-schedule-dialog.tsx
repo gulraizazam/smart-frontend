@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { snapToInterval } from '@/lib/time';
 
 /**
  * Schedule a treatment:
@@ -56,7 +57,8 @@ export function TreatmentScheduleDialog({ target, onOpenChange }: Props) {
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    setValue,
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { scheduled_date: '', scheduled_time: '', location_id: 0, doctor_id: 0, resource_id: undefined },
@@ -127,21 +129,31 @@ export function TreatmentScheduleDialog({ target, onOpenChange }: Props) {
     return target.patient?.name ?? target.name ?? `#${target.id}`;
   }, [target]);
 
+  /** Reschedule when the row already has a date on it; first-time
+   * schedule otherwise. Drives the dialog title + submit button. */
+  const isReschedule = !!target?.scheduled_date;
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !mutation.isPending && onOpenChange(false)}>
       <DialogContent className="max-w-md p-0 overflow-hidden">
         <DialogHero
           icon={CalendarClock}
-          title="Schedule treatment"
+          title={isReschedule ? 'Reschedule treatment' : 'Schedule treatment'}
           description={target ? (
             <>
-              Pick a new date and time for{' '}
+              {isReschedule ? 'Pick a new date and time for ' : 'Pick a date and time for '}
               <span className="font-medium text-fg">{targetName}</span>.
             </>
           ) : undefined}
         />
 
-        <form onSubmit={onSubmit} className="px-5 py-4 space-y-3">
+        {/* `noValidate` suppresses the browser's native step-mismatch
+            popup ("two nearest valid values are 12:30 and 12:45")
+            on the time input — we snap typed-in off-grid values to
+            the nearest 15-min slot ourselves on blur, so the picker
+            spinner stays useful but typing 12:32 silently lands on
+            12:30 instead of erroring. */}
+        <form onSubmit={onSubmit} noValidate className="px-5 py-4 space-y-3">
           {/* `location_id`, `doctor_id` and `resource_id` (machine)
               are intentionally not rendered. They're still in the
               form schema so the POST body keeps its shape; we seed
@@ -167,7 +179,16 @@ export function TreatmentScheduleDialog({ target, onOpenChange }: Props) {
               id="schedule-time"
               type="time"
               step={60 * 15}
-              {...register('scheduled_time')}
+              {...register('scheduled_time', {
+                onBlur: (e) => {
+                  const v = e.target.value;
+                  if (!v) return;
+                  const snapped = snapToInterval(v, 15);
+                  if (snapped !== v) {
+                    setValue('scheduled_time', snapped, { shouldDirty: true, shouldValidate: true });
+                  }
+                },
+              })}
             />
             {errors.scheduled_time && (
               <p role="alert" className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
@@ -178,9 +199,9 @@ export function TreatmentScheduleDialog({ target, onOpenChange }: Props) {
             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending}>
+            <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending || !isDirty}>
               {(isSubmitting || mutation.isPending) && <Loader2 className="size-3.5 animate-spin" />}
-              Schedule
+              {isReschedule ? 'Reschedule' : 'Schedule'}
             </Button>
           </DialogFooter>
         </form>

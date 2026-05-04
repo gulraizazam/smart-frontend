@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { ListPageHeader } from '@/components/ui/list-page-header';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
@@ -178,32 +179,28 @@ export default function PaymentModesPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Payment Modes</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {canSort && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => dispatch(openDialog({ kind: 'sort' }))}
-            >
-              <ArrowUpDown className="size-3.5" /> Reorder
-            </Button>
-          )}
-          {canCreate && (
-            <Button size="sm" onClick={() => dispatch(openDialog({ kind: 'create' }))}>
-              <Plus className="size-3.5" /> Add payment mode
-            </Button>
-          )}
-        </div>
-      </div>
+      <ListPageHeader
+        title="Payment Modes"
+        total={total}
+        actions={
+          <>
+            {canSort && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => dispatch(openDialog({ kind: 'sort' }))}
+              >
+                <ArrowUpDown className="size-3.5" /> Reorder
+              </Button>
+            )}
+            {canCreate && (
+              <Button size="sm" onClick={() => dispatch(openDialog({ kind: 'create' }))}>
+                <Plus className="size-3.5" /> Add payment mode
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="relative min-w-[260px] flex-1">

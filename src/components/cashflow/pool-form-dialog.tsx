@@ -61,7 +61,7 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
     defaultValues: { name: '', type: 'head_office_cash', opening_balance: 0 },
@@ -114,6 +114,7 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
         <FormDialogFooter
           mode="create"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
         />
@@ -138,7 +139,7 @@ function EditDialog({
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<EditValues>({
     resolver: zodResolver(editSchema),
     defaultValues: {
@@ -217,6 +218,7 @@ function EditDialog({
         <FormDialogFooter
           mode="edit"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
         />

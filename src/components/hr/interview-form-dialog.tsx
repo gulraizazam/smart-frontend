@@ -113,7 +113,7 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
     control,
     watch,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -306,6 +306,7 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
         <FormDialogFooter
           mode={mode}
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v as unknown as Parsed))}
           submitLabel={mode === 'create' ? 'Schedule' : 'Save changes'}

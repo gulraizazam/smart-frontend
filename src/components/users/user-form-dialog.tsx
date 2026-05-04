@@ -107,7 +107,7 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
     control,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -345,6 +345,7 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
             <FormDialogFooter
               mode={mode}
               isSubmitting={submit.isPending}
+              isDirty={isDirty}
               onCancel={() => onOpenChange(false)}
               onSubmit={handleSubmit((v) => submit.mutate(v))}
               submitLabel={submitLabel}

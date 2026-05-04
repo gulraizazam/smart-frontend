@@ -266,7 +266,7 @@ function CentreFormBody({
     watch,
     setValue,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: initial,
@@ -513,6 +513,7 @@ function CentreFormBody({
       <FormDialogFooter
         mode={mode}
         isSubmitting={mutation.isPending}
+        isDirty={isDirty}
         onCancel={onClose}
         onSubmit={handleSubmit((v) => mutation.mutate(v))}
       />

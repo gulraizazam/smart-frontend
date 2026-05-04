@@ -44,16 +44,34 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
     reset,
     watch,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     defaultValues: { name: '', data: '', min: '', max: '', pre: '', post: '' },
   });
 
   useEffect(() => {
     if (!edit.data) return;
+
+    // Normalize a stored select value that isn't present in the dropdown's
+    // option list back to '' so the placeholder ("Select…") renders and
+    // the operator is forced to make a real choice. Without this, the
+    // native <select> shows the FIRST option visually while the form
+    // state still holds the stale value — operators would think the
+    // setting was already correct, close the dialog, and the wrong
+    // value would silently persist (we hit this with sys-tax-treatment
+    // storing '1' while the valid IDs are '2'/'3').
+    const list = edit.data.list;
+    let dataValue: string = String(edit.data.data ?? '');
+    if (edit.data.field_type === 'select' && list && dataValue !== '') {
+      const validIds = Array.isArray(list)
+        ? list.map((_, i) => String(i))
+        : Object.keys(list).map(String);
+      if (!validIds.includes(dataValue)) dataValue = '';
+    }
+
     reset({
       name: edit.data.name ?? '',
-      data: edit.data.data ?? '',
+      data: dataValue,
       min: edit.data.min != null ? String(edit.data.min) : '',
       max: edit.data.max != null ? String(edit.data.max) : '',
       pre: edit.data.pre != null ? String(edit.data.pre) : '',
@@ -163,7 +181,12 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
 
               {fieldType === 'select' && (
                 <FormField label="Value" error={errors.data?.message}>
-                  <Select {...register('data')}>
+                  {/* `value` is passed explicitly so the custom Select renders
+                      controlled and re-syncs whenever RHF's reset() updates
+                      the underlying field — its uncontrolled path only
+                      re-renders on user interaction, not on programmatic
+                      ref mutations. */}
+                  <Select {...register('data')} value={watched.data ?? ''}>
                     <option value="">Select…</option>
                     {selectOptions.map((o) => (
                       <option key={o.id} value={o.id}>
@@ -231,6 +254,7 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
         <FormDialogFooter
           mode="edit"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={edit.isLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

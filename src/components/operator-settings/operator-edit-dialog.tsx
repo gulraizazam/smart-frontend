@@ -78,7 +78,7 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
     setValue,
     setError,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     defaultValues: {
       operator_name: '',
@@ -276,6 +276,7 @@ export function OperatorEditDialog({ operatorId, open, onOpenChange }: Props) {
         <FormDialogFooter
           mode="edit"
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={detail.isLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

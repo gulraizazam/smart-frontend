@@ -28,6 +28,14 @@ export interface FormDialogFooterProps {
   isSubmitting?: boolean;
   /** Disable the submit button for reasons other than submitting (e.g. data still loading). */
   submitDisabled?: boolean;
+  /**
+   * Whether the form has unsaved changes. When explicitly `false`, the
+   * submit button is disabled with a "No changes to save" tooltip — no
+   * point in posting an idle update. Pass `formState.isDirty` from
+   * react-hook-form. Leave undefined to keep the legacy always-clickable
+   * behaviour (only sites that opt in get the gate).
+   */
+  isDirty?: boolean;
   /** Explicit submit label. Overrides the `mode`-derived default. */
   submitLabel?: React.ReactNode;
   /** Convenience: `'create'` → "Create", `'edit'` → "Save changes". */
@@ -43,6 +51,7 @@ export function FormDialogFooter({
   onSubmit,
   isSubmitting,
   submitDisabled,
+  isDirty,
   submitLabel,
   mode,
   cancelLabel = 'Cancel',
@@ -51,6 +60,7 @@ export function FormDialogFooter({
 }: FormDialogFooterProps) {
   const resolvedLabel =
     submitLabel ?? (mode === 'create' ? 'Create' : mode === 'edit' ? 'Save changes' : 'Submit');
+  const noChanges = isDirty === false;
 
   return (
     <DialogFooter
@@ -70,7 +80,8 @@ export function FormDialogFooter({
         variant={submitVariant}
         size="sm"
         onClick={onSubmit}
-        disabled={isSubmitting || submitDisabled}
+        disabled={isSubmitting || submitDisabled || noChanges}
+        title={noChanges ? 'No changes to save' : undefined}
       >
         {isSubmitting && <Spinner />}
         {resolvedLabel}

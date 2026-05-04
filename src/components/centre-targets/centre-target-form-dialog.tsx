@@ -104,6 +104,11 @@ function CentreTargetFormBody({
   // cleanly into the form-data submission shape).
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  // Touch flag — flips true on the first user-driven change to month,
+  // year, working days, or any per-centre amount. Lets us disable Save
+  // until the operator actually edits something. The seeding effect
+  // (which populates amounts from server responses) doesn't flip it.
+  const [touched, setTouched] = useState(false);
 
   // Refresh the centres list whenever month/year change. For edit, we
   // seed from the existing record's `centres` array the first time so
@@ -221,6 +226,7 @@ function CentreTargetFormBody({
               onChange={(e) => {
                 setMonth(e.target.value);
                 setFormError(null);
+                setTouched(true);
               }}
               disabled={disabledPickers || formData.isLoading}
               defaultValue={month}
@@ -239,6 +245,7 @@ function CentreTargetFormBody({
               onChange={(e) => {
                 setYear(e.target.value);
                 setFormError(null);
+                setTouched(true);
               }}
               disabled={disabledPickers || formData.isLoading}
               defaultValue={year}
@@ -257,7 +264,10 @@ function CentreTargetFormBody({
               min="0"
               max="31"
               value={workingDays}
-              onChange={(e) => setWorkingDays(e.target.value)}
+              onChange={(e) => {
+                setWorkingDays(e.target.value);
+                setTouched(true);
+              }}
               placeholder="e.g. 26"
             />
           </FormField>
@@ -297,9 +307,10 @@ function CentreTargetFormBody({
                       min="0"
                       step="0.01"
                       value={amounts[c.id] ?? ''}
-                      onChange={(e) =>
-                        setAmounts((prev) => ({ ...prev, [c.id]: e.target.value }))
-                      }
+                      onChange={(e) => {
+                        setAmounts((prev) => ({ ...prev, [c.id]: e.target.value }));
+                        setTouched(true);
+                      }}
                       placeholder="0.00"
                       className="h-8 w-36 text-end"
                     />
@@ -328,6 +339,7 @@ function CentreTargetFormBody({
 
       <FormDialogFooter
         isSubmitting={mutation.isPending}
+        isDirty={touched}
         submitDisabled={centresQuery.isLoading}
         submitLabel={mode === 'create' ? 'Save' : 'Save changes'}
         onCancel={onClose}

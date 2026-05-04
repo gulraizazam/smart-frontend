@@ -230,7 +230,7 @@ function LeadStatusFormBody({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: initial,
@@ -337,7 +337,7 @@ function LeadStatusFormBody({
         <Button type="button" variant="secondary" size="sm" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending}>
+        <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending || !isDirty}>
           {(isSubmitting || mutation.isPending) && <Loader2 className="size-3.5 animate-spin" />}
           {mode === 'create' ? 'Create' : 'Save changes'}
         </Button>

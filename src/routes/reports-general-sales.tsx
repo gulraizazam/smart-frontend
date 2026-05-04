@@ -4,8 +4,6 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
-  FileSpreadsheet,
-  FileText,
   Filter,
   ListChecks,
   ReceiptText,
@@ -14,7 +12,7 @@ import {
   UserSquare,
   X,
 } from 'lucide-react';
-import { ApiError, downloadBlob } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import {
   type DoctorWiseSummaryRow,
   type GenderWiseRevenueRow,
@@ -25,7 +23,6 @@ import {
   type SalesSummaryRow,
   type ServicesSoldRow,
   buildDateRange,
-  buildGeneralSalesExportBody,
   fetchDoctorsForCentres,
   fetchGeneralSalesFilters,
   fetchGeneralSalesReport,

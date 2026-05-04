@@ -119,7 +119,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     // zod's default() on optional/union gives cross-generic noise in RHF;
     // casting here keeps the resolver happy without changing runtime.
@@ -236,7 +236,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/hr/employees')}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending}>
+            <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending || !isDirty}>
               {(isSubmitting || submit.isPending) && <Loader2 className="size-4 animate-spin" />}
               {primaryLabel}
             </Button>
@@ -361,7 +361,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
           <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/hr/employees')}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending}>
+          <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending || !isDirty}>
             {(isSubmitting || submit.isPending) && <Loader2 className="size-4 animate-spin" />}
             {primaryLabel}
           </Button>

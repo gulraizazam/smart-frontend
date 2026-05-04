@@ -77,7 +77,7 @@ export function VendorFormDialog({ mode, vendor, open, onOpenChange, onSaved }: 
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: vendorToValues(vendor),
@@ -266,6 +266,7 @@ export function VendorFormDialog({ mode, vendor, open, onOpenChange, onSaved }: 
             isRequest ? 'Submit request' : isEdit ? 'Save changes' : 'Save vendor'
           }
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={formData.isLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

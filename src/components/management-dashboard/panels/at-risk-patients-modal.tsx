@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Phone, Stethoscope, Calendar } from 'lucide-react';
+import { Stethoscope, Calendar } from 'lucide-react';
+import { PhoneLink } from '@/components/ui/phone-link';
 import { mdApi } from '@/lib/management-dashboard/api';
 import {
   mdCurrencyCompact,
@@ -219,14 +220,8 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
           {row.patient_name}
         </div>
         {row.phone && (
-          <div className="mt-0.5 flex items-center gap-1 text-[10.5px] text-fg-subtle">
-            <Phone className="size-2.5" />
-            <a
-              href={`tel:${row.phone}`}
-              className="tabular-nums hover:text-fg"
-            >
-              {row.phone}
-            </a>
+          <div className="mt-0.5 text-[10.5px] text-fg-subtle">
+            <PhoneLink phone={row.phone} iconClassName="size-2.5" stopPropagation={false} />
           </div>
         )}
       </td>

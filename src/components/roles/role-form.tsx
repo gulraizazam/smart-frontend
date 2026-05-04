@@ -69,7 +69,7 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', commission: '' },
@@ -177,7 +177,7 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/roles')}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={submit.isPending}>
+            <Button type="submit" size="sm" disabled={submit.isPending || !isDirty}>
               {submit.isPending && <Loader2 className="size-4 animate-spin" />}
               {primaryLabel}
             </Button>
@@ -268,7 +268,7 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
           <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/roles')}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={submit.isPending}>
+          <Button type="submit" size="sm" disabled={submit.isPending || !isDirty}>
             {submit.isPending && <Loader2 className="size-4 animate-spin" />}
             {primaryLabel}
           </Button>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api } from '@/lib/api';
+import { servicesExportPdfUrl } from '@/lib/legacy-asset-urls';
 import { cn } from '@/lib/cn';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useDataTable } from '@/lib/use-data-table';
@@ -192,12 +193,11 @@ export default function ServicesPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Feature-parity: legacy Blade exposes "Export to PDF" on the
-              services list. The endpoint (`/admin/services/export-pdf`)
-              lives on the legacy web route group, so we open it in a new
-              tab rather than round-tripping through the SPA. */}
+          {/* Services tree PDF export — opens in a new tab. URL builder
+              centralised in `src/lib/legacy-asset-urls.ts` so the
+              cutover audit only has to grep one file. */}
           <a
-            href="/admin/services/export-pdf"
+            href={servicesExportPdfUrl()}
             target="_blank"
             rel="noreferrer"
             className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-elevated px-3 text-[12.5px] font-medium text-fg-muted shadow-xs transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"

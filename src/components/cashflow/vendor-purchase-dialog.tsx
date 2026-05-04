@@ -66,7 +66,7 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
     reset,
     setError,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: txToValues(transaction),
@@ -195,6 +195,7 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
           mode={mode}
           submitLabel={mode === 'create' ? 'Record purchase' : 'Save changes'}
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={formData.isLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

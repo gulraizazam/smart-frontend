@@ -185,7 +185,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
     control,
     watch,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: EMPTY,
@@ -561,7 +561,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending || loading}>
+            <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending || loading || !isDirty}>
               {(isSubmitting || mutation.isPending) && <Loader2 className="size-3.5 animate-spin" />}
               {mode === 'create' ? 'Create' : 'Save changes'}
             </Button>

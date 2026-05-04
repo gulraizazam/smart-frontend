@@ -107,7 +107,7 @@ export function DoctorFormDialog({ mode, doctorId, open, onOpenChange }: DoctorF
     control,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     // zod's default() on optional/union gives cross-generic noise in RHF;
     // casting here keeps the resolver happy without changing runtime.
@@ -315,6 +315,7 @@ export function DoctorFormDialog({ mode, doctorId, open, onOpenChange }: DoctorF
             <FormDialogFooter
               mode={mode}
               isSubmitting={submit.isPending}
+              isDirty={isDirty}
               submitLabel={mode === 'create' ? 'Create doctor' : 'Save changes'}
               onCancel={() => onOpenChange(false)}
               onSubmit={handleSubmit((v) => submit.mutate(v))}

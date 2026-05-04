@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, Download } from 'lucide-react';
 import { api } from '@/lib/api';
+import { planLogExcelUrl } from '@/lib/legacy-asset-urls';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,9 +16,9 @@ import { Badge } from '@/components/ui/badge';
  * user, timestamps, field before/after values (already decoded by the server's
  * Financelog::Calculate_Val helper), and a nested detail_log for sub-changes.
  *
- * Excel export uses the legacy web route (/admin/plans/log/{id}/excel) in a
- * new tab — the controller streams an XLSX via Spreadsheet_Excel_Writer,
- * which can't be re-exposed easily as JSON.
+ * Excel export hits the API route /api/plans/log/{id}/excel (registered
+ * in routes/api/finance.php, points at the same controller method as
+ * the legacy /admin/plans/log/{id}/excel). Streams XLSX directly.
  */
 
 type LogEntry = {
@@ -71,7 +72,7 @@ export default function PlanLogPage() {
   );
 
   const handleExport = () => {
-    window.open(`/admin/plans/log/${planId}/excel`, '_blank', 'noopener');
+    window.open(planLogExcelUrl(Number(planId)), '_blank', 'noopener');
   };
 
   const actionTone = (action: string): 'success' | 'warning' | 'danger' | 'neutral' | 'brand' => {

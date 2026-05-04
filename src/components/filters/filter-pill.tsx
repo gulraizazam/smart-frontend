@@ -49,19 +49,27 @@ export function FilterPill({
         )}
       >
         <PopoverTrigger asChild>
+          {/* Inactive pill shows "icon · label · ▾" so the operator
+              knows what filter this pill drives. Once a value is
+              picked we drop the label — the value carries the
+              meaning (status name, location, doctor, date range), the
+              icon disambiguates between filter types, and the shorter
+              pill leaves more room for siblings on the shelf.
+              `aria-label` keeps the original "Status: Arrived" pair
+              exposed to screen readers regardless of the active state. */}
           <button
             type="button"
+            aria-label={active ? `${label}: ${value}` : label}
             className="flex items-center gap-1.5 px-2.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:bg-surface"
           >
             <Icon className={cn('size-3.5', active ? 'text-accent-cyan-hover' : 'text-fg-subtle')} />
-            <span>{label}</span>
             {active ? (
-              <>
-                <span className="text-fg-subtle">·</span>
-                <span className="max-w-[140px] truncate text-fg">{value}</span>
-              </>
+              <span className="max-w-[160px] truncate text-fg">{value}</span>
             ) : (
-              <ChevronDown className="size-3 text-fg-subtle" />
+              <>
+                <span>{label}</span>
+                <ChevronDown className="size-3 text-fg-subtle" />
+              </>
             )}
           </button>
         </PopoverTrigger>

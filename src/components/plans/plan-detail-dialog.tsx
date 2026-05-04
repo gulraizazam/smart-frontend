@@ -24,7 +24,7 @@ import { PlanServicesTable } from './plan-services-table';
  * Layout mirrors the Blade display modal:
  *   - Summary strip (patient, centre, membership, totals)
  *   - Services table: Service, Type, Regular, Discount (name + value),
- *                     Pre-Tax (post-discount = Total − Tax), Tax, Total,
+ *                     Subtotal (post-discount = Total − Tax), Tax, Total,
  *                     Consumed, Consumed At, Sold By
  *   - Payment history
  *   - Footer actions: Manage, Print, Save PDF, Close
@@ -45,6 +45,10 @@ type PackageServiceLine = {
   tax_percentage: number;
   tax_price: number;
   tax_including_price: number;
+  // Configurable Buy/Get queue position from package_services. Surfaced
+  // on the row badge so the operator can see consume order at a glance.
+  // Zero on non-configurable sessions.
+  consumption_order?: number;
   service?: (Named & { color?: string | null }) | null;
   sold_by?: Named | null;
 };
@@ -58,9 +62,32 @@ type PackageBundle = {
   tax_including_price: number;
   source_type: string | null;
   packageservice: PackageServiceLine[];
-  bundle?: Named | null;
-  service?: Named | null;
+  // bundle.services_price is the **catalog regular total** (sum of the
+  // bundle's component services at full rate). bundle.price is the
+  // bundle's sold-at price. service_price on the package_bundles row
+  // mirrors bundle.price (sold), not services_price (regular) — so the
+  // dialog's REGULAR column needs services_price to show the true list
+  // price for bundles that ship with a built-in markdown.
+  bundle?: (Named & {
+    price?: number | string | null;
+    services_price?: number | string | null;
+  }) | null;
+  service?: (Named & { price?: number | string | null }) | null;
+  service_bundle?: {
+    service?: (Named & { price?: number | string | null }) | null;
+  } | null;
   discount?: (Named & { type?: string; amount?: string | number }) | null;
+  /** Configurable Buy/Get group key — same value across all bundles in
+   *  one Buy/Get bundle. Lets the detail surface render the same
+   *  "↳ children under discount-name parent" layout the edit dialog uses. */
+  config_group_id?: string | null;
+  /** Membership-only — `package_bundles.membership_type_id` plus the
+   *  eager-loaded `membership_type` relation. Membership rows have
+   *  `service` and `bundle` both null, and the `packageservice` child
+   *  has `service_id = NULL`, so the only place to read the displayed
+   *  name from is `membership_type.name`. */
+  membership_type_id?: number | null;
+  membership_type?: Named | null;
 };
 
 type DisplayData = {
@@ -108,6 +135,10 @@ interface Props {
 type FlatServiceRow = PackageServiceLine & {
   bundleDiscount: PackageBundle['discount'] | null;
   sourceType: string | null;
+  /** Configurable Buy/Get bundle id propagated from the parent
+   *  package_bundle so the table renders these rows as `↳` children
+   *  of a synthesised discount-name header (same as edit mode). */
+  configGroupId: string | null;
 };
 
 export function PlanDetailDialog({
@@ -163,13 +194,19 @@ export function PlanDetailDialog({
           ...svc,
           bundleDiscount: pb.discount ?? null,
           sourceType: pb.source_type ?? null,
+          configGroupId: pb.config_group_id ?? null,
         });
       }
     }
     // Ensure flat service list still surfaces rows that weren't nested.
     for (const svc of d.packageservices) {
       if (!byServiceId.has(svc.id)) {
-        byServiceId.set(svc.id, { ...svc, bundleDiscount: null, sourceType: null });
+        byServiceId.set(svc.id, {
+          ...svc,
+          bundleDiscount: null,
+          sourceType: null,
+          configGroupId: null,
+        });
       }
     }
     return [...byServiceId.values()];
@@ -201,27 +238,16 @@ export function PlanDetailDialog({
 
   const handlePrint = () => {
     if (!planId) return;
-    const url = `/api/packages/pdf/${planId}`;
-    // Browsers can't bypass the OS print dialog from web code (security
-    // boundary), but we can skip the "new tab → click the printer icon"
-    // detour: load the PDF in a hidden iframe, call print() on load. The
-    // user's default printer is pre-selected in the dialog. If kiosk-print
-    // is enabled in the browser, this prints immediately with no dialog.
-    const frame = document.createElement('iframe');
-    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-    frame.onload = () => {
-      try {
-        frame.contentWindow?.focus();
-        frame.contentWindow?.print();
-      } catch {
-        window.open(url, '_blank', 'noopener');
-      }
-      // Keep the iframe around long enough for the print dialog to consume
-      // it; the dialog detaches from the iframe once dispatched.
-      window.setTimeout(() => frame.remove(), 60_000);
-    };
-    frame.src = url;
-    document.body.appendChild(frame);
+    // Open the SPA's printable invoice in a new tab; the page auto-fires
+    // window.print() on mount when ?auto=1 is set. Replaces the legacy
+    // dompdf endpoint — design lives in the SPA now. BASE_URL includes
+    // the deploy basename (`/admin-v2/` in prod, `/` in dev) so the URL
+    // resolves the same in both environments.
+    window.open(
+      `${import.meta.env.BASE_URL}plans/${planId}/print?auto=1`,
+      '_blank',
+      'noopener',
+    );
   };
 
   return (
@@ -300,28 +326,180 @@ export function PlanDetailDialog({
                     set/labels stay in lockstep with the edit dialog. */}
                 <section>
                   <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
-                    Services <span className="text-fg-muted">· {flatServices.length}</span>
+                    Services <span className="text-fg-muted">· {(d?.packagebundles ?? []).length || flatServices.length}</span>
                   </h3>
                   <PlanServicesTable
-                    rows={flatServices.map((s) => {
-                      const taxInc = Number(s.tax_including_price ?? s.price);
-                      const tax = Number(s.tax_price ?? 0);
-                      return {
-                        id: s.id,
-                        serviceName: s.service?.name ?? `Service #${s.service_id}`,
-                        sourceType: s.sourceType,
-                        regularPrice: Number(s.orignal_price),
-                        discountName: s.bundleDiscount?.name ?? null,
-                        discountDelta: Math.max(0, Number(s.orignal_price) - Number(s.price)),
-                        preTaxAmount: taxInc - tax,
-                        taxPrice: s.tax_percentage ? tax : 0,
-                        totalPrice: taxInc,
-                        isConsumed: !!s.is_consumed,
-                        consumedAt: s.consumed_at,
-                        soldByName: s.sold_by?.name ?? null,
-                        canEditSoldBy: canEditSoldBy && !s.is_consumed,
-                      };
-                    })}
+                    rows={(() => {
+                      // Build parent + indented children for each bundle so
+                      // the view surface matches the legacy `display.blade.php`
+                      // tree rendering (the same treatment create/edit use).
+                      // Mirrors `PlanService::displayData` semantics: bundle
+                      // and service_bundle source types group their child
+                      // package_services under the bundle name; plain
+                      // 'service' rows render solo.
+                      const rows: Parameters<typeof PlanServicesTable>[0]['rows'] = [];
+                      const seenServiceIds = new Set<number>();
+
+                      for (const pb of d?.packagebundles ?? []) {
+                        const children = pb.packageservice ?? [];
+
+                        // Membership rows are special — `service` and
+                        // `bundle` relations are both null, and the
+                        // single child `package_services` row carries
+                        // `service_id = NULL` (the membership IS the
+                        // unit). Render the bundle as one row with the
+                        // membership type name pulled off the eager-
+                        // loaded `membership_type` relation. Skip the
+                        // generic child-iteration path entirely so the
+                        // table doesn't fall back to "Service #null".
+                        if (pb.membership_type_id != null) {
+                          const child = children[0];
+                          if (child) seenServiceIds.add(child.id);
+                          const pbTaxInc = Number(pb.tax_including_price ?? 0);
+                          const pbTax = Number(pb.tax_price ?? 0);
+                          const pbServicePrice = Number(pb.service_price ?? 0);
+                          rows.push({
+                            id: child?.id ?? `pb-${pb.id}`,
+                            serviceName: pb.membership_type?.name ?? 'Membership',
+                            sourceType: 'membership',
+                            regularPrice: pbServicePrice,
+                            discountName: pb.discount?.name ?? null,
+                            discountDelta: Math.max(0, pbServicePrice - pbTaxInc),
+                            preTaxAmount: pbTaxInc - pbTax,
+                            taxPrice: pb.tax_percentage ? pbTax : 0,
+                            totalPrice: pbTaxInc,
+                            isConsumed: !!child?.is_consumed,
+                            consumedAt: child?.consumed_at,
+                            soldByName: child?.sold_by?.name ?? null,
+                            canEditSoldBy: canEditSoldBy && !child?.is_consumed,
+                          });
+                          continue;
+                        }
+
+                        const isGrouped =
+                          (pb.source_type === 'bundle' || pb.source_type === 'service_bundle')
+                          && children.length > 1;
+
+                        if (isGrouped) {
+                          const consumedCount = children.filter((c) => c.is_consumed).length;
+                          const totalSessions = children.length;
+                          const parentId = `pb-${pb.id}`;
+                          const pbTaxInc = Number(pb.tax_including_price ?? 0);
+                          const pbTax = Number(pb.tax_price ?? 0);
+                          const pbServicePrice = Number(pb.service_price ?? 0);
+                          // Catalog regular price hierarchy:
+                          //   • Bundle.services_price (sum of component
+                          //     services at full rate) — when present.
+                          //   • service_bundle.service.price × sessions —
+                          //     for service_bundle multi-session packs.
+                          //   • Fall back to pb.service_price (sold rate)
+                          //     so rows without a separate list price
+                          //     stay rendered.
+                          const bundleRegular = Number(pb.bundle?.services_price ?? 0);
+                          const sbRegular =
+                            Number(pb.service_bundle?.service?.price ?? 0) * totalSessions;
+                          const regularPrice =
+                            bundleRegular > 0 ? bundleRegular
+                              : sbRegular > 0 ? sbRegular
+                                : pbServicePrice;
+
+                          // Discount delta compares like-with-like: pre-tax
+                          // regular minus pre-tax sold (pbServicePrice). The
+                          // earlier `regularPrice - pbTaxInc` mixed pre-tax
+                          // regular against post-tax inclusive total, which
+                          // collapsed real savings (e.g. 3,995 → 595 because
+                          // tax was eating most of the gap).
+                          rows.push({
+                            id: parentId,
+                            serviceName: pb.bundle?.name ?? pb.service?.name ?? 'Bundle',
+                            sourceType: pb.source_type ?? null,
+                            regularPrice,
+                            discountName: pb.discount?.name ?? null,
+                            discountDelta: Math.max(0, regularPrice - pbServicePrice),
+                            preTaxAmount: pbTaxInc - pbTax,
+                            taxPrice: pb.tax_percentage ? pbTax : 0,
+                            totalPrice: pbTaxInc,
+                            consumedCount,
+                            sessionCount: totalSessions,
+                            groupId: pb.config_group_id ?? null,
+                            groupName: pb.discount?.name ?? null,
+                          });
+
+                          for (const svc of children) {
+                            seenServiceIds.add(svc.id);
+                            const taxInc = Number(svc.tax_including_price ?? svc.price);
+                            const tax = Number(svc.tax_price ?? 0);
+                            rows.push({
+                              id: svc.id,
+                              serviceName: svc.service?.name ?? `Service #${svc.service_id}`,
+                              parentRowId: parentId,
+                              regularPrice: 0,
+                              discountDelta: Math.max(0, Number(svc.orignal_price) - Number(svc.price)),
+                              preTaxAmount: taxInc - tax,
+                              taxPrice: svc.tax_percentage ? tax : 0,
+                              totalPrice: taxInc,
+                              isConsumed: !!svc.is_consumed,
+                              consumedAt: svc.consumed_at,
+                              soldByName: svc.sold_by?.name ?? null,
+                              canEditSoldBy: canEditSoldBy && !svc.is_consumed,
+                            });
+                          }
+                        } else {
+                          // Plan subtype / single-session bundles render
+                          // each service flat — same shape as before.
+                          for (const svc of children) {
+                            seenServiceIds.add(svc.id);
+                            const taxInc = Number(svc.tax_including_price ?? svc.price);
+                            const tax = Number(svc.tax_price ?? 0);
+                            rows.push({
+                              id: svc.id,
+                              serviceName: svc.service?.name ?? `Service #${svc.service_id}`,
+                              sourceType: pb.source_type ?? null,
+                              regularPrice: Number(svc.orignal_price),
+                              discountName: pb.discount?.name ?? null,
+                              discountDelta: Math.max(0, Number(svc.orignal_price) - Number(svc.price)),
+                              preTaxAmount: taxInc - tax,
+                              taxPrice: svc.tax_percentage ? tax : 0,
+                              totalPrice: taxInc,
+                              isConsumed: !!svc.is_consumed,
+                              consumedAt: svc.consumed_at,
+                              soldByName: svc.sold_by?.name ?? null,
+                              canEditSoldBy: canEditSoldBy && !svc.is_consumed,
+                              groupId: pb.config_group_id ?? null,
+                              groupName: pb.discount?.name ?? null,
+                              // Surfaced from `package_services` on
+                              // configurable group rows so the detail
+                              // surface mirrors the edit-dialog
+                              // queue-order chip.
+                              consumptionOrder: svc.consumption_order,
+                            });
+                          }
+                        }
+                      }
+
+                      // Orphan services that weren't nested under any bundle
+                      // — keep the legacy fallback so they still surface.
+                      for (const svc of d?.packageservices ?? []) {
+                        if (seenServiceIds.has(svc.id)) continue;
+                        const taxInc = Number(svc.tax_including_price ?? svc.price);
+                        const tax = Number(svc.tax_price ?? 0);
+                        rows.push({
+                          id: svc.id,
+                          serviceName: svc.service?.name ?? `Service #${svc.service_id}`,
+                          regularPrice: Number(svc.orignal_price),
+                          discountDelta: Math.max(0, Number(svc.orignal_price) - Number(svc.price)),
+                          preTaxAmount: taxInc - tax,
+                          taxPrice: svc.tax_percentage ? tax : 0,
+                          totalPrice: taxInc,
+                          isConsumed: !!svc.is_consumed,
+                          consumedAt: svc.consumed_at,
+                          soldByName: svc.sold_by?.name ?? null,
+                          canEditSoldBy: canEditSoldBy && !svc.is_consumed,
+                        });
+                      }
+
+                      return rows;
+                    })()}
                     showConsumed
                     showSoldBy
                     onEditSoldBy={(id) => setSoldByServiceId(Number(id))}
@@ -344,7 +522,7 @@ export function PlanDetailDialog({
 
           <DialogFooter className="shrink-0 gap-2 border-t border-hairline bg-surface/30 px-5 py-3 sm:justify-between">
             <div className="flex flex-wrap gap-2">
-              {canEdit && planId && pkg?.plan_type !== 'membership' && onEdit && (
+              {canEdit && planId && onEdit && (
                 <Button
                   type="button"
                   variant="primary"
@@ -383,7 +561,13 @@ export function PlanDetailDialog({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => window.open(`/api/packages/pdf/${planId}`, '_blank', 'noopener')}
+                    onClick={() =>
+                      window.open(
+                        `${import.meta.env.BASE_URL}plans/${planId}/print`,
+                        '_blank',
+                        'noopener',
+                      )
+                    }
                   >
                     <Download className="size-3.5" />
                     Save PDF

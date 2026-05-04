@@ -10,6 +10,7 @@ import {
   type TreatmentInvoicePlanInfo,
   type TreatmentInvoiceService,
 } from '@/lib/treatments-api';
+import { invoicePrintUrl } from '@/lib/legacy-asset-urls';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -68,10 +69,6 @@ function num(v: unknown, fallback = 0): number {
 
 function fmt(v: number, fractionDigits = 0): string {
   return v.toLocaleString(undefined, { maximumFractionDigits: fractionDigits });
-}
-
-function printInvoiceUrl(id: number): string {
-  return `/admin/invoices/pdf/${id}/print/1`;
 }
 
 function formatNow(): string {
@@ -318,9 +315,14 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       toast.success('Invoice successfully created.');
 
       qc.invalidateQueries({ queryKey: ['treatments'] });
+      // Cross-entity refresh — treatment invoice consumption may
+      // flip the lead status (and the calendar). Without this an
+      // open lead drawer / list shows stale state.
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
 
       window.setTimeout(() => {
-        window.open(printInvoiceUrl(newId), '_blank', 'noopener');
+        window.open(invoicePrintUrl(newId), '_blank', 'noopener');
       }, 100);
     } catch (err) {
       // Three known business-error shapes from the legacy controller.

@@ -44,7 +44,7 @@ export function RegionFormDialog({ mode, regionId, open, onOpenChange }: Props) 
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', active: '1' },
@@ -106,6 +106,7 @@ export function RegionFormDialog({ mode, regionId, open, onOpenChange }: Props) 
         <FormDialogFooter
           mode={mode}
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           submitDisabled={mode === 'edit' && existing.isLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}

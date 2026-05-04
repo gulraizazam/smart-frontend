@@ -11,8 +11,6 @@ import {
   Eye,
   Loader2,
   Pencil,
-  Phone,
-  Plus,
   Search,
   Sparkles,
   Tag,
@@ -22,6 +20,10 @@ import {
 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { ListSearchInput } from '@/components/ui/list-search-input';
+import { PhoneLink } from '@/components/ui/phone-link';
+import { CopyableId } from '@/components/ui/copyable-id';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatPhone, formatTableDate } from '@/lib/format';
@@ -75,7 +77,6 @@ export default function PatientsPage() {
   const [perPage, setPerPage] = useState(25);
   const [sortField, setSortField] = useState<SortField>('created_at');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
-  const [addOpen, setAddOpen] = useState(false);
   const [editPatientId, setEditPatientId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
 
@@ -144,10 +145,6 @@ export default function PatientsPage() {
   const canDelete = patients.data?.permissions?.delete !== false;
   const canActivate = patients.data?.permissions?.active !== false && has('patients_active');
   const canInactivate = patients.data?.permissions?.inactive !== false && has('patients_inactive');
-  // Create is not in the per-row listing permissions — the backend store
-  // endpoint checks `patients_manage`. Mirror that with the user's own
-  // permission set so the button hides for read-only roles.
-  const canCreate = has('patients_manage');
 
   const clearFilters = () => {
     setSearchInput('');
@@ -180,42 +177,18 @@ export default function PatientsPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Patients</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-        {canCreate && (
-          <div className="ml-auto flex items-center gap-1.5">
-            <div className="hidden h-5 w-px bg-hairline mr-1 sm:block" aria-hidden />
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              <Plus className="size-3.5" />
-              <span className="hidden xs:inline sm:inline">Add patient</span>
-              <span className="xs:hidden sm:hidden">Add</span>
-            </Button>
-          </div>
-        )}
-      </div>
+      <ListPageHeader title="Patients" total={total} />
 
       {/* Command rail — same shape as Leads. Filter pills flow inline
           with the search pill; shared primitives come from
           '@/components/filters/filter-pill'. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name…"
-            aria-label="Search patients"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by name…"
+          ariaLabel="Search patients"
+        />
         <FilterPill
           icon={Tag}
           label="Status"
@@ -340,18 +313,11 @@ export default function PatientsPage() {
                             )}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
-                            <span className="nums-tabular">C-{p.id}</span>
+                            <CopyableId value={String(p.id)} ariaLabel={`Copy patient id C-${p.id}`}>C-{p.id}</CopyableId>
                             {canViewContact && p.phone && (
                               <>
                                 <span className="text-fg-subtle/40">·</span>
-                                <a
-                                  href={`tel:${p.phone}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex items-center gap-1 nums-tabular hover:text-fg"
-                                >
-                                  <Phone className="size-3" />
-                                  {formatPhone(p.phone)}
-                                </a>
+                                <PhoneLink phone={formatPhone(p.phone)} />
                               </>
                             )}
                           </div>
@@ -486,11 +452,12 @@ export default function PatientsPage() {
                   })()}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-fg-subtle">
-                  <span className="nums-tabular">C-{p.id}</span>
+                  <CopyableId value={String(p.id)} ariaLabel={`Copy patient id C-${p.id}`}>C-{p.id}</CopyableId>
                   {canViewContact && p.phone && (
-                    <span className="inline-flex items-center gap-1 nums-tabular">
-                      · <Phone className="size-3" /> {formatPhone(p.phone)}
-                    </span>
+                    <>
+                      <span className="text-fg-subtle/40">·</span>
+                      <PhoneLink phone={formatPhone(p.phone)} />
+                    </>
                   )}
                   {p.is_at_risk && (
                     <span className="inline-flex items-center rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200">
@@ -586,14 +553,15 @@ export default function PatientsPage() {
         )}
       </Card>
 
-      {/* Add / Edit modals */}
-      <PatientFormDialog mode="create" open={addOpen} onOpenChange={setAddOpen} onSaved={(id) => navigate(`/patients/${id}`)} />
-      <PatientFormDialog
-        mode="edit"
-        patientId={editPatientId ?? undefined}
-        open={editPatientId !== null}
-        onOpenChange={(o) => !o && setEditPatientId(null)}
-      />
+      {/* Edit modal — patients are never created here; they appear after a
+          consultation, appointment, or treatment is booked with a new phone. */}
+      {editPatientId !== null && (
+        <PatientFormDialog
+          patientId={editPatientId}
+          open={editPatientId !== null}
+          onOpenChange={(o) => !o && setEditPatientId(null)}
+        />
+      )}
 
       {/* Delete confirm — server may reject with a list of blocking child records */}
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>

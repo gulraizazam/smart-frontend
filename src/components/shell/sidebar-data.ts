@@ -159,6 +159,7 @@ export const NAV: NavItem[] = [
         { label: 'CSR Dashboard', to: '/reports/csr' },
         { label: 'Non-Converted Customer Report', to: '/reports/non-converted' },
         { label: 'Conversion Report', to: '/reports/conversion' },
+        { label: 'Wrong Conversions', to: '/wrong-conversions', implemented: true },
         { label: 'Activity Logs', to: '/reports/activity-logs' },
         { label: 'Staff Wise Arrival Report', to: '/reports/staff-arrival' },
         { label: 'Follow Up Report', to: '/reports/follow-up' },

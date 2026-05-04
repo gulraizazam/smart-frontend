@@ -183,3 +183,15 @@
 .no-native-picker-icon::-webkit-clear-button {
   display: none;
 }
+
+/* Hide the up/down spinner on `<input type="number">`. Numeric inputs in
+   the app are entered by typing — the spinner adds clutter. */
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.no-spinner {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

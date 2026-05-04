@@ -42,7 +42,6 @@ const RichTextEditor = lazy(() =>
  */
 
 type ParentOption = { id: number; name: string; color: string };
-type TaxType = { id: number; name: string };
 
 type FormDataResponse = {
   parent_services: ParentOption[];
@@ -56,11 +55,8 @@ type FormDataResponse = {
     description?: string | null;
     end_node?: number | boolean | null;
     complimentory?: number | boolean | null;
-    tax_treatment_type_id?: number | null;
   };
   durations: string[];
-  tax_treatment_types: TaxType[];
-  select_tax_treatment_type: number;
 };
 
 type BundleImpactRow = {
@@ -82,7 +78,6 @@ const baseSchema = z.object({
   price: z.coerce.number({ invalid_type_error: 'Price must be a number.' }).min(0, 'Price cannot be negative.').optional(),
   color: z.string().max(20).optional().or(z.literal('')),
   description: z.string().max(5000, 'Description is too long.').optional().or(z.literal('')),
-  tax_treatment_type_id: z.coerce.number().int().optional(),
   end_node: z.boolean(),
   complimentory: z.boolean(),
 });
@@ -115,7 +110,6 @@ const EMPTY: FormValues = {
   price: undefined,
   color: '#000000',
   description: '',
-  tax_treatment_type_id: 3,
   end_node: false,
   complimentory: false,
 };
@@ -145,7 +139,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
     setValue,
     setError,
     control,
-    formState: { errors, dirtyFields },
+    formState: { errors, dirtyFields, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: EMPTY,
@@ -159,13 +153,9 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
   useEffect(() => {
     if (!open || !formData.data) return;
     const s = formData.data.service;
-    const defaultTax = formData.data.select_tax_treatment_type ?? 3;
 
     if (mode === 'create') {
-      reset({
-        ...EMPTY,
-        tax_treatment_type_id: defaultTax,
-      });
+      reset(EMPTY);
       return;
     }
 
@@ -178,7 +168,6 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
         : Number(s.price),
       color: s.color ?? '#000000',
       description: s.description ?? '',
-      tax_treatment_type_id: s.tax_treatment_type_id ?? defaultTax,
       end_node: !!s.end_node,
       complimentory: !!s.complimentory,
     });
@@ -209,7 +198,10 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
         payload.duration = values.duration || null;
         payload.price = values.price ?? 0;
         payload.description = values.description || null;
-        payload.tax_treatment_type_id = values.tax_treatment_type_id ?? null;
+        // Tax treatment is centralized at the org level (sys-tax-treatment).
+        // Backend ignores this for math; the column is NOT NULL so we still
+        // satisfy it with the canonical "Inclusive" id.
+        payload.tax_treatment_type_id = 3;
         payload.end_node = values.end_node;
         payload.complimentory = values.complimentory;
       }
@@ -278,7 +270,6 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
 
   const parentOptions = formData.data?.parent_services ?? [];
   const durations = formData.data?.durations ?? [];
-  const taxTypes = formData.data?.tax_treatment_types ?? [];
   const loading = formData.isLoading;
 
   const title = useMemo(() => {
@@ -438,44 +429,25 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label>Tax treatment</Label>
-                    <div className="flex flex-wrap gap-4 pt-1 text-[13px]">
-                      {taxTypes.map((t) => (
-                        <label key={t.id} className="inline-flex items-center gap-2">
-                          <input
-                            type="radio"
-                            value={t.id}
-                            disabled={loading}
-                            {...register('tax_treatment_type_id')}
-                          />
-                          {t.name}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2 pt-6 text-[13px]">
-                    <label className="inline-flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        disabled={loading}
-                        className="size-4 rounded border-hairline"
-                        {...register('end_node')}
-                      />
-                      End node (no further sub-services)
-                    </label>
-                    <label className="inline-flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        disabled={loading}
-                        className="size-4 rounded border-hairline"
-                        {...register('complimentory')}
-                      />
-                      Complimentary
-                    </label>
-                  </div>
+                <div className="flex flex-wrap gap-4 text-[13px]">
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      disabled={loading}
+                      className="size-4 rounded border-hairline"
+                      {...register('end_node')}
+                    />
+                    End node (no further sub-services)
+                  </label>
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      disabled={loading}
+                      className="size-4 rounded border-hairline"
+                      {...register('complimentory')}
+                    />
+                    Complimentary
+                  </label>
                 </div>
               </>
             )}
@@ -490,7 +462,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
               <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm" disabled={mutation.isPending || loading}>
+              <Button type="submit" size="sm" disabled={mutation.isPending || loading || !isDirty}>
                 {mutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
                 {mode === 'create' || mode === 'duplicate' ? 'Create' : 'Save changes'}
               </Button>

@@ -35,7 +35,7 @@ export function CategoryFormDialog({ mode, category, open, onOpenChange }: Props
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', description: '', vendor_emphasis: false },
@@ -108,6 +108,7 @@ export function CategoryFormDialog({ mode, category, open, onOpenChange }: Props
         <FormDialogFooter
           mode={mode}
           isSubmitting={mutation.isPending}
+          isDirty={isDirty}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
         />

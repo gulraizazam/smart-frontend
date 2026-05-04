@@ -8,7 +8,6 @@ import {
   Loader2,
   Pencil,
   Plus,
-  Search,
   Tag,
   Ticket,
   Trash2,
@@ -19,6 +18,7 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { formatCurrency, initials } from '@/lib/format';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { ListSearchInput } from '@/components/ui/list-search-input';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -148,17 +148,12 @@ export default function VouchersPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by phone…"
-            aria-label="Search vouchers by patient phone"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by phone…"
+          ariaLabel="Search vouchers by patient phone"
+        />
 
         <FilterPill
           icon={CalendarDays}

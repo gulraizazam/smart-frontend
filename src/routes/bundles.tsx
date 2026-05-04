@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  ChevronDown,
+  Eye,
+  Layers,
   ListOrdered,
   Pencil,
   Plus,
@@ -10,10 +13,11 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react';
-import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api } from '@/lib/api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useDataTable } from '@/lib/use-data-table';
+import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -40,29 +44,34 @@ import {
 } from '@/components/ui/dialog';
 import { BundleFormDialog } from '@/components/bundles/bundle-form-dialog';
 import { BundleSortDialog } from '@/components/bundles/bundle-sort-dialog';
+import { BundleBulkCreateDialog } from '@/components/bundles/bundle-bulk-create-dialog';
+import { BundleDetailDialog } from '@/components/bundles/bundle-detail-dialog';
 
 /**
- * BundleDatatableResource pre-formats prices (string "25,179.00") and
- * apply_discount ("Yes"/"No") for display. The edit form reads raw
- * values from /api/bundles/{id}/edit (which uses BundleFormDataResource,
- * a passthrough), so this shape is list-only.
+ * `ServiceBundleDatatableResource` rows — the simple "1 service × N
+ * sessions" catalog (legacy `/admin/service-bundles`). The backend
+ * intersperses category-header rows (`is_category: true`) between
+ * groups for the legacy collapsible UI; the SPA filters those out and
+ * just shows a flat bundle list. Re-add header rendering if/when the
+ * user wants category grouping back.
  *
- * The backend datatable filters out `type='single'` bundles (auto-spawned
- * by Services on create). Those bundles are an internal coupling and
- * intentionally invisible here.
+ * Names render as `{sessions}x {service.name}` server-side — the model
+ * has no `name` column. There is no tax treatment, date window,
+ * apply-discount flag, or per-row services list — the older
+ * multi-service catalog at SPA `/packages` carries those.
  */
 type BundleRow = {
+  is_category?: boolean;
   id: number;
   name: string;
-  total_services: number;
+  service_name?: string;
+  category_name?: string;
+  sessions: number;
   regular_price: string;
   price: string;
   you_save: string;
-  apply_discount: 'Yes' | 'No';
-  start: string | null;
-  end: string | null;
   active: number;
-  created_at: string;
+  created_at?: string;
 };
 
 type BundlePermissions = {
@@ -72,47 +81,105 @@ type BundlePermissions = {
   inactive?: boolean;
 };
 
+/** Shape of `filter_values` on the datatable response. Backend's
+ * `ServiceBundleHelper::getFilterValues()` returns `categories` as
+ * `[{id, name, sort_no}, ...]` and `services` for the create/bulk
+ * dropdowns. Status options are a flat enum dictionary. */
+type BundleFilterValues = {
+  status?: Record<string, string>;
+  categories?: Array<{ id: number; name: string; sort_no?: number }>;
+  services?: unknown;
+};
+
 export default function BundlesPage() {
   const qc = useQueryClient();
+  const { has } = usePermissions();
+  const canViewInactive = has('view_inactive_packages');
+  const canEditCatalog = has('packages_edit');
+  const canCreate = has('packages_create');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('');
   const [addOpen, setAddOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<BundleRow | null>(null);
+  const [collapsedCats, setCollapsedCats] = useState<Set<number>>(new Set());
 
-  const dt = useDataTable<BundleRow, BundlePermissions>({
-    feature: 'bundles',
-    endpoint: '/api/bundles/datatable',
+  const toggleCat = (catId: number) =>
+    setCollapsedCats((prev) => {
+      const next = new Set(prev);
+      if (next.has(catId)) next.delete(catId);
+      else next.add(catId);
+      return next;
+    });
+
+  const dt = useDataTable<BundleRow, BundlePermissions, BundleFilterValues>({
+    feature: 'service-bundles',
+    endpoint: '/api/service-bundles/datatable',
     search: {
       name: debouncedSearch || undefined,
       status: statusFilter || undefined,
+      // Backend filter key is `category` — `ServiceBundleService::
+      // buildBaseQuery:397` reads `$filters['category']` and applies
+      // `where('parent_id', $value)` on the joined services row.
+      category: categoryFilter || undefined,
     },
-    filterDeps: [debouncedSearch, statusFilter],
+    filterDeps: [debouncedSearch, statusFilter, categoryFilter],
   });
   const { rows, total, totalPages, page, perPage, setPage, setPerPage, isLoading } = dt;
+  // Filter bundle rows out from under collapsed category headers. The
+  // backend response interleaves `is_category` markers in display order,
+  // so we walk forward and skip every bundle row that follows a
+  // collapsed header until the next header (or end of list).
+  const visibleRows = useMemo(() => {
+    const out: BundleRow[] = [];
+    let skip = false;
+    for (const r of rows) {
+      if (r.is_category) {
+        skip = collapsedCats.has(r.id);
+        out.push(r);
+      } else if (!skip) {
+        out.push(r);
+      }
+    }
+    return out;
+  }, [rows, collapsedCats]);
+
+  // Total displayed in the page header should count only bundles, not
+  // the synthesised category headers.
+  const bundleCount = useMemo(() => rows.filter((r) => !r.is_category).length, [rows]);
   const list = dt.query;
   const perms = dt.permissions ?? {};
-  const hasFilters = !!(debouncedSearch || statusFilter);
+  const filterValues = dt.filterValues;
+  const categoryOptions = useMemo(
+    () => (filterValues?.categories ?? []).map((c) => ({ id: String(c.id), name: c.name })),
+    [filterValues?.categories],
+  );
+  const categoryLabel = categoryOptions.find((o) => o.id === categoryFilter)?.name;
+  const hasFilters = !!(debouncedSearch || statusFilter || categoryFilter);
 
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
-      api.post('/api/bundles/status', { id, status: active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['bundles', 'datatable'] }),
+      api.post('/api/service-bundles/status', { id, status: active }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['service-bundles', 'datatable'] }),
   });
 
   const deleteRow = useMutation({
-    mutationFn: (id: number) => api.delete(`/api/bundles/${id}`),
+    mutationFn: (id: number) => api.delete(`/api/service-bundles/${id}`),
     onSuccess: () => {
       setDeleteTarget(null);
-      qc.invalidateQueries({ queryKey: ['bundles', 'datatable'] });
+      qc.invalidateQueries({ queryKey: ['service-bundles', 'datatable'] });
     },
   });
 
   const clearFilters = () => {
     setSearchInput('');
     setStatusFilter('');
+    setCategoryFilter('');
   };
 
   return (
@@ -120,24 +187,38 @@ export default function BundlesPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Bundles</h1>
-          {total > 0 && (
+          {bundleCount > 0 && (
             <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
+              <span className="font-medium text-fg-muted">{bundleCount.toLocaleString()}</span> total
             </span>
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">
-            <ListOrdered className="size-3.5" /> Reorder
-          </Button>
-          <Button variant="secondary" size="icon" aria-label="Reorder" className="sm:hidden" onClick={() => setSortOpen(true)}>
-            <ListOrdered className="size-4" />
-          </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" />
-            <span className="hidden xs:inline sm:inline">Add bundle</span>
-            <span className="xs:hidden sm:hidden">Add</span>
-          </Button>
+          {canEditCatalog && (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">
+                <ListOrdered className="size-3.5" /> Reorder
+              </Button>
+              <Button variant="secondary" size="icon" aria-label="Reorder" className="sm:hidden" onClick={() => setSortOpen(true)}>
+                <ListOrdered className="size-4" />
+              </Button>
+            </>
+          )}
+          {canCreate && (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setBulkOpen(true)} className="hidden sm:inline-flex">
+                <Layers className="size-3.5" /> Bulk create
+              </Button>
+              <Button variant="secondary" size="icon" aria-label="Bulk create" className="sm:hidden" onClick={() => setBulkOpen(true)}>
+                <Layers className="size-4" />
+              </Button>
+              <Button size="sm" onClick={() => setAddOpen(true)}>
+                <Plus className="size-3.5" />
+                <span className="hidden xs:inline sm:inline">Add bundle</span>
+                <span className="xs:hidden sm:hidden">Add</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -151,21 +232,41 @@ export default function BundlesPage() {
       >
         <FilterPill
           icon={Tag}
-          label="Status"
-          value={statusFilter === '1' ? 'Active' : statusFilter === '0' ? 'Inactive' : undefined}
-          onClear={() => setStatusFilter('')}
+          label="Category"
+          value={categoryLabel}
+          onClear={() => setCategoryFilter('')}
           popover={
-            <RadioPicker
-              title="Status"
-              options={[
-                { id: '1', name: 'Active' },
-                { id: '0', name: 'Inactive' },
-              ]}
-              value={statusFilter}
-              onChange={setStatusFilter}
+            <ComboPicker
+              title="Category"
+              options={categoryOptions}
+              value={categoryFilter}
+              onChange={setCategoryFilter}
             />
           }
         />
+        {/* Mirrors legacy filters.blade.php: the Status pill is only
+            rendered when the operator has `view_inactive_packages`
+            (otherwise picking "Inactive" is a no-op for them anyway —
+            the backend filters those rows out). */}
+        {canViewInactive && (
+          <FilterPill
+            icon={Tag}
+            label="Status"
+            value={statusFilter === '1' ? 'Active' : statusFilter === '0' ? 'Inactive' : undefined}
+            onClear={() => setStatusFilter('')}
+            popover={
+              <RadioPicker
+                title="Status"
+                options={[
+                  { id: '1', name: 'Active' },
+                  { id: '0', name: 'Inactive' },
+                ]}
+                value={statusFilter}
+                onChange={setStatusFilter}
+              />
+            }
+          />
+        )}
       </DataTableToolbar>
 
       <Card className="overflow-hidden">
@@ -173,8 +274,8 @@ export default function BundlesPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
-                <TableHead className="w-[90px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Services</TableHead>
+                <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Bundle</TableHead>
+                <TableHead className="w-[90px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Sessions</TableHead>
                 <TableHead className="hidden w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Regular</TableHead>
                 <TableHead className="w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Price</TableHead>
                 <TableHead className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right xl:table-cell">You save</TableHead>
@@ -198,23 +299,45 @@ export default function BundlesPage() {
                   columnAlignments={['left', 'right', 'right', 'right', 'right', 'left', 'left']}
                 />
               )}
-              {!isLoading && rows.map((row) => (
+              {!isLoading && visibleRows.map((row) => {
+                if (row.is_category) {
+                  // Synthesised category header — clickable, mirrors
+                  // legacy `service-bundles.js` collapse-by-category UX.
+                  // Backend stamps `bundle_count` on each header so we
+                  // don't have to count the children client-side.
+                  const isCollapsed = collapsedCats.has(row.id);
+                  const childCount = (row as unknown as { bundle_count?: number }).bundle_count ?? 0;
+                  return (
+                    <TableRow
+                      key={`cat-${row.id}`}
+                      className="cursor-pointer bg-surface/50 hover:bg-surface"
+                      onClick={() => toggleCat(row.id)}
+                    >
+                      <TableCell className="py-2 pl-4" colSpan={7}>
+                        <div className="flex items-center gap-2">
+                          <ChevronDown
+                            className={'size-3.5 text-fg-subtle transition-transform ' + (isCollapsed ? '-rotate-90' : '')}
+                          />
+                          <span className="text-[12px] font-semibold uppercase tracking-wider text-fg">
+                            {row.name}
+                          </span>
+                          <span className="text-[11.5px] text-fg-subtle">
+                            · {childCount} {childCount === 1 ? 'bundle' : 'bundles'}
+                          </span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
+                return (
                 <TableRow key={row.id}>
                   <TableCell className="py-2.5 pl-4">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-[13px] font-medium text-fg">{row.name}</span>
-                        {row.apply_discount === 'Yes' && <Badge variant="brand">Discount</Badge>}
-                      </div>
-                      {(row.start || row.end) && (
-                        <div className="mt-0.5 text-[11.5px] text-fg-subtle">
-                          {row.start ?? '—'} → {row.end ?? '—'}
-                        </div>
-                      )}
+                    <div className="min-w-0 pl-5">
+                      <span className="truncate text-[13px] font-medium text-fg">{row.name}</span>
                     </div>
                   </TableCell>
                   <TableCell className="py-2.5 text-right nums-tabular text-[12.5px] text-fg-muted">
-                    {row.total_services}
+                    {row.sessions}
                   </TableCell>
                   <TableCell className="hidden py-2.5 text-right nums-tabular text-[12.5px] text-fg-subtle line-through lg:table-cell">
                     {row.regular_price}
@@ -234,6 +357,7 @@ export default function BundlesPage() {
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
                     <div className="flex items-center justify-end gap-0.5">
+                      <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
                       {(perms.active || perms.inactive) && (
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
@@ -255,7 +379,8 @@ export default function BundlesPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -264,16 +389,36 @@ export default function BundlesPage() {
           {isLoading && Array.from({ length: 4 }).map((_, i) => (
             <div key={`m-sk-${i}`} className="p-4"><Skeleton className="h-14 w-full" /></div>
           ))}
-          {!isLoading && rows.map((row) => (
+          {!isLoading && visibleRows.map((row) => {
+            if (row.is_category) {
+              const isCollapsed = collapsedCats.has(row.id);
+              const childCount = (row as unknown as { bundle_count?: number }).bundle_count ?? 0;
+              return (
+                <button
+                  key={`cat-${row.id}`}
+                  type="button"
+                  onClick={() => toggleCat(row.id)}
+                  className="flex w-full items-center gap-2 bg-surface/50 px-4 py-2 text-left hover:bg-surface"
+                >
+                  <ChevronDown
+                    className={'size-3.5 text-fg-subtle transition-transform ' + (isCollapsed ? '-rotate-90' : '')}
+                  />
+                  <span className="text-[12px] font-semibold uppercase tracking-wider text-fg">
+                    {row.name}
+                  </span>
+                  <span className="text-[11.5px] text-fg-subtle">
+                    · {childCount} {childCount === 1 ? 'bundle' : 'bundles'}
+                  </span>
+                </button>
+              );
+            }
+            return (
             <div key={row.id} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <div className="truncate text-[14px] font-medium text-fg">{row.name}</div>
-                    {row.apply_discount === 'Yes' && <Badge variant="brand">Discount</Badge>}
-                  </div>
+                  <div className="truncate text-[14px] font-medium text-fg">{row.name}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
-                    <span>{row.total_services} services</span>
+                    <span>{row.sessions} sessions</span>
                     <span className="nums-tabular line-through">{row.regular_price}</span>
                     <span className="nums-tabular font-medium text-fg">{row.price}</span>
                     {row.you_save && (
@@ -283,20 +428,28 @@ export default function BundlesPage() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
-                  <RowIconAction
-                    icon={row.active ? PowerOff : Power}
-                    label={row.active ? 'Deactivate' : 'Activate'}
-                    onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
-                  />
-                  <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
-                  <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
+                  <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                  {(perms.active || perms.inactive) && (
+                    <RowIconAction
+                      icon={row.active ? PowerOff : Power}
+                      label={row.active ? 'Deactivate' : 'Activate'}
+                      onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                    />
+                  )}
+                  {perms.edit !== false && (
+                    <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
+                  )}
+                  {perms.delete !== false && (
+                    <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
+                  )}
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
-        {!isLoading && rows.length === 0 && (
+        {!isLoading && bundleCount === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
@@ -323,7 +476,7 @@ export default function BundlesPage() {
           </ErrorBox>
         )}
 
-        {rows.length > 0 && (
+        {bundleCount > 0 && (
           <DataTablePagination
             page={page}
             perPage={perPage}
@@ -336,12 +489,17 @@ export default function BundlesPage() {
         )}
       </Card>
 
-      <BundleFormDialog mode="create" open={addOpen} onOpenChange={setAddOpen} />
+      <BundleFormDialog open={addOpen} onOpenChange={setAddOpen} />
       <BundleFormDialog
-        mode="edit"
         bundleId={editId ?? undefined}
         open={editId !== null}
         onOpenChange={(o) => !o && setEditId(null)}
+      />
+      <BundleBulkCreateDialog open={bulkOpen} onOpenChange={setBulkOpen} />
+      <BundleDetailDialog
+        bundleId={detailId}
+        open={detailId !== null}
+        onOpenChange={(o) => !o && setDetailId(null)}
       />
       <BundleSortDialog open={sortOpen} onOpenChange={setSortOpen} />
 

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CalendarCheck, ClipboardList, Lock, Loader2, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ClipboardList, Lock, Loader2, Plus, Trash2, Undo2 } from 'lucide-react';
 import {
   addBundleRow,
   addServiceRow,
-  deleteServiceRow,
+  cascadeDeleteGroup,
+  deletePackageAdvance,
   fetchBundlesForLocation,
   fetchCustomDiscountInfo,
   fetchDiscountInfo,
@@ -12,14 +13,17 @@ import {
   fetchPlanEditData,
   fetchServiceInfo,
   fetchServicesForLocation,
-  refundVoucher,
+  fetchSoldByCandidates,
   reserveVoucher,
   savePlan,
   updatePlan,
+  type BundleCatalogItem,
   type PatientSearchResult,
   type StagedPlanRow,
 } from '@/lib/plan-api';
 import { ApiError } from '@/lib/api';
+import { PlanCashEditDialog } from './plan-cash-edit-dialog';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -36,6 +40,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PlanHeaderPicker } from './plan-header-picker';
 import { PaymentHistoryList } from './payment-history-list';
 import { PlanServicesTable } from './plan-services-table';
+import { SoldBySelect } from './sold-by-select';
+import { ConfigurableDiscountPreview } from './configurable-discount-preview';
 
 /**
  * Plan create dialog (plan subtype only — bundle/membership follow).
@@ -73,7 +79,7 @@ export function PlanCreateDialog({
   open,
   onOpenChange,
   lockedPatient,
-  subtype = 'plan',
+  subtype: subtypeProp = 'plan',
   editPackageId,
 }: Props) {
   const qc = useQueryClient();
@@ -116,6 +122,18 @@ export function PlanCreateDialog({
     queryFn: () => fetchPlanEditData(editPackageId!),
     enabled: open && isEdit,
   });
+
+  // In edit mode the prop is ignored — `routes/plans.tsx` opens the edit
+  // dialog without a `subtype` set (it doesn't know the saved plan's
+  // type ahead of time), so we derive it from the loaded package's
+  // `plan_type`. Without this, deleting the bundle row in an edit
+  // session left the dialog rendering "Select service…" + a discount
+  // picker because subtype defaulted to `'plan'`.
+  const subtype: 'plan' | 'bundle' = isEdit
+    ? editData.data?.package.plan_type === 'bundle'
+      ? 'bundle'
+      : 'plan'
+    : subtypeProp;
 
   const randomId = isEdit
     ? editData.data?.package.random_id ?? ''
@@ -176,6 +194,32 @@ export function PlanCreateDialog({
   const [draftDiscountId, setDraftDiscountId] = useState<string>('');
   const [stagedRows, setStagedRows] = useState<StagedPlanRow[]>([]);
 
+  // Proactive discount-info fetch — when a configurable Buy/Get
+  // discount is picked, the response carries `preview_rows` describing
+  // the BUY + GET breakdown that *would* be staged on Add row click.
+  // Fetching here (before commit) lets us render
+  // `<ConfigurableDiscountPreview>` so the operator sees the expanded
+  // structure first, instead of clicking Add and watching N rows
+  // materialise out of nowhere. Mirrors the legacy admin's
+  // `#configurable_preview` alert box behaviour.
+  // Disabled in `bundle` subtype because the discount picker isn't
+  // shown on bundles.
+  const discountPreview = useQuery({
+    queryKey: ['plans', 'discount-preview', locationId, draftServiceId, draftDiscountId, subtype],
+    queryFn: () => fetchDiscountInfo({
+      service_id: Number(draftServiceId),
+      discount_id: Number(draftDiscountId),
+      patient_id: patient!.id,
+      location_id: Number(locationId),
+      subtype,
+    }),
+    enabled: subtype !== 'bundle' && !!patient && !!locationId && !!draftServiceId && !!draftDiscountId,
+    // The Add-row mutation issues the SAME fetch on click — keeping a
+    // short cache here means the second call is essentially free, and
+    // the operator's preview stays consistent with what gets staged.
+    staleTime: 30_000,
+  });
+
   // Custom discount inline form (revealed when getdiscountinfo returns custom_checked=1).
   const [customDiscountOpen, setCustomDiscountOpen] = useState(false);
   const [customDiscountType, setCustomDiscountType] = useState<'Fixed' | 'Percentage'>('Percentage');
@@ -187,21 +231,70 @@ export function PlanCreateDialog({
     Map<number, { voucher_id: number; amount: number }>
   >(new Map());
 
+  // Edit-mode pending removals. Trash clicks in edit mode now stage rows
+  // for deletion locally instead of committing immediately; the actual
+  // cascadeDeleteGroup / deletePackageAdvance calls fire inside the save
+  // mutation so Update plan becomes the single commit point and Cancel
+  // reverts everything (adds and removals alike). Create mode still uses
+  // the immediate-delete `removeRow` mutation since its rows are orphans
+  // tied to random_id and `teardownStagedPlan` already cleans them up.
+  const [pendingRemovedServiceIds, setPendingRemovedServiceIds] = useState<Set<number>>(new Set());
+  const [pendingRemovedPaymentIds, setPendingRemovedPaymentIds] = useState<Set<number>>(new Set());
+
   // Payment
   const [paymentMode, setPaymentMode] = useState<string>('');
   const [cashAmount, setCashAmount] = useState<string>('');
 
-  // `Sold by` is the doctor who owns the consultation that anchors the
-  // plan — same as the legacy plan-form.js (`#add_sold_by` is pre-set
-  // from `selected_doctor_id`). We derive it from the picked
-  // appointment so each staged service row carries the right
-  // attribution; without this every package_services row was saving
-  // sold_by = NULL and the detail "Sold by" column rendered "—".
-  const soldByUserId = useMemo<number | null>(() => {
-    if (!appointmentId) return null;
-    const apt = formData.data?.appointmentArray?.find((a) => a.id === appointmentId);
-    return apt?.doctor_id ?? null;
-  }, [appointmentId, formData.data]);
+  // "Sold by" candidate set + auto-pick. Source-of-truth lives on the
+  // backend's `getAppointmentInfo(patient, location)` — the same call
+  // the legacy plan form makes to populate `#add_sold_by`. Edit mode
+  // already received the resolved set via `editData.users` /
+  // `editData.selectedUserId`; create mode fires the lookup the moment
+  // both anchors are picked.
+  //
+  // Eligibility rules (centralised server-side):
+  //   • Universe        — doctors `is_allocated = 1` at this centre,
+  //   • Visible options — auto-pick ∪ doctors who treated this patient
+  //                       at this centre in the last 30 days,
+  //   • Auto-pick       — most-recent consultation's doctor, only if
+  //                       still allocated to the centre.
+  const soldByQuery = useQuery({
+    queryKey: ['plans', 'sold-by-candidates', patient?.id, locationId],
+    queryFn: () => fetchSoldByCandidates(Number(patient!.id), Number(locationId)),
+    enabled: !!patient?.id && !!locationId && !isEdit,
+    staleTime: 30_000,
+  });
+
+  // Unified read for both modes: edit gets the pre-resolved bundle off
+  // editData; create runs `soldByQuery`. Same shape either way so the
+  // `<SoldBySelect>` and the Add mutations don't need to branch.
+  const soldByCandidates = useMemo(() => {
+    if (isEdit) {
+      return {
+        users: editData.data?.users ?? {},
+        selectedDoctorId: editData.data?.selectedUserId ?? null,
+      };
+    }
+    return soldByQuery.data ?? { users: {}, selectedDoctorId: null };
+  }, [isEdit, editData.data?.users, editData.data?.selectedUserId, soldByQuery.data]);
+
+  // Operator-controlled value of the dropdown. Defaults to the auto-pick
+  // and sticks once the operator overrides it; we deliberately don't
+  // re-snap to selectedDoctorId on every render so a deliberate change
+  // is preserved across multiple Add clicks. Resets when the underlying
+  // candidate set's auto-pick changes (patient or centre swap), which
+  // also matches what the legacy form does on those triggers.
+  const [soldByPick, setSoldByPick] = useState<string>('');
+  const lastAutoPickRef = useRef<number | null>(null);
+  useEffect(() => {
+    const auto = soldByCandidates.selectedDoctorId;
+    if (auto !== lastAutoPickRef.current) {
+      lastAutoPickRef.current = auto;
+      setSoldByPick(auto != null ? String(auto) : '');
+    }
+  }, [soldByCandidates.selectedDoctorId]);
+
+  const soldByUserId = soldByPick ? Number(soldByPick) : null;
 
   // Compute the net amount the legacy backend expects alongside the
   // discount_id. The discount endpoint returns the net_amount and
@@ -211,13 +304,42 @@ export function PlanCreateDialog({
       if (!patient || !locationId || !draftServiceId) {
         throw new Error('Patient, centre, and service are required.');
       }
+      if (!soldByUserId) {
+        // Belt-and-braces — the Add button is also disabled in this
+        // state, but a runtime check protects against ever writing a
+        // package_services row with sold_by NULL again. Reports rely on
+        // this column to attribute upsell revenue.
+        throw new Error('Pick a Sold by before adding.');
+      }
       const serviceId = Number(draftServiceId);
       const discountId = draftDiscountId ? Number(draftDiscountId) : null;
 
       if (subtype === 'bundle') {
+        // Mirrors the disabled-button guard above. Catches the case
+        // where someone re-enables the button via devtools or hits the
+        // mutation programmatically — same rule legacy enforced.
+        if (visibleStagedRows.length > 0) {
+          throw new Error(
+            'A plan can have only one bundle. Remove the current bundle to add a different one.',
+          );
+        }
         // Bundle price is read from the catalog; server re-validates on add.
-        const bundle = (services.data ?? []).find((s) => s.id === serviceId);
+        // In the `bundle` subtype the query returns BundleCatalogItem rows
+        // (with `regular_price` + `source_type`); cast at the use site so
+        // we don't leak those bundle-only fields into ServiceCatalogItem.
+        const bundle = ((services.data ?? []) as BundleCatalogItem[]).find(
+          (s) => s.id === serviceId,
+        );
         const netAmount = Number(bundle?.price ?? 0);
+        // Pass the catalog regular through so the staged row carries
+        // bundle.services_price (or service_bundle.service.price ×
+        // sessions) immediately. Without this, the freshly-added row
+        // falls back to `service_price` for the Regular column and
+        // reads the SOLD value — the bug the user flagged.
+        const catalogRegular = bundle?.regular_price !== undefined
+          ? Number(bundle.regular_price)
+          : undefined;
+        const sourceType = bundle?.source_type;
         // Keep the return shape consistent with the plan path below so
         // onSuccess can destructure uniformly — bundles never carry a
         // voucher, so it's always null here.
@@ -227,6 +349,8 @@ export function PlanCreateDialog({
           net_amount: netAmount,
           random_id: randomId,
           sold_by: soldByUserId,
+          catalog_regular_price: catalogRegular,
+          catalog_source_type: sourceType,
         });
         return { rows: [row], voucher: null };
       }
@@ -322,6 +446,9 @@ export function PlanCreateDialog({
       if (!patient || !locationId || !draftServiceId || !draftDiscountId) {
         throw new Error('Patient, centre, service, and discount are required.');
       }
+      if (!soldByUserId) {
+        throw new Error('Pick a Sold by before adding.');
+      }
       const value = Number(customDiscountValue);
       if (!value || value <= 0) throw new Error('Enter a discount value greater than zero.');
 
@@ -362,65 +489,126 @@ export function PlanCreateDialog({
   });
 
   const removeRow = useMutation({
-    mutationFn: async (row: StagedPlanRow) => {
-      // Refund the voucher reservation first (if any) — don't block delete
-      // on a voucher-refund network hiccup; worst case the voucher ledger
-      // is briefly inconsistent and a manual reconciliation is needed.
-      const voucher = voucherLedger.get(row.id);
-      if (voucher && patient) {
-        try {
-          await refundVoucher({
-            voucher_id: voucher.voucher_id,
-            patient_id: patient.id,
-            amount: voucher.amount,
-          });
-        } catch {
-          /* log only; still proceed with row delete */
-        }
+    mutationFn: async (rawIds: number[]) => {
+      // Dedup defensively — if `groupRows` ever produced duplicates the
+      // second delete would hit a row that's already been force-deleted
+      // by the first, and the legacy backend reads `$pkg->package_id`
+      // unguarded which 500s.
+      const ids = Array.from(new Set(rawIds));
+
+      // Atomic cascade: voucher refunds + per-row deletes in a single
+      // backend DB transaction (`/api/plans/cascade-delete`). Replaces
+      // the earlier "best-effort sequential loop" that left half-state
+      // on partial failure (voucher refunded but row still here, or
+      // rows 1–3 gone with row 4 failed). Closes G6.
+      const vouchers: Array<{ voucher_id: number; amount: number }> = [];
+      for (const id of ids) {
+        const v = voucherLedger.get(id);
+        if (v) vouchers.push({ voucher_id: v.voucher_id, amount: v.amount });
       }
 
-      // Configurable Buy/Get rows are saved as a group — removing the
-      // BUY anchor (or any row in the group) tears down the whole set.
-      // Mirrors legacy `deleteConfigurablePlanRows`.
-      const groupId = row.configurable_group_id ?? null;
-      const idsToDelete = groupId !== null
-        ? stagedRows.filter((r) => r.configurable_group_id === groupId).map((r) => r.id)
-        : [row.id];
-      await Promise.all(
-        idsToDelete.map((id) => deleteServiceRow(id, randomId)),
-      );
-      return idsToDelete;
+      const result = await cascadeDeleteGroup({
+        ids,
+        random_id: randomId,
+        patient_id: patient?.id,
+        vouchers: vouchers.length > 0 ? vouchers : undefined,
+      });
+
+      return { removed: result.removed_ids, failures: [] as { id: number; error: unknown }[] };
     },
-    onSuccess: (deletedIds) => {
-      const ids = new Set(deletedIds);
-      setStagedRows((prev) => prev.filter((r) => !ids.has(r.id)));
+    onSuccess: ({ removed }) => {
+      // removeRow only runs in create mode now (edit-mode deletes are
+      // staged in pendingRemovedServiceIds and flushed by save). The
+      // rows being removed are unbound orphans tied to random_id, so
+      // there's no cached plan to invalidate — stagedRows stays in
+      // sync locally and that's the only surface that reads them.
+      const removedSet = new Set(removed);
+      setStagedRows((prev) => prev.filter((r) => !removedSet.has(r.id)));
       setVoucherLedger((prev) => {
         const next = new Map(prev);
-        for (const id of deletedIds) next.delete(id);
+        for (const id of removed) next.delete(id);
         return next;
       });
     },
+    onError: (err) => {
+      // The cascade endpoint returns a single error message when the
+      // transaction rolls back. Show it verbatim — it's the only way
+      // the operator knows whether the failure was a consumed-service
+      // guard, a network hiccup, or a voucher-refund issue.
+      const msg = err instanceof ApiError ? err.message : 'Could not remove services.';
+      toast.error(msg);
+    },
   });
 
-  const total = useMemo(
-    () => stagedRows.reduce((sum, r) => sum + Number(r.tax_including_price || 0), 0),
-    [stagedRows],
+  // Edit-mode payment ledger management — pencil opens the cash-edit
+  // dialog (existing component used by the detail surface). Trash now
+  // stages the row in pendingRemovedPaymentIds; the actual
+  // `deletePackageAdvance` call fires inside the save mutation so
+  // Update plan is the single commit point.
+  const [cashEditId, setCashEditId] = useState<number | null>(null);
+
+  // Pending-removal-aware views over the staged service list and the
+  // server-loaded payment ledger. Everything downstream — totals, table
+  // render, Update-plan validation, the empty-state banner — reads
+  // through these so a Trash click in edit mode reflects in the UI
+  // without touching the server.
+  const visibleStagedRows = useMemo(
+    () => stagedRows.filter((r) => !pendingRemovedServiceIds.has(r.id)),
+    [stagedRows, pendingRemovedServiceIds],
   );
+  const visiblePackageAdvances = useMemo(
+    () =>
+      (editData.data?.packageadvances ?? []).filter((a) => !pendingRemovedPaymentIds.has(a.id)),
+    [editData.data?.packageadvances, pendingRemovedPaymentIds],
+  );
+
+  // Bundle subtype is strictly one-per-plan (legacy `create-bundle.js`
+  // enforced this with a toastr; the SPA dropped the guard during the
+  // port and operators were able to stack multiple bundles onto a
+  // single bundle-type plan, which then mis-priced and confused the
+  // detail view). Block the Add row button + ship a tooltip that
+  // explains why; the backend `addBundleService` should also reject
+  // for defense in depth.
+  const bundleAlreadyAdded =
+    subtype === 'bundle' && visibleStagedRows.length > 0;
+
+  const total = useMemo(
+    () => visibleStagedRows.reduce((sum, r) => sum + Number(r.tax_including_price || 0), 0),
+    [visibleStagedRows],
+  );
+
+  // Derive session totals from the current staged rows so the hero
+  // updates the moment a bundle is removed/added — `editData.session_count`
+  // is a server snapshot from the load-time fetch and we deliberately
+  // don't refetch editData on remove (would stomp any not-yet-bound
+  // orphan rows the operator just added). Falls back to children.length
+  // when the row didn't pre-aggregate (newly-added rows in this session).
+  const localSessions = useMemo(() => {
+    let total = 0;
+    let consumed = 0;
+    for (const r of visibleStagedRows) {
+      total += r.session_count ?? r.children?.length ?? 0;
+      consumed += r.consumed_count != null
+        ? r.consumed_count
+        : (r.children?.filter((c) => c.is_consumed).length ?? 0);
+    }
+    return { total, consumed };
+  }, [visibleStagedRows]);
 
   // Existing payments on this plan (edit mode only). Mirrors PlanDetailDialog's
   // filter exactly: only `cash_flow='in'` rows that aren't adjustment/cancel
   // bookkeeping count as revenue, and only `is_refund` outflows count as
   // money returned. Anything else (e.g. `is_setteled` ledger entries) is
   // internal accounting that must NOT enter the balance calc — same trap the
-  // legacy edit form fell into.
+  // legacy edit form fell into. Filters out pending-removed advances so the
+  // outstanding balance reflects the post-Update-plan state immediately.
   const existingPayments = useMemo(() => {
     if (!isEdit) return { cashIn: 0, refundsOut: 0 };
-    const advances = editData.data?.packageadvances ?? [];
     const truthy = (v: number | boolean | string | undefined) =>
       v === true || v === 1 || v === '1';
     let cashIn = 0;
     let refundsOut = 0;
-    for (const a of advances) {
+    for (const a of visiblePackageAdvances) {
       const amt = Number(a.cash_amount || 0);
       if (a.cash_flow === 'in' && !truthy(a.is_adjustment) && !truthy(a.is_cancel)) {
         cashIn += amt;
@@ -429,7 +617,7 @@ export function PlanCreateDialog({
       }
     }
     return { cashIn, refundsOut };
-  }, [isEdit, editData.data]);
+  }, [isEdit, visiblePackageAdvances]);
 
   const cashNumber = Number(cashAmount || 0);
   // Outstanding = plan value − money already received + refunds already paid
@@ -445,12 +633,44 @@ export function PlanCreateDialog({
   // operator sees the credit, but we don't gate the save on it and we
   // don't flag it as a problem.
 
+  // Edit-mode "is there anything to save?" gate. Without this, the
+  // Update plan button stayed enabled the moment the dialog opened —
+  // an idle click would post `updatePlan` with the same package_bundles
+  // list and zero ledger movement, which is a no-op on the server but
+  // a confusing affordance for the operator (it implied something
+  // changed). A change is anything that would actually move data:
+  //   • a service marked for removal
+  //   • a payment marked for removal
+  //   • a row added in this session (id absent from the loaded plan)
+  //   • a cash amount entered with a payment mode picked
+  const hasChanges = useMemo(() => {
+    if (!isEdit) return true;
+    if (pendingRemovedServiceIds.size > 0) return true;
+    if (pendingRemovedPaymentIds.size > 0) return true;
+    if (cashNumber > 0 && paymentMode) return true;
+    const originalIds = new Set((editData.data?.packagebundles ?? []).map((r) => r.id));
+    return stagedRows.some((r) => !originalIds.has(r.id));
+  }, [
+    isEdit,
+    pendingRemovedServiceIds,
+    pendingRemovedPaymentIds,
+    cashNumber,
+    paymentMode,
+    editData.data?.packagebundles,
+    stagedRows,
+  ]);
+
   const save = useMutation({
     mutationFn: async () => {
       if (!patient || !locationId || !appointmentId) {
         throw new Error('Patient, centre, and appointment are required.');
       }
-      if (stagedRows.length === 0) {
+      // Create mode must have at least one row — there's nothing to bind
+      // otherwise. Edit mode is allowed to drop to zero services since
+      // legacy admin let operators delete every row in sequence and
+      // leave the plan empty (a refund-style end state). Update plan
+      // commits the deletes; the package row stays.
+      if (!isEdit && visibleStagedRows.length === 0) {
         throw new Error('Add at least one service.');
       }
       if (cashNumber > 0 && !paymentMode) {
@@ -461,13 +681,61 @@ export function PlanCreateDialog({
         if (settled) {
           throw new Error('This plan is settled and cannot be modified.');
         }
+
+        // Flush pending service removals before updatePlan so the
+        // package binds to the kept set only. Voucher refunds run as a
+        // best-effort prelude (legacy semantics — a network hiccup
+        // shouldn't block the row delete; worst case the voucher
+        // ledger needs manual reconciliation, which is the existing
+        // recovery path). Service deletes are sequential to avoid the
+        // session-lock + soft-delete race the legacy plan-form.js
+        // walked into when it issued concurrent deletes.
+        if (pendingRemovedServiceIds.size > 0) {
+          const removalIds = Array.from(pendingRemovedServiceIds);
+          // Atomic cascade — voucher refunds + per-row deletes in one
+          // backend transaction. If anything fails the whole batch
+          // rolls back, the operator sees the failure message, and
+          // the staged-removal state survives so they can retry.
+          // The earlier sequential loop here had the same drift
+          // problem as the create-mode removeRow path (G6).
+          const vouchers: Array<{ voucher_id: number; amount: number }> = [];
+          for (const id of removalIds) {
+            const v = voucherLedger.get(id);
+            if (v) vouchers.push({ voucher_id: v.voucher_id, amount: v.amount });
+          }
+          await cascadeDeleteGroup({
+            ids: removalIds,
+            random_id: randomId,
+            patient_id: patient.id,
+            vouchers: vouchers.length > 0 ? vouchers : undefined,
+          });
+        }
+
+        // Flush pending payment removals before updatePlan so the
+        // backend's cash-total recompute reads the post-delete ledger.
+        // `cashReceiveRemain` matches the legacy "remaining cash in"
+        // hint — the visible advances already exclude the rows being
+        // removed (see the memo above), so the sum is the right
+        // post-flush total.
+        if (pendingRemovedPaymentIds.size > 0) {
+          const remainingCashIn = visiblePackageAdvances
+            .filter((p) => p.cash_flow === 'in' && !p.is_cancel)
+            .reduce((s, p) => s + Number(p.cash_amount || 0), 0);
+          for (const id of pendingRemovedPaymentIds) {
+            await deletePackageAdvance({
+              packageAdvanceId: id,
+              cashReceiveRemain: remainingCashIn,
+            });
+          }
+        }
+
         const resp = await updatePlan({
           random_id: randomId,
           patient_id: patient.id,
           location_id: Number(locationId),
           appointment_id: appointmentId,
           total: total.toFixed(2),
-          package_bundles: stagedRows.map((r) => r.id),
+          package_bundles: visibleStagedRows.map((r) => r.id),
           payment_mode_id: paymentMode ? Number(paymentMode) : undefined,
           cash_amount: cashNumber || undefined,
         });
@@ -484,7 +752,7 @@ export function PlanCreateDialog({
         appointment_id: appointmentId,
         plan_type: subtype,
         total: total.toFixed(2),
-        package_bundles: stagedRows.map((r) => r.id),
+        package_bundles: visibleStagedRows.map((r) => r.id),
         payment_mode_id: paymentMode ? Number(paymentMode) : undefined,
         cash_amount: cashNumber || undefined,
       });
@@ -496,6 +764,10 @@ export function PlanCreateDialog({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['plans'] });
       qc.invalidateQueries({ queryKey: ['plans-global'] });
+      // Cross-entity refresh — first plan payment may flip the lead
+      // to Converted (and the appointment to Converted). Refresh the
+      // lead drawer/list so they show fresh state.
+      qc.invalidateQueries({ queryKey: ['leads'] });
       // Clear local state; backend has committed the rows into a real package.
       // Voucher reservations transfer to the package on save — no refund needed.
       setStagedRows([]);
@@ -505,9 +777,25 @@ export function PlanCreateDialog({
       setPaymentMode('');
       setAppointmentId('');
       setVoucherLedger(new Map());
+      setPendingRemovedServiceIds(new Set());
+      setPendingRemovedPaymentIds(new Set());
       setCustomDiscountOpen(false);
       setCustomDiscountValue('');
       onOpenChange(false);
+    },
+    onError: () => {
+      // Mid-flush failure (e.g. consumed-row guard tripped during a
+      // staged delete) leaves the deletes that already came down
+      // server-side committed. Refetch editData so the staged list
+      // reflects ground truth, and reset the pending sets — keeping
+      // them would hide rows the server still has, leaving the
+      // operator stuck retrying the same failing flush. The inline
+      // ErrorBanner below the form surfaces the message.
+      if (isEdit) {
+        editData.refetch();
+        setPendingRemovedServiceIds(new Set());
+        setPendingRemovedPaymentIds(new Set());
+      }
     },
   });
 
@@ -526,21 +814,66 @@ export function PlanCreateDialog({
   // mode is exempt: rows already belong to a saved package and the
   // patient is locked.
   const teardownStagedPlan = async () => {
-    if (isEdit) return;
-    if (stagedRows.length > 0 && randomId) {
-      if (voucherLedger.size > 0 && patient) {
-        await Promise.allSettled(
-          Array.from(voucherLedger.values()).map((v) =>
-            refundVoucher({
-              voucher_id: v.voucher_id,
-              patient_id: patient.id,
-              amount: v.amount,
-            }),
-          ),
-        );
-      }
-      await Promise.allSettled(stagedRows.map((r) => deleteServiceRow(r.id, randomId)));
+    if (!randomId) {
+      // Reset local state regardless and bail.
+      setVoucherLedger(new Map());
+      setCustomDiscountOpen(false);
+      setCustomDiscountValue('');
+      setStagedRows([]);
+      setDraftServiceId('');
+      setDraftDiscountId('');
+      setCashAmount('');
+      setPaymentMode('');
+      setAppointmentId('');
+      if (!isEdit) setLocationId('');
+      return;
     }
+
+    // What needs to be deleted server-side on cancel:
+    //   • Create mode: every staged row — they're orphans tied to
+    //     `random_id` with `package_id=null` until savePlan binds them.
+    //   • Edit mode: only rows ADDED in this session. The backend's
+    //     addBundleService binds new rows to the existing package
+    //     immediately (`package_id` set, `is_allocate=1`), so without
+    //     this targeted cleanup an "Add row → Cancel" flow leaves the
+    //     row stuck on the plan even though the operator never hit
+    //     Update plan. Existing rows from `editData` are preserved.
+    const originalIds = isEdit
+      ? new Set((editData.data?.packagebundles ?? []).map((r) => r.id))
+      : new Set<number>();
+    const toRemove = isEdit
+      ? stagedRows.filter((r) => !originalIds.has(r.id))
+      : stagedRows;
+
+    if (toRemove.length > 0) {
+      // Cancel-cleanup: same atomic cascade the staged-removal flush
+      // uses, so a partial failure here can't leave a half-deleted
+      // group behind. Best-effort wrapper (`.catch(() => {})`) keeps
+      // the dialog close path resilient — the user clicked Cancel,
+      // they shouldn't be blocked by a network failure on cleanup.
+      const vouchers: Array<{ voucher_id: number; amount: number }> = [];
+      for (const r of toRemove) {
+        const v = voucherLedger.get(r.id);
+        if (v) vouchers.push({ voucher_id: v.voucher_id, amount: v.amount });
+      }
+      await cascadeDeleteGroup({
+        ids: toRemove.map((r) => r.id),
+        random_id: randomId,
+        patient_id: patient?.id,
+        vouchers: vouchers.length > 0 ? vouchers : undefined,
+      }).catch(() => { /* Cancel-path is best-effort; orphans get caught by daily cleanup. */ });
+    }
+
+    if (isEdit) {
+      // Edit-mode cleanup invalidates list-level caches that may have
+      // pre-fetched the in-progress add (plan datatable, patient sidebar).
+      qc.invalidateQueries({ queryKey: ['plans-global'] });
+      qc.invalidateQueries({ queryKey: ['plans'] });
+      // A payment recorded during the edit session may have cascaded
+      // to the lead — refresh leads too.
+      qc.invalidateQueries({ queryKey: ['leads'] });
+    }
+
     setVoucherLedger(new Map());
     setCustomDiscountOpen(false);
     setCustomDiscountValue('');
@@ -550,7 +883,7 @@ export function PlanCreateDialog({
     setCashAmount('');
     setPaymentMode('');
     setAppointmentId('');
-    setLocationId('');
+    if (!isEdit) setLocationId('');
   };
 
   // Patient change ⇒ different qualifier set ⇒ full reset. Covers the
@@ -569,6 +902,10 @@ export function PlanCreateDialog({
   const handleClose = async () => {
     if (save.isPending || addRow.isPending || removeRow.isPending) return;
     await teardownStagedPlan();
+    // Pending removals never hit the server, so a Cancel is just
+    // dropping the local set — the rows reappear on next open.
+    setPendingRemovedServiceIds(new Set());
+    setPendingRemovedPaymentIds(new Set());
     if (!lockedPatient) setPatient(null);
     onOpenChange(false);
   };
@@ -610,8 +947,8 @@ export function PlanCreateDialog({
             cashIn={existingPayments.cashIn}
             refundsOut={existingPayments.refundsOut}
             outstanding={total - existingPayments.cashIn + existingPayments.refundsOut}
-            sessions={editData.data?.session_count ?? 0}
-            consumed={editData.data?.consumed_count ?? 0}
+            sessions={localSessions.total}
+            consumed={localSessions.consumed}
             settled={settled}
             fmt={fmt}
           />
@@ -691,6 +1028,23 @@ export function PlanCreateDialog({
               </div>
             )}
 
+            {/* One-bundle-per-plan banner — same UX as the addLocked
+                banner above. The button is disabled and tooltipped, but
+                a tooltip on a greyed-out control is easy to miss; an
+                inline banner tells the operator exactly why and what to
+                do next. */}
+            {bundleAlreadyAdded && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning ring-1 ring-inset ring-warning/20"
+              >
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>
+                  A plan can have only one bundle. Remove the current bundle to add a different one.
+                </span>
+              </div>
+            )}
+
             {/* Row builder — hidden on a settled plan. Visual weight
                 lifted (border + elevated bg + brighter header) so the
                 section doesn't read as disabled when the operator has
@@ -703,7 +1057,9 @@ export function PlanCreateDialog({
                 <div
                   className={
                     'grid grid-cols-1 gap-2 ' +
-                    (subtype === 'bundle' ? 'md:grid-cols-[1fr_auto]' : 'md:grid-cols-[1fr_1fr_auto]')
+                    (subtype === 'bundle'
+                      ? 'md:grid-cols-[1fr_1fr_auto]'
+                      : 'md:grid-cols-[1fr_1fr_1fr_auto]')
                   }
                 >
                   <Select
@@ -719,24 +1075,83 @@ export function PlanCreateDialog({
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
                   </Select>
-                  {subtype !== 'bundle' && (
-                    <Select
-                      aria-label="Discount"
-                      value={draftDiscountId}
-                      onChange={(e) => setDraftDiscountId(e.target.value)}
-                      disabled={!draftServiceId}
-                    >
-                      <option value="">No discount</option>
-                      {discountCatalog.map((d) => (
-                        <option key={d.id} value={d.id}>{d.name}</option>
-                      ))}
-                    </Select>
-                  )}
+                  {subtype !== 'bundle' && (() => {
+                    // Filter the dropdown to discounts the operator's
+                    // selected service is actually allocated against:
+                    //   • Configurable → BUY services from
+                    //     `base_discount_services` (the GET rows are
+                    //     auto-added at save time, so they're not
+                    //     surfaced here).
+                    //   • Simple → service allocations from
+                    //     `discount_has_locations`.
+                    // Backend collapses both into `service_ids` per
+                    // discount; we just check membership.
+                    const selectedServiceId = draftServiceId ? Number(draftServiceId) : null;
+                    const eligibleDiscounts = selectedServiceId == null
+                      ? []
+                      : discountCatalog.filter((d) =>
+                          (d.service_ids ?? []).includes(selectedServiceId),
+                        );
+                    return (
+                      <Select
+                        aria-label="Discount"
+                        value={draftDiscountId}
+                        onChange={(e) => setDraftDiscountId(e.target.value)}
+                        disabled={!draftServiceId || eligibleDiscounts.length === 0}
+                      >
+                        <option value="">
+                          {!draftServiceId
+                            ? 'No discount'
+                            : eligibleDiscounts.length === 0
+                              ? 'No discounts available'
+                              : 'No discount'}
+                        </option>
+                        {/* Configurable Buy/Get discounts get a "·
+                            Buy/Get" suffix so the operator knows
+                            BEFORE picking that the discount will
+                            expand into multiple rows. The full
+                            preview still appears under the row
+                            builder once selected — this just primes
+                            expectations on the dropdown step itself.
+                            Closes G8 (no backend change needed:
+                            `discounts.type` is already on the
+                            catalog enum). */}
+                        {eligibleDiscounts.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}{d.type === 'Configurable' ? ' · Buy/Get' : ''}
+                          </option>
+                        ))}
+                      </Select>
+                    );
+                  })()}
+                  <SoldBySelect
+                    users={soldByCandidates.users}
+                    value={soldByPick}
+                    onChange={setSoldByPick}
+                    loading={!isEdit && soldByQuery.isLoading}
+                    disabled={!locationId || !patient}
+                    showLabel={false}
+                    required
+                  />
                   <Button
                     size="sm"
                     onClick={() => addRow.mutate()}
-                    disabled={!draftServiceId || addRow.isPending || addLocked}
-                    title={addLocked ? (addLockReason ?? undefined) : undefined}
+                    disabled={
+                      !draftServiceId
+                      || !soldByPick
+                      || addRow.isPending
+                      || addLocked
+                      || bundleAlreadyAdded
+                    }
+                    title={
+                      bundleAlreadyAdded
+                        ? 'A plan can have only one bundle. Remove the current bundle to add a different one.'
+                        : addLocked
+                          ? (addLockReason ?? undefined)
+                          : !soldByPick
+                            ? 'Pick a Sold by before adding'
+                            : undefined
+                    }
                   >
                     {addRow.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
                     Add row
@@ -746,6 +1161,21 @@ export function PlanCreateDialog({
                   <div className="mt-2 text-[12px] text-danger">
                     {addRow.error instanceof ApiError ? addRow.error.message : (addRow.error as Error).message}
                   </div>
+                )}
+
+                {/* Configurable Buy/Get preview — only renders when the
+                    backend signals `is_configurable: true` for the
+                    chosen discount. Shows the BUY + GET breakdown with
+                    per-row net amounts so the operator confirms the
+                    expansion BEFORE clicking Add row. Without this,
+                    Add row would silently materialise N rows. */}
+                {discountPreview.data?.is_configurable && (
+                  <ConfigurableDiscountPreview
+                    rows={discountPreview.data.preview_rows}
+                    discountName={
+                      discountCatalog.find((d) => d.id === Number(draftDiscountId))?.name ?? null
+                    }
+                  />
                 )}
 
                 {/* Custom discount inline form — only shows when the discount's
@@ -790,7 +1220,12 @@ export function PlanCreateDialog({
                       <Button
                         size="sm"
                         onClick={() => addCustomDiscountRow.mutate()}
-                        disabled={!customDiscountValue || addCustomDiscountRow.isPending}
+                        disabled={
+                          !customDiscountValue
+                          || !soldByPick
+                          || addCustomDiscountRow.isPending
+                        }
+                        title={!soldByPick ? 'Pick a Sold by before adding' : undefined}
                       >
                         {addCustomDiscountRow.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
                         Apply
@@ -816,20 +1251,80 @@ export function PlanCreateDialog({
             {/* Staged rows */}
             {stagedRows.length > 0 && (
               <section>
-                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-                  {isEdit ? 'Services on this plan' : 'Staged services'}
-                  <span className="text-fg-subtle">· {stagedRows.length}</span>
-                </div>
+                {/* Section header is redundant on the bundle subtype — the
+                    bundle parent + indented children already read as a
+                    single labelled card. Plan subtype keeps it because
+                    operators stage many independent rows there. */}
+                {subtype !== 'bundle' && (
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+                    {isEdit ? 'Services on this plan' : 'Staged services'}
+                    <span className="text-fg-subtle">· {stagedRows.length}</span>
+                  </div>
+                )}
                 <PlanServicesTable
-                  rows={stagedRows.map((r) => {
+                  rows={stagedRows.flatMap((r) => {
                     const taxInc = Number(r.tax_including_price);
                     const tax = Number(r.tax_price);
-                    return {
+                    // A row marked for removal renders struck-through
+                    // and is skipped by the table's footer total. The
+                    // flag also propagates to children so a bundle's
+                    // session slices visually carry the same state as
+                    // their parent.
+                    const isMarkedForRemoval = pendingRemovedServiceIds.has(r.id);
+                    // Catalog regular price hierarchy — mirrors
+                    // PlanDetailDialog so the Regular column reads the
+                    // SAME number whether the operator is viewing or
+                    // editing the plan. `r.service_price` is the
+                    // already-distributed SOLD price stored on
+                    // `package_bundles.service_price`; for a bundle row
+                    // the catalog regular total lives on
+                    // `bundle.services_price` (sum of components at full
+                    // rate). Service-bundle multi-session packs derive
+                    // from `service_bundle.service.price × sessions`.
+                    // Falling back to `r.service_price` keeps non-bundle
+                    // rows (configurable BUY/GET, plain service rows)
+                    // rendering as before.
+                    const sessionCountForRegular = Number(r.session_count ?? r.children?.length ?? 1);
+                    const bundleRegular = Number(r.bundle?.services_price ?? 0);
+                    const sbRegular = Number(r.service_bundle?.service?.price ?? 0) * sessionCountForRegular;
+                    const rowSoldPrice = Number(r.service_price);
+                    const regularPrice =
+                      bundleRegular > 0 ? bundleRegular
+                        : sbRegular > 0 ? sbRegular
+                          : rowSoldPrice;
+                    // Discount delta on bundle rows compares like-with-
+                    // like: catalog regular total minus sold price. The
+                    // backend's `discount_price` on a saved bundle is
+                    // historically zero (the markdown is baked into the
+                    // distributed per-session prices), so we recompute
+                    // here when the catalog gives us a real Regular.
+                    const discountDelta = regularPrice > rowSoldPrice
+                      ? regularPrice - rowSoldPrice
+                      : Number(r.discount_price ?? 0);
+                    const parent = {
                       id: r.id,
                       serviceName: r.service_name,
-                      regularPrice: Number(r.service_price),
+                      regularPrice,
                       discountName: r.discount_name ?? null,
-                      discountDelta: Number(r.discount_price ?? 0),
+                      discountDelta,
+                      discountType: r.discount_type ?? null,
+                      // Configurable discount grouping — tells the table
+                      // to render this row under a "discount group" header
+                      // and hide its individual trash. Deleting any row
+                      // tears down the whole group server-side; the
+                      // header trash makes that visible up front.
+                      // The edit payload sends `config_group_id` (matches
+                      // the DB column); the save-row response uses the
+                      // legacy `configurable_group_id`. Accept either.
+                      groupId: (r.config_group_id ?? r.configurable_group_id) ?? null,
+                      groupName: r.discount_name ?? null,
+                      // Configurable Buy/Get queue position — bubbled
+                      // up from the first packageservice child by
+                      // `fetchPlanEditData`. Renders a "1st / 2nd /
+                      // 3rd" chip on the row so the operator can see
+                      // which session must clear next without trial-
+                      // and-error against the backend's 4xx.
+                      consumptionOrder: r.consumption_order,
                       preTaxAmount: taxInc - tax,
                       taxPrice: tax,
                       totalPrice: taxInc,
@@ -840,39 +1335,197 @@ export function PlanCreateDialog({
                       consumedCount: r.consumed_count,
                       sessionCount: r.session_count,
                       soldByName: r.sold_by_name ?? null,
+                      isPendingRemoval: isMarkedForRemoval,
                     };
+                    // Bundle children render indented below the parent —
+                    // mirrors `display.blade.php` showing each
+                    // `package_services` row under its `package_bundles`
+                    // parent. PlanServicesTable's footer already excludes
+                    // `parentRowId != null` rows from the total sum.
+                    //
+                    // Skip the session-slice expansion for:
+                    //   • rows already inside a configurable-discount
+                    //     group — the synthesised group header (showing
+                    //     the discount name) is the container the
+                    //     operator reads, and expanding sessions there
+                    //     duplicates each service ("↳ CoolGlide - Chin"
+                    //     appearing twice).
+                    //   • single-child rows — the parent already
+                    //     represents the full picture, and a sole
+                    //     indented child with the same name reads as
+                    //     duplicate noise. The parent + ↳ children
+                    //     hierarchy only earns its keep when the bundle
+                    //     actually packs multiple sessions/services.
+                    const inDiscountGroup =
+                      (r.config_group_id ?? r.configurable_group_id) != null;
+                    if (!r.children || r.children.length <= 1 || inDiscountGroup) return [parent];
+                    const children = r.children.map((c) => {
+                      const cTaxInc = Number(c.tax_including_price ?? 0);
+                      const cTax = Number(c.tax_price ?? 0);
+                      const cExcl = Number(c.tax_exclusive_price ?? cTaxInc - cTax);
+                      return {
+                        id: `${r.id}.${c.service_id}`,
+                        serviceName: c.name,
+                        parentRowId: r.id,
+                        regularPrice: 0,
+                        discountDelta: 0,
+                        preTaxAmount: cExcl,
+                        taxPrice: cTax,
+                        totalPrice: cTaxInc,
+                        isConsumed: !!c.is_consumed,
+                        soldByName: c.sold_by_name ?? null,
+                        isPendingRemoval: isMarkedForRemoval,
+                      };
+                    });
+                    return [parent, ...children];
                   })}
                   showConsumed={isEdit}
                   showSoldBy={isEdit}
                   showTotalFooter
                   renderRowAction={(row) => {
-                    const original = stagedRows.find((s) => s.id === row.id);
-                    // Backend pre-computes `can_remove` per bundle in edit
-                    // mode (mirrors deleteConfigurablePackageService rules).
-                    // For staged-but-not-saved rows in create mode the
-                    // field is undefined → always removable.
-                    const blocked = original?.can_remove === false;
-                    const reason = original?.remove_blocked_reason ?? undefined;
+                    // The table calls this for both: (a) the GROUP ANCHOR
+                    // row (for the header trash that tears the group
+                    // down) and (b) ungrouped solo rows. For grouped
+                    // children, the table renders null in the trash
+                    // column (no individual trash) — this fn isn't
+                    // reached for them.
+                    const groupRows = row.groupId != null
+                      ? stagedRows.filter(
+                          (s) => (s.config_group_id ?? s.configurable_group_id) === row.groupId,
+                        )
+                      : null;
+                    const groupSize = groupRows?.length ?? 0;
+                    const isGroupAnchor = groupSize > 1;
+
+                    // For the group anchor, the gate is "no service in
+                    // the group is consumed" — backend sets can_remove
+                    // on every row in the group, so checking any of
+                    // them is fine. For solo rows, gate on the row
+                    // itself.
+                    const checkRows = isGroupAnchor
+                      ? groupRows!
+                      : stagedRows.filter((s) => s.id === row.id);
+                    const blockedRow = checkRows.find((s) => s.can_remove === false);
+                    const blocked = !!blockedRow;
+                    const reason = blockedRow?.remove_blocked_reason ?? undefined;
+
+                    // Detect bundle parent rows — they cascade-delete
+                    // their child PackageService rows server-side via
+                    // PlanService::deletePackageService. Mirrors the
+                    // legacy edit-bundle confirm: any destructive
+                    // cascade or edit-mode commit must be gated.
+                    const stagedRow = stagedRows.find((s) => s.id === row.id);
+                    const childCount = stagedRow?.children?.length ?? 0;
+                    const hasChildren = childCount > 0;
+
+                    // In edit mode the trash is a TOGGLE — first click
+                    // marks the row(s) for removal (struck-through), a
+                    // second click undoes the marking. Update plan is
+                    // the single commit; Cancel discards every staged
+                    // change (including marked-for-removal rows).
+                    const isMarked = isEdit && row.isPendingRemoval === true;
                     const label = blocked
                       ? (reason ?? 'Cannot remove')
-                      : 'Remove row';
+                      : isMarked
+                        ? 'Undo removal'
+                        : isGroupAnchor
+                          ? `Remove discount group (${groupSize} services)`
+                          : hasChildren
+                            ? `Remove bundle (${childCount} ${childCount === 1 ? 'service' : 'services'})`
+                            : 'Remove row';
                     return (
                       <button
                         type="button"
                         aria-label={label}
                         title={label}
                         onClick={() => {
-                          if (blocked || !original) return;
-                          removeRow.mutate(original);
+                          if (blocked) return;
+                          const ids = isGroupAnchor
+                            ? groupRows!.map((g) => g.id)
+                            : checkRows.map((s) => s.id);
+                          if (ids.length === 0) return;
+                          if (isEdit) {
+                            // Toggle: undo if already marked, otherwise
+                            // mark. The marked state renders the row
+                            // struck-through so the operator sees the
+                            // pending change instead of the row vanishing
+                            // — important when more than one bundle is
+                            // staged and a row's disappearance would be
+                            // ambiguous next to the others.
+                            if (isMarked) {
+                              setPendingRemovedServiceIds((prev) => {
+                                const next = new Set(prev);
+                                for (const id of ids) next.delete(id);
+                                return next;
+                              });
+                              return;
+                            }
+                            // Confirm only destructive cascades — group
+                            // teardown or bundle parent dropping its
+                            // children. Solo rows are revertible via the
+                            // toggle itself.
+                            let confirmMsg: string | null = null;
+                            if (isGroupAnchor) {
+                              confirmMsg = `Mark this discount group for removal? All ${groupSize} services in it will be removed when you click Update plan.`;
+                            } else if (hasChildren) {
+                              confirmMsg = `Mark "${row.serviceName}" for removal? All ${childCount} ${childCount === 1 ? 'service' : 'services'} in this bundle will be removed when you click Update plan.`;
+                            }
+                            if (confirmMsg && !window.confirm(confirmMsg)) return;
+                            setPendingRemovedServiceIds((prev) => {
+                              const next = new Set(prev);
+                              for (const id of ids) next.add(id);
+                              return next;
+                            });
+                          } else {
+                            // Create-mode rows are server-side orphans
+                            // tied to random_id; immediate cleanup keeps
+                            // the legacy teardown semantics.
+                            let confirmMsg: string | null = null;
+                            if (isGroupAnchor) {
+                              confirmMsg = `Remove this discount group? All ${groupSize} services in it will be removed.`;
+                            } else if (hasChildren) {
+                              confirmMsg = `Remove "${row.serviceName}"? All ${childCount} ${childCount === 1 ? 'service' : 'services'} in this bundle will also be removed.`;
+                            }
+                            if (confirmMsg && !window.confirm(confirmMsg)) return;
+                            removeRow.mutate(ids);
+                          }
                         }}
-                        disabled={removeRow.isPending || blocked}
-                        className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                        disabled={removeRow.isPending || save.isPending || blocked}
+                        className={
+                          'inline-flex size-6 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent '
+                          + (isMarked
+                            ? 'text-warning hover:bg-surface hover:text-fg'
+                            : 'text-fg-subtle hover:bg-surface hover:text-danger')
+                        }
                       >
-                        <Trash2 className="size-3" />
+                        {isMarked ? <Undo2 className="size-3" /> : <Trash2 className="size-3" />}
                       </button>
                     );
                   }}
                 />
+              </section>
+            )}
+
+            {/* Edit-mode empty state — kicks in once the visible-row
+                count drops to zero. Two flavours: the operator either
+                marked every existing service for removal in this
+                session (Update plan commits the removals; Cancel
+                reverts), or the plan loaded with nothing to begin
+                with (the operator must add a row before saving). This
+                banner keeps the empty
+                surface from looking broken. */}
+            {isEdit && visibleStagedRows.length === 0 && !editData.isLoading && (
+              <section className="rounded-lg border border-dashed border-hairline bg-elevated/40 px-3 py-5 text-center text-[12.5px] text-fg-muted">
+                <div className="text-[13px] font-medium text-fg">
+                  {pendingRemovedServiceIds.size > 0
+                    ? 'All services marked for removal'
+                    : 'Plan has no services'}
+                </div>
+                <div className="mt-1">
+                  {pendingRemovedServiceIds.size > 0
+                    ? `Click Update plan to commit the removals, add a ${subtype === 'bundle' ? 'bundle' : 'service'} above to keep some on the plan, or Cancel to revert.`
+                    : `Add a ${subtype === 'bundle' ? 'bundle' : 'service'} above to update the plan, or close this dialog.`}
+                </div>
               </section>
             )}
 
@@ -882,14 +1535,33 @@ export function PlanCreateDialog({
               <section className="rounded-lg border border-hairline bg-elevated p-3">
                 <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
                   Payment history
-                  <span className="text-fg-subtle">· {editData.data?.packageadvances?.length ?? 0}</span>
+                  <span className="text-fg-subtle">
+                    · {editData.data?.packageadvances?.length ?? 0}
+                  </span>
                 </div>
-                <PaymentHistoryList advances={editData.data?.packageadvances ?? []} />
+                <PaymentHistoryList
+                  advances={editData.data?.packageadvances ?? []}
+                  pendingRemovedIds={pendingRemovedPaymentIds}
+                  onEdit={(id) => setCashEditId(id)}
+                  onDelete={(id) => {
+                    // Toggle: undo if already marked, otherwise stage
+                    // for removal. Save flushes the set before updatePlan
+                    // so the cash-total recompute reads the correct
+                    // ledger; Cancel discards it.
+                    setPendingRemovedPaymentIds((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(id)) next.delete(id);
+                      else next.add(id);
+                      return next;
+                    });
+                  }}
+                  busy={save.isPending}
+                />
               </section>
             )}
 
             {/* Payment */}
-            {stagedRows.length > 0 && (
+            {visibleStagedRows.length > 0 && (
               <section className="rounded-lg border border-hairline bg-elevated p-3">
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
                   {isEdit ? 'Add payment' : 'Payment received'}
@@ -974,14 +1646,35 @@ export function PlanCreateDialog({
               !patient ||
               !locationId ||
               !appointmentId ||
-              stagedRows.length === 0
+              (!isEdit && visibleStagedRows.length === 0) ||
+              !hasChanges
             }
+            title={isEdit && !hasChanges ? 'No changes to save' : undefined}
           >
             {save.isPending && <Loader2 className="size-4 animate-spin" />}
             {isEdit ? 'Update plan' : subtype === 'bundle' ? 'Save bundle' : 'Save plan'}
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {/* Cash-edit dialog — opens when the operator clicks the edit pencil
+          on a payment row. Reuses the same component the detail dialog
+          mounts, so a single visual update lands on both surfaces. The
+          edit dialog refetches editData on close so the new amount /
+          payment mode flows back into the payment-history list. */}
+      {isEdit && editPackageId != null && (
+        <PlanCashEditDialog
+          packageId={editPackageId}
+          advanceId={cashEditId}
+          open={cashEditId !== null}
+          onOpenChange={(o) => {
+            if (!o) {
+              setCashEditId(null);
+              editData.refetch();
+            }
+          }}
+        />
+      )}
     </Dialog>
   );
 }

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { ListPageHeader } from '@/components/ui/list-page-header';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
@@ -138,23 +139,17 @@ export default function MachineTypesPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Machine Types</h1>
-          {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
-              <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
-            </span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {canCreate && (
+      <ListPageHeader
+        title="Machine Types"
+        total={total}
+        actions={
+          canCreate && (
             <Button size="sm" onClick={() => setDialog({ kind: 'create' })}>
               <Plus className="size-3.5" /> Add machine type
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="relative min-w-[260px] flex-1">

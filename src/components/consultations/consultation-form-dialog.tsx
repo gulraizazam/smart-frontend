@@ -13,6 +13,7 @@ import {
   X as XIcon,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import { snapToInterval } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -141,7 +142,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     control,
     setError,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: EMPTY,
@@ -419,7 +420,10 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
           description="Patient details, who's seeing them, and when."
         />
 
-        <form onSubmit={onSubmit} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-4">
+        {/* `noValidate` suppresses the browser's native step-mismatch
+            popup on the time inputs — we snap typed-in off-grid values
+            to the nearest 15-min slot ourselves on blur. */}
+        <form onSubmit={onSubmit} noValidate className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-4">
           {/* Service category — first field, every consultation belongs to one */}
           <section className="rounded-lg bg-elevated p-3 ring-1 ring-inset ring-hairline">
             <Label htmlFor="c-service">
@@ -499,7 +503,16 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                     id="c-sched-time-edit"
                     type="time"
                     step={60 * 15}
-                    {...register('scheduled_time')}
+                    {...register('scheduled_time', {
+                      onBlur: (e) => {
+                        const v = e.target.value;
+                        if (!v) return;
+                        const snapped = snapToInterval(v, 15);
+                        if (snapped !== v) {
+                          setValue('scheduled_time', snapped, { shouldDirty: true, shouldValidate: true });
+                        }
+                      },
+                    })}
                   />
                   {errors.scheduled_time && (
                     <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
@@ -601,7 +614,16 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                   id="c-sched-time"
                   type="time"
                   step={60 * 15}
-                  {...register('scheduled_time')}
+                  {...register('scheduled_time', {
+                    onBlur: (e) => {
+                      const v = e.target.value;
+                      if (!v) return;
+                      const snapped = snapToInterval(v, 15);
+                      if (snapped !== v) {
+                        setValue('scheduled_time', snapped, { shouldDirty: true, shouldValidate: true });
+                      }
+                    },
+                  })}
                 />
                 {errors.scheduled_time && (
                   <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
@@ -629,7 +651,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending || loading}>
+            <Button type="submit" size="sm" disabled={isSubmitting || mutation.isPending || loading || !isDirty}>
               {(isSubmitting || mutation.isPending) && <Loader2 className="size-3.5 animate-spin" />}
               {mode === 'create' ? 'Create' : 'Save changes'}
             </Button>

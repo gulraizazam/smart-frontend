@@ -274,7 +274,10 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
         is_exclusive: taxTreatmentTypeId === 2 ? 1 : 0,
       });
     },
-    invalidateKeys: [['consultations'], ['calendar', 'scheduled']],
+    // `['leads']` — paying a consultation invoice flips the lead to
+    // Arrived (and may flip to Converted on first payment). Refresh
+    // the lead drawer/list so they show fresh state.
+    invalidateKeys: [['consultations'], ['calendar', 'scheduled'], ['leads']],
     successMessage: 'Invoice saved.',
     errorFallback: 'Could not save invoice.',
     onClose: () => onOpenChange(false),
