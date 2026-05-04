@@ -197,19 +197,54 @@ export interface RepeatingShiftsBody {
     enabled: boolean;
     shifts: Array<{ start_time: string; end_time: string }>;
   }>;
+  // Other doctors at the same location to copy the same pattern to.
+  // Backend filters this list to active doctors actually allocated to the
+  // location, so unauthorized ids are silently dropped.
+  additional_resource_ids?: number[];
+}
+
+export interface StoreRepeatingShiftsResponse {
+  shifts_created: number;
+  resources_processed?: number;
+  start_date: string;
+  end_date: string;
 }
 
 export function useStoreRepeatingShifts() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: RepeatingShiftsBody) =>
-      api.post<{ shifts_created: number; start_date: string; end_date: string }>(
+      api.post<StoreRepeatingShiftsResponse>(
         '/api/schedule/store-repeating-shifts',
         body,
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['schedule', 'shifts'] });
     },
+  });
+}
+
+/**
+ * Lightweight resources-by-location lookup. Used to populate the
+ * "also apply to" multiselect on the repeating-shifts page without paying
+ * the cost of `useScheduleShifts` (which also returns shifts/closures/time
+ * offs for a date range).
+ */
+export function useResourcesForLocation(params: {
+  locationId: number | undefined;
+  resourceTypeId?: ResourceTypeId;
+  enabled?: boolean;
+}) {
+  const { locationId, resourceTypeId = 2, enabled = true } = params;
+  return useQuery({
+    queryKey: ['schedule', 'resources', { locationId, resourceTypeId }],
+    queryFn: () =>
+      api.post<{ resources: ScheduleResource[] }>('/api/schedule/get-resources', {
+        location_id: locationId,
+        resource_type_id: resourceTypeId,
+      }),
+    enabled: enabled && !!locationId,
+    staleTime: 60_000,
   });
 }
 
