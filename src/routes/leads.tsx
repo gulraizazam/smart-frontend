@@ -8,6 +8,7 @@ import {
   Download,
   Eye,
   Loader2,
+  Lock,
   MoreHorizontal,
   Pencil,
   Phone,
@@ -24,6 +25,7 @@ import { api, ApiError, downloadBlob } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { deriveLeadLockState } from '@/lib/lead-lock';
 import { formatPhone, formatTableDate } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,6 +34,7 @@ import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ListSearchInput } from '@/components/ui/list-search-input';
 import {
   Table,
   TableBody,
@@ -458,17 +461,12 @@ export default function LeadsPage() {
           shelf dropping below the search. Status is rendered as a pill
           by the shelf so it lives on the same line with the rest. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by ID, name or phone…"
-            aria-label="Search leads"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by ID, name or phone…"
+          ariaLabel="Search leads"
+        />
 
         <LeadFilterShelf
           filters={filters}
@@ -904,6 +902,18 @@ function RowIconAction({
    relations. Every relation is optional because legacy rows may not have
    one populated; render with `?? '—'` fallbacks. */
 type Named = { id?: number; name?: string };
+/**
+ * Lead status carries flag fields (LeadDetailResource emits them) so
+ * the SPA can derive its dropdown lock state directly off the row.
+ * Optional during transition — the helper handles missing flags by
+ * returning `unlocked`.
+ */
+type LeadStatusWithFlags = Named & {
+  is_booked?: boolean;
+  is_arrived?: boolean;
+  is_converted?: boolean;
+  is_junk?: boolean;
+};
 type LeadDetail = {
   id: number;
   name?: string;
@@ -914,7 +924,7 @@ type LeadDetail = {
   active?: boolean | number;
   city?: Named | null;
   towns?: Named | null;             // = "centre" in our UI vocabulary
-  lead_status?: Named | null;
+  lead_status?: LeadStatusWithFlags | null;
   lead_source?: Named | null;
   lead_service?: Array<{
     id?: number;
@@ -1023,6 +1033,21 @@ function LeadDrawer({
   const statusOptions = useMemo(
     () => (statuses.data ?? []).filter((s) => !s.is_booked && !s.is_arrived && !s.is_converted && !s.is_junk),
     [statuses.data],
+  );
+
+  // Lock the dropdown when the lead is sitting on a system-managed
+  // status. Pre-fix the SPA showed the dropdown anyway, the user could
+  // pick something, and the backend would 422 with a generic message.
+  // Junk is handled separately (it has its own Restore action), so the
+  // lock covers booked / arrived / converted only — the policy + reason
+  // strings live in `src/lib/lead-lock.ts` so they're testable in
+  // isolation.
+  //
+  // Flag fields live on `lead.lead_status` directly (LeadDetailResource
+  // emits them). Avoids cross-referencing the `/api/leads/lead_statuses`
+  // payload, which is loaded asynchronously and could be missing.
+  const { locked: isLockedStage, reason: lockReason } = deriveLeadLockState(
+    lead?.lead_status ?? null,
   );
 
   const refreshAll = () => {
@@ -1166,37 +1191,63 @@ function LeadDrawer({
                 only fires the mutation on change so there's no extra
                 "Save" button cluttering the section. Hidden entirely
                 when the user lacks the update_status permission so
-                they don't see a disabled dropdown they can't use. */}
+                they don't see a disabled dropdown they can't use.
+                When the lead's current status is system-managed
+                (booked / arrived / converted) the dropdown is replaced
+                by a read-only badge + lock reason — picking a
+                replacement status would 500 from the backend, so
+                avoiding the false affordance is the cleanest UX. */}
             {canUpdateStatus && (
               <section>
                 <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
                   Status
                 </h3>
-                <div className="flex items-center gap-2">
-                  <Select
-                    value={pendingStatus || String(lead.lead_status?.id ?? '')}
-                    disabled={updateStatus.isPending}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setPendingStatus(v);
-                      if (v && Number(v) !== lead.lead_status?.id) {
-                        updateStatus.mutate(Number(v));
-                      }
-                    }}
-                    className="h-9 text-[13px]"
-                    aria-label="Change status"
-                  >
-                    <option value="">Select status…</option>
-                    {statusOptions.map((s) => (
-                      <option key={s.value} value={s.value}>{s.text}</option>
-                    ))}
-                  </Select>
-                  {updateStatus.isPending && <Loader2 className="size-4 animate-spin text-fg-subtle" />}
-                </div>
-                {updateStatus.error && (
-                  <p role="alert" className="mt-1 text-[12px] text-danger">
-                    {(updateStatus.error as Error).message}
-                  </p>
+                {isLockedStage ? (
+                  <div className="space-y-1.5">
+                    <div
+                      className="flex items-center gap-2 rounded-lg bg-surface/40 px-3 py-2 ring-1 ring-inset ring-hairline"
+                      aria-label={`Status: ${lead.lead_status?.name ?? ''} (locked)`}
+                    >
+                      <span className="flex-1 text-[13px] font-medium text-fg">
+                        {lead.lead_status?.name ?? '—'}
+                      </span>
+                      <Lock className="size-3.5 text-fg-subtle" aria-hidden />
+                    </div>
+                    {lockReason && (
+                      <p className="text-[11.5px] leading-snug text-fg-subtle">
+                        {lockReason}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={pendingStatus || String(lead.lead_status?.id ?? '')}
+                        disabled={updateStatus.isPending}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setPendingStatus(v);
+                          if (v && Number(v) !== lead.lead_status?.id) {
+                            updateStatus.mutate(Number(v));
+                          }
+                        }}
+                        className="h-9 text-[13px]"
+                        aria-label="Change status"
+                      >
+                        <option value="">Select status…</option>
+                        {statusOptions.map((s) => (
+                          <option key={s.value} value={s.value}>{s.text}</option>
+                        ))}
+                      </Select>
+                      {updateStatus.isPending && <Loader2 className="size-4 animate-spin text-fg-subtle" />}
+                    </div>
+                    {updateStatus.error && (
+                      <p role="alert" className="mt-1 text-[12px] text-danger">
+                        {(updateStatus.error as Error).message}
+                      </p>
+                    )}
+                  </>
                 )}
               </section>
             )}

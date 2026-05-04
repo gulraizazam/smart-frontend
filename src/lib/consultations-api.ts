@@ -53,7 +53,14 @@ export type Consultancy = {
   service?: NamedRef;
   doctor?: NamedRef;
   location?: LocationRef;
-  appointment_status?: NamedRef;
+  appointment_status?: NamedRef & {
+    /** Flag fields surfaced so the SPA can distinguish system-managed
+     *  statuses without a fragile substring match on the name. */
+    is_arrived?: boolean;
+    is_converted?: boolean;
+    is_unscheduled?: boolean;
+    is_cancelled?: boolean;
+  };
   appointment_type?: NamedRef;
   scheduled_date: string | null; // Y-m-d
   scheduled_time: string | null; // H:i:s
@@ -69,6 +76,16 @@ export type Consultancy = {
    * admin surfaces this column under the "Rescheduled By" label, so the
    * naming sticks here for parity. */
   rescheduled_by?: NamedRef | null;
+  /**
+   * Backend-computed lock signals so the SPA's status dialog and Delete
+   * affordance can mirror the server-side guards without an extra round
+   * trip. `has_paid_invoice` mirrors AppointmentService::updateAppointmentStatus
+   * paid-invoice lock; `has_children` mirrors AppointmentHelper::isChildExists.
+   * Optional during the rollout — older backends omit them and the SPA
+   * falls back to its in-memory status-flag check.
+   */
+  has_paid_invoice?: boolean;
+  has_children?: boolean;
   created_at: string | null;
   updated_at: string | null;
 };
@@ -190,6 +207,10 @@ export type UpdateConsultancyStatusInput = {
   appointment_status_id: number;
   /** Optional reason/notes the backend may persist alongside the change. */
   reason?: string;
+  /** Required when the chosen status carries `is_cancelled`. FK to
+   * cancellation_reasons.id; the backend rejects the change with 422
+   * if the status is_cancelled but this is missing. */
+  cancellation_reason_id?: number;
 };
 
 export type ScheduleConsultancyInput = {

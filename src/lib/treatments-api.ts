@@ -85,7 +85,12 @@ export type Treatment = {
   doctor?: NamedRef;
   location?: LocationRef;
   resource?: NamedRef | null;
-  appointment_status?: NamedRef;
+  appointment_status?: NamedRef & {
+    is_arrived?: boolean;
+    is_converted?: boolean;
+    is_unscheduled?: boolean;
+    is_cancelled?: boolean;
+  };
   appointment_type?: NamedRef;
   scheduled_date: string | null; // Y-m-d
   scheduled_time: string | null; // H:i:s
@@ -97,6 +102,13 @@ export type Treatment = {
   created_by?: NamedRef | null;
   updated_by?: NamedRef | null;
   rescheduled_by?: NamedRef | null;
+  /**
+   * Backend-computed lock signals — see consultations-api.ts for the full
+   * rationale. `has_paid_invoice` mirrors AppointmentService's paid-invoice
+   * lock; `has_children` mirrors AppointmentHelper::isChildExists.
+   */
+  has_paid_invoice?: boolean;
+  has_children?: boolean;
   created_at: string | null;
   updated_at: string | null;
 };
@@ -204,6 +216,10 @@ export type UpdateTreatmentInput = CreateTreatmentInput;
 export type UpdateTreatmentStatusInput = {
   appointment_status_id: number;
   reason?: string;
+  /** Required when the chosen status carries `is_cancelled`. FK to
+   * cancellation_reasons.id; the backend rejects the change with 422
+   * if the status is_cancelled but this is missing. */
+  cancellation_reason_id?: number;
 };
 
 export type ScheduleTreatmentInput = {

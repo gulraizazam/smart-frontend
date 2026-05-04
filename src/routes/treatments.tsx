@@ -1,28 +1,18 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   Building2,
-  CalendarClock,
   CalendarDays,
   CalendarPlus,
   CalendarRange,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
   Download,
   Eye,
   List as ListIcon,
   Loader2,
   MessageSquare,
-  MoreHorizontal,
-  Pencil,
   PencilLine,
   Receipt,
-  Search,
+  SlidersHorizontal,
   Star,
   Stethoscope,
   Tag,
@@ -33,12 +23,24 @@ import {
   X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
-import { ServiceTreePicker } from '@/components/filters/service-tree-picker';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import { AddFilterMenu, type AddFilterItem } from '@/components/filters/add-filter-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { ListSearchInput } from '@/components/ui/list-search-input';
+import { RowIconAction } from '@/components/ui/row-icon-action';
+import { ErrorBox } from '@/components/ui/error-box';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { SortHeader } from '@/components/ui/sort-header';
+import { PresetChip } from '@/components/ui/preset-chip';
+import { PatientCell } from '@/components/ui/patient-cell';
+import { DateTimeCell } from '@/components/ui/date-time-cell';
+import { FilterPanelSection } from '@/components/ui/filter-panel-section';
+import { PhoneLink } from '@/components/ui/phone-link';
+import { todayISO } from '@/lib/date';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   treatmentsApi,
   type Treatment,
@@ -49,13 +51,11 @@ import {
 import {
   useAllAppointmentStatuses,
   useApplicationUsers,
-  useDoctors,
   useLocations,
-  useServiceTree,
 } from '@/lib/lookups';
+import { useDoctorsWithFDM } from '@/lib/orders-api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { initials } from '@/lib/format';
@@ -82,42 +82,25 @@ import { TreatmentInvoiceDialog } from '@/components/treatments/treatment-invoic
 import { TreatmentResourceCalendar } from '@/components/treatments/treatment-resource-calendar';
 import { TreatmentFormDialog } from '@/components/treatments/treatment-form-dialog';
 import { TreatmentFeedbackDialog } from '@/components/treatments/treatment-feedback-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Link } from 'react-router';
 
 /**
- * Treatments listing + actions — feature parity with the legacy
- * `/admin/treatment` Bootstrap page.
+ * Treatments listing — feature parity with the legacy `/admin/treatment`
+ * Bootstrap page.
  *
- * Wired to /api/treatment/*:
- *   GET list (paginated) + statistics, create/update, schedule/status/
- *   delete row actions, detail view, invoice subsystem, "copy WhatsApp
- *   message" inline action, xlsx export. Scheduled/non-scheduled
- *   filter toggle maps to the
- *   backend `scheduled=true|false` query parameter (the dedicated
- *   scheduled/list and non-scheduled/list endpoints return un-paginated
- *   data and are intentionally unused here — the filtered
- *   /api/treatment index is the user-facing table).
+ * Wired to /api/treatment/*: paginated list, create/update, schedule,
+ * status update, delete, detail view, invoice subsystem, xlsx export.
  *
- * Header surfaces the stats strip and the New + Export actions; row
- * actions cover view/edit/invoice/whatsapp/sms-logs/delete. Status and
- * schedule remain inline-clickable on the badge / scheduled-at cell.
+ * Visual + structural twin of `src/routes/consultations.tsx` — both
+ * share the same shell primitives (`ListPageHeader`, `ListSearchInput`,
+ * `SortHeader`, `PatientCell`, `DateTimeCell`, `PresetChip`,
+ * `FilterPanelSection`, `DataTablePagination`, `ErrorBox`,
+ * `RowIconAction`) so the two pages read as one family.
  */
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 type BadgeTone = React.ComponentProps<typeof Badge>['variant'];
 
-/**
- * Shared status→badge-tone mapping. Kept in sync with the detail dialog.
- * Don't extract yet — two callers is not enough to warrant a module.
- */
+/** Status→badge-tone mapping. Same shape as the consultations page. */
 function statusTone(name: string | undefined | null): BadgeTone {
   if (!name) return 'neutral';
   const n = name.toLowerCase();
@@ -129,28 +112,14 @@ function statusTone(name: string | undefined | null): BadgeTone {
   return 'brand';
 }
 
-/** Advanced-filter keys surfaced behind the "+ Add filter" menu. */
-type AdvancedFilterKey = 'created_at' | 'created_by' | 'updated_by' | 'rescheduled_by';
-
-const ADVANCED_FILTERS: AddFilterItem<AdvancedFilterKey>[] = [
-  { key: 'created_at', label: 'Created at', icon: CalendarPlus },
-  { key: 'created_by', label: 'Created by', icon: UserPlus },
-  { key: 'updated_by', label: 'Updated by', icon: UserCog },
-  { key: 'rescheduled_by', label: 'Rescheduled by', icon: PencilLine },
-];
-
 export default function TreatmentsPage() {
   const qc = useQueryClient();
 
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [doctorFilter, setDoctorFilter] = useState<string>('');
-  // Service filter is a tree pick — null = no filter, otherwise either
-  // a parent id (server expands to children via `service_parent_id`) or
-  // a child id (exact match via `service_id`).
-  const [serviceFilter, setServiceFilter] = useState<{ kind: 'parent' | 'child'; id: number } | null>(null);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
@@ -158,7 +127,10 @@ export default function TreatmentsPage() {
   const [createdByFilter, setCreatedByFilter] = useState<string>('');
   const [updatedByFilter, setUpdatedByFilter] = useState<string>('');
   const [rescheduledByFilter, setRescheduledByFilter] = useState<string>('');
-  const [revealedAdvanced, setRevealedAdvanced] = useState<AdvancedFilterKey[]>([]);
+  /** "More filters" disclosure — hides Location, Doctor, and the audit
+   * filters (Created at/by, Updated by, Rescheduled by) behind a single
+   * button so the default shelf stays at three primary controls. */
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
@@ -186,62 +158,8 @@ export default function TreatmentsPage() {
    * arrived treatments — the menu item that triggers it is hidden
    * otherwise. */
   const [feedbackTarget, setFeedbackTarget] = useState<Treatment | null>(null);
-  /** Tracks which row's "Copy message" action is in flight so we can
-   * disable / show a spinner only on that button — not on every row's
-   * copy icon at once. Null when no copy is pending. */
-  const [copyingId, setCopyingId] = useState<number | null>(null);
-
-  /**
-   * Mirror of the legacy `copyWhatsAppMessage()` from
-   * /admin/treatment: fetch the templated WhatsApp message for this
-   * treatment and write it to the clipboard so the operator can
-   * paste it into WhatsApp Web / app themselves.
-   *
-   * Why inline (not a dialog): the message is a one-off copy — opening
-   * a modal just to expose a "Copy" button doubles the click count.
-   */
-  const handleCopyWhatsappMessage = async (id: number) => {
-    if (copyingId !== null) return;
-    setCopyingId(id);
-    try {
-      const data = await treatmentsApi.whatsappData(id);
-      if (!data?.message) {
-        toast.error('No WhatsApp message available for this treatment.');
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(data.message);
-        toast.success('WhatsApp message copied to clipboard.');
-      } catch {
-        toast.error('Could not copy to clipboard.');
-      }
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : (err as Error).message;
-      toast.error(msg || 'Could not load WhatsApp message.');
-    } finally {
-      setCopyingId(null);
-    }
-  };
   const [exportLoading, setExportLoading] = useState(false);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
-  /** Expanded row ids — the leading chevron toggles a small inline
-   * audit panel for that row. */
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
-
-  const toggleExpanded = (id: number) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  // Debounce search.
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchInput]);
 
   // Reset page whenever filters or sort change — otherwise a sort flip
   // can land the user on a page that no longer exists in the new order.
@@ -252,7 +170,6 @@ export default function TreatmentsPage() {
     statusFilter,
     locationFilter,
     doctorFilter,
-    serviceFilter,
     dateFrom,
     dateTo,
     createdFrom,
@@ -280,8 +197,6 @@ export default function TreatmentsPage() {
     if (statusFilter) f.appointment_status_id = statusFilter;
     if (locationFilter) f.location_id = locationFilter;
     if (doctorFilter) f.doctor_id = doctorFilter;
-    if (serviceFilter?.kind === 'child') f.service_id = serviceFilter.id;
-    else if (serviceFilter?.kind === 'parent') f.service_parent_id = serviceFilter.id;
     if (dateFrom) f.scheduled_date_from = dateFrom;
     if (dateTo) f.scheduled_date_to = dateTo;
     if (createdFrom) f.created_date_from = createdFrom;
@@ -298,7 +213,6 @@ export default function TreatmentsPage() {
     statusFilter,
     locationFilter,
     doctorFilter,
-    serviceFilter,
     dateFrom,
     dateTo,
     createdFrom,
@@ -334,8 +248,27 @@ export default function TreatmentsPage() {
   const statusOptions = useAllAppointmentStatuses();
   const applicationUserOptions = useApplicationUsers();
   const locationOptions = useLocations();
-  const doctorOptions = useDoctors(locationFilter ? Number(locationFilter) : undefined);
-  const serviceOptions = useServiceTree();
+  // Doctor filter is independent of the location filter — operators
+  // commonly want to filter by a specific doctor across all centres
+  // (e.g. "all of Dr X's bookings this month"). Use the global
+  // `/api/get-doctors` list rather than the location-scoped picker
+  // so the popover loads even before any centre is selected.
+  const doctorsRaw = useDoctorsWithFDM();
+  const doctorOptions = useMemo(() => {
+    const raw = doctorsRaw.data?.users;
+    if (!raw) return [] as Array<{ id: number; name: string }>;
+    if (Array.isArray(raw)) {
+      return raw
+        .map((u) => ({ id: Number(u.id), name: String(u.name ?? '') }))
+        .filter((u) => Number.isFinite(u.id) && u.name);
+    }
+    return Object.entries(raw)
+      .map(([id, name]) => ({
+        id: Number(id),
+        name: typeof name === 'string' ? name : String((name as { name?: unknown })?.name ?? ''),
+      }))
+      .filter((u) => Number.isFinite(u.id) && u.name);
+  }, [doctorsRaw.data]);
 
   const deleteMut = useMutation({
     mutationFn: (id: number) => treatmentsApi.remove(id),
@@ -388,7 +321,6 @@ export default function TreatmentsPage() {
     statusFilter ||
     locationFilter ||
     doctorFilter ||
-    serviceFilter ||
     dateFrom ||
     dateTo ||
     createdFrom ||
@@ -403,7 +335,6 @@ export default function TreatmentsPage() {
     setStatusFilter('');
     setLocationFilter('');
     setDoctorFilter('');
-    setServiceFilter(null);
     setDateFrom('');
     setDateTo('');
     setCreatedFrom('');
@@ -411,107 +342,130 @@ export default function TreatmentsPage() {
     setCreatedByFilter('');
     setUpdatedByFilter('');
     setRescheduledByFilter('');
-    setRevealedAdvanced([]);
   };
 
   const locationLabel = locationOptions.data?.find((l) => String(l.id) === locationFilter)?.name;
-  const doctorLabel = doctorOptions.data?.find((d) => String(d.id) === doctorFilter)?.name;
-  // Resolve a friendly pill label from the current selection. Parent
-  // selections show the parent name; child selections show "Parent · Child"
-  // so the operator can see both levels at a glance.
-  const serviceLabel = useMemo(() => {
-    if (!serviceFilter || !serviceOptions.data) return undefined;
-    if (serviceFilter.kind === 'parent') {
-      return serviceOptions.data.find((p) => p.id === serviceFilter.id)?.name;
-    }
-    for (const p of serviceOptions.data) {
-      const child = p.children.find((c) => c.id === serviceFilter.id);
-      if (child) return `${p.name} · ${child.name}`;
-    }
-    return undefined;
-  }, [serviceFilter, serviceOptions.data]);
+  const doctorLabel = doctorOptions.find((d) => String(d.id) === doctorFilter)?.name;
   const userNameById = (id: string) =>
     applicationUserOptions.data?.find((u) => String(u.id) === id)?.name;
   const createdByLabel = createdByFilter ? userNameById(createdByFilter) : undefined;
   const updatedByLabel = updatedByFilter ? userNameById(updatedByFilter) : undefined;
   const rescheduledByLabel = rescheduledByFilter ? userNameById(rescheduledByFilter) : undefined;
 
-  /** Keep revealed advanced filters in sync with their values — when a
-   * user clears an advanced filter we also hide the pill so the shelf
-   * doesn't end up dotted with empty pills. */
-  const hideAdvanced = (key: AdvancedFilterKey) => {
-    setRevealedAdvanced((prev) => prev.filter((k) => k !== key));
-    if (key === 'created_at') {
-      setCreatedFrom('');
-      setCreatedTo('');
-    }
-    if (key === 'created_by') setCreatedByFilter('');
-    if (key === 'updated_by') setUpdatedByFilter('');
-    if (key === 'rescheduled_by') setRescheduledByFilter('');
+  /** Number of secondary (Location/Doctor/audit) filters currently
+   * applied — drives the badge on the "More filters" disclosure so the
+   * collapsed shelf still telegraphs how much narrowing is happening. */
+  const moreActiveCount = useMemo(() => {
+    let n = 0;
+    if (locationFilter) n++;
+    if (doctorFilter) n++;
+    if (createdFrom || createdTo) n++;
+    if (createdByFilter) n++;
+    if (updatedByFilter) n++;
+    if (rescheduledByFilter) n++;
+    return n;
+  }, [locationFilter, doctorFilter, createdFrom, createdTo, createdByFilter, updatedByFilter, rescheduledByFilter]);
+
+  /* ───────── Quick-filter presets ─────────
+     Presets are pure derived state — toggling "Today" simply sets the
+     scheduled date range to today; if the operator picks a different
+     date afterwards the chip auto-deactivates. Status presets resolve
+     by name match against the loaded status options so a renamed status
+     in the backend doesn't silently break the chip. */
+  const today = useMemo(() => todayISO(), []);
+  const presetToday = dateFrom === today && dateTo === today;
+
+  const statusIdByName = (needle: string): string => {
+    const found = (statusOptions.data ?? []).find((s) =>
+      s.name.toLowerCase().includes(needle),
+    );
+    return found ? String(found.id) : '';
   };
+  const arrivedId = useMemo(() => statusIdByName('arriv'), [statusOptions.data]);
+  const cancelledId = useMemo(() => statusIdByName('cancel'), [statusOptions.data]);
+  /** No-show / didn't-show-up status — the canonical row in this
+   * tenant is "Didn't show up" (id 3, smart-quote apostrophe), but
+   * older tenants use "No-show" / "No show". Match any of them. */
+  const noShowId = useMemo(() => {
+    const found = (statusOptions.data ?? []).find((s) => {
+      const n = s.name.toLowerCase();
+      return n.includes('no-show')
+        || n.includes('no show')
+        || (n.includes('show') && (n.includes('didn') || n.includes('did not')));
+    });
+    return found ? String(found.id) : '';
+  }, [statusOptions.data]);
+  const presetArrived = !!arrivedId && statusFilter === arrivedId;
+  const presetCancelled = !!cancelledId && statusFilter === cancelledId;
+  const presetNoShow = !!noShowId && statusFilter === noShowId;
+
+  const togglePresetToday = () => {
+    if (presetToday) {
+      setDateFrom('');
+      setDateTo('');
+    } else {
+      setDateFrom(today);
+      setDateTo(today);
+    }
+  };
+  const togglePresetArrived = () => setStatusFilter(presetArrived ? '' : arrivedId);
+  const togglePresetCancelled = () => setStatusFilter(presetCancelled ? '' : cancelledId);
+  const togglePresetNoShow = () => setStatusFilter(presetNoShow ? '' : noShowId);
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0">
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight">Treatments</h1>
-            {total > 0 && (
-              <span className="rounded-full bg-surface px-2 py-0.5 text-[11.5px] font-medium text-fg-muted ring-1 ring-inset ring-hairline nums-tabular">
-                {total.toLocaleString()}
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 text-[12.5px] text-fg-muted">
-            Schedule and track treatments. Click Calendar to view the resource grid.
-          </p>
-        </div>
-        {/* Right-side action cluster — Export + New live alongside the
-            tab switcher. Tab switcher remains the visual anchor on the
-            far right so the page's primary navigation stays predictable. */}
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleExport}
-            disabled={exportLoading}
-            title="Download filtered list as .xlsx"
-          >
-            {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-            Export
-          </Button>
-          <div className="inline-flex rounded-xl bg-elevated p-1 ring-1 ring-inset ring-hairline shadow-xs">
-            <button
-              type="button"
-              onClick={() => setTab('list')}
-              aria-pressed={tab === 'list'}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all',
-                tab === 'list'
-                  ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
-                  : 'text-fg-muted hover:text-fg hover:bg-surface',
-              )}
+    <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
+      <ListPageHeader
+        title="Treatments"
+        total={total}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleExport}
+              disabled={exportLoading}
+              title="Download filtered list as .xlsx"
             >
-              <ListIcon className="size-4" />
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('calendar')}
-              aria-pressed={tab === 'calendar'}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-all',
-                tab === 'calendar'
-                  ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
-                  : 'text-fg-muted hover:text-fg hover:bg-surface',
-              )}
-            >
-              <CalendarRange className="size-4" />
-              Calendar
-            </button>
-          </div>
-        </div>
-      </div>
+              {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+              Export
+            </Button>
+            {/* Tab switcher sized to h-8 so the header row matches the
+                size="sm" buttons used elsewhere — keeps the title and
+                search-row vertical rhythm identical to other list pages
+                (Plans, Vouchers, etc.). */}
+            <div className="inline-flex h-8 items-center rounded-xl bg-elevated p-0.5 ring-1 ring-inset ring-hairline shadow-xs">
+              <button
+                type="button"
+                onClick={() => setTab('list')}
+                aria-pressed={tab === 'list'}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
+                  tab === 'list'
+                    ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
+                    : 'text-fg-muted hover:text-fg hover:bg-surface',
+                )}
+              >
+                <ListIcon className="size-4" />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('calendar')}
+                aria-pressed={tab === 'calendar'}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
+                  tab === 'calendar'
+                    ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
+                    : 'text-fg-muted hover:text-fg hover:bg-surface',
+                )}
+              >
+                <CalendarRange className="size-4" />
+                Calendar
+              </button>
+            </div>
+          </>
+        }
+      />
 
       {tab === 'calendar' && (
         <TreatmentResourceCalendar
@@ -531,17 +485,12 @@ export default function TreatmentsPage() {
       {tab === 'list' && (
       <>
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[220px] flex-1 basis-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by phone…"
-            aria-label="Search treatments"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-        </div>
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by name, phone, or client ID (C-…)"
+          ariaLabel="Search treatments"
+        />
 
         {/* Scheduled date — primary filter, directly alongside the search.
             Standalone scheduled_date_from / scheduled_date_to window. */}
@@ -575,153 +524,148 @@ export default function TreatmentsPage() {
           popover={
             <ComboPicker
               title="Status"
-              options={(statusOptions.data ?? []).map((s) => ({ id: String(s.id), name: s.name }))}
+              // Hide automation-only flags — Arrived comes from the
+              // invoice path, Converted from package payment,
+              // Un-Scheduled is derived from missing date+time.
+              // Filter at render only — the source array stays intact
+              // so the preset chips below (Arrived/No-show etc) can
+              // still resolve their ids by flag.
+              options={(statusOptions.data ?? [])
+                .filter((s) => !s.is_arrived && !s.is_converted && !s.is_unscheduled)
+                .map((s) => ({ id: String(s.id), name: s.name }))}
               value={statusFilter}
               onChange={setStatusFilter}
             />
           }
         />
 
-        <FilterPill
-          icon={Building2}
-          label="Location"
-          value={locationLabel}
-          onClear={() => setLocationFilter('')}
-          popover={
-            <ComboPicker
-              title="Location"
-              options={(locationOptions.data ?? []).map((l) => ({ id: String(l.id), name: l.name }))}
-              value={locationFilter}
-              onChange={setLocationFilter}
-            />
-          }
-        />
+        {/* "More filters" disclosure — collapses Location, Doctor, and
+            the audit filters (Created at/by, Updated by, Rescheduled by)
+            into a single popover so the default shelf stays at three
+            primary controls. The badge surfaces how many secondary
+            filters are currently narrowing the list, so operators can
+            tell from the collapsed state whether anything's active. */}
+        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+                moreActiveCount > 0
+                  ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
+                  : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
+              )}
+            >
+              <SlidersHorizontal className={cn('size-3.5', moreActiveCount > 0 ? 'text-accent-cyan-hover' : 'text-fg-subtle')} />
+              <span>More filters</span>
+              {moreActiveCount > 0 && (
+                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-cyan/20 px-1 text-[10px] font-semibold text-accent-cyan-hover nums-tabular">
+                  {moreActiveCount}
+                </span>
+              )}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[300px] p-3">
+            <div className="space-y-3">
+              <FilterPanelSection title="Place">
+                <FilterPill
+                  icon={Building2}
+                  label="Location"
+                  value={locationLabel}
+                  onClear={() => setLocationFilter('')}
+                  popover={
+                    <ComboPicker
+                      title="Location"
+                      options={(locationOptions.data ?? []).map((l) => ({ id: String(l.id), name: l.name }))}
+                      value={locationFilter}
+                      onChange={setLocationFilter}
+                    />
+                  }
+                />
+                <FilterPill
+                  icon={UserRound}
+                  label="Doctor"
+                  value={doctorLabel}
+                  onClear={() => setDoctorFilter('')}
+                  popover={
+                    <ComboPicker
+                      title="Doctor"
+                      options={doctorOptions.map((d) => ({ id: String(d.id), name: d.name }))}
+                      value={doctorFilter}
+                      onChange={setDoctorFilter}
+                    />
+                  }
+                />
+              </FilterPanelSection>
 
-        <FilterPill
-          icon={UserRound}
-          label="Doctor"
-          value={doctorLabel}
-          onClear={() => setDoctorFilter('')}
-          popover={
-            locationFilter ? (
-              <ComboPicker
-                title="Doctor"
-                options={(doctorOptions.data ?? []).map((d) => ({ id: String(d.id), name: d.name }))}
-                value={doctorFilter}
-                onChange={setDoctorFilter}
-              />
-            ) : (
-              <div className="px-3 py-6 text-center text-[12.5px] text-fg-muted">
-                Pick a location first to load doctors.
-              </div>
-            )
-          }
-        />
-
-        <FilterPill
-          icon={Stethoscope}
-          label="Service"
-          value={serviceLabel}
-          onClear={() => setServiceFilter(null)}
-          popover={
-            <ServiceTreePicker
-              title="Service"
-              options={serviceOptions.data}
-              value={serviceFilter}
-              onChange={setServiceFilter}
-            />
-          }
-        />
-
-        {/* Advanced filters — revealed on demand from the "+ Add filter"
-            menu. Date range uses the shared picker; the 3 user-ref
-            filters use a plain text input (user id) for now since no
-            /api/users dropdown endpoint exists yet. */}
-        {revealedAdvanced.includes('created_at') && (
-          <FilterPill
-            icon={CalendarPlus}
-            label="Created at"
-            value={formatDateRangeLabel(createdFrom, createdTo)}
-            onClear={() => {
-              setCreatedFrom('');
-              setCreatedTo('');
-            }}
-            removable
-            onRemove={() => hideAdvanced('created_at')}
-            popoverWidth="w-[300px]"
-            popover={
-              <DateRangePicker
-                from={createdFrom}
-                to={createdTo}
-                presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth']}
-                onChange={(from, to) => {
-                  setCreatedFrom(from);
-                  setCreatedTo(to);
-                }}
-              />
-            }
-          />
-        )}
-        {revealedAdvanced.includes('created_by') && (
-          <FilterPill
-            icon={UserPlus}
-            label="Created by"
-            value={createdByLabel}
-            onClear={() => setCreatedByFilter('')}
-            removable
-            onRemove={() => hideAdvanced('created_by')}
-            popover={
-              <ComboPicker
-                title="Created by"
-                options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
-                value={createdByFilter}
-                onChange={setCreatedByFilter}
-              />
-            }
-          />
-        )}
-        {revealedAdvanced.includes('updated_by') && (
-          <FilterPill
-            icon={UserCog}
-            label="Updated by"
-            value={updatedByLabel}
-            onClear={() => setUpdatedByFilter('')}
-            removable
-            onRemove={() => hideAdvanced('updated_by')}
-            popover={
-              <ComboPicker
-                title="Updated by"
-                options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
-                value={updatedByFilter}
-                onChange={setUpdatedByFilter}
-              />
-            }
-          />
-        )}
-        {revealedAdvanced.includes('rescheduled_by') && (
-          <FilterPill
-            icon={PencilLine}
-            label="Rescheduled by"
-            value={rescheduledByLabel}
-            onClear={() => setRescheduledByFilter('')}
-            removable
-            onRemove={() => hideAdvanced('rescheduled_by')}
-            popover={
-              <ComboPicker
-                title="Rescheduled by"
-                options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
-                value={rescheduledByFilter}
-                onChange={setRescheduledByFilter}
-              />
-            }
-          />
-        )}
-
-        <AddFilterMenu
-          items={ADVANCED_FILTERS}
-          revealed={revealedAdvanced}
-          onAdd={(k) => setRevealedAdvanced((prev) => [...prev, k])}
-        />
+              <FilterPanelSection title="Audit">
+                <FilterPill
+                  icon={CalendarPlus}
+                  label="Created at"
+                  value={formatDateRangeLabel(createdFrom, createdTo)}
+                  onClear={() => {
+                    setCreatedFrom('');
+                    setCreatedTo('');
+                  }}
+                  popoverWidth="w-[300px]"
+                  popover={
+                    <DateRangePicker
+                      from={createdFrom}
+                      to={createdTo}
+                      presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth']}
+                      onChange={(from, to) => {
+                        setCreatedFrom(from);
+                        setCreatedTo(to);
+                      }}
+                    />
+                  }
+                />
+                <FilterPill
+                  icon={UserPlus}
+                  label="Created by"
+                  value={createdByLabel}
+                  onClear={() => setCreatedByFilter('')}
+                  popover={
+                    <ComboPicker
+                      title="Created by"
+                      options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
+                      value={createdByFilter}
+                      onChange={setCreatedByFilter}
+                    />
+                  }
+                />
+                <FilterPill
+                  icon={UserCog}
+                  label="Updated by"
+                  value={updatedByLabel}
+                  onClear={() => setUpdatedByFilter('')}
+                  popover={
+                    <ComboPicker
+                      title="Updated by"
+                      options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
+                      value={updatedByFilter}
+                      onChange={setUpdatedByFilter}
+                    />
+                  }
+                />
+                <FilterPill
+                  icon={PencilLine}
+                  label="Rescheduled by"
+                  value={rescheduledByLabel}
+                  onClear={() => setRescheduledByFilter('')}
+                  popover={
+                    <ComboPicker
+                      title="Rescheduled by"
+                      options={(applicationUserOptions.data ?? []).map((u) => ({ id: String(u.id), name: u.name }))}
+                      value={rescheduledByFilter}
+                      onChange={setRescheduledByFilter}
+                    />
+                  }
+                />
+              </FilterPanelSection>
+            </div>
+          </PopoverContent>
+        </Popover>
 
         {hasFilters && (
           <button
@@ -734,128 +678,119 @@ export default function TreatmentsPage() {
         )}
       </div>
 
+      {/* Quick-filter preset chips — saved scans operators would otherwise
+          rebuild manually. Toggling a chip flips the underlying filter;
+          if the operator changes the date or status manually, the chip
+          auto-deactivates because it's pure derived state. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        <PresetChip
+          label="Today"
+          active={presetToday}
+          onToggle={togglePresetToday}
+          tone="slate"
+          title="Treatments scheduled for today"
+        />
+        {arrivedId && (
+          <PresetChip
+            label="Arrived"
+            active={presetArrived}
+            onToggle={togglePresetArrived}
+            tone="emerald"
+            title="Patient checked in — ready for feedback follow-up"
+          />
+        )}
+        {cancelledId && (
+          <PresetChip
+            label="Cancelled"
+            active={presetCancelled}
+            onToggle={togglePresetCancelled}
+            tone="rose"
+            title="Treatments the patient or staff cancelled"
+          />
+        )}
+        {noShowId && (
+          <PresetChip
+            label="Didn't show"
+            active={presetNoShow}
+            onToggle={togglePresetNoShow}
+            tone="amber"
+            title="Patient didn't arrive for the booking"
+          />
+        )}
+      </div>
+
       <Card className="overflow-hidden">
         <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="h-10 w-[32px] pl-3 pr-1" aria-label="Toggle audit info" />
-                <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="min-w-[220px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Patient" field="name" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="h-10 w-[150px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="hidden w-[160px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
                   <SortHeader label="Doctor" field="doctor_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden h-10 w-[150px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
-                  <SortHeader label="Location" field="location_id" sort={sort} onToggle={toggleSort} />
-                </TableHead>
-                <TableHead className="hidden h-10 w-[160px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell">
+                <TableHead className="hidden min-w-[180px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
                   <SortHeader label="Service" field="service_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="h-10 w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[150px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
-                  <SortHeader label="Created" field="created_at" sort={sort} onToggle={toggleSort} />
-                </TableHead>
-                <TableHead className="h-10 w-[160px] pr-3 text-end" />
+                <TableHead className="w-[180px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {list.isLoading && Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
-                  <TableCell className="py-2.5 pl-3 pr-1" />
-                  <TableCell className="py-2.5">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="size-8 rounded-full" />
-                      <Skeleton className="h-4 w-40" />
-                    </div>
+                  <TableCell className="py-2.5 pl-4">
+                    <Skeleton className="h-4 w-40" />
                   </TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-28" /></TableCell>
+                  <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-28" /></TableCell>
-                  <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
                   <TableCell />
                 </TableRow>
               ))}
               {!list.isLoading && rows.map((row) => {
-                const statusName = row.appointment_status?.name?.toLowerCase() ?? '';
-                const isTerminalStatus = statusName.includes('arriv') || statusName.includes('convert');
+                // Flag-based check (was substring `name.includes('arriv'|'convert')`,
+                // which broke on rename and missed is_unscheduled / is_cancelled).
+                const flags = row.appointment_status;
+                const isTerminalStatus = !!(flags?.is_arrived || flags?.is_converted);
                 const scheduleClickable = !isTerminalStatus;
-                const isExpanded = expanded.has(row.id);
                 return (
-                  <Fragment key={row.id}>
-                  <TableRow className="transition-colors hover:bg-surface/40">
-                    <TableCell className="py-2.5 pl-3 pr-1 align-middle">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpanded(row.id)}
-                        aria-expanded={isExpanded}
-                        aria-label={isExpanded ? 'Hide audit info' : 'Show audit info'}
-                        title={isExpanded ? 'Hide audit info' : 'Show audit info'}
-                        className={cn(
-                          'inline-flex size-5 items-center justify-center rounded text-fg-subtle transition-all',
-                          'hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-                          isExpanded && 'bg-surface text-fg',
-                        )}
+                  <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
+                    <TableCell className="py-2.5 pl-4">
+                      <PatientCell
+                        name={row.patient?.name ?? row.name ?? '—'}
+                        patientId={row.patient_id ?? null}
+                        phone={row.phone ?? null}
+                        search={debouncedSearch}
+                      />
+                    </TableCell>
+                    <TableCell className="hidden max-w-[160px] py-2.5 lg:table-cell">
+                      <div
+                        className="truncate text-[13px] text-fg-muted"
+                        title={row.doctor?.name ?? undefined}
                       >
-                        <ChevronDown
-                          className={cn(
-                            'size-3 transition-transform duration-150',
-                            isExpanded ? 'rotate-0' : '-rotate-90',
-                          )}
-                        />
-                      </button>
-                    </TableCell>
-                    <TableCell className="py-2.5">
-                      <div className="flex items-center gap-3">
-                        {/* Gradient initials chip — same primitive the
-                            leads table uses, kept on the treatment
-                            row so the two surfaces look like one
-                            family. Falls back to a single placeholder
-                            character when the row has no patient name. */}
-                        <Avatar className="size-8 shrink-0">
-                          <AvatarFallback>
-                            {initials(row.patient?.name ?? row.name ?? '')}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          {row.patient_id ? (
-                            <Link
-                              to={`/patients/${row.patient_id}`}
-                              className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
-                            >
-                              {row.patient?.name ?? row.name ?? '—'}
-                            </Link>
-                          ) : (
-                            <div className="truncate text-[13px] font-medium text-fg">
-                              {row.patient?.name ?? row.name ?? <span className="text-fg-subtle">—</span>}
-                            </div>
-                          )}
-                          {row.phone && (
-                            <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
-                              {row.phone}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="max-w-[150px] py-2.5 text-[13px] text-fg-muted">
-                      <div className="truncate" title={row.doctor?.name ?? undefined}>
                         {row.doctor?.name ?? '—'}
                       </div>
+                      {row.location?.name && (
+                        <div
+                          className="mt-0.5 truncate text-[11px] text-fg-subtle"
+                          title={row.location.name}
+                        >
+                          {row.location.name.replace(/^CUTERA\s+/i, '')}
+                        </div>
+                      )}
                     </TableCell>
-                    <TableCell className="hidden max-w-[150px] py-2.5 text-[13px] text-fg-muted lg:table-cell">
-                      <div className="truncate" title={row.location?.name ?? undefined}>
-                        {row.location?.name ?? '—'}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden max-w-[160px] py-2.5 text-[13px] text-fg-muted md:table-cell">
+                    <TableCell className="hidden max-w-[200px] py-2.5 text-[13px] text-fg-muted xl:table-cell">
                       <div className="truncate" title={row.service?.name ?? undefined}>
                         {row.service?.name ?? '—'}
                       </div>
@@ -888,27 +823,14 @@ export default function TreatmentsPage() {
                           <button
                             type="button"
                             onClick={() => setScheduleTarget(row)}
-                            // Cyan default state signals interactivity;
-                            // hover deepens to the cyan-hover token.
-                            // Read-only (terminal status) rows fall back
-                            // to plain muted text below.
-                            //
-                            // `whitespace-nowrap` on the date keeps
-                            // "Apr 25, 2026 at 12:30 PM" on a single
-                            // line so it never wraps mid-string. The
-                            // shrink-0 icon stays glued to the text so
-                            // clickable + read-only rows align on the
-                            // same x-axis regardless of variant.
-                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                            className="rounded-md text-left text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                             title="Reschedule"
                           >
-                            <CalendarClock className="size-3 shrink-0" />
-                            <span>{row.scheduled_at}</span>
+                            <DateTimeCell value={row.scheduled_at} />
                           </button>
                         ) : (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-fg-muted">
-                            <CalendarClock className="size-3 shrink-0 text-fg-subtle" />
-                            <span>{row.scheduled_at}</span>
+                          <span className="text-fg-muted">
+                            <DateTimeCell value={row.scheduled_at} />
                           </span>
                         )
                       ) : scheduleClickable ? (
@@ -923,51 +845,37 @@ export default function TreatmentsPage() {
                         <span className="text-fg-subtle italic">Not scheduled</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap py-2.5 text-[12.5px] text-fg-subtle xl:table-cell">
-                      {row.created_at ?? '—'}
-                    </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
+                      {/* All actions inline (no overflow dropdown):
+                          View, Edit, Invoice, SMS, Feedback (only on
+                          arrived rows), Delete. */}
                       <div className="flex items-center justify-end gap-0.5">
+                        <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                        <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                         <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                         <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
+                        {flags?.is_arrived && (
+                          <RowIconAction
+                            icon={Star}
+                            label="Feedback"
+                            onClick={() => setFeedbackTarget(row)}
+                          />
+                        )}
                         <RowIconAction
-                          icon={copyingId === row.id ? Loader2 : Copy}
-                          label="Copy WhatsApp message"
-                          spinning={copyingId === row.id}
-                          onClick={() => handleCopyWhatsappMessage(row.id)}
-                        />
-                        <RowOverflowMenu
-                          onView={() => setDetailId(row.id)}
-                          onEdit={() => setEditId(row.id)}
-                          onDelete={() => setDeleteTarget(row)}
-                          // Feedback is only meaningful once the
-                          // treatment has happened (status === arrived).
-                          // The mobile mirror below uses the same gate.
-                          onFeedback={
-                            statusName.includes('arriv')
-                              ? () => setFeedbackTarget(row)
-                              : undefined
+                          icon={Trash2}
+                          label="Delete"
+                          title={
+                            row.has_children
+                              ? 'Cannot delete — invoice, advance, measurement, or image already exists for this treatment.'
+                              : 'Delete'
                           }
+                          destructive
+                          disabled={!!row.has_children}
+                          onClick={() => setDeleteTarget(row)}
                         />
                       </div>
                     </TableCell>
                   </TableRow>
-                  {isExpanded && (
-                    <TableRow className="border-b border-hairline bg-surface/30">
-                      {/* Indent under the chevron, then a tight inline
-                          card so the panel reads as scoped to the row
-                          above rather than its own top-level item. */}
-                      <TableCell />
-                      <TableCell colSpan={8} className="py-2 pr-3">
-                        <div className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-elevated px-3 py-1.5 ring-1 ring-inset ring-hairline">
-                          <AuditChip label="Created by" name={row.created_by?.name} />
-                          <AuditChip label="Updated by" name={row.updated_by?.name} />
-                          <AuditChip label="Rescheduled by" name={row.rescheduled_by?.name} />
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  </Fragment>
                 );
               })}
             </TableBody>
@@ -980,8 +888,8 @@ export default function TreatmentsPage() {
             <div key={`m-sk-${i}`} className="p-4"><Skeleton className="h-14 w-full" /></div>
           ))}
           {!list.isLoading && rows.map((row) => {
-            const statusName = row.appointment_status?.name?.toLowerCase() ?? '';
-            const scheduleClickable = !(statusName.includes('arriv') || statusName.includes('convert'));
+            const flags = row.appointment_status;
+            const scheduleClickable = !(flags?.is_arrived || flags?.is_converted);
             return (
               <div key={row.id} className="p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -1004,7 +912,7 @@ export default function TreatmentsPage() {
                       </div>
                     )}
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
-                      {row.phone && <span className="nums-tabular">{row.phone}</span>}
+                      {row.phone && <PhoneLink phone={row.phone} />}
                       {row.doctor?.name && <span>· {row.doctor.name}</span>}
                       {row.appointment_status?.name && (
                         scheduleClickable ? (
@@ -1040,24 +948,29 @@ export default function TreatmentsPage() {
                         : <span className="text-fg-muted">Not scheduled</span>}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
+                  <div className="flex flex-wrap shrink-0 items-center justify-end gap-0.5">
+                    <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                    <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                     <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
+                    <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
+                    {flags?.is_arrived && (
+                      <RowIconAction
+                        icon={Star}
+                        label="Feedback"
+                        onClick={() => setFeedbackTarget(row)}
+                      />
+                    )}
                     <RowIconAction
-                      icon={copyingId === row.id ? Loader2 : Copy}
-                      label="Copy WhatsApp message"
-                      spinning={copyingId === row.id}
-                      onClick={() => handleCopyWhatsappMessage(row.id)}
-                    />
-                    <RowOverflowMenu
-                      onView={() => setDetailId(row.id)}
-                      onEdit={() => setEditId(row.id)}
-                      onDelete={() => setDeleteTarget(row)}
-                      onSmsLogs={() => setSmsLogId(row.id)}
-                      onFeedback={
-                        statusName.includes('arriv')
-                          ? () => setFeedbackTarget(row)
-                          : undefined
+                      icon={Trash2}
+                      label="Delete"
+                      title={
+                        row.has_children
+                          ? 'Cannot delete — invoice, advance, measurement, or image already exists for this treatment.'
+                          : 'Delete'
                       }
+                      destructive
+                      disabled={!!row.has_children}
+                      onClick={() => setDeleteTarget(row)}
                     />
                   </div>
                 </div>
@@ -1088,40 +1001,21 @@ export default function TreatmentsPage() {
         )}
 
         {list.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <ErrorBox className="rounded-none border-t border-hairline">
             Couldn’t load treatments: {(list.error as Error).message}
-          </div>
+          </ErrorBox>
         )}
 
         {rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => setPerPage(Number(e.target.value))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </Select>
-              <span className="ml-2 nums-tabular">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted nums-tabular">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+          <DataTablePagination
+            page={page}
+            perPage={perPage}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPerPageChange={setPerPage}
+            isFetching={list.isFetching}
+          />
         )}
       </Card>
       </>
@@ -1160,7 +1054,6 @@ export default function TreatmentsPage() {
         onOpenChange={(o) => !o && setFeedbackTarget(null)}
       />
 
-
       <TreatmentScheduleDialog
         target={scheduleTarget}
         onOpenChange={() => setScheduleTarget(null)}
@@ -1193,9 +1086,9 @@ export default function TreatmentsPage() {
               : undefined}
           />
           {deleteMut.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <ErrorBox className="mx-5 mt-3">
               {(deleteMut.error as Error).message}
-            </div>
+            </ErrorBox>
           )}
           <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
             <Button
@@ -1225,159 +1118,3 @@ export default function TreatmentsPage() {
   );
 }
 
-/**
- * Clickable column header with a tri-state arrow indicator: neutral
- * up-down for inactive columns, solid up/down arrow for the active one.
- *
- * The button is keyboard-accessible (real `<button>`, not a div) and
- * carries `aria-sort` so AT users hear "ascending" / "descending" /
- * "none" without us having to roll a separate live region.
- */
-function SortHeader({
-  label,
-  field,
-  sort,
-  onToggle,
-}: {
-  label: string;
-  field: TreatmentSortField;
-  sort: TreatmentSort;
-  onToggle: (field: TreatmentSortField) => void;
-}) {
-  const active = sort.field === field;
-  const Icon = !active ? ArrowUpDown : sort.sort === 'asc' ? ArrowUp : ArrowDown;
-  return (
-    <button
-      type="button"
-      onClick={() => onToggle(field)}
-      aria-sort={active ? (sort.sort === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        active ? 'text-accent-cyan-hover' : 'hover:text-fg',
-      )}
-    >
-      {label}
-      <Icon className={cn('size-3', active ? 'opacity-100' : 'opacity-40')} />
-    </button>
-  );
-}
-
-/**
- * "Three dots" overflow menu for the secondary row actions.
- *
- * Inline icons cover the high-frequency, single-tap actions (Invoice,
- * SMS, WhatsApp). Lower-frequency actions — open the detail drawer,
- * edit the record, delete — live behind a `MoreHorizontal` trigger so
- * the row stays visually quiet without losing capability.
- *
- * On the mobile card layout we also push SMS into the menu since there
- * isn't horizontal room for it; pass `onSmsLogs` from that callsite.
- * The destructive Delete item gets the dropdown's red styling so it
- * reads as dangerous before the operator commits.
- */
-function RowOverflowMenu({
-  onView,
-  onEdit,
-  onDelete,
-  onSmsLogs,
-  onFeedback,
-}: {
-  onView: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-  onSmsLogs?: () => void;
-  /** Pass only when the row is in an "arrived" state — the menu item
-   * for adding feedback is conditionally rendered on truthy. */
-  onFeedback?: () => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label="More actions"
-          title="More actions"
-          className={cn(
-            'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-            'hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            'data-[state=open]:bg-surface data-[state=open]:text-fg',
-          )}
-        >
-          <MoreHorizontal className="size-3.5" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[9rem]">
-        <DropdownMenuItem onSelect={onView}>
-          <Eye className="size-3.5" /> View
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onEdit}>
-          <Pencil className="size-3.5" /> Edit
-        </DropdownMenuItem>
-        {onSmsLogs && (
-          <DropdownMenuItem onSelect={onSmsLogs}>
-            <MessageSquare className="size-3.5" /> SMS logs
-          </DropdownMenuItem>
-        )}
-        {onFeedback && (
-          <DropdownMenuItem onSelect={onFeedback}>
-            <Star className="size-3.5" /> Add feedback
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem destructive onSelect={onDelete}>
-          <Trash2 className="size-3.5" /> Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/**
- * Compact inline label/value pill rendered inside the chevron-expand
- * panel. Designed to read as `Created by  Super Admin` on one line so
- * three of them fit in a single horizontal strip without dominating
- * the row above.
- */
-function AuditChip({ label, name }: { label: string; name: string | undefined | null }) {
-  return (
-    <div className="inline-flex items-center gap-1.5 text-[11.5px]">
-      <span className="font-medium uppercase tracking-wide text-fg-subtle">{label}</span>
-      <span className="text-fg">{name ?? <span className="text-fg-subtle">—</span>}</span>
-    </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-  spinning,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-  /** Adds the spin animation + disables the button. Used by the
-   * "Copy message" action while the WhatsApp data is in flight. */
-  spinning?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={spinning}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-        spinning && 'cursor-progress text-fg',
-      )}
-    >
-      <Icon className={cn('size-3.5', spinning && 'animate-spin')} />
-    </button>
-  );
-}

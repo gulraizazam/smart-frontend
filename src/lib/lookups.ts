@@ -150,8 +150,15 @@ export type StatusTreeResponse = {
   appointment_statuses: unknown;
   /** Map of id → { id, parent_id, is_comment }, used to decide whether to show the reason textarea. */
   base_appointments: Record<string, { id: number; parent_id: number | null; is_comment: number | boolean }>;
-  /** Config-driven ids that should be hidden from the parent dropdown. */
-  appointment_status_not_show?: number[] | number;
+  /**
+   * Config id of the "Didn't show up" status
+   * (`config('constants.appointment_status_not_show')`, value 3 in the
+   * default seed). Used by the backend's no-show counter logic — it is
+   * NOT a list of statuses to hide from the dropdown, despite the
+   * misleading variable name. Kept here for future SPA flows that need
+   * to apply the same no-show counter rule.
+   */
+  appointment_status_not_show?: number;
   cancellation_reason_other_reason?: number | string;
 };
 
@@ -311,14 +318,50 @@ export function useServiceTree(opts: { enabled?: boolean } = {}) {
  * filter pill on list pages where we don't care about parent/child
  * semantics. Endpoint: GET /api/appointment_statuses/dropdown.
  */
+export type AppointmentStatusOption = {
+  id: number;
+  name: string;
+  parent_id: number | null;
+  /** Set automatically by the consultation invoice payment path —
+   * cannot be picked manually. */
+  is_arrived?: boolean;
+  /** Set automatically by the package payment path — cannot be
+   * picked manually. */
+  is_converted?: boolean;
+  /** Derived from a missing scheduled_date+time on a treatment —
+   * cannot be picked manually. */
+  is_unscheduled?: boolean;
+  is_cancelled?: boolean;
+};
+
 export function useAllAppointmentStatuses(opts: { enabled?: boolean } = {}) {
   const { enabled = true } = opts;
   return useQuery({
     queryKey: ['lookup', 'appointment-statuses-flat'],
-    queryFn: () =>
-      api.get<Array<{ id: number; name: string; parent_id: number | null }>>(
-        '/api/appointment_statuses/dropdown',
-      ),
+    queryFn: () => api.get<AppointmentStatusOption[]>('/api/appointment_statuses/dropdown'),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/* ───────── Cancellation reasons ───────── */
+
+/**
+ * Active cancellation reasons for the caller's account, optionally
+ * filtered by appointment_type_id. Used by the consultation /
+ * treatment status-update dialogs to populate the required
+ * Cancellation reason dropdown when an `is_cancelled` status is
+ * picked. Backend endpoint: GET /api/cancellation-reasons.
+ */
+export function useCancellationReasons(opts: {
+  appointmentTypeId?: number;
+  enabled?: boolean;
+} = {}) {
+  const { appointmentTypeId, enabled = true } = opts;
+  const qs = appointmentTypeId ? `?appointment_type_id=${appointmentTypeId}` : '';
+  return useQuery({
+    queryKey: ['lookup', 'cancellation-reasons', appointmentTypeId ?? null],
+    queryFn: () => api.get<LookupItem[]>(`/api/cancellation-reasons${qs}`),
     enabled,
     staleTime: 5 * 60_000,
   });
