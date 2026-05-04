@@ -1,11 +1,25 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(git push:*)"
-       "Read(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",
-        "Bash(cd /Users/shah4moon/Documents/cutera/cutera-upgradation*)",
-        "Bash(php artisan *)",
-        "Bash(php /Users/shah4moon/Documents/cutera/cutera-upgradation/**)"
-    ]
-  }
-}
+ {                                                                                                     
+    "permissions": {
+      "allow": [                                                                                        
+        "Bash(git push:*)",                                                                           
+        "Read(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",
+        "Edit(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                                
+        "Write(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",
+        "Bash(cd /Users/shah4moon/Documents/cutera/cutera-upgradation*)",                               
+        "Bash(php artisan *)",                                                                        
+        "Bash(php /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                            
+        "Bash(ls /Users/shah4moon/Documents/cutera/cutera-upgradation*)",                             
+        "Bash(grep *)",                                                                                 
+        "Bash(find /Users/shah4moon/Documents/cutera/cutera-upgradation*)",                           
+        "Bash(cat /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                            
+        "Bash(head /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                           
+        "Bash(tail /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                           
+        "Bash(wc /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                             
+        "Bash(mysql *)",                                                                                
+        "Bash(mysqldump *)"                                                                           
+      ],                                                                                                
+      "additionalDirectories": [                                                                      
+        "/Users/shah4moon/Documents/cutera/cutera-upgradation"                                          
+      ]
+    }                                                                                                   
+  }    

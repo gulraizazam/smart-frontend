@@ -10,17 +10,29 @@ A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **fro
 - Backend: `http://cutera-upgradation.test/` (Laravel, Herd)
 - Dev proxy: Vite forwards `/api/*` to `VITE_API_PROXY_TARGET` (set in `.env.local`). Browser sees a single origin — no CORS in dev.
 
-## Hard separation: frontend ≠ backend
+## Repo separation and cross-repo work
 
-This repo contains **no backend code**. Not now, not later.
+Three distinct things — keep them straight:
 
-- No Laravel, PHP, Blade, Eloquent models, DB migrations, queue workers, mail templates, or server-rendered views here.
-- No direct DB access, no SSR against app data, no reading env secrets that belong to the server.
-- **Every** interaction with domain data goes through the Laravel HTTP API. If a feature needs data the API doesn't expose, the fix is a backend endpoint — not a workaround in the SPA.
-- Do not import from, symlink to, or hardcode paths into the Laravel repo. The only coupling point is the API contract.
+**1. Code organization (still split).** This repo (`crm-frontend`) contains **only frontend code**. Backend code lives in the sibling Laravel repo at `/Users/shah4moon/Documents/cutera/cutera-upgradation`.
+
+- Nothing server-side belongs in *this* tree: no Laravel, PHP, Blade, Eloquent models, DB migrations, queue workers, mail templates, or server-rendered views.
+- Don't symlink, copy, or hardcode paths between the two repos.
+- Each repo has its own git history; backend edits land in the backend repo's working tree, not this one.
+
+**2. Working session (may span both).** From this Claude session, edits to the sibling Laravel repo and ad-hoc `mysql` / `php artisan` against the local dev DB are allowed — the user has opted in. Conventions when doing so:
+
+- Schema changes go through Laravel migrations in the backend repo. No ad-hoc `ALTER TABLE` against the dev DB as a substitute for a migration.
+- Backend changes follow that repo's conventions, not this one's.
+- Don't pull backend files into this repo to "make it easier" — the separation in (1) still holds.
+
+**3. Runtime contract (unchanged, API-only).** The SPA talks to Laravel **only** through the HTTP API. This is the security boundary and is not negotiable regardless of who is editing what.
+
+- **Every** interaction with domain data goes through the Laravel HTTP API. If a feature needs data the API doesn't expose, add the endpoint in the backend repo — don't work around it in the SPA.
+- No direct DB access from the browser, no client-side trust of role checks for security.
 - Auth is owned by the backend (Sanctum cookie by default, bearer/passport modes for legacy/mobile). The SPA never mints tokens or trusts client-side role checks as a security boundary — those are UX hints, the server is the authority.
 
-When in doubt: if it would run on the server, it does not belong in this repo.
+When in doubt: code that runs on the server lives in the backend repo, even when Claude is editing it from this session.
 
 ## Stack
 
@@ -143,10 +155,11 @@ Restart `npm run dev` after changing env — Vite only reads `.env.*` on startup
 ## Do / Don't
 
 Do:
-- Treat the API as the only contract. If it's missing something, ask for a backend endpoint.
+- Treat the API as the only runtime contract. If it's missing something, add the endpoint in the sibling backend repo — don't work around it in the SPA.
 - Keep route files thin; push logic into hooks and feature components.
 - Use the existing `api.ts`, `auth.tsx`, `toast.ts`, `cn.ts`, `permissions.ts` — don't duplicate their concerns.
 - Write relative `/api/...` URLs.
+- Author DB schema changes as Laravel migrations in the backend repo, not as ad-hoc SQL.
 
 Don't:
 - Don't add backend code, DB access, or server templates to this repo.
@@ -155,3 +168,28 @@ Don't:
 - Don't store auth tokens in `localStorage` (use `sessionStorage` for bearer/passport, or cookies for Sanctum — already handled).
 - Don't rely on client-side permission checks for security.
 - Don't introduce a new state library, UI kit, or data-fetching lib without a clear reason — the stack above is the stack.
+
+## Invariant map — re-read before editing
+
+Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Users-shah4moon-crm-frontend/memory/`). Re-read the listed memory files before changing code in the corresponding paths — these are areas where regressions have already happened or where the rule isn't obvious from the code alone.
+
+| Touching… | Re-read first |
+|---|---|
+| `src/components/plans/**`, `src/components/bundles/**`, plan/bundle pricing in backend (`app/Services/Plan/**`, `Bundles::calculatePrices`) | `project_bundle_calculate_prices_contract`, `project_plans_perf_followups`, `project_sold_by_eligibility_rule` |
+| `src/components/discounts/**`, configurable-discount UI in `plan-create-dialog`, `PlanDiscountService` | `project_configurable_discount_spa_status` |
+| Patient creation paths anywhere (consultation, treatment, appointment, order, drag-drop) | `project_patient_creation_rule` (only consultation may create) |
+| Patient list / patient header / at-risk / LTV / outstanding / active plans / last/next visit | `project_patient_lifecycle_metric` (single source of truth — don't reimplement) |
+| Membership creation, `memberships:expire` cron, `MembershipObserver`, referrals | `project_membership_referral_lifecycle` |
+| Feedback create/edit (treatment feedback) | `project_feedback_uniqueness` (DB unique on appointment_id since 2026-04-23) |
+| Tax / price math, `tax_treatment_type_id`, settings-driven pricing | `project_tax_centralization` |
+| Sold-by / reassign on plan rows (`getAppointmentInfo`, `getSoldByData`) | `project_sold_by_eligibility_rule` |
+| Sales / revenue / cash-flow numbers (terminology, ledger vs invoices) | `project_sales_vs_revenue` |
+| Staff utilization computation | `project_utilization_rules` |
+| Any Blade-related code, `/admin/*` URLs, legacy controllers, `@deprecated` flags | `project_blade_retirement_imminent`, `project_blade_cutover_blockers`, `feedback_no_new_legacy_dependencies` |
+
+Cross-cutting rules that apply to **every** task — not feature-specific:
+- `feedback_tests_in_sync_always` — every fix ships with the matching test in the same turn
+- `feedback_modern_secure_coding`, `feedback_reusable_over_duplication`, `feedback_no_git_without_permission`
+- `feedback_my_recurring_mistakes` — areas where I've regressed before; check before editing similar code
+
+If you're about to make a change and you don't see the area listed here, that's fine — but don't *avoid* checking memory just because the table doesn't list the path. The table is a floor, not a ceiling.
