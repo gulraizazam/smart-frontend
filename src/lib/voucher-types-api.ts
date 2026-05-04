@@ -101,6 +101,8 @@ export interface VoucherTypePayload {
 export interface VoucherTypeListing {
   id: number;
   name: string;
+  /** Configured default amount; nullable for custom-amount voucher types. */
+  amount?: number | null;
 }
 
 /* ────── Datatable ────── */
@@ -230,11 +232,17 @@ function normaliseListing(raw: unknown): VoucherTypeListing[] {
   if (!raw) return [];
   if (Array.isArray(raw)) {
     return raw
-      .map((r) => {
+      .map((r): VoucherTypeListing | null => {
         if (r && typeof r === 'object' && 'id' in r && 'name' in r) {
           const id = Number((r as { id: unknown }).id);
           const name = String((r as { name: unknown }).name ?? '');
-          return Number.isFinite(id) && name ? { id, name } : null;
+          const rawAmount = (r as { amount?: unknown }).amount;
+          const parsed =
+            rawAmount === null || rawAmount === undefined || rawAmount === ''
+              ? null
+              : Number(rawAmount);
+          const amount = parsed !== null && Number.isFinite(parsed) ? parsed : null;
+          return Number.isFinite(id) && name ? { id, name, amount } : null;
         }
         return null;
       })
@@ -242,10 +250,11 @@ function normaliseListing(raw: unknown): VoucherTypeListing[] {
   }
   if (typeof raw === 'object') {
     return Object.entries(raw as Record<string, unknown>)
-      .map(([k, v]) => {
+      .map(([k, v]): VoucherTypeListing | null => {
         const id = Number(k);
+        // Legacy id→name dict — nothing to extract for amount.
         const name = typeof v === 'string' ? v : '';
-        return Number.isFinite(id) && name ? { id, name } : null;
+        return Number.isFinite(id) && name ? { id, name, amount: null } : null;
       })
       .filter((r): r is VoucherTypeListing => r !== null);
   }

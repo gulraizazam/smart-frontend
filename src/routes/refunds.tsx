@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { CalendarDays, History, MapPin, Pencil, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { RowIconAction } from '@/components/ui/row-icon-action';
 import { ApiError } from '@/lib/api';
+import { initials } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import {
   normaliseLocations,
@@ -10,6 +11,7 @@ import {
   type GlobalRefundRow,
   type GlobalRefundsQuery,
 } from '@/lib/refunds-api';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ErrorBox } from '@/components/ui/error-box';
@@ -21,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { TableSkeleton } from '@/components/ui/table-skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
@@ -220,8 +222,8 @@ export default function RefundsPage() {
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="w-[8%] pl-4">Plan #</TableHead>
-              <TableHead className="w-[18%]">Patient</TableHead>
+              <TableHead className="pl-4">Patient</TableHead>
+              <TableHead className="w-[8%]">Plan #</TableHead>
               <TableHead className="w-[14%]">Centre</TableHead>
               <TableHead className="w-[10%] text-end">Plan total</TableHead>
               <TableHead className="w-[10%] text-end">Cash in</TableHead>
@@ -232,7 +234,25 @@ export default function RefundsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {dt.isPending && rows.length === 0 && <TableSkeleton columns={9} rows={6} />}
+            {dt.isPending && rows.length === 0 &&
+              Array.from({ length: 6 }).map((_, i) => (
+                <TableRow key={`sk-${i}`}>
+                  <TableCell className="py-2.5 pl-4">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="size-8 rounded-full" />
+                      <Skeleton className="h-4 w-32" />
+                    </div>
+                  </TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="h-4 w-16" /></TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell className="py-2.5 text-end"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                  <TableCell className="py-2.5 text-end"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                  <TableCell className="py-2.5 text-end"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="h-4 w-12" /></TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="h-4 w-32" /></TableCell>
+                  <TableCell className="py-2.5 pr-4"><Skeleton className="ml-auto h-4 w-14" /></TableCell>
+                </TableRow>
+              ))}
             {!dt.isPending && rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={9} className="py-12 text-center text-[13px] text-fg-muted">
@@ -310,29 +330,43 @@ function Row({
   }, [row.patient_id]);
 
   return (
-    <TableRow>
-      <TableCell className="py-2.5 pl-4 text-[12.5px] tabular-nums text-fg-muted">
+    <TableRow className="transition-colors hover:bg-surface/40">
+      <TableCell className="py-2.5 pl-4">
+        <div className="flex items-center gap-3">
+          <Avatar className="size-8 shrink-0">
+            <AvatarFallback>{initials(row.name ?? '')}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            {numericPatientId ? (
+              <Link
+                to={`/patients/${numericPatientId}`}
+                className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+              >
+                {row.name}
+              </Link>
+            ) : (
+              <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
+            )}
+            {row.phone && row.phone !== '-' && (
+              <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+                {row.phone}
+              </div>
+            )}
+          </div>
+        </div>
+      </TableCell>
+      <TableCell className="py-2.5 text-[12.5px] tabular-nums text-fg-muted">
         #{row.package_id}
       </TableCell>
-      <TableCell className="text-[13px] font-medium text-fg">
-        {numericPatientId ? (
-          <Link to={`/patients/${numericPatientId}`} className="hover:text-accent-cyan">
-            {row.name}
-          </Link>
-        ) : (
-          row.name
-        )}
-        <div className="text-[11.5px] tabular-nums text-fg-subtle">{row.phone}</div>
-      </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">{row.location_id}</TableCell>
-      <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{row.total}</TableCell>
-      <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{row.cash_receive}</TableCell>
-      <TableCell className="text-end text-[13px] font-semibold tabular-nums text-success">
+      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{row.location_id}</TableCell>
+      <TableCell className="py-2.5 text-end text-[12.5px] tabular-nums text-fg-muted">{row.total}</TableCell>
+      <TableCell className="py-2.5 text-end text-[12.5px] tabular-nums text-fg-muted">{row.cash_receive}</TableCell>
+      <TableCell className="py-2.5 text-end text-[13px] font-semibold tabular-nums text-success">
         {row.refunded.toLocaleString()}
       </TableCell>
-      <TableCell className="text-[12px] text-fg-muted">{row.case_setteled}</TableCell>
-      <TableCell className="text-[12px] tabular-nums text-fg-muted">{row.created_at}</TableCell>
-      <TableCell className="pr-4 text-end">
+      <TableCell className="py-2.5 text-[12px] text-fg-muted">{row.case_setteled}</TableCell>
+      <TableCell className="py-2.5 text-[12px] tabular-nums text-fg-muted">{row.created_at}</TableCell>
+      <TableCell className="py-2.5 pr-4 text-end">
         <div className="inline-flex items-center gap-0.5">
           {canEdit && <RowIconAction icon={Pencil} label="Edit latest refund" onClick={onEdit} />}
           <RowIconAction icon={History} label="View history" onClick={onHistory} />

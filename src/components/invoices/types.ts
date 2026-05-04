@@ -20,6 +20,7 @@ export type Invoice = {
   package_id: number | null;
   patient_id: number | null;
   patient_name?: string | null;
+  patient_phone?: string | null;
   location_id: number | null;
   location_name?: string | null;
   service_id?: number | null;

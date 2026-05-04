@@ -276,7 +276,18 @@ export default function ProductsPage() {
               return (
                 <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                   <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-fg">
-                    <span className="line-clamp-2">{row.name}</span>
+                    {perms.edit !== false ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditId(row.id)}
+                        className="block max-w-full cursor-pointer rounded-sm text-left text-[13px] font-medium text-fg hover:text-accent-cyan-hover focus-visible:text-accent-cyan-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                        title={`Edit ${row.name}`}
+                      >
+                        <span className="line-clamp-2">{row.name}</span>
+                      </button>
+                    ) : (
+                      <span className="line-clamp-2">{row.name}</span>
+                    )}
                   </TableCell>
                   <TableCell className="hidden py-2.5 md:table-cell">
                     <span className="font-mono text-[12px] text-fg-muted tracking-wide">{row.sku}</span>

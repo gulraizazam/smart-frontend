@@ -105,7 +105,6 @@ export const NAV: NavItem[] = [
       items: [
         { label: 'Invoices', to: '/invoices', implemented: true },
         { label: 'Refunds', to: '/refunds', implemented: true },
-        { label: 'Advances', to: '/advances' },
         { label: 'Payment Modes', to: '/payment-modes', implemented: true },
       ],
     },
@@ -117,7 +116,7 @@ export const NAV: NavItem[] = [
       label: 'Cash Flow',
       icon: Banknote,
       items: [
-        { label: 'Dashboard', to: '/cashflow' },
+        { label: 'Dashboard', to: '/cashflow', implemented: true },
         { label: 'Expenses', to: '/cashflow/expenses', implemented: true },
         { label: 'Transfers', to: '/cashflow/transfers', implemented: true },
         { label: 'Vendors', to: '/cashflow/vendors', implemented: true },

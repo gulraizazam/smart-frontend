@@ -168,7 +168,18 @@ export default function BrandsPage() {
               return (
                 <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                   <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-fg">
-                    <span className="truncate">{row.name}</span>
+                    {perms.edit !== false ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditId(row.id)}
+                        className="block max-w-full cursor-pointer truncate rounded-sm text-left text-[13px] font-medium text-fg hover:text-accent-cyan-hover focus-visible:text-accent-cyan-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                        title={`Edit ${row.name}`}
+                      >
+                        {row.name}
+                      </button>
+                    ) : (
+                      <span className="truncate">{row.name}</span>
+                    )}
                   </TableCell>
                   <TableCell className="py-2.5">
                     {active ? (

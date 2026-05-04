@@ -12,6 +12,7 @@ import {
   Tag,
   Ticket,
   Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
@@ -46,6 +47,7 @@ import {
 } from '@/lib/voucher-types-api';
 import { VoucherTypeFormDialog } from '@/components/voucher-types/voucher-type-form-dialog';
 import { VoucherTypeAllocationsDialog } from '@/components/voucher-types/voucher-type-allocations-dialog';
+import { UserVoucherCreateDialog } from '@/components/vouchers/user-voucher-create-dialog';
 
 /**
  * Voucher Types — paginated catalog. The action column hosts edit /
@@ -67,6 +69,7 @@ export default function VoucherTypesPage() {
   const [allocateId, setAllocateId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<VoucherTypeRow | null>(null);
   const [statusTarget, setStatusTarget] = useState<VoucherTypeRow | null>(null);
+  const [issueTarget, setIssueTarget] = useState<VoucherTypeRow | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -198,7 +201,18 @@ export default function VoucherTypesPage() {
             {!list.isLoading && rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className="py-2.5 pl-4">
-                  <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
+                  {perms.edit !== false ? (
+                    <button
+                      type="button"
+                      onClick={() => setEditId(row.id)}
+                      className="block max-w-full cursor-pointer truncate rounded-sm text-left text-[13px] font-medium text-fg hover:text-accent-cyan-hover focus-visible:text-accent-cyan-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                      title={`Edit ${row.name}`}
+                    >
+                      {row.name}
+                    </button>
+                  ) : (
+                    <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
+                  )}
                 </TableCell>
                 <TableCell className="py-2.5 text-end nums-tabular text-[13px] text-fg">
                   {formatAmount(row)}
@@ -220,6 +234,13 @@ export default function VoucherTypesPage() {
                         icon={row.active ? PowerOff : Power}
                         label={row.active ? 'Deactivate' : 'Activate'}
                         onClick={() => setStatusTarget(row)}
+                      />
+                    )}
+                    {row.active && perms.assign !== false && (
+                      <RowIconAction
+                        icon={UserPlus}
+                        label="Issue to patient"
+                        onClick={() => setIssueTarget(row)}
                       />
                     )}
                     {perms.allocate !== false && (
@@ -301,6 +322,22 @@ export default function VoucherTypesPage() {
         open={editId != null}
         onOpenChange={(o) => !o && setEditId(null)}
         voucherId={editId}
+      />
+      <UserVoucherCreateDialog
+        open={issueTarget != null}
+        onOpenChange={(o) => !o && setIssueTarget(null)}
+        voucherType={
+          issueTarget
+            ? {
+                id: issueTarget.id,
+                name: issueTarget.name,
+                amount:
+                  issueTarget.amount != null && issueTarget.amount !== ''
+                    ? Number(issueTarget.amount)
+                    : null,
+              }
+            : undefined
+        }
       />
       <VoucherTypeAllocationsDialog
         open={allocateId != null}

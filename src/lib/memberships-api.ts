@@ -32,6 +32,7 @@ export interface MembershipRow {
   patient: string;
   patient_id: number | string;
   patient_unique_id?: string | null;
+  patient_phone?: string | null;
   is_referral: boolean;
   parent_membership_code?: string | null;
   assigned_at: string | null;
@@ -46,6 +47,12 @@ export interface MembershipPermissions {
   create?: boolean;
   sort?: boolean;
   view_details?: boolean;
+  /**
+   * Backend doesn't currently ship this in the datatable response, so it
+   * stays undefined; the SPA reads `perms.export !== false` so the export
+   * buttons render unless the server explicitly disables them.
+   */
+  export?: boolean;
 }
 
 export interface MembershipDatatableResponse {
@@ -166,6 +173,57 @@ export function useStoreMembership() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: MembershipStorePayload) => api.post('/api/memberships', body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['memberships', 'datatable'] }),
+  });
+}
+
+// ── Bulk codes (range generator) ───────────────────────────────────
+
+export interface BulkCodesPayload {
+  membership_type_id: number;
+  start_code: string;
+  end_code: string;
+}
+
+/**
+ * Dry-run shape returned by `/api/memberships/bulk-codes/preview`. Lists
+ * stay full (capped at 10,000 by the backend) so the dialog can show the
+ * exact codes that would be created or skipped.
+ */
+export interface BulkCodesPreview {
+  membership_type_id: number;
+  membership_type_name: string;
+  start_code: string;
+  end_code: string;
+  total: number;
+  existing_count: number;
+  to_create_count: number;
+  codes: string[];
+  existing_codes: string[];
+  to_create_codes: string[];
+}
+
+export interface BulkCodesResult {
+  success: boolean;
+  total: number;
+  created: number;
+  skipped: number;
+  existing_codes: string[];
+  created_codes: string[];
+}
+
+export function usePreviewBulkMembershipCodes() {
+  return useMutation({
+    mutationFn: (body: BulkCodesPayload) =>
+      api.post<BulkCodesPreview>('/api/memberships/bulk-codes/preview', body),
+  });
+}
+
+export function useStoreBulkMembershipCodes() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BulkCodesPayload) =>
+      api.post<BulkCodesResult>('/api/memberships/bulk-codes', body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['memberships', 'datatable'] }),
   });
 }

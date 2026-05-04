@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
+  Ban,
   Building,
   CalendarRange,
   CircleDot,
   ChevronLeft,
   ChevronRight,
+  Eye,
   FileText,
   Loader2,
   Search,
@@ -20,9 +23,12 @@ import {
   formatDateRangeLabel,
 } from '@/components/filters/date-range-picker';
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatPhone, formatTableDate } from '@/lib/format';
+import { Link } from 'react-router';
+import { formatCurrency, formatPhone, formatTableDate, initials } from '@/lib/format';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { usePermissions } from '@/lib/permissions';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +37,12 @@ import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHero,
+} from '@/components/ui/dialog';
 import { InvoiceDetailDialog } from '@/components/invoices/invoice-detail-dialog';
 import type { Invoice } from '@/components/invoices/types';
 import type { CentreDropdownItem } from '@/components/centres/types';
@@ -81,6 +93,11 @@ export default function InvoicesPage() {
   const [invoiceStatusId, setInvoiceStatusId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [detailId, setDetailId] = useState<number | null>(null);
+  // The row-level Cancel action goes to a standalone confirm dialog —
+  // we deliberately don't open the detail dialog so we never stack two
+  // modals on top of each other. The detail dialog keeps its own footer
+  // Cancel button for the in-dialog flow.
+  const [cancelTarget, setCancelTarget] = useState<Invoice | null>(null);
 
   // Secondary filters — opted in via the "+ Add filter" dropdown and
   // removable from their pill. Primary filters (patient / centre / type
@@ -347,13 +364,14 @@ export default function InvoicesPage() {
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="w-[12%] pl-4">Invoice</TableHead>
-              <TableHead className="w-[18%]">Date</TableHead>
-              <TableHead className="w-[20%]">Patient</TableHead>
-              <TableHead className="w-[18%]">Centre</TableHead>
-              <TableHead className="w-[12%]">Type</TableHead>
+              <TableHead className="w-[10%] pl-4">Invoice</TableHead>
+              <TableHead className="w-[16%]">Date</TableHead>
+              <TableHead className="w-[18%]">Patient</TableHead>
+              <TableHead className="w-[16%]">Centre</TableHead>
+              <TableHead className="w-[10%]">Type</TableHead>
               <TableHead className="w-[10%]">Status</TableHead>
-              <TableHead className="w-[10%] pr-3 text-end">Total</TableHead>
+              <TableHead className="w-[10%] text-end">Total</TableHead>
+              <TableHead className="w-[10%] pr-3 text-end">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -362,16 +380,28 @@ export default function InvoicesPage() {
                 <TableRow key={`sk-${i}`}>
                   <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-14" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-28" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-4 w-32" /></TableCell>
+                  <TableCell className="py-2.5">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="size-8 rounded-full" />
+                      <Skeleton className="h-4 w-32" />
+                    </div>
+                  </TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-16" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
                   <TableCell className="py-2.5 text-end"><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
+                  <TableCell className="py-2.5 pr-3 text-end"><Skeleton className="h-7 w-16 ml-auto" /></TableCell>
                 </TableRow>
               ))}
             {!query.isLoading &&
               rows.map((inv) => (
-                <InvoiceRow key={inv.id} inv={inv} onOpen={() => setDetailId(inv.id)} />
+                <InvoiceRow
+                  key={inv.id}
+                  inv={inv}
+                  canCancel={canCancel}
+                  onOpen={() => setDetailId(inv.id)}
+                  onCancel={() => setCancelTarget(inv)}
+                />
               ))}
           </TableBody>
         </Table>
@@ -435,16 +465,34 @@ export default function InvoicesPage() {
       <InvoiceDetailDialog
         invoiceId={detailId}
         open={detailId !== null}
-        onOpenChange={(o) => !o && setDetailId(null)}
+        onOpenChange={(o) => {
+          if (!o) setDetailId(null);
+        }}
         canCancel={canCancel}
         canResendSms={canResendSms}
+      />
+
+      <CancelInvoiceDialog
+        invoice={cancelTarget}
+        onClose={() => setCancelTarget(null)}
       />
     </div>
   );
 }
 
-function InvoiceRow({ inv, onOpen }: { inv: Invoice; onOpen: () => void }) {
+function InvoiceRow({
+  inv,
+  canCancel,
+  onOpen,
+  onCancel,
+}: {
+  inv: Invoice;
+  canCancel: boolean;
+  onOpen: () => void;
+  onCancel: () => void;
+}) {
   const stamp = formatTableDate(inv.created_at ?? null);
+  const isCancelled = inv.invoice_status_slug === 'cancelled';
   return (
     <TableRow
       className="group cursor-pointer transition-colors hover:bg-surface/40"
@@ -464,9 +512,36 @@ function InvoiceRow({ inv, onOpen }: { inv: Invoice; onOpen: () => void }) {
         <div>{stamp.date}</div>
         <div className="text-[11px] text-fg-subtle">{stamp.time}</div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg">
-        {inv.patient_name ?? (
-          <span className="text-fg-subtle">—</span>
+      <TableCell className="py-2.5">
+        {inv.patient_name && inv.patient_id ? (
+          <div className="flex items-center gap-3">
+            <Avatar className="size-8 shrink-0">
+              <AvatarFallback>{initials(inv.patient_name)}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <Link
+                to={`/patients/${inv.patient_id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+              >
+                {inv.patient_name}
+              </Link>
+              {inv.patient_phone && (
+                <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+                  {formatPhone(inv.patient_phone)}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : inv.patient_name ? (
+          <div className="flex items-center gap-3">
+            <Avatar className="size-8 shrink-0">
+              <AvatarFallback>{initials(inv.patient_name)}</AvatarFallback>
+            </Avatar>
+            <span className="truncate text-[13px] font-medium text-fg">{inv.patient_name}</span>
+          </div>
+        ) : (
+          <span className="text-[12.5px] text-fg-subtle">—</span>
         )}
       </TableCell>
       <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
@@ -481,10 +556,61 @@ function InvoiceRow({ inv, onOpen }: { inv: Invoice; onOpen: () => void }) {
           name={inv.invoice_status_name ?? null}
         />
       </TableCell>
-      <TableCell className="py-2.5 pr-3 text-end text-[13px] font-medium text-fg nums-tabular">
+      <TableCell className="py-2.5 text-end text-[13px] font-medium text-fg nums-tabular">
         {formatCurrency(inv.total_price)}
       </TableCell>
+      <TableCell className="py-2.5 pr-3 text-end">
+        <div className="inline-flex items-center gap-0.5">
+          <RowIconAction
+            icon={Eye}
+            label="Display"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+          />
+          {canCancel && !isCancelled && (
+            <RowIconAction
+              icon={Ban}
+              label="Cancel invoice"
+              destructive
+              onClick={(e) => {
+                e.stopPropagation();
+                onCancel();
+              }}
+            />
+          )}
+        </div>
+      </TableCell>
     </TableRow>
+  );
+}
+
+function RowIconAction({
+  icon: Icon,
+  label,
+  onClick,
+  destructive,
+}: {
+  icon: typeof Eye;
+  label: string;
+  onClick: (e: React.MouseEvent) => void;
+  destructive?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={cn(
+        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+        destructive ? 'hover:text-danger' : 'hover:text-fg',
+      )}
+    >
+      <Icon className="size-3.5" />
+    </button>
   );
 }
 
@@ -668,5 +794,79 @@ function InvoiceStatusBadge({
     <Badge variant={tone} dot>
       {name}
     </Badge>
+  );
+}
+
+/**
+ * Standalone cancel-confirm modal triggered by the row's Cancel action.
+ * Kept separate from the detail dialog so the row click goes straight to
+ * confirm without rendering the heavier detail UI underneath. The detail
+ * dialog still has its own footer Cancel button for the in-dialog flow.
+ */
+function CancelInvoiceDialog({
+  invoice,
+  onClose,
+}: {
+  invoice: Invoice | null;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const cancelMut = useMutation({
+    mutationFn: (id: number) => api.post<unknown>(`/api/invoices/${id}/cancel`),
+    onSuccess: () => {
+      toast.success('Invoice cancelled.');
+      qc.invalidateQueries({ queryKey: ['invoices'] });
+      onClose();
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not cancel invoice'),
+  });
+
+  const open = invoice !== null;
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !cancelMut.isPending && onClose()}>
+      <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogHero
+          icon={AlertTriangle}
+          title="Cancel invoice?"
+          description="This marks the invoice as cancelled. The action is logged and typically irreversible."
+          tone="danger"
+        />
+        {invoice && (
+          <div className="px-5 py-4">
+            <p className="text-[13px] text-fg-muted">
+              Invoice{' '}
+              <span className="font-medium text-fg">#{invoice.invoice_number}</span>
+              {invoice.patient_name ? (
+                <>
+                  {' '}
+                  for <span className="font-medium text-fg">{invoice.patient_name}</span>
+                </>
+              ) : null}
+              {' will be cancelled.'}
+            </p>
+          </div>
+        )}
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onClose}
+            disabled={cancelMut.isPending}
+          >
+            Keep
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => invoice && cancelMut.mutate(invoice.id)}
+            disabled={cancelMut.isPending}
+          >
+            {cancelMut.isPending && <Loader2 className="size-4 animate-spin" />}
+            Cancel invoice
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

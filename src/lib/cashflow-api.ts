@@ -1005,6 +1005,184 @@ export async function fetchCashFlowSnapshot(signal?: AbortSignal): Promise<CashF
   };
 }
 
+/**
+ * Accountant-action counters shown as the colored tile row on the
+ * dashboard. Field names mirror DashboardService::getPendingActions on
+ * the backend so we don't drift if a new tile is added later.
+ */
+export type PendingActions = {
+  pending_expenses: number;
+  flagged_entries: number;
+  no_receipt_count: number;
+  today_total: number;
+  mtd_total: number;
+  advances_outstanding: number;
+};
+
+/**
+ * Single row of the "Pending Approval" table. Matches the slim column
+ * set returned by DashboardService::getPendingExpensesList — full
+ * expense details (pool, branch, etc.) live on /api/cashflow/expenses
+ * and aren't repeated here.
+ */
+export type PendingExpenseListItem = {
+  id: number;
+  expense_date: string;
+  amount: number | string;
+  description: string | null;
+  category_id: number;
+  attachment_url: string | null;
+  created_by: number;
+  category?: { id: number; name: string } | null;
+  creator?: { id: number; name: string } | null;
+};
+
+/** One slice of `getCategoryBreakdown` — drives the donut chart. */
+export type CategoryBreakdownPoint = {
+  category: string;
+  total: number | string;
+  count: number;
+};
+
+/** Vendors due within 7 days or already overdue. */
+export type VendorDueSoon = {
+  id: number;
+  name: string;
+  balance: number;
+  payment_terms: string;
+  due_date: string;
+  days_until_due: number;
+  is_overdue: boolean;
+};
+
+/** Per-staff outstanding advances (advances - expenses - returns). */
+export type StaffAdvanceOutstanding = {
+  user_id: number;
+  name: string;
+  outstanding: number;
+  days_since_last: number;
+  /** Backend bucket: green/amber/red, scaled by `advance_aging_days` setting. */
+  aging: 'green' | 'amber' | 'red';
+};
+
+/** Slim row for the recent-staff-expenses panel. */
+export type StaffExpenseRow = {
+  id: number;
+  expense_date: string;
+  amount: number | string;
+  description: string | null;
+  staff_id: number;
+  category_id: number;
+  status: ExpenseStatus;
+  staff?: { id: number; name: string } | null;
+  category?: { id: number; name: string } | null;
+};
+
+/** Flagged-entries panel row. */
+export type FlaggedEntryRow = {
+  id: number;
+  expense_date: string;
+  amount: number | string;
+  description: string | null;
+  flag_reason: string | null;
+  category?: { id: number; name: string } | null;
+  creator?: { id: number; name: string } | null;
+};
+
+/** Most-recent expenses panel row. */
+export type RecentEntryRow = {
+  id: number;
+  expense_date: string;
+  amount: number | string;
+  description: string | null;
+  category_id: number;
+  paid_from_pool_id: number | null;
+  for_branch_id: number | null;
+  created_by: number;
+  category?: { id: number; name: string } | null;
+  pool?: { id: number; name: string } | null;
+  creator?: { id: number; name: string } | null;
+};
+
+export type CashFlowDashboardWidgets = {
+  pending_actions: PendingActions;
+  pending_expenses: PendingExpenseListItem[];
+  category_breakdown: CategoryBreakdownPoint[];
+  vendor_due_soon: VendorDueSoon[];
+  staff_advances: StaffAdvanceOutstanding[];
+  staff_expenses: StaffExpenseRow[];
+  flagged_entries: FlaggedEntryRow[];
+  recent_entries: RecentEntryRow[];
+};
+
+const EMPTY_PENDING_ACTIONS: PendingActions = {
+  pending_expenses: 0,
+  flagged_entries: 0,
+  no_receipt_count: 0,
+  today_total: 0,
+  mtd_total: 0,
+  advances_outstanding: 0,
+};
+
+/**
+ * Widgets endpoint — every dashboard slice the page renders below the
+ * snapshot. Backend reuses the same DashboardService methods the legacy
+ * `dashboard/data` endpoint uses, projected down to just what this view
+ * needs. Kept separate from /snapshot so the top of the page can paint
+ * while these heavier aggregations stream in.
+ */
+export async function fetchCashFlowDashboardWidgets(
+  signal?: AbortSignal,
+): Promise<CashFlowDashboardWidgets> {
+  const data = await api.get<Partial<CashFlowDashboardWidgets>>(
+    '/api/cashflow/dashboard/widgets',
+    { signal },
+  );
+  return {
+    pending_actions: data.pending_actions ?? EMPTY_PENDING_ACTIONS,
+    pending_expenses: data.pending_expenses ?? [],
+    category_breakdown: data.category_breakdown ?? [],
+    vendor_due_soon: data.vendor_due_soon ?? [],
+    staff_advances: data.staff_advances ?? [],
+    staff_expenses: data.staff_expenses ?? [],
+    flagged_entries: data.flagged_entries ?? [],
+    recent_entries: data.recent_entries ?? [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation widget — admin-only, on-demand.
+// ---------------------------------------------------------------------------
+
+export type ReconciliationResult = {
+  cached_total: number;
+  calculated_total: number;
+  opening_balances?: number;
+  patient_payments?: number;
+  patient_refunds?: number;
+  total_expenses?: number;
+  /** cached - calculated; positive means caches over-state, negative under-state. */
+  discrepancy?: number;
+  /** Optional per-pool breakdown when present. */
+  pools?: Array<{
+    pool_id: number;
+    name: string;
+    cached_balance: number;
+    calculated_balance: number;
+    discrepancy: number;
+  }>;
+  [key: string]: unknown;
+};
+
+export async function runCashFlowReconciliation(
+  signal?: AbortSignal,
+): Promise<ReconciliationResult> {
+  return api.get<ReconciliationResult>(
+    '/api/cashflow/dashboard/reconciliation',
+    { signal },
+  );
+}
+
 // ---------------------------------------------------------------------------
 // FDM Cash View — branch-scoped, week-of (Sun → today). Read-only port of
 // `/admin/cashflow/fdm`. The endpoint already exists on the backend

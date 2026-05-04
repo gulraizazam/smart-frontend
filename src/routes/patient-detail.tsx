@@ -38,6 +38,7 @@ import { PatientAppointmentsTable } from '@/components/patients/patient-appointm
 import { PatientActivityTab } from '@/components/patients/patient-activity-tab';
 import { PatientDocumentsTab } from '@/components/patients/patient-documents-tab';
 import { PatientVouchersTable } from '@/components/patients/patient-vouchers-table';
+import { PatientInvoicesTable } from '@/components/patients/patient-invoices-table';
 import { usePatientVouchersDatatable } from '@/lib/user-vouchers-api';
 import { formatCurrency } from '@/lib/format';
 import {
@@ -258,12 +259,8 @@ export default function PatientDetailPage() {
         {tab === 'vouchers' && (
           <PatientVouchersTable patientId={patient.id} canAssign={perms.edit !== false} />
         )}
-        {tab === 'invoices' && (
-          <ComingSoonStub
-            icon={Receipt}
-            label="Invoices"
-            note="Patient-scoped invoices ship with the Invoices module sprint. The legacy /admin patient page still hosts them."
-          />
+        {tab === 'invoices' && id && (
+          <PatientInvoicesTable patientId={Number(id)} />
         )}
         {tab === 'refunds' && (
           <ComingSoonStub
