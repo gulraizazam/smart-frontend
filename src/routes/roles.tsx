@@ -8,7 +8,6 @@ import {
   ArrowUpDown,
   Copy,
   Pencil,
-  Percent,
   Plus,
   ShieldCheck,
   Trash2,
@@ -20,7 +19,6 @@ import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
@@ -47,7 +45,6 @@ import {
   clearFilters,
   closeDialog,
   openDialog,
-  setCommission,
   setPage,
   setPerPage,
   setSearch,
@@ -74,9 +71,8 @@ export default function RolesPage() {
     endpoint: '/api/roles/datatable',
     search: {
       ...(filters.name ? { name: filters.name } : {}),
-      ...(filters.commission ? { commission: filters.commission } : {}),
     },
-    filterDeps: [filters.name, filters.commission],
+    filterDeps: [filters.name],
     sort: { field: sort.field, dir: sort.dir },
     pagination: {
       page,
@@ -95,7 +91,7 @@ export default function RolesPage() {
   const canEdit = perms.edit !== false;
   const canDelete = perms.delete !== false;
 
-  const hasFilters = !!filters.name || !!filters.commission;
+  const hasFilters = !!filters.name;
 
   const deleteMut = useMutation({
     mutationFn: (id: number) => api.delete(`/api/roles/${id}`),
@@ -109,7 +105,7 @@ export default function RolesPage() {
     },
   });
 
-  const onSort = (field: 'name' | 'commission' | 'created_at') => {
+  const onSort = (field: 'name' | 'created_at') => {
     if (sort.field === field) {
       dispatch(setSort({ field, dir: sort.dir === 'asc' ? 'desc' : 'asc' }));
     } else {
@@ -150,33 +146,17 @@ export default function RolesPage() {
         searchAriaLabel="Search roles"
         hasFilters={hasFilters}
         onClearFilters={clearAll}
-      >
-        <div className="relative w-[140px]">
-          <Percent className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="text"
-            inputMode="decimal"
-            value={filters.commission}
-            onChange={(e) => dispatch(setCommission(e.target.value))}
-            placeholder="Commission"
-            aria-label="Commission filter"
-            className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 nums-tabular"
-          />
-        </div>
-      </DataTableToolbar>
+      />
 
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="w-[36%] pl-4">
+              <TableHead className="w-[44%] pl-4">
                 <SortHeader label="Role" field="name" current={sort.field} dir={sort.dir} onSort={onSort} />
               </TableHead>
-              <TableHead className="w-[14%]">
-                <SortHeader label="Commission" field="commission" current={sort.field} dir={sort.dir} onSort={onSort} />
-              </TableHead>
-              <TableHead className="w-[14%]">Users</TableHead>
-              <TableHead className="w-[20%] hidden md:table-cell">
+              <TableHead className="w-[20%]">Users</TableHead>
+              <TableHead className="w-[24%] hidden md:table-cell">
                 <SortHeader label="Created" field="created_at" current={sort.field} dir={sort.dir} onSort={onSort} />
               </TableHead>
               <TableHead className="w-[140px] pr-3 text-end" />
@@ -187,7 +167,6 @@ export default function RolesPage() {
               Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
                   <TableCell className="py-2.5 pl-4"><Skeleton className="h-6 w-48" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-5 w-12 rounded-full" /></TableCell>
                   <TableCell className="py-2.5 hidden md:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell />
@@ -206,7 +185,7 @@ export default function RolesPage() {
                           <button
                             type="button"
                             onClick={() => navigate(`/roles/${r.id}/edit`)}
-                            className="group/name block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                            className="group/name block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                           >
                             {r.name}
                           </button>
@@ -216,13 +195,6 @@ export default function RolesPage() {
                         <div className="text-[11px] text-fg-subtle nums-tabular">ID {r.id}</div>
                       </div>
                     </div>
-                  </TableCell>
-                  <TableCell className="py-2.5">
-                    {r.commission != null && Number(r.commission) > 0 ? (
-                      <Badge variant="brand">{Number(r.commission)}%</Badge>
-                    ) : (
-                      <span className="text-[12px] text-fg-subtle">—</span>
-                    )}
                   </TableCell>
                   <TableCell className="py-2.5">
                     {typeof r.users_count === 'number' ? (
@@ -369,10 +341,10 @@ function SortHeader({
   onSort,
 }: {
   label: string;
-  field: 'name' | 'commission' | 'created_at';
-  current: 'name' | 'commission' | 'created_at';
+  field: 'name' | 'created_at';
+  current: 'name' | 'created_at';
   dir: 'asc' | 'desc';
-  onSort: (f: 'name' | 'commission' | 'created_at') => void;
+  onSort: (f: 'name' | 'created_at') => void;
 }) {
   const active = current === field;
   const Icon = !active ? ArrowUpDown : dir === 'asc' ? ArrowUp : ArrowDown;

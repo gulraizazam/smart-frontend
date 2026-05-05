@@ -4,7 +4,8 @@ export type DepartmentsDialog =
   | { kind: 'none' }
   | { kind: 'create' }
   | { kind: 'edit'; departmentId: number }
-  | { kind: 'delete'; departmentId: number; name: string };
+  | { kind: 'delete'; departmentId: number; name: string }
+  | { kind: 'status'; departmentId: number; name: string; nextStatus: 0 | 1 };
 
 type State = { dialog: DepartmentsDialog };
 

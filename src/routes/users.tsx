@@ -431,9 +431,19 @@ export default function UsersPage() {
                         <div className="flex items-center gap-3">
                           <UserAvatar className="size-8 shrink-0" name={u.name} />
                           <div className="min-w-0">
-                            <div className="truncate text-[13px] font-medium text-fg">
-                              {u.name || 'Unnamed user'}
-                            </div>
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                onClick={() => dispatch(openDialog({ kind: 'edit', userId: u.id }))}
+                                className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                              >
+                                {u.name || 'Unnamed user'}
+                              </button>
+                            ) : (
+                              <div className="truncate text-[13px] font-medium text-fg">
+                                {u.name || 'Unnamed user'}
+                              </div>
+                            )}
                             {u.locations.length > 0 && (
                               <div className="mt-0.5 truncate text-[11px] text-fg-subtle">
                                 {u.locations.slice(0, 2).join(', ')}

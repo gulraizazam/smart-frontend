@@ -104,7 +104,6 @@ export type UserFormPayload = {
   password?: string;
   roles: number[];
   centers?: Array<number | string>;
-  warehouse?: Array<number | string>;
   hr_managed?: 0 | 1;
   old_phone?: string;
 };

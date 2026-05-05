@@ -8,11 +8,10 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 export type RolesFilters = {
   name: string;
-  commission: string;
 };
 
 export type RolesSort = {
-  field: 'name' | 'commission' | 'created_at';
+  field: 'name' | 'created_at';
   dir: 'asc' | 'desc';
 };
 
@@ -31,7 +30,7 @@ type RolesState = {
   dialog: RolesDialog;
 };
 
-const INITIAL_FILTERS: RolesFilters = { name: '', commission: '' };
+const INITIAL_FILTERS: RolesFilters = { name: '' };
 
 const INITIAL: RolesState = {
   filters: INITIAL_FILTERS,
@@ -47,10 +46,6 @@ const slice = createSlice({
   reducers: {
     setSearch(state, action: PayloadAction<string>) {
       state.filters.name = action.payload;
-      state.page = 1;
-    },
-    setCommission(state, action: PayloadAction<string>) {
-      state.filters.commission = action.payload;
       state.page = 1;
     },
     clearFilters(state) {
@@ -78,7 +73,6 @@ const slice = createSlice({
 
 export const {
   setSearch,
-  setCommission,
   clearFilters,
   setPage,
   setPerPage,

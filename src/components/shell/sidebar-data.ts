@@ -196,7 +196,6 @@ export const NAV: NavItem[] = [
           label: 'Access',
           items: [
             { label: 'Application Users', to: '/users', implemented: true },
-            { label: 'Branch Assignments', to: '/users/branches' },
             { label: 'Roles', to: '/roles', implemented: true },
             { label: 'Permissions', to: '/permissions', implemented: true },
             { label: 'User Types', to: '/user-types', implemented: true },

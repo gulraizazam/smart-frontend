@@ -8,7 +8,8 @@ import {
   Layers,
   Loader2,
   Pencil,
-  Plus,
+  Power,
+  PowerOff,
   Tag,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
@@ -32,6 +33,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHero,
+} from '@/components/ui/dialog';
 import { UserTypeFormDialog } from '@/components/user-types/user-type-form-dialog';
 import {
   USER_TYPE_OPTIONS,
@@ -100,14 +107,15 @@ export default function UserTypesPage() {
   const { rows, total, totalPages } = dt;
   const perms = dt.permissions ?? {};
 
-  const canCreate = has('user_types_create');
   const canEdit = perms.edit !== false && has('user_types_edit');
 
   const statusMut = useMutation({
     mutationFn: ({ id, next }: { id: number; next: 0 | 1 }) =>
       api.patch(next === 1 ? `/api/user_types/active/${id}` : `/api/user_types/inactive/${id}`),
-    onSuccess: () => {
-      toast.success('Status updated.');
+    onSuccess: (_data, vars) => {
+      if (vars.next === 1) toast.success('User type activated');
+      else toast.error('User type deactivated');
+      dispatch(closeDialog());
       qc.invalidateQueries({ queryKey: ['user-types'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -139,14 +147,6 @@ export default function UserTypesPage() {
             </span>
           )}
         </div>
-        {canCreate && (
-          <div className="ml-auto flex items-center gap-1.5">
-            <div className="hidden h-5 w-px bg-hairline mr-1 sm:block" aria-hidden />
-            <Button size="sm" onClick={() => dispatch(openDialog({ kind: 'create' }))}>
-              <Plus className="size-3.5" /> Add user type
-            </Button>
-          </div>
-        )}
       </div>
 
       <DataTableToolbar
@@ -187,7 +187,7 @@ export default function UserTypesPage() {
               <TableHead className="w-[20%] hidden md:table-cell">
                 <SortHeader label="Created" field="created_at" current={sort.field} dir={sort.dir} onSort={onSort} />
               </TableHead>
-              <TableHead className="w-[80px] pr-3 text-end" />
+              <TableHead className="w-[120px] pr-3 text-end" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -205,8 +205,6 @@ export default function UserTypesPage() {
               rows.map((ut) => {
                 const isActive = !!ut.active;
                 const canToggleActive = isActive ? canInactivate : canActivate;
-                const toggling =
-                  statusMut.isPending && statusMut.variables?.id === ut.id;
                 return (
                 <TableRow key={ut.id} className="group">
                   <TableCell className="py-2.5 pl-4">
@@ -221,7 +219,7 @@ export default function UserTypesPage() {
                             onClick={() =>
                               dispatch(openDialog({ kind: 'edit', userTypeId: ut.id }))
                             }
-                            className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                            className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                           >
                             {ut.name}
                           </button>
@@ -236,26 +234,11 @@ export default function UserTypesPage() {
                     <Badge variant="brand">{ut.type}</Badge>
                   </TableCell>
                   <TableCell className="py-2.5">
-                    <button
-                      type="button"
-                      disabled={!canToggleActive || toggling}
-                      onClick={() =>
-                        statusMut.mutate({ id: ut.id, next: isActive ? 0 : 1 })
-                      }
-                      title={
-                        canToggleActive
-                          ? isActive
-                            ? 'Click to deactivate'
-                            : 'Click to activate'
-                          : undefined
-                      }
-                      className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
-                    >
-                      <Badge variant={isActive ? 'success' : 'neutral'} dot>
-                        {isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                      {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
-                    </button>
+                    {isActive ? (
+                      <Badge variant="success" dot>Active</Badge>
+                    ) : (
+                      <Badge variant="neutral" dot>Inactive</Badge>
+                    )}
                   </TableCell>
                   <TableCell className="py-2.5 hidden md:table-cell text-[12.5px] text-fg-muted">
                     {ut.created_at ?? '—'}
@@ -268,6 +251,23 @@ export default function UserTypesPage() {
                           label="Edit"
                           onClick={() =>
                             dispatch(openDialog({ kind: 'edit', userTypeId: ut.id }))
+                          }
+                        />
+                      )}
+                      {canToggleActive && (
+                        <RowIconAction
+                          icon={isActive ? PowerOff : Power}
+                          label={isActive ? 'Deactivate' : 'Activate'}
+                          destructive={isActive}
+                          onClick={() =>
+                            dispatch(
+                              openDialog({
+                                kind: 'status',
+                                userTypeId: ut.id,
+                                name: ut.name,
+                                nextStatus: isActive ? 0 : 1,
+                              }),
+                            )
                           }
                         />
                       )}
@@ -320,16 +320,62 @@ export default function UserTypesPage() {
       </Card>
 
       <UserTypeFormDialog
-        mode="create"
-        open={dialog.kind === 'create'}
-        onOpenChange={(o) => !o && dispatch(closeDialog())}
-      />
-      <UserTypeFormDialog
         mode="edit"
         userTypeId={dialog.kind === 'edit' ? dialog.userTypeId : undefined}
         open={dialog.kind === 'edit'}
         onOpenChange={(o) => !o && dispatch(closeDialog())}
       />
+
+      <Dialog
+        open={dialog.kind === 'status'}
+        onOpenChange={(o) => !o && !statusMut.isPending && dispatch(closeDialog())}
+      >
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          {dialog.kind === 'status' && (
+            <>
+              <DialogHero
+                icon={dialog.nextStatus === 1 ? Power : PowerOff}
+                tone={dialog.nextStatus === 1 ? 'brand' : 'warning'}
+                title={dialog.nextStatus === 1 ? 'Activate user type?' : 'Deactivate user type?'}
+                description={
+                  <>
+                    <span className="font-medium text-fg">{dialog.name}</span>{' '}
+                    {dialog.nextStatus === 1
+                      ? 'will appear in pickers and reports again.'
+                      : "will be hidden from new picker selections. Existing users keep their current type."}
+                  </>
+                }
+              />
+              {statusMut.error && (
+                <ErrorBox className="mx-5 mt-3">
+                  {(statusMut.error as ApiError).message}
+                </ErrorBox>
+              )}
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => dispatch(closeDialog())}
+                  disabled={statusMut.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant={dialog.nextStatus === 1 ? 'primary' : 'danger'}
+                  size="sm"
+                  onClick={() =>
+                    statusMut.mutate({ id: dialog.userTypeId, next: dialog.nextStatus })
+                  }
+                  disabled={statusMut.isPending}
+                >
+                  {statusMut.isPending && <Loader2 className="size-4 animate-spin" />}
+                  {dialog.nextStatus === 1 ? 'Activate' : 'Deactivate'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -4,7 +4,8 @@ export type LeaveTypesDialog =
   | { kind: 'none' }
   | { kind: 'create' }
   | { kind: 'edit'; leaveTypeId: number }
-  | { kind: 'delete'; leaveTypeId: number; name: string };
+  | { kind: 'delete'; leaveTypeId: number; name: string }
+  | { kind: 'status'; leaveTypeId: number; name: string; nextStatus: 0 | 1 };
 
 type State = { dialog: LeaveTypesDialog };
 

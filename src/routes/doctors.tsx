@@ -397,9 +397,19 @@ export default function DoctorsPage() {
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <Stethoscope className="size-3 text-fg-subtle" />
-                              <div className="truncate text-[13px] font-medium text-fg">
-                                {d.name || 'Unnamed doctor'}
-                              </div>
+                              {canEdit ? (
+                                <button
+                                  type="button"
+                                  onClick={() => dispatch(openDialog({ kind: 'edit', doctorId: d.id }))}
+                                  className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                                >
+                                  {d.name || 'Unnamed doctor'}
+                                </button>
+                              ) : (
+                                <div className="truncate text-[13px] font-medium text-fg">
+                                  {d.name || 'Unnamed doctor'}
+                                </div>
+                              )}
                             </div>
                             <div className="text-[11px] text-fg-subtle nums-tabular">ID {d.id}</div>
                           </div>
@@ -521,7 +531,17 @@ export default function DoctorsPage() {
                 <UserAvatar className="size-10 shrink-0" name={d.name} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="truncate text-[14px] font-medium text-fg">{d.name}</div>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => dispatch(openDialog({ kind: 'edit', doctorId: d.id }))}
+                        className="block min-w-0 flex-1 cursor-pointer truncate text-start text-[14px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                      >
+                        {d.name}
+                      </button>
+                    ) : (
+                      <div className="truncate text-[14px] font-medium text-fg">{d.name}</div>
+                    )}
                     {d.active ? (
                       <Badge variant="success" dot>Active</Badge>
                     ) : (

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
+import { Briefcase, Pencil, Plus, Power, PowerOff, Tag, Trash2 } from 'lucide-react';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api, ApiError } from '@/lib/api';
 import { usePermissions } from '@/lib/permissions';
@@ -97,6 +97,19 @@ export default function HrDesignationsPage() {
     onError: (err) => toast.error((err as ApiError).message || 'Could not delete'),
   });
 
+  const statusMut = useMutation({
+    mutationFn: (vars: { id: number; status: 0 | 1 }) =>
+      api.patch(`/api/hr/designations/${vars.id}/status`, { status: vars.status }),
+    onSuccess: (_data, vars) => {
+      if (vars.status === 1) toast.success('Designation activated');
+      else toast.error('Designation deactivated');
+      dispatch(closeDialog());
+      qc.invalidateQueries({ queryKey: ['hr-designations'] });
+      qc.invalidateQueries({ queryKey: ['hr-designations', 'lookup'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
+  });
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -177,7 +190,7 @@ export default function HrDesignationsPage() {
                           <button
                             type="button"
                             onClick={() => dispatch(openDialog({ kind: 'edit', designationId: r.id }))}
-                            className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                            className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                           >
                             {r.name}
                           </button>
@@ -211,6 +224,23 @@ export default function HrDesignationsPage() {
                           icon={Pencil}
                           label="Edit"
                           onClick={() => dispatch(openDialog({ kind: 'edit', designationId: r.id }))}
+                        />
+                      )}
+                      {canManage && (
+                        <RowIconAction
+                          icon={r.active ? PowerOff : Power}
+                          label={r.active ? 'Deactivate' : 'Activate'}
+                          destructive={r.active}
+                          onClick={() =>
+                            dispatch(
+                              openDialog({
+                                kind: 'status',
+                                designationId: r.id,
+                                name: r.name,
+                                nextStatus: r.active ? 0 : 1,
+                              }),
+                            )
+                          }
                         />
                       )}
                       {canManage && (
@@ -303,6 +333,50 @@ export default function HrDesignationsPage() {
               Delete
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={dialog.kind === 'status'}
+        onOpenChange={(o) => !o && !statusMut.isPending && dispatch(closeDialog())}
+      >
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          {dialog.kind === 'status' && (
+            <>
+              <DialogHero
+                icon={dialog.nextStatus === 1 ? Power : PowerOff}
+                tone={dialog.nextStatus === 1 ? 'brand' : 'warning'}
+                title={dialog.nextStatus === 1 ? 'Activate designation?' : 'Deactivate designation?'}
+                description={
+                  <>
+                    <span className="font-medium text-fg">{dialog.name}</span>{' '}
+                    {dialog.nextStatus === 1
+                      ? 'will appear in pickers and reports again.'
+                      : "will be hidden from new picker selections. Existing assignments stay intact."}
+                  </>
+                }
+              />
+              {statusMut.error && (
+                <ErrorBox className="mx-5 mt-3">
+                  {(statusMut.error as ApiError).message}
+                </ErrorBox>
+              )}
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+                <Button variant="secondary" size="sm" onClick={() => dispatch(closeDialog())} disabled={statusMut.isPending}>
+                  Cancel
+                </Button>
+                <Button
+                  variant={dialog.nextStatus === 1 ? 'primary' : 'danger'}
+                  size="sm"
+                  onClick={() => statusMut.mutate({ id: dialog.designationId, status: dialog.nextStatus })}
+                  disabled={statusMut.isPending}
+                >
+                  {statusMut.isPending && <Spinner />}
+                  {dialog.nextStatus === 1 ? 'Activate' : 'Deactivate'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

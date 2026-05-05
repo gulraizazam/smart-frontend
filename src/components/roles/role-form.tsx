@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -32,12 +32,6 @@ import type {
 
 const schema = z.object({
   name: z.string().min(1, 'Role name is required').max(255),
-  commission: z
-    .string()
-    .optional()
-    .refine((v) => !v || (!Number.isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
-      message: 'Commission must be between 0 and 100',
-    }),
 });
 
 type Values = z.infer<typeof schema>;
@@ -53,6 +47,12 @@ interface RoleFormProps {
 export function RoleForm({ mode, roleId }: RoleFormProps) {
   const navigate = useNavigate();
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Snapshot of the permission set the form was seeded with. We compare
+  // the live `selected` set against this to know whether the user has
+  // toggled anything — react-hook-form's `isDirty` only watches the
+  // registered fields (just `name`), so without this snapshot the Save
+  // button would stay disabled on a permission-only edit.
+  const originalPermissionsRef = useRef<string>('');
 
   const lookup = useQuery({
     queryKey: ['roles', 'lookup', mode, roleId ?? 'new'],
@@ -72,14 +72,15 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
     formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', commission: '' },
+    defaultValues: { name: '' },
   });
 
   // Re-seed whenever the fetched role data lands.
   useEffect(() => {
     if (mode === 'create') {
-      reset({ name: '', commission: '' });
+      reset({ name: '' });
       setSelected(new Set());
+      originalPermissionsRef.current = '';
       return;
     }
     if (!lookup.data) return;
@@ -89,19 +90,24 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
         mode === 'duplicate' && role?.name
           ? `${role.name} (copy)`
           : (role?.name ?? ''),
-      commission: role?.commission != null ? String(role.commission) : '',
     });
-    setSelected(new Set(Object.values(lookup.data.allowed_permissions ?? {})));
+    const seeded = Object.values(lookup.data.allowed_permissions ?? {});
+    setSelected(new Set(seeded));
+    originalPermissionsRef.current = serializeSet(seeded);
   }, [mode, lookup.data, reset]);
+
+  // Treat a permission-set diff as a form-level dirty signal so the
+  // Save button enables on permission-only edits.
+  const permissionsDirty = useMemo(
+    () => serializeSet(selected) !== originalPermissionsRef.current,
+    [selected],
+  );
+  const canSave = isDirty || permissionsDirty;
 
   const submit = useFormDialogMutation<unknown, Values, Values>({
     mutationFn: (values) => {
       const body: RolePayload = {
         name: values.name,
-        commission:
-          values.commission != null && values.commission !== ''
-            ? Number(values.commission)
-            : 0,
         permission: Array.from(selected),
       };
       if (mode === 'create') return api.post('/api/roles', body);
@@ -122,7 +128,7 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
           ? 'Could not duplicate role'
           : 'Could not update role',
     setError,
-    fields: ['name', 'commission'],
+    fields: ['name'],
     onClose: () => navigate('/roles'),
   });
 
@@ -177,7 +183,7 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/roles')}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={submit.isPending || !isDirty}>
+            <Button type="submit" size="sm" disabled={submit.isPending || !canSave}>
               {submit.isPending && <Loader2 className="size-4 animate-spin" />}
               {primaryLabel}
             </Button>
@@ -187,19 +193,9 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
 
       <div className="mx-auto w-full max-w-[1100px] flex-1 space-y-4 px-4 py-5 sm:px-6 lg:px-8">
         <Card className="p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[1fr_180px]">
-            <FormField label="Role name" required error={errors.name?.message}>
-              <Input {...register('name')} autoComplete="off" className="h-9" />
-            </FormField>
-            <FormField label="Commission %" error={errors.commission?.message}>
-              <Input
-                {...register('commission')}
-                inputMode="decimal"
-                placeholder="0"
-                className="h-9 nums-tabular"
-              />
-            </FormField>
-          </div>
+          <FormField label="Role name" required error={errors.name?.message}>
+            <Input {...register('name')} autoComplete="off" className="h-9" />
+          </FormField>
         </Card>
 
         <Card className="p-4 sm:p-5">
@@ -268,7 +264,7 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
           <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/roles')}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={submit.isPending || !isDirty}>
+          <Button type="submit" size="sm" disabled={submit.isPending || !canSave}>
             {submit.isPending && <Loader2 className="size-4 animate-spin" />}
             {primaryLabel}
           </Button>
@@ -412,4 +408,13 @@ function collectGroupNames(groups: Record<string, PermissionGroup>): string[] {
 
 function countScopes(cats: PermissionCategories): number {
   return collectAllNames(cats).length;
+}
+
+/**
+ * Stable string key for a permission set so we can compare it cheaply
+ * against the original snapshot. Sorting first is what makes order
+ * irrelevant — `{a,b}` and `{b,a}` collapse to the same key.
+ */
+function serializeSet(values: Iterable<string>): string {
+  return Array.from(values).sort().join(' ');
 }

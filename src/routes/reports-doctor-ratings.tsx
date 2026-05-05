@@ -244,7 +244,7 @@ export default function DoctorRatingsReportPage() {
           <div className="ml-auto flex items-center gap-1.5">
             <ExportButtons
               format="excel"
-              disabled={!dateFrom || !dateTo}
+              disabled
               onClick={(format) =>
                 downloadBlob(
                   'GET',

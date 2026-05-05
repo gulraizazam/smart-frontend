@@ -3,20 +3,23 @@
  *   POST /api/roles/datatable
  *   GET  /api/roles/create
  *   GET  /api/roles/{id}/edit
- *   POST /api/roles          { name, commission?, permission?[] }
- *   PUT  /api/roles/{id}     { name, commission?, permission?[] }
- *   POST /api/roles/duplicate { name, commission?, permission?[] }
+ *   POST /api/roles          { name, permission?[] }
+ *   PUT  /api/roles/{id}     { name, permission?[] }
+ *   POST /api/roles/duplicate { name, permission?[] }
  *   DELETE /api/roles/{id}
  *
  * The "/create" and "/{id}/edit" endpoints return an identical permissions
  * tree — categories grouping permission families with their children. The
  * SPA flattens the whole thing into a category-scoped checkbox panel.
+ *
+ * NB: the backend resource still emits `commission` on the row payload for
+ * legacy callers. We don't surface it in the SPA — the field is hidden in
+ * list/create/edit, and the create/edit dialogs no longer send it back.
  */
 
 export type RoleRow = {
   id: number;
   name: string;
-  commission?: number | string | null;
   guard_name?: string;
   created_at?: string;
   updated_at?: string;
@@ -78,7 +81,6 @@ export type RoleFormLookup = {
 
 export type RolePayload = {
   name: string;
-  commission?: number;
   /** Permission *names* (not ids) — the spatie Role API resolves by name. */
   permission?: string[];
 };
