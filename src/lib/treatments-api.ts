@@ -231,11 +231,6 @@ export type ScheduleTreatmentInput = {
   resource_id?: number | null;
 };
 
-export type WhatsappPrefill = {
-  whatsapp: string;
-  message: string;
-};
-
 /* ───────── Treatment invoice — plan tree + price + save ───────── */
 
 /** A `package_bundles` row joined with the bundle/service name and
@@ -411,9 +406,6 @@ export const treatmentsApi = {
 
   statistics: (filters: Partial<TreatmentListFilters> = {}) =>
     api.get<TreatmentStatistics>(`/api/treatment/statistics/data${toQuery(filters)}`),
-
-  whatsappData: (id: number) =>
-    api.get<WhatsappPrefill>(`/api/treatment/${id}/whatsapp-data`),
 
   /**
    * Check whether the same patient already has an "Arrived" treatment

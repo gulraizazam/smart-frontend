@@ -51,9 +51,11 @@ type CreateResponse = {
   parentLeadStatuses: Record<string, string>;
   lead_status: {
     is_default: number;
+    is_booked: number;
     is_arrived: number;
     is_converted: number;
     is_junk: number;
+    is_comment: number;
   };
 };
 
@@ -173,9 +175,11 @@ export function LeadStatusFormDialog({ mode, statusId, open, onOpenChange }: Pro
       return {
         ...CREATE_DEFAULTS,
         is_default: ls.is_default ? '1' : '0',
+        is_booked: ls.is_booked ? '1' : '0',
         is_arrived: ls.is_arrived ? '1' : '0',
         is_converted: ls.is_converted ? '1' : '0',
         is_junk: ls.is_junk ? '1' : '0',
+        is_comment: !!ls.is_comment,
       };
     }
     return CREATE_DEFAULTS;

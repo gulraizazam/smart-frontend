@@ -59,10 +59,12 @@ type LeadStatusRow = {
 };
 
 type LeadStatusPermissions = {
+  create?: boolean;
   edit?: boolean;
   delete?: boolean;
   active?: boolean;
   inactive?: boolean;
+  sort?: boolean;
 };
 
 export default function LeadStatusesPage() {
@@ -90,11 +92,38 @@ export default function LeadStatusesPage() {
   const perms = dt.permissions ?? {};
   const hasFilters = !!(debouncedSearch || statusFilter);
 
+  // Optimistic toggle — flip the row's active flag in every cached page
+  // before the request lands so the UI feels instant. Snapshot every
+  // matching page in case the server rejects the change and we need to
+  // rollback. onSettled re-validates against the server in the
+  // background so any drift (e.g. server-side audit-trail-driven side
+  // effects) reconciles.
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
       api.post('/api/lead_statuses/status', { id, status: active }),
+    onMutate: async ({ id, active }) => {
+      await qc.cancelQueries({ queryKey: ['lead-statuses', 'datatable'] });
+      const snapshots = qc.getQueriesData<{ data: LeadStatusRow[] }>({
+        queryKey: ['lead-statuses', 'datatable'],
+      });
+      qc.setQueriesData<{ data: LeadStatusRow[] }>(
+        { queryKey: ['lead-statuses', 'datatable'] },
+        (prev) =>
+          prev
+            ? { ...prev, data: prev.data.map((r) => (r.id === id ? { ...r, active } : r)) }
+            : prev,
+      );
+      return { snapshots };
+    },
+    onError: (_err, _vars, ctx) => {
+      ctx?.snapshots.forEach(([key, value]) => {
+        qc.setQueryData(key, value);
+      });
+    },
     onSuccess: () => {
       setToggleTarget(null);
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['lead-statuses', 'datatable'] });
     },
   });
@@ -124,14 +153,18 @@ export default function LeadStatusesPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)}>
-            <ArrowUpDown className="size-3.5" /> Reorder
-          </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" />
-            <span className="hidden xs:inline sm:inline">Add status</span>
-            <span className="xs:hidden sm:hidden">Add</span>
-          </Button>
+          {perms.sort !== false && (
+            <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)}>
+              <ArrowUpDown className="size-3.5" /> Reorder
+            </Button>
+          )}
+          {perms.create !== false && (
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" />
+              <span className="hidden xs:inline sm:inline">Add status</span>
+              <span className="xs:hidden sm:hidden">Add</span>
+            </Button>
+          )}
         </div>
       </div>
 

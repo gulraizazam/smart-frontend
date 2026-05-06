@@ -524,15 +524,12 @@ export default function TreatmentsPage() {
           popover={
             <ComboPicker
               title="Status"
-              // Hide automation-only flags — Arrived comes from the
-              // invoice path, Converted from package payment,
-              // Un-Scheduled is derived from missing date+time.
-              // Filter at render only — the source array stays intact
-              // so the preset chips below (Arrived/No-show etc) can
-              // still resolve their ids by flag.
-              options={(statusOptions.data ?? [])
-                .filter((s) => !s.is_arrived && !s.is_converted && !s.is_unscheduled)
-                .map((s) => ({ id: String(s.id), name: s.name }))}
+              // Show every status — filtering is read-only, so the
+              // automation-managed flags (Arrived/Converted/Un-Scheduled)
+              // belong here even though the manual status-update
+              // dialog rejects them. Operators routinely want to
+              // pull "all arrived treatments this month" etc.
+              options={(statusOptions.data ?? []).map((s) => ({ id: String(s.id), name: s.name }))}
               value={statusFilter}
               onChange={setStatusFilter}
             />
@@ -727,19 +724,19 @@ export default function TreatmentsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="min-w-[220px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="min-w-[280px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Patient" field="name" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="hidden w-[160px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
                   <SortHeader label="Doctor" field="doctor_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden min-w-[180px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
+                <TableHead className="hidden min-w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
                   <SortHeader label="Service" field="service_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[150px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[180px] pr-3 text-end" />
@@ -766,7 +763,7 @@ export default function TreatmentsPage() {
                 const scheduleClickable = !isTerminalStatus;
                 return (
                   <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
-                    <TableCell className="py-2.5 pl-4">
+                    <TableCell className="min-w-[260px] py-2.5 pl-4">
                       <PatientCell
                         name={row.patient?.name ?? row.name ?? '—'}
                         patientId={row.patient_id ?? null}
@@ -790,7 +787,7 @@ export default function TreatmentsPage() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="hidden max-w-[200px] py-2.5 text-[13px] text-fg-muted xl:table-cell">
+                    <TableCell className="hidden max-w-[110px] py-2.5 text-[13px] text-fg-muted xl:table-cell">
                       <div className="truncate" title={row.service?.name ?? undefined}>
                         {row.service?.name ?? '—'}
                       </div>
@@ -817,7 +814,7 @@ export default function TreatmentsPage() {
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap py-2.5 text-[12.5px]">
+                    <TableCell className="w-[100px] whitespace-nowrap py-2.5 text-[12.5px]">
                       {row.scheduled_at ? (
                         scheduleClickable ? (
                           <button

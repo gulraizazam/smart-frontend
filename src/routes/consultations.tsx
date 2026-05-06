@@ -5,7 +5,6 @@ import {
   CalendarDays,
   CalendarPlus,
   CalendarRange,
-  Copy,
   Download,
   Eye,
   List as ListIcon,
@@ -145,10 +144,6 @@ export default function ConsultationsPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [smsLogId, setSmsLogId] = useState<number | null>(null);
   const [invoiceId, setInvoiceId] = useState<number | null>(null);
-  /** Tracks which row's "Copy message" action is in flight so we can
-   * disable / show a spinner only on that button — not on every row's
-   * copy icon at once. Null when no copy is pending. */
-  const [copyingId, setCopyingId] = useState<number | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [createPrefill, setCreatePrefill] = useState<{
@@ -157,29 +152,6 @@ export default function ConsultationsPage() {
     scheduled_date: string;
     scheduled_time: string;
   } | undefined>(undefined);
-
-  const handleCopyWhatsappMessage = async (id: number) => {
-    if (copyingId !== null) return;
-    setCopyingId(id);
-    try {
-      const data = await consultationsApi.whatsappData(id);
-      if (!data?.message) {
-        toast.error('No WhatsApp message available for this consultation.');
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(data.message);
-        toast.success('WhatsApp message copied to clipboard.');
-      } catch {
-        toast.error('Could not copy to clipboard.');
-      }
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : (err as Error).message;
-      toast.error(msg || 'Could not load WhatsApp message.');
-    } finally {
-      setCopyingId(null);
-    }
-  };
 
   // Reset page whenever filters or sort change.
   useEffect(() => {
@@ -502,15 +474,12 @@ export default function ConsultationsPage() {
           popover={
             <ComboPicker
               title="Status"
-              // Hide automation-only flags — Arrived comes from the
-              // invoice path, Converted from package payment,
-              // Un-Scheduled is derived from missing date+time.
-              // Filter at render only — the source array stays intact
-              // so the preset chips below (Arrived/No-show etc) can
-              // still resolve their ids by flag.
-              options={(statusOptions.data ?? [])
-                .filter((s) => !s.is_arrived && !s.is_converted && !s.is_unscheduled)
-                .map((s) => ({ id: String(s.id), name: s.name }))}
+              // Show every status — filtering is read-only, so the
+              // automation-managed flags (Arrived/Converted/Un-Scheduled)
+              // belong here even though the manual status-update
+              // dialog rejects them. Operators routinely want to
+              // pull "all arrived consultations this month" etc.
+              options={(statusOptions.data ?? []).map((s) => ({ id: String(s.id), name: s.name }))}
               value={statusFilter}
               onChange={setStatusFilter}
             />
@@ -702,19 +671,19 @@ export default function ConsultationsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="min-w-[220px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="min-w-[280px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Patient" field="name" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="hidden w-[160px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
                   <SortHeader label="Doctor" field="doctor_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden min-w-[180px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
+                <TableHead className="hidden min-w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
                   <SortHeader label="Service" field="service_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[150px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[180px] pr-3 text-end" />
@@ -741,7 +710,7 @@ export default function ConsultationsPage() {
                 const scheduleClickable = !isTerminalStatus;
                 return (
                   <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
-                    <TableCell className="py-2.5 pl-4">
+                    <TableCell className="min-w-[260px] py-2.5 pl-4">
                       <PatientCell
                         name={row.patient?.name ?? row.name ?? '—'}
                         patientId={row.patient_id ?? null}
@@ -765,7 +734,7 @@ export default function ConsultationsPage() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="hidden max-w-[200px] py-2.5 text-[13px] text-fg-muted xl:table-cell">
+                    <TableCell className="hidden max-w-[110px] py-2.5 text-[13px] text-fg-muted xl:table-cell">
                       <div className="truncate" title={row.service?.name ?? undefined}>
                         {row.service?.name ?? '—'}
                       </div>
@@ -792,7 +761,7 @@ export default function ConsultationsPage() {
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap py-2.5 text-[12.5px]">
+                    <TableCell className="w-[100px] whitespace-nowrap py-2.5 text-[12.5px]">
                       {row.scheduled_at ? (
                         scheduleClickable ? (
                           <button
@@ -822,20 +791,12 @@ export default function ConsultationsPage() {
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
                       {/* All actions inline (no overflow dropdown):
-                          View, Edit, Invoice, SMS, Copy WhatsApp,
-                          Delete. Copy WhatsApp is consultation-specific
-                          (legacy `/admin/consultancy` parity). */}
+                          View, Edit, Invoice, SMS, Delete. */}
                       <div className="flex items-center justify-end gap-0.5">
                         <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
                         <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                         <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                         <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                        <RowIconAction
-                          icon={copyingId === row.id ? Loader2 : Copy}
-                          label="Copy WhatsApp message"
-                          spinning={copyingId === row.id}
-                          onClick={() => handleCopyWhatsappMessage(row.id)}
-                        />
                         <RowIconAction
                           icon={Trash2}
                           label="Delete"
@@ -928,12 +889,6 @@ export default function ConsultationsPage() {
                     <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                     <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                     <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                    <RowIconAction
-                      icon={copyingId === row.id ? Loader2 : Copy}
-                      label="Copy WhatsApp message"
-                      spinning={copyingId === row.id}
-                      onClick={() => handleCopyWhatsappMessage(row.id)}
-                    />
                     <RowIconAction
                       icon={Trash2}
                       label="Delete"

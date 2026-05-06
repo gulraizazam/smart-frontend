@@ -2,13 +2,13 @@ import { Link } from 'react-router';
 import { classifySearch, highlightDigits, highlightMatch } from '@/lib/highlight';
 import { PhoneLink } from '@/components/ui/phone-link';
 import { CopyableId } from '@/components/ui/copyable-id';
+import { UserAvatar } from '@/components/ui/user-avatar';
 
 /**
- * Patient cell — name + "C-{patient_id} · phone" stacked, with
- * search-token highlighting. Used in every list-route's patient column
- * (Plans, Treatments, Consultations, Patients) so the pages look like
- * one family. No avatar — listings are dense and the avatar isn't
- * load-bearing for distinguishing rows.
+ * Patient cell — initials avatar + name + "C-{patient_id} · phone"
+ * stacked, with search-token highlighting. Used in every list-route's
+ * patient column (Plans, Treatments, Consultations, Patients) so the
+ * pages look like one family.
  *
  * Both the C-ID and the phone are copyable: C-ID via click on the
  * "C-218250" pill (`<CopyableId>` flashes a green ✓), phone via the
@@ -34,32 +34,35 @@ export function PatientCell({
       : patientId;
 
   return (
-    <div className="min-w-0">
-      {patientId ? (
-        <Link
-          to={`/patients/${patientId}`}
-          className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
-        >
-          {renderedName}
-        </Link>
-      ) : (
-        <div className="truncate text-[13px] font-medium text-fg">{renderedName}</div>
-      )}
-      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
-        {patientId != null && (
-          <CopyableId
-            value={String(patientId)}
-            ariaLabel={`Copy patient id C-${patientId}`}
+    <div className="flex min-w-0 items-center gap-3">
+      <UserAvatar className="size-8 shrink-0" name={name} />
+      <div className="min-w-0 flex-1">
+        {patientId ? (
+          <Link
+            to={`/patients/${patientId}`}
+            className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
           >
-            C-{idDigits}
-          </CopyableId>
+            {renderedName}
+          </Link>
+        ) : (
+          <div className="truncate text-[13px] font-medium text-fg">{renderedName}</div>
         )}
-        {phone && (
-          <>
-            {patientId != null && <span className="text-fg-subtle/40">·</span>}
-            <PhoneLink phone={phone} search={search} />
-          </>
-        )}
+        <div className="mt-0.5 flex items-center gap-x-1.5 text-[11px] text-fg-subtle whitespace-nowrap">
+          {patientId != null && (
+            <CopyableId
+              value={String(patientId)}
+              ariaLabel={`Copy patient id C-${patientId}`}
+            >
+              C-{idDigits}
+            </CopyableId>
+          )}
+          {phone && (
+            <>
+              {patientId != null && <span className="text-fg-subtle/40">·</span>}
+              <PhoneLink phone={phone} search={search} />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

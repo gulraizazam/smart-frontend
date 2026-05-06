@@ -8,51 +8,32 @@ import { deriveLeadLockState } from './lead-lock';
  *
  * Coverage map:
  *   - empty / null / no-flag → unlocked
- *   - is_booked / is_arrived / is_converted alone → locked with that
- *     stage's reason
- *   - multiple flags simultaneously → priority is converted > arrived
- *     > booked (most-specific stage wins)
+ *   - is_booked / is_arrived / is_converted alone → locked
  *   - tinyint-style truthy values (1, "1") → treated as locked
  */
 describe('deriveLeadLockState', () => {
   it('returns unlocked for null / undefined flags', () => {
-    expect(deriveLeadLockState(null)).toEqual({ locked: false, reason: null });
-    expect(deriveLeadLockState(undefined)).toEqual({ locked: false, reason: null });
+    expect(deriveLeadLockState(null)).toEqual({ locked: false });
+    expect(deriveLeadLockState(undefined)).toEqual({ locked: false });
   });
 
   it('returns unlocked when no system-managed flag is set', () => {
-    expect(deriveLeadLockState({})).toEqual({ locked: false, reason: null });
+    expect(deriveLeadLockState({})).toEqual({ locked: false });
     expect(
       deriveLeadLockState({ is_booked: false, is_arrived: false, is_converted: false }),
-    ).toEqual({ locked: false, reason: null });
+    ).toEqual({ locked: false });
   });
 
-  it('locks with the converted reason when is_converted is set', () => {
-    const result = deriveLeadLockState({ is_converted: true });
-    expect(result.locked).toBe(true);
-    expect(result.reason).toMatch(/converted/i);
+  it('locks when is_converted is set', () => {
+    expect(deriveLeadLockState({ is_converted: true }).locked).toBe(true);
   });
 
-  it('locks with the arrived reason when is_arrived is set', () => {
-    const result = deriveLeadLockState({ is_arrived: true });
-    expect(result.locked).toBe(true);
-    expect(result.reason).toMatch(/arrived/i);
+  it('locks when is_arrived is set', () => {
+    expect(deriveLeadLockState({ is_arrived: true }).locked).toBe(true);
   });
 
-  it('locks with the booked reason when is_booked is set', () => {
-    const result = deriveLeadLockState({ is_booked: true });
-    expect(result.locked).toBe(true);
-    expect(result.reason).toMatch(/booked/i);
-  });
-
-  it('prefers converted over arrived/booked when multiple flags are set', () => {
-    expect(
-      deriveLeadLockState({ is_converted: true, is_arrived: true, is_booked: true }).reason,
-    ).toMatch(/converted/i);
-  });
-
-  it('prefers arrived over booked when both are set', () => {
-    expect(deriveLeadLockState({ is_arrived: true, is_booked: true }).reason).toMatch(/arrived/i);
+  it('locks when is_booked is set', () => {
+    expect(deriveLeadLockState({ is_booked: true }).locked).toBe(true);
   });
 
   it('treats tinyint-style truthy values (1, "1") as locked', () => {

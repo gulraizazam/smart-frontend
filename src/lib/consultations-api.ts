@@ -238,15 +238,6 @@ function toQuery(params: Record<string, unknown>): string {
   return s ? `?${s}` : '';
 }
 
-/* ───────── WhatsApp prefill ───────── */
-
-export type WhatsappPrefill = {
-  /** Phone in PK country-coded form (e.g. `923011234567`). */
-  whatsapp: string;
-  /** Templated message with `#token#` placeholders already substituted. */
-  message: string;
-};
-
 /* ───────── Invoice ───────── */
 
 /**
@@ -399,9 +390,6 @@ export const consultationsApi = {
 
   statistics: (filters: Partial<ConsultancyListFilters> = {}) =>
     api.get<ConsultancyStatistics>(`/api/consultancy/statistics/data${toQuery(filters)}`),
-
-  whatsappData: (id: number) =>
-    api.get<WhatsappPrefill>(`/api/consultancy/${id}/whatsapp-data`),
 
   /**
    * Stream the filtered list as an .xlsx. Filters mirror the index;

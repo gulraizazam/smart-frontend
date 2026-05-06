@@ -1046,7 +1046,7 @@ function LeadDrawer({
   // Flag fields live on `lead.lead_status` directly (LeadDetailResource
   // emits them). Avoids cross-referencing the `/api/leads/lead_statuses`
   // payload, which is loaded asynchronously and could be missing.
-  const { locked: isLockedStage, reason: lockReason } = deriveLeadLockState(
+  const { locked: isLockedStage } = deriveLeadLockState(
     lead?.lead_status ?? null,
   );
 
@@ -1203,21 +1203,14 @@ function LeadDrawer({
                   Status
                 </h3>
                 {isLockedStage ? (
-                  <div className="space-y-1.5">
-                    <div
-                      className="flex items-center gap-2 rounded-lg bg-surface/40 px-3 py-2 ring-1 ring-inset ring-hairline"
-                      aria-label={`Status: ${lead.lead_status?.name ?? ''} (locked)`}
-                    >
-                      <span className="flex-1 text-[13px] font-medium text-fg">
-                        {lead.lead_status?.name ?? '—'}
-                      </span>
-                      <Lock className="size-3.5 text-fg-subtle" aria-hidden />
-                    </div>
-                    {lockReason && (
-                      <p className="text-[11.5px] leading-snug text-fg-subtle">
-                        {lockReason}
-                      </p>
-                    )}
+                  <div
+                    className="flex items-center gap-2 rounded-lg bg-surface/40 px-3 py-2 ring-1 ring-inset ring-hairline"
+                    aria-label={`Status: ${lead.lead_status?.name ?? ''} (locked)`}
+                  >
+                    <span className="flex-1 text-[13px] font-medium text-fg">
+                      {lead.lead_status?.name ?? '—'}
+                    </span>
+                    <Lock className="size-3.5 text-fg-subtle" aria-hidden />
                   </div>
                 ) : (
                   <>

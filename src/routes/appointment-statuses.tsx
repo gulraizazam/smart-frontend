@@ -104,14 +104,43 @@ export default function AppointmentStatusesPage() {
 
   const hasFilters = !!search || !!status || !!parentId;
 
+  // Optimistic toggle — flip the row's `active` flag in every cached
+  // index page before the request lands so the badge reacts instantly.
+  // Snapshot the matching pages so onError can rollback if the server
+  // rejects, and onSettled re-validates against the server in the
+  // background to reconcile any drift.
   const statusMut = useMutation({
     mutationFn: ({ id, next }: { id: number; next: 0 | 1 }) =>
       api.patch(`/api/appointment_statuses/${id}/status`, { status: next }),
+    onMutate: async ({ id, next }) => {
+      await qc.cancelQueries({ queryKey: ['appointment-statuses', 'index'] });
+      const snapshots = qc.getQueriesData<{ items: AppointmentStatus[] }>({
+        queryKey: ['appointment-statuses', 'index'],
+      });
+      qc.setQueriesData<{ items: AppointmentStatus[] }>(
+        { queryKey: ['appointment-statuses', 'index'] },
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.map((r) => (r.id === id ? { ...r, active: !!next } : r)),
+              }
+            : prev,
+      );
+      return { snapshots };
+    },
+    onError: (err, _vars, ctx) => {
+      ctx?.snapshots.forEach(([key, value]) => {
+        qc.setQueryData(key, value);
+      });
+      toast.error((err as ApiError).message || 'Could not update status');
+    },
     onSuccess: () => {
       toast.success('Status updated.');
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['appointment-statuses'] });
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
   });
 
   const deleteMut = useMutation({
