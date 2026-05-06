@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, Loader2, Upload } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -32,7 +33,7 @@ import { Label } from '@/components/ui/label';
  * Sample template: /assets/files/SampleLeads.csv.
  */
 
-type UploadResponse = { status?: boolean; message?: string };
+type UploadResponse = { success?: boolean; status?: boolean; message?: string };
 
 interface LeadImportDialogProps {
   open: boolean;
@@ -44,7 +45,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
   const [file, setFile] = useState<File | null>(null);
   const [updateRecords, setUpdateRecords] = useState(false);
   const [skipLeadStatuses, setSkipLeadStatuses] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -59,10 +60,22 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
     },
     onSuccess: (res) => {
       const message = res?.message ?? 'Leads imported.';
-      const ok = res?.status !== false;
-      setResult({ ok, message });
+      const ok = res?.success !== false && res?.status !== false;
       if (ok) {
+        toast.success(message);
         queryClient.invalidateQueries({ queryKey: ['leads'] });
+        // Close + reset directly. Routing this through `handleClose` was
+        // hitting its `mutation.isPending` guard (stale-closure value still
+        // true at the moment `onSuccess` fires), which silently swallowed
+        // the close. Reset state explicitly here instead.
+        setFile(null);
+        setUpdateRecords(false);
+        setSkipLeadStatuses(false);
+        setErrorMessage(null);
+        mutation.reset();
+        onOpenChange(false);
+      } else {
+        setErrorMessage(message);
       }
     },
     onError: (err) => {
@@ -72,7 +85,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
           : err instanceof Error
             ? err.message
             : 'Import failed.';
-      setResult({ ok: false, message });
+      setErrorMessage(message);
     },
   });
 
@@ -80,7 +93,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
     setFile(null);
     setUpdateRecords(false);
     setSkipLeadStatuses(false);
-    setResult(null);
+    setErrorMessage(null);
     mutation.reset();
   };
 
@@ -116,7 +129,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
               accept=".csv,text/csv"
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);
-                setResult(null);
+                setErrorMessage(null);
               }}
               className="block w-full text-[13px] file:mr-3 file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-fg hover:file:bg-elevated"
             />
@@ -177,16 +190,12 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
             </span>
           </label>
 
-          {result && (
+          {errorMessage && (
             <div
               role="alert"
-              className={
-                result.ok
-                  ? 'rounded-md bg-success/10 px-3 py-2 text-[12.5px] text-success'
-                  : 'rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger'
-              }
+              className="rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger"
             >
-              {result.message}
+              {errorMessage}
             </div>
           )}
 
@@ -197,9 +206,9 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
               onClick={() => handleClose(false)}
               disabled={mutation.isPending}
             >
-              {result?.ok ? 'Close' : 'Cancel'}
+              Cancel
             </Button>
-            <Button type="submit" disabled={!file || mutation.isPending || result?.ok}>
+            <Button type="submit" disabled={!file || mutation.isPending}>
               {mutation.isPending ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" /> Importing…

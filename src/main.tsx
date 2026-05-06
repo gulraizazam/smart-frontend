@@ -91,8 +91,10 @@ const StaffArrivalReportPage = lazy(() => import('@/routes/reports-staff-arrival
 const FollowUpReportPage = lazy(() => import('@/routes/reports-follow-up'));
 const FutureTreatmentsReportPage = lazy(() => import('@/routes/reports-future-treatments'));
 const DoctorUpsellingReportPage = lazy(() => import('@/routes/reports-upselling'));
+const DoctorUpsellingDetailPage = lazy(() => import('@/routes/reports-upselling-doctor-detail'));
 const ConsultantRevenueReportPage = lazy(() => import('@/routes/reports-consultant-revenue'));
 const DoctorRatingsDetailPage = lazy(() => import('@/routes/reports-doctor-ratings-detail'));
+const DoctorFeedbackDetailPage = lazy(() => import('@/routes/reports-doctor-feedback-detail'));
 const DoctorRevenueReportPage = lazy(() => import('@/routes/reports-doctor-revenue'));
 const InventoryReportPage = lazy(() => import('@/routes/reports-inventory'));
 const TaxCalculationReportPage = lazy(() => import('@/routes/reports-tax'));
@@ -203,6 +205,7 @@ const router = createBrowserRouter([
       { path: 'cashflow/staff', element: <CashFlowStaffPage /> },
       { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
       { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
+      { path: 'reports/feedbacks/:doctorId', element: <DoctorFeedbackDetailPage /> },
       { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },
       { path: 'reports/memberships', element: <MembershipReportPage /> },
       { path: 'wrong-conversions', element: <WrongConversionsPage /> },
@@ -216,6 +219,7 @@ const router = createBrowserRouter([
       { path: 'reports/follow-up', element: <FollowUpReportPage /> },
       { path: 'reports/future-treatments', element: <FutureTreatmentsReportPage /> },
       { path: 'reports/upselling', element: <DoctorUpsellingReportPage /> },
+      { path: 'reports/upselling/doctor/:doctorId', element: <DoctorUpsellingDetailPage /> },
       { path: 'reports/consultant-revenue', element: <ConsultantRevenueReportPage /> },
       { path: 'reports/feedback-detail', element: <DoctorRatingsDetailPage /> },
       { path: 'reports/doctor-revenue', element: <DoctorRevenueReportPage /> },

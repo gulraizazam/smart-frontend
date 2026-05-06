@@ -9,7 +9,6 @@ import {
   Eye,
   Loader2,
   Lock,
-  MoreHorizontal,
   Pencil,
   Phone,
   Plus,
@@ -396,54 +395,32 @@ export default function LeadsPage() {
           </TabsList>
         </Tabs>
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Secondary actions (Import / Export) collapsed under a
-              single "More" dropdown so the primary Add lead CTA doesn't
-              compete with four buttons. Dropdown only renders when the
-              user has at least one of its actions. */}
-          {(canImport || canExport) && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  aria-label="More actions"
-                  title="More actions"
-                  disabled={exportBusy}
-                >
-                  {exportBusy ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <MoreHorizontal className="size-4" />
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-[160px]">
-                {canImport && (
-                  <DropdownMenuItem onSelect={() => setImportOpen(true)}>
-                    <Upload className="size-3.5 text-fg-subtle" /> Import
-                  </DropdownMenuItem>
-                )}
-                {canExport && (
-                  <DropdownMenuItem
-                    onSelect={(e) => {
-                      // Radix closes the menu by default; let handleExport
-                      // open its own guard dialog without the menu's focus
-                      // stealing back in.
-                      e.preventDefault();
-                      handleExport();
-                    }}
-                    disabled={exportBusy}
-                  >
-                    {exportBusy ? (
-                      <Loader2 className="size-3.5 animate-spin text-fg-subtle" />
-                    ) : (
-                      <Download className="size-3.5 text-fg-subtle" />
-                    )}
-                    {exportBusy ? 'Exporting…' : 'Export'}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          {canImport && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload className="size-3.5" />
+              <span className="hidden xs:inline sm:inline">Import</span>
+            </Button>
+          )}
+          {canExport && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleExport}
+              disabled={exportBusy}
+            >
+              {exportBusy ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Download className="size-3.5" />
+              )}
+              <span className="hidden xs:inline sm:inline">
+                {exportBusy ? 'Exporting…' : 'Export'}
+              </span>
+            </Button>
           )}
           {canCreate && (
             <Button size="sm" onClick={() => setAddOpen(true)}>

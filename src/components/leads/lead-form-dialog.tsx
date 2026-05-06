@@ -164,19 +164,31 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
   const childServices = useQuery({
     queryKey: ['leads', 'child-services', watchedService],
     queryFn: () =>
+      // Backend reads camelCase: $request->serviceId (see
+      // LeadsController::loadChildServices). Sending snake_case here
+      // makes the int-cast resolve to 0, which `rootServices()` happens
+      // to match (parent_id IS NULL OR = 0), so the dropdown silently
+      // showed the parent categories. Match the legacy admin payload.
       api.post<DropdownResponse>('/api/leads/load_child_services', {
-        service_id: Number(watchedService),
+        serviceId: Number(watchedService),
       }),
     enabled: open && !!watchedService,
     staleTime: 5 * 60_000,
   });
 
   // Reset form when (a) opening in create mode or (b) edit data loads.
+  //
+  // Edit mode waits for `formData.data` too, otherwise the cities / services /
+  // sources / statuses / employees lookups haven't mounted their <option> nodes
+  // yet — and a native <select> silently drops a programmatic value when no
+  // matching <option> is in the DOM. Centre + child-service still come in
+  // through their own cascading queries (handled by the effects below), but
+  // every other prefill field needs formData to be live before reset() fires.
   useEffect(() => {
     if (!open) return;
     if (mode === 'create') {
       reset({ gender: '1' as const });
-    } else if (detail.data?.lead) {
+    } else if (detail.data?.lead && formData.data) {
       const l = detail.data.lead;
       reset({
         name: l.name ?? '',
@@ -193,7 +205,7 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
         referred_by: l.referred_by != null ? String(l.referred_by) : '',
       });
     }
-  }, [open, mode, detail.data, reset]);
+  }, [open, mode, detail.data, formData.data, reset]);
 
   // When city changes, clear stale centre selection (unless prefilling).
   useEffect(() => {
@@ -206,6 +218,24 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
     if (!open || mode === 'edit') return;
     setValue('child_service_id', '');
   }, [watchedService, open, mode, setValue]);
+
+  // Re-apply prefill values for cascading selects once their option lists
+  // arrive. Native <select> drops a programmatic value when there's no
+  // matching <option> in the DOM yet — and on edit-open we call reset()
+  // before the centres/child-services queries resolve, so the saved
+  // location_id / child_service_id silently fall through. When the data
+  // finally lands, push the ID back into the form so the option pins.
+  useEffect(() => {
+    if (!open || mode !== 'edit' || !detail.data?.lead || !centres.data) return;
+    const loc = detail.data.lead.location_id;
+    if (loc != null) setValue('location_id', String(loc));
+  }, [open, mode, detail.data, centres.data, setValue]);
+
+  useEffect(() => {
+    if (!open || mode !== 'edit' || !detail.data?.lead || !childServices.data) return;
+    const cs = detail.data.lead.lead_service?.[0]?.child_service_id;
+    if (cs != null) setValue('child_service_id', String(cs));
+  }, [open, mode, detail.data, childServices.data, setValue]);
 
   const submit = useFormDialogMutation<unknown, FormValues, FormValues>({
     mutationFn: (values) => {

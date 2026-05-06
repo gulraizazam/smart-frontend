@@ -91,6 +91,45 @@ export async function fetchDoctorsForCentres(
   return data.doctors ?? [];
 }
 
+/**
+ * Per-doctor category-wise (parent service → child treatments) average
+ * ratings. Mirrors the legacy `/admin/dashboard/feedback/view/{id}` page.
+ * All-time scope; the SPA's filter state is intentionally ignored to
+ * match the legacy behaviour the user expects.
+ */
+export type DoctorFeedbackTreatment = {
+  id: number;
+  name: string;
+  color?: string | null;
+  avg_rating: number;
+};
+
+export type DoctorFeedbackService = {
+  id: number;
+  name: string;
+  color?: string | null;
+  avg_rating: number;
+  treatments: DoctorFeedbackTreatment[];
+};
+
+export type DoctorFeedbackByService = {
+  doctor_id: number;
+  doctor_name?: string | null;
+  overall_avg_rating?: number;
+  total_feedbacks?: number;
+  services: DoctorFeedbackService[];
+};
+
+export async function fetchDoctorFeedbackByService(
+  doctorId: number,
+  signal?: AbortSignal,
+): Promise<DoctorFeedbackByService> {
+  return api.get<DoctorFeedbackByService>(
+    `/api/reports/doctor-ratings/${doctorId}/by-service`,
+    { signal },
+  );
+}
+
 export async function fetchDoctorRatingsReport(
   payload: DoctorRatingsRequest,
   signal?: AbortSignal,

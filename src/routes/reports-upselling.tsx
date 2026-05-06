@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
@@ -276,11 +277,18 @@ export default function DoctorUpsellingReportPage() {
             )}
             {filteredRows.map((r, i) => {
               const pct = totals.max > 0 ? (r.total_upselling_amount / totals.max) * 100 : 0;
+              const detailParams = new URLSearchParams();
+              detailParams.set('from', dateFrom);
+              detailParams.set('to', dateTo);
+              if (centreIds.length > 0) detailParams.set('centres', centreIds.join(','));
+              const detailHref = `/reports/upselling/doctor/${r.doctor_id}?${detailParams.toString()}`;
               return (
                 <TableRow key={r.doctor_id}>
                   <TableCell className="py-2 pl-4 text-[12px] tabular-nums text-fg-subtle">{i + 1}</TableCell>
                   <TableCell className="text-[13px] font-medium text-fg">
-                    <div>{r.doctor_name}</div>
+                    <Link to={detailHref} className="text-accent-cyan hover:underline">
+                      {r.doctor_name}
+                    </Link>
                     <div className="mt-1 h-1 w-full max-w-[260px] overflow-hidden rounded-full bg-surface">
                       <div className="h-full rounded-full bg-accent-cyan" style={{ width: `${Math.max(pct, 2)}%` }} />
                     </div>

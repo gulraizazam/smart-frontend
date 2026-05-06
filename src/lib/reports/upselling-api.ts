@@ -39,6 +39,26 @@ export type UpsellingRequest = {
   date_range?: string;
 };
 
+export type DoctorUpsellingDetailRow = {
+  package_id: number;
+  service_id: number;
+  service_name: string;
+  patient_id: number | null;
+  patient_name: string;
+  scheduled_date: string | null;
+  sold_at: string | null;
+  amount: number;
+};
+
+export type DoctorUpsellingDetailResponse = {
+  doctor_id: number;
+  doctor_name: string;
+  total_amount: number;
+  unique_upsellings: number;
+  rows: DoctorUpsellingDetailRow[];
+  meta: { start_date: string; end_date: string; count: number; elapsed_ms?: number };
+};
+
 export async function fetchUpsellingFilters(signal?: AbortSignal): Promise<UpsellingFilters> {
   return api.get<UpsellingFilters>('/api/reports/upselling/filters', { signal });
 }
@@ -48,6 +68,18 @@ export async function fetchDoctorUpsellingReport(
   signal?: AbortSignal,
 ): Promise<DoctorUpsellingResponse> {
   return api.post<DoctorUpsellingResponse>('/api/reports/upselling/doctor', buildBody(payload), { signal });
+}
+
+export async function fetchDoctorUpsellingDetail(
+  doctorId: number,
+  payload: UpsellingRequest,
+  signal?: AbortSignal,
+): Promise<DoctorUpsellingDetailResponse> {
+  return api.post<DoctorUpsellingDetailResponse>(
+    `/api/reports/upselling/doctor/${doctorId}/detail`,
+    buildBody(payload),
+    { signal },
+  );
 }
 
 export async function fetchConsultantRevenueReport(
