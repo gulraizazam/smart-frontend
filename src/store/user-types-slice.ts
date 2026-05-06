@@ -18,8 +18,8 @@ export type UserTypesSort = {
 
 export type UserTypesDialog =
   | { kind: 'none' }
-  | { kind: 'create' }
-  | { kind: 'edit'; userTypeId: number };
+  | { kind: 'edit'; userTypeId: number }
+  | { kind: 'status'; userTypeId: number; name: string; nextStatus: 0 | 1 };
 
 type UserTypesState = {
   filters: UserTypesFilters;

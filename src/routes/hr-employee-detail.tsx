@@ -15,15 +15,18 @@ import {
   Loader2,
   Mail,
   MapPin,
+  MoreHorizontal,
   Pencil,
   Phone,
   Power,
   PowerOff,
   Shield,
   Trash2,
+  Upload,
   UserCircle2,
   Wallet,
 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatPhone, initials } from '@/lib/format';
@@ -35,6 +38,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -63,6 +73,9 @@ export default function HrEmployeeDetailPage() {
   const { has } = usePermissions();
 
   const canManage = has('hr_employees_manage');
+  const canManageDocs = has('hr_documents_manage');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [docToDelete, setDocToDelete] = useState<EmployeeDocument | null>(null);
 
   const detail = useQuery({
     queryKey: ['hr-employees', 'detail', userId],
@@ -79,6 +92,38 @@ export default function HrEmployeeDetailPage() {
       navigate('/hr/employees');
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not delete employee'),
+  });
+
+  const deleteDocMut = useMutation({
+    mutationFn: (docId: number) => api.delete(`/api/hr/employees/documents/${docId}`),
+    onSuccess: () => {
+      toast.success('Document deleted');
+      setDocToDelete(null);
+      qc.invalidateQueries({ queryKey: ['hr-employees', 'detail', userId] });
+    },
+    onError: (err) =>
+      toast.error((err as ApiError).message || 'Could not delete document'),
+  });
+
+  const uploadDocMut = useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append('document', file);
+      return api.post<{ id: number; file_name: string }>(
+        `/api/hr/employees/${userId}/documents`,
+        fd,
+      );
+    },
+    onSuccess: (res) => {
+      toast.success(`Uploaded ${res.file_name}`);
+      qc.invalidateQueries({ queryKey: ['hr-employees', 'detail', userId] });
+    },
+    onError: (err) => {
+      const e = err as ApiError;
+      const fieldErrors = e.errors as Record<string, string[]> | undefined;
+      const fieldMsg = fieldErrors?.document?.[0];
+      toast.error(fieldMsg || e.message || 'Could not upload document');
+    },
   });
 
   const statusMut = useMutation({
@@ -136,6 +181,7 @@ export default function HrEmployeeDetailPage() {
   const docs = d.documents ?? [];
   const isActive = !!p.active;
   const tenure = tenureSince(e.hire_date);
+  const hasEc = !!(ec && (ec.name || ec.phone || ec.relation));
 
   return (
     <div className="flex min-h-[calc(100vh-48px)] flex-col">
@@ -153,41 +199,44 @@ export default function HrEmployeeDetailPage() {
           <span className="truncate text-[13px] font-medium text-fg">{p.name}</span>
           <div className="ml-auto flex items-center gap-1.5">
             {canManage && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  dispatch(
-                    openDialog({
-                      kind: 'status',
-                      userId: d.id,
-                      name: p.name,
-                      nextStatus: isActive ? 0 : 1,
-                    }),
-                  )
-                }
-                className={cn(isActive && 'text-danger hover:bg-danger-soft')}
-              >
-                {isActive ? <PowerOff className="size-3.5" /> : <Power className="size-3.5" />}
-                {isActive ? 'Deactivate' : 'Activate'}
-              </Button>
-            )}
-            {canManage && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  dispatch(openDialog({ kind: 'delete', userId: d.id, name: p.name }))
-                }
-                className="text-danger hover:bg-danger-soft"
-              >
-                <Trash2 className="size-3.5" /> Delete
-              </Button>
-            )}
-            {canManage && (
               <Button size="sm" onClick={() => navigate(`/hr/employees/${d.id}/edit`)}>
                 <Pencil className="size-3.5" /> Edit
               </Button>
+            )}
+            {canManage && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" size="sm" aria-label="More actions">
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-[180px]">
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      dispatch(
+                        openDialog({
+                          kind: 'status',
+                          userId: d.id,
+                          name: p.name,
+                          nextStatus: isActive ? 0 : 1,
+                        }),
+                      )
+                    }
+                  >
+                    {isActive ? <PowerOff className="size-3.5" /> : <Power className="size-3.5" />}
+                    {isActive ? 'Deactivate' : 'Activate'}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      dispatch(openDialog({ kind: 'delete', userId: d.id, name: p.name }))
+                    }
+                    className="text-danger focus:bg-danger-soft focus:text-danger"
+                  >
+                    <Trash2 className="size-3.5" /> Delete employee
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         </div>
@@ -209,15 +258,24 @@ export default function HrEmployeeDetailPage() {
             {/* Avatar floats: -mt-14 pulls it up into the hero; ring-4 of
                 the card colour gives it a cutout-sticker look. shrink-0
                 prevents it from collapsing when the text row overflows. */}
-            <Avatar className="size-[84px] -mt-14 shrink-0 ring-4 ring-elevated shadow-md">
-              {p.avatar_url ? (
-                <img src={p.avatar_url} alt="" className="size-full rounded-full object-cover" />
-              ) : (
-                <AvatarFallback className="text-2xl font-semibold bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-white">
-                  {initials(p.name)}
-                </AvatarFallback>
-              )}
-            </Avatar>
+            <div className="relative -mt-14 shrink-0">
+              <Avatar className="size-[84px] ring-4 ring-elevated shadow-md">
+                {p.avatar_url ? (
+                  <img src={p.avatar_url} alt="" className="size-full rounded-full object-cover" />
+                ) : (
+                  <AvatarFallback className="text-2xl font-semibold bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-white">
+                    {initials(p.name)}
+                  </AvatarFallback>
+                )}
+              </Avatar>
+              <span
+                aria-label={isActive ? 'Active' : 'Inactive'}
+                className={cn(
+                  'absolute bottom-1 right-1 size-3.5 rounded-full ring-2 ring-elevated',
+                  isActive ? 'bg-success' : 'bg-fg-subtle',
+                )}
+              />
+            </div>
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -319,7 +377,9 @@ export default function HrEmployeeDetailPage() {
               <Row label="Date of birth">{p.dob ? formatDate(p.dob) : <Empty />}</Row>
               {canManage && <Row label="CNIC">{p.cnic || <Empty />}</Row>}
               <Row label="User type">
-                {p.user_type_id != null ? (
+                {p.user_type_label ? (
+                  <span>{p.user_type_label}</span>
+                ) : p.user_type_id != null ? (
                   <span className="nums-tabular">#{p.user_type_id}</span>
                 ) : (
                   <Empty />
@@ -401,19 +461,31 @@ export default function HrEmployeeDetailPage() {
           )}
 
           <Section icon={Heart} title="Emergency contact" accent="danger">
-            <Grid>
-              <Row label="Name">{ec?.name || <Empty />}</Row>
-              <Row label="Phone">
-                {ec?.phone ? (
-                  <span className="inline-flex items-center gap-1 nums-tabular">
-                    <Phone className="size-3 text-fg-subtle" /> {formatPhone(ec.phone)}
-                  </span>
-                ) : (
-                  <Empty />
-                )}
-              </Row>
-              <Row label="Relation">{ec?.relation || <Empty />}</Row>
-            </Grid>
+            {!hasEc ? (
+              <div className="flex flex-col items-center justify-center py-6 text-center">
+                <span className="inline-flex size-9 items-center justify-center rounded-full bg-surface text-fg-subtle ring-1 ring-inset ring-hairline">
+                  <Heart className="size-4" />
+                </span>
+                <div className="mt-2 text-[13px] font-medium text-fg">No emergency contact</div>
+                <p className="mt-0.5 max-w-xs text-[12px] text-fg-muted">
+                  Add one from the edit screen.
+                </p>
+              </div>
+            ) : (
+              <Grid>
+                <Row label="Name">{ec?.name || <Empty />}</Row>
+                <Row label="Phone">
+                  {ec?.phone ? (
+                    <span className="inline-flex items-center gap-1 nums-tabular">
+                      <Phone className="size-3 text-fg-subtle" /> {formatPhone(ec.phone)}
+                    </span>
+                  ) : (
+                    <Empty />
+                  )}
+                </Row>
+                <Row label="Relation">{ec?.relation || <Empty />}</Row>
+              </Grid>
+            )}
           </Section>
 
           {/* Documents spans both columns — file grid feels better wider */}
@@ -423,22 +495,79 @@ export default function HrEmployeeDetailPage() {
             accent="neutral"
             className="lg:col-span-2"
             meta={docs.length > 0 ? `${docs.length} file${docs.length === 1 ? '' : 's'}` : undefined}
+            action={
+              canManageDocs ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadDocMut.isPending}
+                >
+                  {uploadDocMut.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="size-3.5" />
+                  )}
+                  {uploadDocMut.isPending ? 'Uploading…' : 'Upload'}
+                </Button>
+              ) : undefined
+            }
           >
             {docs.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center">
                 <FileText className="size-6 text-fg-subtle" />
                 <div className="mt-2 text-[13px] font-medium text-fg">No documents uploaded yet</div>
                 <p className="mt-0.5 max-w-xs text-[12px] text-fg-muted">
-                  HR will upload contracts, IDs, and certificates here.
+                  {canManageDocs
+                    ? 'Upload contracts, IDs, or certificates with the button above.'
+                    : 'HR will upload contracts, IDs, and certificates here.'}
                 </p>
+                {canManageDocs && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="mt-3"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadDocMut.isPending}
+                  >
+                    {uploadDocMut.isPending ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="size-3.5" />
+                    )}
+                    Upload first document
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {docs.map((doc) => (
-                  <DocumentCard key={doc.id} doc={doc} />
+                  <DocumentCard
+                    key={doc.id}
+                    doc={doc}
+                    onDelete={canManageDocs ? () => setDocToDelete(doc) : undefined}
+                  />
                 ))}
               </div>
             )}
+            {/* Single hidden input shared by both buttons. Reset value on
+                each pick so re-uploading the same file still fires `change`. */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                if (file.size > 5 * 1024 * 1024) {
+                  toast.error('File must be 5 MB or smaller');
+                  return;
+                }
+                uploadDocMut.mutate(file);
+              }}
+            />
           </Section>
         </div>
 
@@ -540,6 +669,47 @@ export default function HrEmployeeDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete document confirm */}
+      <Dialog
+        open={docToDelete !== null}
+        onOpenChange={(o) => !o && !deleteDocMut.isPending && setDocToDelete(null)}
+      >
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={Trash2}
+            tone="danger"
+            title="Delete document?"
+            description={
+              <>
+                {docToDelete && (
+                  <><span className="font-medium text-fg">{docToDelete.file_name}</span> will be removed from this employee's record and from R2 storage. </>
+                )}
+                <span className="font-medium text-danger">This cannot be undone.</span>
+              </>
+            }
+          />
+          {deleteDocMut.error && (
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+              {(deleteDocMut.error as ApiError).message}
+            </div>
+          )}
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+            <Button variant="secondary" size="sm" onClick={() => setDocToDelete(null)} disabled={deleteDocMut.isPending}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => docToDelete && deleteDocMut.mutate(docToDelete.id)}
+              disabled={deleteDocMut.isPending}
+            >
+              {deleteDocMut.isPending && <Loader2 className="size-4 animate-spin" />}
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -631,6 +801,7 @@ function Section({
   icon: Icon,
   title,
   meta,
+  action,
   accent = 'neutral',
   className,
   children,
@@ -638,6 +809,7 @@ function Section({
   icon: typeof Shield;
   title: string;
   meta?: string;
+  action?: React.ReactNode;
   accent?: 'cyan' | 'blue' | 'warning' | 'danger' | 'neutral';
   className?: string;
   children: React.ReactNode;
@@ -650,7 +822,10 @@ function Section({
           <Icon className="size-3.5" />
         </span>
         <h2 className="text-[12.5px] font-semibold text-fg">{title}</h2>
-        {meta && <span className="ml-auto text-[11px] text-fg-subtle nums-tabular">{meta}</span>}
+        <div className="ml-auto flex items-center gap-2">
+          {meta && <span className="text-[11px] text-fg-subtle nums-tabular">{meta}</span>}
+          {action}
+        </div>
       </div>
       <div className="p-4">{children}</div>
     </Card>
@@ -684,7 +859,13 @@ function Empty() {
   return <span className="text-fg-subtle">—</span>;
 }
 
-function DocumentCard({ doc }: { doc: EmployeeDocument }) {
+function DocumentCard({
+  doc,
+  onDelete,
+}: {
+  doc: EmployeeDocument;
+  onDelete?: () => void;
+}) {
   const ext = doc.file_extension?.toUpperCase();
   return (
     <div className="group flex items-center gap-3 rounded-lg bg-elevated p-3 ring-1 ring-inset ring-hairline transition-colors hover:ring-hairline-strong">
@@ -752,6 +933,17 @@ function DocumentCard({ doc }: { doc: EmployeeDocument }) {
           >
             <ExternalLink className="size-3.5" />
           </a>
+        )}
+        {onDelete && (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label="Delete document"
+            title="Delete"
+            className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
         )}
       </div>
     </div>

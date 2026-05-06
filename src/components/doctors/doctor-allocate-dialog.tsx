@@ -126,8 +126,14 @@ export function DoctorAllocateDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !save.isPending && !remove.isPending && onOpenChange(false)}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+      {/* No `overflow-hidden` on DialogContent — that clips the inline-rendered
+          Select popover (centres / services dropdowns) when its option list
+          extends past the dialog edge. The hero's own `rounded-t-xl` keeps the
+          gradient banding nicely against the dialog's top corners now that
+          there's no parent clip. */}
+      <DialogContent className="max-w-2xl p-0">
         <DialogHero
+          className="rounded-t-xl"
           icon={Users}
           title="Allocate locations & services"
           description={<>Manage the centres and services <span className="font-medium text-fg">{doctorName}</span> can be booked for.</>}
@@ -144,7 +150,13 @@ export function DoctorAllocateDialog({
             {(lookup.error as Error).message}
           </div>
         ) : (
-          <div className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-4">
+          /* overflow-visible so the centre/service Select popovers — which
+             render inline (see PopoverContent) to keep wheel scrolling
+             working inside Radix Dialog — aren't clipped by the dialog
+             body. Only the allocations list below needs to scroll when it
+             grows long; the composer + dropdowns sit above it with no
+             clipping ancestor. */
+          <div className="px-5 py-4 space-y-4">
             {/* Composer — pick a centre, then a service, then Add. */}
             <form
               onSubmit={(e) => {
@@ -223,7 +235,7 @@ export function DoctorAllocateDialog({
                   </div>
                 </div>
               ) : (
-                <ul className="divide-y divide-hairline/70">
+                <ul className="max-h-[40vh] divide-y divide-hairline/70 overflow-y-auto">
                   {existing.map((row) => (
                     <AllocationRow
                       key={row.id}
@@ -251,8 +263,8 @@ function AllocationRow({
   onDelete: () => void;
   deleting: boolean;
 }) {
-  const locationLabel = row.location
-    ? `${row.location.city?.name ? `${row.location.city.name} — ` : ''}${row.location.name}`
+  const locationLabel = row.location?.name
+    ? stripCityPrefix(row.location.name)
     : `Location #${row.location_id}`;
   const serviceLabel = row.service?.name ?? `Service #${row.service_id}`;
 
@@ -283,9 +295,10 @@ function AllocationRow({
 }
 
 /**
- * Flatten the location tree into `{ id, name }` pairs, prefixing each
- * child label with its region so the dropdown doesn't collapse to ambiguous
- * centre names ("Main", "Main", "Main"…). Mirrors the users-form flattener.
+ * Flatten the location tree into `{ id, name }` pairs. The dropdown shows
+ * the bare location name — region wrappers are walked but their label is
+ * dropped, and the legacy `<city> - <name>` prefix from the backend's
+ * `full_address` accessor is trimmed too. Mirrors the users-form treatment.
  */
 function flattenLocations(
   raw:
@@ -302,22 +315,35 @@ function flattenLocations(
 
   const out: Array<{ id: string; name: string }> = [];
   for (const node of nodes) {
-    const region = node.optgroup ?? node.name ?? node.region_name ?? '';
     const children = node.children;
     if (children && (Array.isArray(children) ? children.length : Object.keys(children).length)) {
       const items = Array.isArray(children) ? children : Object.values(children);
       for (const c of items) {
-        const label = (c.name ?? '').replace(/&nbsp;/g, '').trim() || `#${c.id}`;
-        out.push({ id: String(c.id), name: region ? `${region} — ${label}` : label });
+        const label = stripCityPrefix((c.name ?? '').replace(/&nbsp;/g, '').trim()) || `#${c.id}`;
+        out.push({ id: String(c.id), name: label });
       }
       continue;
     }
     out.push({
       id: String(node.id),
-      name: (node.name ?? node.optgroup ?? `#${node.id}`).replace(/&nbsp;/g, '').trim(),
+      name:
+        stripCityPrefix(
+          (node.name ?? node.optgroup ?? `#${node.id}`).replace(/&nbsp;/g, '').trim(),
+        ) || `#${node.id}`,
     });
   }
   return out;
+}
+
+/**
+ * The backend's `Locations::full_address` accessor renders as
+ * `"<city> - <location-name>"`. Operators here only need the location name,
+ * so trim everything up to and including the first ` - `. Other consumers
+ * of the same accessor still get the prefixed string.
+ */
+function stripCityPrefix(s: string): string {
+  const idx = s.indexOf(' - ');
+  return idx >= 0 ? s.slice(idx + 3).trim() : s;
 }
 
 /**

@@ -4,7 +4,8 @@ export type DesignationsDialog =
   | { kind: 'none' }
   | { kind: 'create' }
   | { kind: 'edit'; designationId: number }
-  | { kind: 'delete'; designationId: number; name: string };
+  | { kind: 'delete'; designationId: number; name: string }
+  | { kind: 'status'; designationId: number; name: string; nextStatus: 0 | 1 };
 
 type State = { dialog: DesignationsDialog };
 

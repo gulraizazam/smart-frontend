@@ -85,13 +85,14 @@ const GENDER_OPTIONS: LookupOption[] = [
   { id: '2', name: 'Female' },
 ];
 
-type SecondaryKey = 'serviceId' | 'cityId' | 'regionId' | 'gender' | 'createdBy';
+type SecondaryKey = 'serviceId' | 'createdAt' | 'cityId' | 'regionId' | 'gender' | 'createdBy';
 
 const SECONDARY_META: Record<
   SecondaryKey,
   { label: string; icon: LucideIcon }
 > = {
   serviceId: { label: 'Category', icon: Sparkles },
+  createdAt: { label: 'Created at', icon: Calendar },
   cityId: { label: 'City', icon: MapPin },
   regionId: { label: 'Region', icon: Map },
   gender: { label: 'Gender', icon: Users },
@@ -102,6 +103,8 @@ function isSecondaryActive(key: SecondaryKey, f: LeadFilters): boolean {
   switch (key) {
     case 'serviceId':
       return !!f.serviceId;
+    case 'createdAt':
+      return !!(f.dateFrom || f.dateTo);
     case 'cityId':
       return !!f.cityId;
     case 'regionId':
@@ -155,6 +158,10 @@ export function LeadFilterShelf({
     // stay in sync (no "hidden but still filtering" ghost state).
     const next = { ...filters };
     if (key === 'serviceId') next.serviceId = '';
+    else if (key === 'createdAt') {
+      next.dateFrom = '';
+      next.dateTo = '';
+    }
     else if (key === 'cityId') next.cityId = '';
     else if (key === 'regionId') next.regionId = '';
     else if (key === 'gender') next.gender = '';
@@ -238,24 +245,31 @@ export function LeadFilterShelf({
           />
         }
       />
-      <FilterPill
-        icon={Calendar}
-        label="Received"
-        value={dateLabel}
-        onClear={() => onChange({ ...filters, dateFrom: '', dateTo: '' })}
-        popoverWidth="w-[300px]"
-        popover={
-          <DateRangePicker
-            from={filters.dateFrom}
-            to={filters.dateTo}
-            presets={['today', 'yesterday', 'last7days', 'last30days', 'thismonth', 'lastmonth']}
-            onChange={(from, to) => onChange({ ...filters, dateFrom: from, dateTo: to })}
-          />
-        }
-      />
 
       {Array.from(revealed).map((key) => {
         const meta = SECONDARY_META[key];
+        if (key === 'createdAt') {
+          return (
+            <FilterPill
+              key={key}
+              icon={meta.icon}
+              label={meta.label}
+              value={dateLabel}
+              removable
+              onRemove={() => hideSecondary('createdAt')}
+              onClear={() => onChange({ ...filters, dateFrom: '', dateTo: '' })}
+              popoverWidth="w-[300px]"
+              popover={
+                <DateRangePicker
+                  from={filters.dateFrom}
+                  to={filters.dateTo}
+                  presets={['today', 'yesterday', 'last7days', 'last30days', 'thismonth', 'lastmonth']}
+                  onChange={(from, to) => onChange({ ...filters, dateFrom: from, dateTo: to })}
+                />
+              }
+            />
+          );
+        }
         if (key === 'serviceId') {
           return (
             <FilterPill

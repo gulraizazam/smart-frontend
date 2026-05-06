@@ -1,14 +1,15 @@
 import { api } from '../api';
 
 /**
- * Tax Calculation Report client. Wraps the existing legacy endpoints:
+ * Tax Calculation Report client.
  *
- *   POST /admin/invoices/calculate-amounts   → JSON breakdown
- *   POST /admin/invoices/export-exempt        → XLSX download
- *   POST /admin/invoices/download-invoices-zip → ZIP of per-invoice PDFs
+ *   POST /api/invoices/calculate-amounts        → JSON breakdown
+ *   POST /api/invoices/export-exempt            → XLSX download
+ *   POST /api/invoices/download-invoices-zip    → ZIP of per-invoice PDFs
  *
- * Vite proxies `/admin/invoices/*` to the Laravel backend (see
- * vite.config.ts) so the SPA can hit them without a CORS preflight.
+ * The endpoints reuse `Admin\InvoiceGenerationController` (the same code
+ * the legacy /admin/invoices/* routes call); only the URL prefix differs
+ * so the SPA can hit them through Vite's /api proxy in dev.
  *
  * The first call is the source of truth — its result is session-cached on
  * the server and reused by the Excel and ZIP exports, so they always match
@@ -140,7 +141,7 @@ export async function calculateTaxAmounts(
   params: TaxCalculationParams,
   signal?: AbortSignal,
 ): Promise<TaxCalculationResult> {
-  return api.post<TaxCalculationResult>('/admin/invoices/calculate-amounts', toBody(params), {
+  return api.post<TaxCalculationResult>('/api/invoices/calculate-amounts', toBody(params), {
     signal,
   });
 }

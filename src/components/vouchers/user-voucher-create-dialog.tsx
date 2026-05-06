@@ -24,11 +24,17 @@ import { useVoucherTypeListing } from '@/lib/voucher-types-api';
 interface Props {
   /** Optional preselected patient (from the patient detail page). */
   patient?: { id: number; name: string };
+  /**
+   * Optional preselected voucher type (from the voucher-types row action).
+   * When passed, the type selector is locked and the amount field
+   * prefills with the type's default amount.
+   */
+  voucherType?: { id: number; name: string; amount?: number | null };
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function UserVoucherCreateDialog({ patient, open, onOpenChange }: Props) {
+export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChange }: Props) {
   const [voucherId, setVoucherId] = useState('');
   const [amount, setAmount] = useState('');
   const [patientId, setPatientId] = useState<number | null>(null);
@@ -39,9 +45,18 @@ export function UserVoucherCreateDialog({ patient, open, onOpenChange }: Props) 
 
   useEffect(() => {
     if (!open) return;
-    setVoucherId('');
-    setAmount('');
     setError(null);
+    if (voucherType) {
+      setVoucherId(String(voucherType.id));
+      setAmount(
+        voucherType.amount != null && Number.isFinite(voucherType.amount)
+          ? String(voucherType.amount)
+          : '',
+      );
+    } else {
+      setVoucherId('');
+      setAmount('');
+    }
     if (patient) {
       setPatientId(patient.id);
       setPatientLabel(patient.name);
@@ -51,7 +66,7 @@ export function UserVoucherCreateDialog({ patient, open, onOpenChange }: Props) 
       setPatientLabel('');
       setPatientQuery('');
     }
-  }, [open, patient]);
+  }, [open, patient, voucherType]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(patientQuery.trim()), 250);
@@ -65,7 +80,9 @@ export function UserVoucherCreateDialog({ patient, open, onOpenChange }: Props) 
     staleTime: 30_000,
   });
 
-  const listing = useVoucherTypeListing('', open);
+  // Skip the listing fetch when a voucher type is preselected — the
+  // selector is hidden and we already have the name + default amount.
+  const listing = useVoucherTypeListing('', open && !voucherType);
   const submit = useStoreUserVoucher();
 
   const onPickPatient = (p: PatientSearchResult) => {
@@ -175,21 +192,41 @@ export function UserVoucherCreateDialog({ patient, open, onOpenChange }: Props) 
 
           <div className="space-y-1">
             <Label className="text-[11.5px]">Voucher type</Label>
-            <select
-              value={voucherId}
-              onChange={(e) => setVoucherId(e.target.value)}
-              disabled={listing.isLoading}
-              className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
-            >
-              <option value="">{listing.isLoading ? 'Loading…' : 'Select…'}</option>
-              {(listing.data ?? []).map((v) => (
-                <option key={v.id} value={v.id}>{v.name}</option>
-              ))}
-            </select>
-            {!listing.isLoading && (listing.data?.length ?? 0) === 0 && (
-              <p className="text-[11px] text-fg-subtle">
-                No voucher types available. Create one under Catalog → Voucher Types.
-              </p>
+            {voucherType ? (
+              <div className="flex items-center gap-2 rounded-lg bg-surface/50 px-3 py-2 text-[13px]">
+                <Ticket className="size-3.5 text-fg-subtle" />
+                <span className="text-fg">{voucherType.name}</span>
+              </div>
+            ) : (
+              <>
+                <select
+                  value={voucherId}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setVoucherId(next);
+                    // Prefill the amount field with the voucher type's
+                    // configured default. Operators can still overwrite it
+                    // before submitting; clearing the selection does not
+                    // wipe whatever the operator has typed in by hand.
+                    const picked = (listing.data ?? []).find((v) => String(v.id) === next);
+                    if (picked && picked.amount != null && Number.isFinite(picked.amount)) {
+                      setAmount(String(picked.amount));
+                    }
+                  }}
+                  disabled={listing.isLoading}
+                  className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+                >
+                  <option value="">{listing.isLoading ? 'Loading…' : 'Select…'}</option>
+                  {(listing.data ?? []).map((v) => (
+                    <option key={v.id} value={v.id}>{v.name}</option>
+                  ))}
+                </select>
+                {!listing.isLoading && (listing.data?.length ?? 0) === 0 && (
+                  <p className="text-[11px] text-fg-subtle">
+                    No voucher types available. Create one under Catalog → Voucher Types.
+                  </p>
+                )}
+              </>
             )}
           </div>
 

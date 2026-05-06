@@ -415,7 +415,7 @@ export default function HrLeavesPage() {
                         <button
                           type="button"
                           onClick={() => dispatch(openDialog({ kind: 'detail', applicationId: r.id }))}
-                          className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                          className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                         >
                           {employeeName}
                         </button>

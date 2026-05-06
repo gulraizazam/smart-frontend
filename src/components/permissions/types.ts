@@ -69,3 +69,31 @@ export type PermissionFormPayload = {
   parent_id?: number;
   status?: 0 | 1;
 };
+
+/**
+ * Tree-shaped catalogue returned by `GET /api/permissions/tree`. One
+ * round-trip; cached server-side and busted on every CRUD via
+ * `PermissionService::clearCache`.
+ */
+export type PermissionTreeChild = {
+  id: number;
+  name: string;
+  title: string | null;
+  status: boolean;
+  guard_name: string;
+  parent_id: number | null;
+};
+
+export type PermissionTreeNode = {
+  id: number;
+  name: string;
+  title: string | null;
+  status: boolean;
+  guard_name: string;
+  children: PermissionTreeChild[];
+};
+
+export type PermissionTreeResponse = {
+  tree: PermissionTreeNode[];
+  permissions?: PermissionsListPermissions;
+};

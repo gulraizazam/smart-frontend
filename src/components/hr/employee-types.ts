@@ -15,6 +15,7 @@ export type EmployeeRow = {
   name: string;
   email: string;
   phone?: string | null;
+  avatar_url?: string | null;
   designation?: string;
   hire_date?: string;
   active: 0 | 1;
@@ -70,6 +71,7 @@ export type EmployeePersonalInformation = {
   active: 0 | 1;
   hr_managed: 0 | 1;
   user_type_id?: number | null;
+  user_type_label?: string | null;
 };
 
 export type EmployeeEmploymentDetails = {

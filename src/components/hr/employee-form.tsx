@@ -1,14 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowLeft, Loader2 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { ArrowLeft, Camera, Check, Loader2, MapPin, Search, Trash2, Upload } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
+import { cn } from '@/lib/cn';
+import { initials } from '@/lib/format';
+import { toast } from '@/lib/toast';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ErrorBox } from '@/components/ui/error-box';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -21,17 +26,28 @@ import type { EmployeeDetail, EmployeeFormPayload } from './employee-types';
  * role edit.
  *
  * Wire:
- *   POST  /api/hr/employees          — password required
- *   GET   /api/hr/employees/{id}     — hydrates edit
- *   PATCH /api/hr/employees/{id}     — password is nullable
+ *   POST  /api/hr/employees                      — password required
+ *   GET   /api/hr/employees/{id}                 — hydrates edit
+ *   PATCH /api/hr/employees/{id}                 — password is nullable
+ *   GET   /api/hr/employees/form-options         — dropdown lookups
  *
- * NB: department_id / designation_id / reporting_manager_id / location_ids
- * are fk references. The API surface doesn't expose list endpoints yet, so
- * they're rendered as numeric inputs with helper copy. When lookups ship,
- * swap the `IdField`s for ComboPicker wrappers.
+ * `form-options` returns { departments, designations, user_types, locations,
+ * managers }. One round-trip so every picker can show a name instead of
+ * a raw fk id. Designations carry `department_id` so they filter as the
+ * department changes.
  */
 
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{8,}$/;
+
+type LookupItem = { id: number; name: string };
+type DesignationItem = LookupItem & { department_id: number | null };
+type FormOptions = {
+  departments: LookupItem[];
+  designations: DesignationItem[];
+  user_types: LookupItem[];
+  locations: LookupItem[];
+  managers: LookupItem[];
+};
 
 const buildSchema = (mode: 'create' | 'edit') =>
   z
@@ -64,8 +80,8 @@ const buildSchema = (mode: 'create' | 'edit') =>
       emergency_contact_phone: z.string().max(50).optional().default(''),
       emergency_contact_relation: z.string().max(100).optional().default(''),
 
-      // locations — CSV of ids so it fits a single text input
-      location_ids: z.string().optional().default(''),
+      // multi-select array of location ids
+      location_ids: z.array(z.number()).default([]),
     })
     .superRefine((v, ctx) => {
       if (mode === 'create') {
@@ -114,11 +130,22 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
     enabled: mode === 'edit' && userId != null,
   });
 
+  // Lookup catalogue — small and changes infrequently, so we keep it cached
+  // for the session.
+  const options = useQuery({
+    queryKey: ['hr-employees', 'form-options'],
+    queryFn: () => api.get<FormOptions>('/api/hr/employees/form-options'),
+    staleTime: 10 * 60 * 1000,
+  });
+
   const {
     register,
     handleSubmit,
     reset,
     setError,
+    watch,
+    setValue,
+    control,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     // zod's default() on optional/union gives cross-generic noise in RHF;
@@ -147,7 +174,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
       emergency_contact_name: '',
       emergency_contact_phone: '',
       emergency_contact_relation: '',
-      location_ids: '',
+      location_ids: [],
     },
   });
 
@@ -180,7 +207,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
       emergency_contact_name: ec?.name ?? '',
       emergency_contact_phone: ec?.phone ?? '',
       emergency_contact_relation: ec?.relation ?? '',
-      location_ids: (e.locations ?? []).map((l) => l.id).join(','),
+      location_ids: (e.locations ?? []).map((l) => l.id),
     });
   }, [mode, detail.data, reset]);
 
@@ -214,6 +241,30 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
         : 'Edit employee';
   const primaryLabel = mode === 'create' ? 'Create employee' : 'Save changes';
 
+  // Designation list narrows once a department is picked. Keep the
+  // unfiltered list as a fallback so editing an existing record whose
+  // designation lives under a different department doesn't blank the field.
+  const departmentId = watch('department_id');
+  const designationId = watch('designation_id');
+  const designations: DesignationItem[] = options.data?.designations ?? [];
+  const filteredDesignations = useMemo(() => {
+    if (!departmentId) return designations;
+    const filtered = designations.filter(
+      (d) => d.department_id != null && String(d.department_id) === departmentId,
+    );
+    return filtered.length > 0 ? filtered : designations;
+  }, [departmentId, designations]);
+
+  // If the user changes department such that the current designation no
+  // longer fits, clear it so the form doesn't submit a mismatched pair.
+  useEffect(() => {
+    if (!departmentId || !designationId) return;
+    const current = designations.find((d) => String(d.id) === designationId);
+    if (current && current.department_id != null && String(current.department_id) !== departmentId) {
+      setValue('designation_id', '', { shouldDirty: true });
+    }
+  }, [departmentId, designationId, designations, setValue]);
+
   if (mode === 'edit' && detail.isLoading) {
     return (
       <div className="mx-auto max-w-[1100px] space-y-4 px-4 py-5 sm:px-6 lg:px-8">
@@ -245,6 +296,14 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
       </div>
 
       <div className="mx-auto w-full max-w-[1100px] flex-1 space-y-4 px-4 py-5 sm:px-6 lg:px-8">
+        {mode === 'edit' && userId != null && detail.data && (
+          <AvatarUploader
+            userId={userId}
+            name={detail.data.personal_information.name}
+            avatarUrl={detail.data.personal_information.avatar_url ?? null}
+          />
+        )}
+
         <Section title="Profile">
           <Grid>
             <FormField label="Full name" required error={errors.name?.message}>
@@ -271,11 +330,18 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
             <FormField label="Address" error={errors.address?.message} className="sm:col-span-2">
               <Input {...register('address')} className="h-9" />
             </FormField>
-            <FormField
-              label="User type id"
-              description="2 = application user, 5 = practitioner (leave blank otherwise)"
-            >
-              <Input {...register('user_type_id')} type="number" className="h-9 nums-tabular" />
+            <FormField label="User type" error={errors.user_type_id?.message}>
+              <Select
+                {...register('user_type_id')}
+                className="h-9"
+                clearable
+                disabled={options.isLoading}
+              >
+                <option value="">{options.isLoading ? 'Loading…' : 'Select user type'}</option>
+                {(options.data?.user_types ?? []).map((u) => (
+                  <option key={u.id} value={u.id}>{u.name}</option>
+                ))}
+              </Select>
             </FormField>
             {mode === 'create' && (
               <FormField
@@ -293,14 +359,48 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
 
         <Section title="Employment">
           <Grid>
-            <FormField label="Department id" description="Numeric id — lookup API pending" error={errors.department_id?.message}>
-              <Input {...register('department_id')} type="number" className="h-9 nums-tabular" />
+            <FormField label="Department" error={errors.department_id?.message}>
+              <Select
+                {...register('department_id')}
+                className="h-9"
+                clearable
+                disabled={options.isLoading}
+              >
+                <option value="">{options.isLoading ? 'Loading…' : 'Select department'}</option>
+                {(options.data?.departments ?? []).map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </Select>
             </FormField>
-            <FormField label="Designation id" description="Numeric id — lookup API pending" error={errors.designation_id?.message}>
-              <Input {...register('designation_id')} type="number" className="h-9 nums-tabular" />
+            <FormField
+              label="Designation"
+              error={errors.designation_id?.message}
+              description={departmentId ? 'Filtered by selected department' : undefined}
+            >
+              <Select
+                {...register('designation_id')}
+                className="h-9"
+                clearable
+                disabled={options.isLoading}
+              >
+                <option value="">{options.isLoading ? 'Loading…' : 'Select designation'}</option>
+                {filteredDesignations.map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </Select>
             </FormField>
-            <FormField label="Reporting manager id" description="User id of manager" error={errors.reporting_manager_id?.message}>
-              <Input {...register('reporting_manager_id')} type="number" className="h-9 nums-tabular" />
+            <FormField label="Reporting manager" error={errors.reporting_manager_id?.message}>
+              <Select
+                {...register('reporting_manager_id')}
+                className="h-9"
+                clearable
+                disabled={options.isLoading}
+              >
+                <option value="">{options.isLoading ? 'Loading…' : 'Select manager'}</option>
+                {(options.data?.managers ?? []).map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </Select>
             </FormField>
             <FormField label="Hire date" required={mode === 'create'} error={errors.hire_date?.message}>
               <Input {...register('hire_date')} type="date" className="h-9" />
@@ -315,8 +415,23 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
             <FormField label="Shift hours" required={mode === 'create'} error={errors.shift_hours?.message} description="0 < hours ≤ 24">
               <Input {...register('shift_hours')} type="number" step="0.25" className="h-9 nums-tabular" />
             </FormField>
-            <FormField label="Location ids" description="Comma-separated location ids, e.g. 1,3,7" error={errors.location_ids?.message} className="sm:col-span-2">
-              <Input {...register('location_ids')} className="h-9 nums-tabular" />
+            <FormField
+              label="Centres"
+              error={(errors.location_ids as { message?: string } | undefined)?.message}
+              className="sm:col-span-2"
+            >
+              <Controller
+                control={control}
+                name="location_ids"
+                render={({ field }) => (
+                  <LocationMultiSelect
+                    options={options.data?.locations ?? []}
+                    value={field.value ?? []}
+                    onChange={field.onChange}
+                    loading={options.isLoading}
+                  />
+                )}
+              />
             </FormField>
           </Grid>
         </Section>
@@ -354,6 +469,8 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
             </FormField>
           </Grid>
         </Section>
+
+        {submit.error != null && <SaveErrorBox error={submit.error} />}
       </div>
 
       <div className="sticky bottom-0 z-10 border-t border-hairline bg-elevated/90 backdrop-blur supports-[backdrop-filter]:bg-elevated/70">
@@ -371,6 +488,40 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
   );
 }
 
+/**
+ * Inline error banner that surfaces the **exact** backend message.
+ *
+ * Why not lean on the existing toast? Toasts auto-dismiss in a few
+ * seconds and operators routinely miss them, especially when the failure
+ * is a 5xx with a long SQL or runtime trace they need to copy back to
+ * engineering. This banner stays put until the next submit attempt.
+ *
+ * We deliberately read `ApiError.serverMessage` (not `.message`) because
+ * api.ts intentionally redacts 500-range messages on the user-facing
+ * `.message` to keep server internals out of transient UI surfaces. In
+ * the editor the operator *wants* the raw text — that's the whole point.
+ */
+function SaveErrorBox({ error }: { error: unknown }) {
+  const exact =
+    error instanceof ApiError
+      ? error.serverMessage || error.message
+      : error instanceof Error
+        ? error.message
+        : 'Could not update employee';
+  const status = error instanceof ApiError ? error.status : null;
+  return (
+    <ErrorBox className="text-[12.5px]">
+      <div className="font-medium">Couldn't save employee</div>
+      <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] leading-snug">
+        {exact}
+      </pre>
+      {status != null && status > 0 && (
+        <div className="mt-1 text-[11px] opacity-80 nums-tabular">HTTP {status}</div>
+      )}
+    </ErrorBox>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="p-4 sm:p-5">
@@ -384,14 +535,269 @@ function Grid({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">{children}</div>;
 }
 
+/**
+ * Multi-select for centre assignment. Same visual language as the one in
+ * business-closures so the rest of the admin feels consistent. Lives in
+ * this file because the contract is identical and the component is small.
+ */
+function LocationMultiSelect({
+  options,
+  value,
+  onChange,
+  loading,
+}: {
+  options: LookupItem[];
+  value: number[];
+  onChange: (next: number[]) => void;
+  loading?: boolean;
+}) {
+  const [search, setSearch] = useState('');
+  const selected = new Set(value);
+  const filtered = search
+    ? options.filter((o) => o.name.toLowerCase().includes(search.toLowerCase()))
+    : options;
+
+  const toggle = (id: number) => {
+    if (selected.has(id)) {
+      onChange(value.filter((x) => x !== id));
+    } else {
+      onChange([...value, id]);
+    }
+  };
+
+  const selectAll = () => onChange(options.map((o) => o.id));
+  const clearAll = () => onChange([]);
+
+  return (
+    <div className="rounded-lg bg-elevated ring-1 ring-inset ring-hairline">
+      <div className="flex items-center gap-2 border-b border-hairline px-2.5 py-1.5">
+        <Search className="size-3.5 text-fg-subtle" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={loading ? 'Loading centres…' : 'Search centres…'}
+          disabled={loading}
+          className="w-full bg-transparent text-[12.5px] text-fg placeholder:text-fg-subtle focus:outline-none disabled:opacity-50"
+        />
+        {options.length > 0 && (
+          <button
+            type="button"
+            onClick={value.length === options.length ? clearAll : selectAll}
+            className="text-[11px] font-medium text-accent-cyan hover:underline"
+          >
+            {value.length === options.length ? 'Clear' : 'Select all'}
+          </button>
+        )}
+      </div>
+      <div className="max-h-56 overflow-y-auto p-1.5">
+        {loading && (
+          <div className="px-2 py-3 text-center text-[12px] text-fg-subtle">Loading…</div>
+        )}
+        {!loading && filtered.length === 0 && (
+          <div className="px-2 py-3 text-center text-[12px] text-fg-subtle">
+            {options.length === 0 ? 'No centres available.' : 'No centres match.'}
+          </div>
+        )}
+        {!loading && filtered.map((opt) => {
+          const checked = selected.has(opt.id);
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => toggle(opt.id)}
+              className={cn(
+                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors',
+                checked ? 'bg-accent-cyan/10 text-fg' : 'text-fg-muted hover:bg-surface',
+              )}
+            >
+              <span
+                className={cn(
+                  'flex size-4 shrink-0 items-center justify-center rounded border',
+                  checked
+                    ? 'border-accent-cyan bg-accent-cyan text-white'
+                    : 'border-hairline bg-elevated',
+                )}
+              >
+                {checked && <Check className="size-3" />}
+              </span>
+              <MapPin className="size-3 text-fg-subtle" />
+              <span className="truncate">{opt.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      {value.length > 0 && (
+        <div className="border-t border-hairline bg-surface/40 px-3 py-1.5 text-[11px] text-fg-subtle">
+          {value.length} selected
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Avatar uploader — visible only on the edit screen because the create
+ * endpoint is JSON-only. Uploads stream to Cloudflare R2 via
+ *   POST /api/hr/employees/{id}/avatar      (multipart, field: `avatar`)
+ *   DELETE /api/hr/employees/{id}/avatar
+ *
+ * The server response carries the fresh EmployeeDetail; we hand it to the
+ * React Query cache so the parent form, the detail page, and the datatable
+ * all see the new image immediately without a follow-up refetch.
+ */
+function AvatarUploader({
+  userId,
+  name,
+  avatarUrl,
+}: {
+  userId: number;
+  name: string;
+  avatarUrl: string | null;
+}) {
+  const qc = useQueryClient();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  // Preview the chosen file before the upload completes — feels instant.
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
+
+  const upload = useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append('avatar', file);
+      return api.post<EmployeeDetail>(`/api/hr/employees/${userId}/avatar`, fd);
+    },
+    onSuccess: (fresh) => {
+      qc.setQueryData(['hr-employees', 'detail', userId], fresh);
+      qc.invalidateQueries({ queryKey: ['hr-employees', 'datatable'] });
+      toast.success('Photo updated');
+      setLocalPreview(null);
+    },
+    onError: (err) => {
+      const e = err as ApiError;
+      // Surface the first field error if Laravel returned one, otherwise
+      // the top-level message — most users care about size/mime issues.
+      const fieldErrors = e.errors as Record<string, string[]> | undefined;
+      const fieldMsg = fieldErrors?.avatar?.[0];
+      toast.error(fieldMsg || e.message || 'Could not upload photo');
+      setLocalPreview(null);
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.delete<EmployeeDetail>(`/api/hr/employees/${userId}/avatar`),
+    onSuccess: (fresh) => {
+      qc.setQueryData(['hr-employees', 'detail', userId], fresh);
+      qc.invalidateQueries({ queryKey: ['hr-employees', 'datatable'] });
+      toast.success('Photo removed');
+    },
+    onError: (err) =>
+      toast.error((err as ApiError).message || 'Could not remove photo'),
+  });
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset the input so picking the same file twice still fires `change`.
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) {
+      toast.error('Pick a JPG, PNG, GIF, or WebP image');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error('Image must be 4 MB or smaller');
+      return;
+    }
+    setLocalPreview(URL.createObjectURL(file));
+    upload.mutate(file);
+  };
+
+  // Free the object URL we created for the preview when it's no longer
+  // visible — otherwise the blob lives until the tab is closed.
+  useEffect(() => {
+    return () => {
+      if (localPreview) URL.revokeObjectURL(localPreview);
+    };
+  }, [localPreview]);
+
+  const shownUrl = localPreview ?? avatarUrl;
+  const busy = upload.isPending || remove.isPending;
+
+  return (
+    <Card className="p-4 sm:p-5">
+      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+        Photo
+      </h2>
+      <div className="flex items-center gap-4">
+        <div className="relative">
+          <Avatar className="size-20 ring-2 ring-elevated shadow-xs">
+            {shownUrl ? (
+              <img src={shownUrl} alt="" className="size-full rounded-full object-cover" />
+            ) : (
+              <AvatarFallback className="text-xl font-semibold bg-gradient-to-br from-accent-cyan to-brand-blue text-white">
+                {initials(name)}
+              </AvatarFallback>
+            )}
+          </Avatar>
+          {busy && (
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-fg/40 backdrop-blur-[1px]">
+              <Loader2 className="size-5 animate-spin text-white" />
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={busy}
+            aria-label="Change photo"
+            className="absolute -bottom-1 -right-1 inline-flex size-7 items-center justify-center rounded-full bg-elevated text-fg ring-2 ring-elevated shadow-sm hover:bg-surface disabled:opacity-50"
+          >
+            <Camera className="size-3.5" />
+          </button>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-medium text-fg">Profile photo</div>
+          <p className="mt-0.5 text-[12px] text-fg-muted">
+            JPG, PNG, GIF, or WebP. Up to 4 MB. Stored on Cloudflare R2.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+            >
+              <Upload className="size-3.5" />
+              {avatarUrl ? 'Replace photo' : 'Upload photo'}
+            </Button>
+            {avatarUrl && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => remove.mutate()}
+                disabled={busy}
+                className="text-danger hover:bg-danger-soft"
+              >
+                <Trash2 className="size-3.5" /> Remove
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        className="hidden"
+        onChange={onFile}
+      />
+    </Card>
+  );
+}
+
 function buildPayload(v: Values): EmployeeFormPayload {
   const toNumberOrUndef = (s: string) => (s && !Number.isNaN(Number(s)) ? Number(s) : undefined);
-  const locationIds = v.location_ids
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => Number(s))
-    .filter((n) => Number.isFinite(n));
 
   return {
     name: v.name,
@@ -418,6 +824,6 @@ function buildPayload(v: Values): EmployeeFormPayload {
     emergency_contact_phone: v.emergency_contact_phone || undefined,
     emergency_contact_relation: v.emergency_contact_relation || undefined,
 
-    location_ids: locationIds.length > 0 ? locationIds : undefined,
+    location_ids: v.location_ids.length > 0 ? v.location_ids : undefined,
   };
 }

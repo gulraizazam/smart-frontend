@@ -9,6 +9,7 @@ import {
   MapPin,
   MessageSquare,
   Phone,
+  Printer,
   RotateCcw,
   User,
   X,
@@ -52,6 +53,14 @@ export function InvoiceDetailDialog({
   const qc = useQueryClient();
   const [tab, setTab] = useState<'summary' | 'sms'>('summary');
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+
+  const handlePrint = () => {
+    if (!invoiceId) return;
+    // The legacy /api/invoices/{id}/pdf endpoint serves an inline PDF when
+    // download=0; opening it in a new tab triggers the browser's native
+    // print preview. Cookie auth rides along on the same origin.
+    window.open(`/api/invoices/${invoiceId}/pdf/0`, '_blank', 'noopener,noreferrer');
+  };
 
   const detail = useQuery({
     queryKey: ['invoices', 'detail', invoiceId],
@@ -158,6 +167,15 @@ export function InvoiceDetailDialog({
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
             Close
           </Button>
+          {data && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handlePrint}
+            >
+              <Printer className="size-3.5" /> Print invoice
+            </Button>
+          )}
           {data && canCancel && !isCancelled && (
             <Button
               variant="danger"

@@ -24,7 +24,8 @@ export type PermissionsDialog =
   | { kind: 'none' }
   | { kind: 'create' }
   | { kind: 'edit'; permissionId: number }
-  | { kind: 'delete'; permissionId: number; name: string; isParent: boolean };
+  | { kind: 'delete'; permissionId: number; name: string; isParent: boolean }
+  | { kind: 'status'; permissionId: number; name: string; nextStatus: 0 | 1 };
 
 type PermissionsState = {
   filters: PermissionsFilters;

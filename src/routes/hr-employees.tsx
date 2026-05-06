@@ -329,13 +329,13 @@ export default function HrEmployeesPage() {
                   <TableRow key={e.id} className="group">
                     <TableCell className="py-2.5 pl-4">
                       <div className="flex items-center gap-3">
-                        <UserAvatar className="size-8 shrink-0" name={e.name} />
+                        <UserAvatar className="size-8 shrink-0" name={e.name} src={e.avatar_url} />
                         <div className="min-w-0">
                           {canView ? (
                             <button
                               type="button"
                               onClick={() => navigate(`/hr/employees/${e.id}`)}
-                              className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                              className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                             >
                               {e.name || 'Unnamed'}
                             </button>

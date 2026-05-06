@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
   ChevronDown,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   FileText,
@@ -145,6 +147,7 @@ export default function DoctorRatingsReportPage() {
   const showResult = !!result;
   const summaryRows: DoctorRatingsRow[] = showResult ? rows : summary;
 
+
   const clearFilters = () => {
     const def = defaultDateRange();
     setCentreIds([]);
@@ -244,7 +247,7 @@ export default function DoctorRatingsReportPage() {
           <div className="ml-auto flex items-center gap-1.5">
             <ExportButtons
               format="excel"
-              disabled={!dateFrom || !dateTo}
+              disabled
               onClick={(format) =>
                 downloadBlob(
                   'GET',
@@ -337,7 +340,11 @@ export default function DoctorRatingsReportPage() {
             )}
 
             {summaryRows.map((row, i) => (
-              <RatingRow key={`${row.doctor_id ?? 'd'}-${row.service_id ?? 's'}-${i}`} row={row} groupBy={showResult ? groupBy : 'doctor'} />
+              <RatingRow
+                key={`${row.doctor_id ?? 'd'}-${row.service_id ?? 's'}-${i}`}
+                row={row}
+                groupBy={showResult ? groupBy : 'doctor'}
+              />
             ))}
           </TableBody>
         </Table>
@@ -348,21 +355,44 @@ export default function DoctorRatingsReportPage() {
 
 // ---------------------------------------------------------------------------
 
-function RatingRow({ row, groupBy }: { row: DoctorRatingsRow; groupBy: 'doctor' | 'service' | 'doctor+service' }) {
+function RatingRow({
+  row,
+  groupBy,
+}: {
+  row: DoctorRatingsRow;
+  groupBy: 'doctor' | 'service' | 'doctor+service';
+}) {
   const ratingTone =
     row.avg_rating >= 8 ? 'success' : row.avg_rating >= 6 ? 'warning' : row.avg_rating > 0 ? 'danger' : 'neutral';
+  const linkable = groupBy !== 'service' && row.doctor_id != null;
   return (
     <TableRow className="group">
       {groupBy !== 'service' && (
         <TableCell className="py-2.5 pl-4">
-          <div className="flex items-center gap-2">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
-              <Stethoscope className="size-3.5" />
+          {linkable ? (
+            <Link
+              to={`/reports/feedbacks/${row.doctor_id}`}
+              className="flex items-center gap-2 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              aria-label={`View category breakdown for ${row.doctor?.name ?? 'doctor'}`}
+            >
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
+                <Stethoscope className="size-3.5" />
+              </div>
+              <span className="truncate text-[13px] font-medium text-fg transition-colors group-hover:text-accent-cyan-hover group-hover:underline">
+                {row.doctor?.name ?? '—'}
+              </span>
+              <ChevronRight className="size-3.5 shrink-0 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+            </Link>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
+                <Stethoscope className="size-3.5" />
+              </div>
+              <span className="truncate text-[13px] font-medium text-fg">
+                {row.doctor?.name ?? '—'}
+              </span>
             </div>
-            <span className="truncate text-[13px] font-medium text-fg">
-              {row.doctor?.name ?? '—'}
-            </span>
-          </div>
+          )}
         </TableCell>
       )}
       {(groupBy === 'service' || groupBy === 'doctor+service') && (

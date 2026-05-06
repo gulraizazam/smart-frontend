@@ -105,7 +105,6 @@ export const NAV: NavItem[] = [
       items: [
         { label: 'Invoices', to: '/invoices', implemented: true },
         { label: 'Refunds', to: '/refunds', implemented: true },
-        { label: 'Advances', to: '/advances' },
         { label: 'Payment Modes', to: '/payment-modes', implemented: true },
       ],
     },
@@ -117,7 +116,7 @@ export const NAV: NavItem[] = [
       label: 'Cash Flow',
       icon: Banknote,
       items: [
-        { label: 'Dashboard', to: '/cashflow' },
+        { label: 'Dashboard', to: '/cashflow', implemented: true },
         { label: 'Expenses', to: '/cashflow/expenses', implemented: true },
         { label: 'Transfers', to: '/cashflow/transfers', implemented: true },
         { label: 'Vendors', to: '/cashflow/vendors', implemented: true },
@@ -157,7 +156,6 @@ export const NAV: NavItem[] = [
         { label: 'CSR Dashboard', to: '/reports/csr', implemented: true },
         { label: 'Non-Converted Customer Report', to: '/reports/non-converted', implemented: true },
         { label: 'Conversion Report', to: '/reports/conversion', implemented: true },
-        { label: 'Wrong Conversions', to: '/wrong-conversions', implemented: true },
         { label: 'Activity Logs', to: '/reports/activity-logs', implemented: true },
         { label: 'Staff Wise Arrival Report', to: '/reports/staff-arrival', implemented: true },
         { label: 'Follow Up Report', to: '/reports/follow-up', implemented: true },
@@ -197,7 +195,6 @@ export const NAV: NavItem[] = [
           label: 'Access',
           items: [
             { label: 'Application Users', to: '/users', implemented: true },
-            { label: 'Branch Assignments', to: '/users/branches' },
             { label: 'Roles', to: '/roles', implemented: true },
             { label: 'Permissions', to: '/permissions', implemented: true },
             { label: 'User Types', to: '/user-types', implemented: true },

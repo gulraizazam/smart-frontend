@@ -129,7 +129,14 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     enabled: open,
     staleTime: 5 * 60_000,
   });
-  const paymentOptions = paymentModes.data?.data ?? [];
+  // Strip "Settle Payment" from the dropdown — that mode is reserved for
+  // the patient-ledger settle flow and isn't a valid payment method on a
+  // newly-created order. Match by case-insensitive name so renames or
+  // slug variants don't reintroduce it.
+  const paymentOptions = (paymentModes.data?.data ?? []).filter((m) => {
+    const name = (m.name ?? '').trim().toLowerCase();
+    return name !== 'settle payment' && name !== 'settle_payment';
+  });
 
   // Debounce patient search.
   useEffect(() => {

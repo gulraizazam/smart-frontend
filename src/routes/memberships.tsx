@@ -4,6 +4,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
+  FileSpreadsheet,
+  FileText,
+  ListPlus,
   Loader2,
   Pencil,
   Plus,
@@ -16,10 +19,12 @@ import {
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { initials } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -45,6 +50,7 @@ import {
   type MembershipRow,
 } from '@/lib/memberships-api';
 import { MembershipFormDialog } from '@/components/memberships/membership-form-dialog';
+import { MembershipBulkCodesDialog } from '@/components/memberships/membership-bulk-codes-dialog';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -78,6 +84,7 @@ export default function MembershipsPage() {
   const [assignedFilter, setAssignedFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [addOpen, setAddOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [statusTarget, setStatusTarget] = useState<MembershipRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MembershipRow | null>(null);
@@ -156,13 +163,48 @@ export default function MembershipsPage() {
         title="Memberships"
         total={total}
         actions={
-          perms.create !== false && (
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              <Plus className="size-3.5" />
-              <span className="hidden xs:inline">Add membership</span>
-              <span className="xs:hidden">Add</span>
-            </Button>
-          )
+          <div className="flex items-center gap-2">
+            {perms.export !== false && (
+              <>
+                <ExportLink
+                  href={buildMembershipsExportUrl('pdf', {
+                    code: debouncedSearch || undefined,
+                    membership_type_id: typeFilter || undefined,
+                    assigned: assignedFilter || undefined,
+                    status: statusFilter || undefined,
+                  })}
+                  icon={FileText}
+                  label="PDF"
+                  title="Export current view to PDF (max 100 rows)"
+                />
+                <ExportLink
+                  href={buildMembershipsExportUrl('excel', {
+                    code: debouncedSearch || undefined,
+                    membership_type_id: typeFilter || undefined,
+                    assigned: assignedFilter || undefined,
+                    status: statusFilter || undefined,
+                  })}
+                  icon={FileSpreadsheet}
+                  label="Excel"
+                  title="Export current view to Excel (max 1,000 rows)"
+                />
+              </>
+            )}
+            {perms.create !== false && (
+              <>
+                <Button variant="secondary" size="sm" onClick={() => setBulkOpen(true)}>
+                  <ListPlus className="size-3.5" />
+                  <span className="hidden xs:inline">Bulk codes</span>
+                  <span className="xs:hidden">Bulk</span>
+                </Button>
+                <Button size="sm" onClick={() => setAddOpen(true)}>
+                  <Plus className="size-3.5" />
+                  <span className="hidden xs:inline">Add membership</span>
+                  <span className="xs:hidden">Add</span>
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
 
@@ -231,13 +273,13 @@ export default function MembershipsPage() {
           <TableHeader>
             <TableRow className="border-b border-hairline">
               <TableHead className="h-10 pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                Patient
+              </TableHead>
+              <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Code
               </TableHead>
               <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Type
-              </TableHead>
-              <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-                Patient
               </TableHead>
               <TableHead className="hidden h-10 w-[180px] md:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Validity
@@ -251,9 +293,14 @@ export default function MembershipsPage() {
           <TableBody>
             {list.isLoading && Array.from({ length: 6 }).map((_, i) => (
               <TableRow key={`sk-${i}`}>
-                <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-24" /></TableCell>
+                <TableCell className="py-2.5 pl-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="size-8 rounded-full" />
+                    <Skeleton className="h-4 w-32" />
+                  </div>
+                </TableCell>
+                <TableCell className="py-2.5"><Skeleton className="h-4 w-24" /></TableCell>
                 <TableCell className="py-2.5"><Skeleton className="h-4 w-32" /></TableCell>
-                <TableCell className="py-2.5"><Skeleton className="h-4 w-40" /></TableCell>
                 <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
                 <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                 <TableCell />
@@ -265,6 +312,35 @@ export default function MembershipsPage() {
               return (
                 <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                   <TableCell className="py-2.5 pl-4">
+                    {isAssigned ? (
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-8 shrink-0">
+                          <AvatarFallback>{initials(row.patient)}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <Link
+                            to={`/patients/${row.patient_id}`}
+                            className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+                          >
+                            {row.patient}
+                          </Link>
+                          {row.patient_phone && (
+                            <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+                              {row.patient_phone}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-8 shrink-0 opacity-60">
+                          <AvatarFallback>—</AvatarFallback>
+                        </Avatar>
+                        <span className="text-[13px] text-fg-subtle">Unassigned</span>
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="py-2.5">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[12.5px] font-medium text-fg tracking-wide">
                         {row.code}
@@ -287,22 +363,10 @@ export default function MembershipsPage() {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="py-2.5 text-[13px] text-fg">
+                  <TableCell className="py-2.5 text-[13px] text-fg-muted">
                     <span className="truncate" title={row.membership_type_id}>
                       {row.membership_type_id || '—'}
                     </span>
-                  </TableCell>
-                  <TableCell className="py-2.5 text-[13px]">
-                    {isAssigned ? (
-                      <Link
-                        to={`/patients/${row.patient_id}`}
-                        className="text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
-                      >
-                        {row.patient}
-                      </Link>
-                    ) : (
-                      <span className="text-fg-subtle">Unassigned</span>
-                    )}
                   </TableCell>
                   <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted md:table-cell">
                     {row.start_date || row.end_date
@@ -395,6 +459,7 @@ export default function MembershipsPage() {
       )}
 
       <MembershipFormDialog open={addOpen} onOpenChange={setAddOpen} />
+      <MembershipBulkCodesDialog open={bulkOpen} onOpenChange={setBulkOpen} />
       <MembershipFormDialog
         open={editId != null}
         onOpenChange={(o) => !o && setEditId(null)}
@@ -494,5 +559,71 @@ function RowIconAction({
     >
       <Icon className="size-3.5" />
     </button>
+  );
+}
+
+/**
+ * Build a URL for the memberships export endpoints. Filters mirror the
+ * subset that the backend's exportPdf/exportDocs methods understand:
+ *  - `code` — exact match
+ *  - `membership_type_id` — id
+ *  - `assigned` — "1" / "0"
+ *  - `status` — "1" / "0" (active/inactive). The SPA's status filter
+ *    also has "expired", which the backend can't distinguish at the SQL
+ *    level, so we forward "active" as 1 and "inactive" as 0 and skip the
+ *    rest. Better to leak a few extra rows in the export than to miss
+ *    rows the operator expects to see.
+ */
+function buildMembershipsExportUrl(
+  format: 'pdf' | 'excel',
+  filters: {
+    code?: string;
+    membership_type_id?: string;
+    assigned?: string;
+    status?: string;
+  },
+): string {
+  const path = format === 'pdf' ? '/api/memberships/export/pdf' : '/api/memberships/export/excel';
+  const params = new URLSearchParams();
+  if (filters.code) params.set('code', filters.code);
+  if (filters.membership_type_id) params.set('membership_type_id', filters.membership_type_id);
+  if (filters.assigned) params.set('assigned', filters.assigned);
+  if (filters.status === 'active') params.set('status', '1');
+  else if (filters.status === 'inactive') params.set('status', '0');
+  if (format === 'excel') params.set('ext', 'xlsx');
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+/**
+ * Anchor styled like the secondary Button. Uses a plain `<a>` so the
+ * browser handles the file save dialog natively (cookie auth ride-along
+ * just works because the SPA is on the same origin via the Vite proxy).
+ */
+function ExportLink({
+  href,
+  icon: Icon,
+  label,
+  title,
+}: {
+  href: string;
+  icon: typeof FileText;
+  label: string;
+  title?: string;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={title}
+      className={cn(
+        'inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2.5 text-[12.5px] font-medium text-fg-muted ring-1 ring-inset ring-hairline shadow-xs',
+        'transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+      )}
+    >
+      <Icon className="size-3.5" />
+      {label}
+    </a>
   );
 }

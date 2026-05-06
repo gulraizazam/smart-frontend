@@ -783,6 +783,12 @@ async function fetchDoctorSchedule(params: {
     doctor_id: String(params.doctorId),
     start: `${params.date}T00:00:00`,
     end: `${params.date}T23:59:59`,
+    // The shared `/api/appointments/load/scheduled-appointments`
+    // endpoint accepts appointment_type_id but doesn't enforce one,
+    // so without this it would return treatments alongside
+    // consultations in the consultancy calendar.
+    // Consultancy id = 1 (App\Enums\AppointmentType::Consultancy).
+    appointment_type_id: '1',
   }).toString();
   return api.get<ScheduledAppointmentsResp>(
     `/api/appointments/load/scheduled-appointments?${qs}`,

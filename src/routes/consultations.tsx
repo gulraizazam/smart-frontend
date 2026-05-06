@@ -10,9 +10,11 @@ import {
   List as ListIcon,
   Loader2,
   MessageSquare,
+  MoreHorizontal,
   PencilLine,
   Receipt,
   SlidersHorizontal,
+  Sparkles,
   Stethoscope,
   Tag,
   Trash2,
@@ -27,6 +29,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { RowIconAction } from '@/components/ui/row-icon-action';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { ErrorBox } from '@/components/ui/error-box';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { SortHeader } from '@/components/ui/sort-header';
@@ -51,6 +59,7 @@ import {
   useAllAppointmentStatuses,
   useApplicationUsers,
   useLocations,
+  useServiceCategories,
 } from '@/lib/lookups';
 import { useDoctorsWithFDM } from '@/lib/orders-api';
 import { Button } from '@/components/ui/button';
@@ -120,6 +129,7 @@ export default function ConsultationsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [doctorFilter, setDoctorFilter] = useState<string>('');
+  const [serviceFilter, setServiceFilter] = useState<string>('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
@@ -161,6 +171,7 @@ export default function ConsultationsPage() {
     statusFilter,
     locationFilter,
     doctorFilter,
+    serviceFilter,
     dateFrom,
     dateTo,
     createdFrom,
@@ -179,6 +190,7 @@ export default function ConsultationsPage() {
     if (statusFilter) f.appointment_status_id = statusFilter;
     if (locationFilter) f.location_id = locationFilter;
     if (doctorFilter) f.doctor_id = doctorFilter;
+    if (serviceFilter) f.service_id = serviceFilter;
     if (dateFrom) f.scheduled_date_from = dateFrom;
     if (dateTo) f.scheduled_date_to = dateTo;
     if (createdFrom) f.created_date_from = createdFrom;
@@ -195,6 +207,7 @@ export default function ConsultationsPage() {
     statusFilter,
     locationFilter,
     doctorFilter,
+    serviceFilter,
     dateFrom,
     dateTo,
     createdFrom,
@@ -221,6 +234,12 @@ export default function ConsultationsPage() {
   const statusOptions = useAllAppointmentStatuses();
   const applicationUserOptions = useApplicationUsers();
   const locationOptions = useLocations();
+  // Parent services only — the legacy filter is exact-match on
+  // appointments.service_id, but the backend expands the picked parent
+  // to [parent, …children] before applying `whereIn`, so picking
+  // "Body Contouring" matches both the parent row and any of its
+  // child treatments.
+  const serviceOptions = useServiceCategories();
   // Doctor filter is independent of the location filter — operators
   // commonly want to filter by a specific doctor across all centres.
   // Same pattern as the Treatments page.
@@ -285,6 +304,7 @@ export default function ConsultationsPage() {
     statusFilter ||
     locationFilter ||
     doctorFilter ||
+    serviceFilter ||
     dateFrom ||
     dateTo ||
     createdFrom ||
@@ -299,6 +319,7 @@ export default function ConsultationsPage() {
     setStatusFilter('');
     setLocationFilter('');
     setDoctorFilter('');
+    setServiceFilter('');
     setDateFrom('');
     setDateTo('');
     setCreatedFrom('');
@@ -310,6 +331,7 @@ export default function ConsultationsPage() {
 
   const locationLabel = locationOptions.data?.find((l) => String(l.id) === locationFilter)?.name;
   const doctorLabel = doctorOptions.find((d) => String(d.id) === doctorFilter)?.name;
+  const serviceLabel = serviceOptions.data?.find((s) => String(s.id) === serviceFilter)?.name;
   const userNameById = (id: string) =>
     applicationUserOptions.data?.find((u) => String(u.id) === id)?.name;
   const createdByLabel = createdByFilter ? userNameById(createdByFilter) : undefined;
@@ -320,12 +342,13 @@ export default function ConsultationsPage() {
     let n = 0;
     if (locationFilter) n++;
     if (doctorFilter) n++;
+    if (serviceFilter) n++;
     if (createdFrom || createdTo) n++;
     if (createdByFilter) n++;
     if (updatedByFilter) n++;
     if (rescheduledByFilter) n++;
     return n;
-  }, [locationFilter, doctorFilter, createdFrom, createdTo, createdByFilter, updatedByFilter, rescheduledByFilter]);
+  }, [locationFilter, doctorFilter, serviceFilter, createdFrom, createdTo, createdByFilter, updatedByFilter, rescheduledByFilter]);
 
   /* Quick-filter presets — pure derived state. */
   const today = useMemo(() => todayISO(), []);
@@ -541,6 +564,20 @@ export default function ConsultationsPage() {
                     />
                   }
                 />
+                <FilterPill
+                  icon={Sparkles}
+                  label="Service"
+                  value={serviceLabel}
+                  onClear={() => setServiceFilter('')}
+                  popover={
+                    <ComboPicker
+                      title="Service"
+                      options={(serviceOptions.data ?? []).map((s) => ({ id: String(s.id), name: s.name }))}
+                      value={serviceFilter}
+                      onChange={setServiceFilter}
+                    />
+                  }
+                />
               </FilterPanelSection>
 
               <FilterPanelSection title="Audit">
@@ -671,22 +708,25 @@ export default function ConsultationsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="min-w-[280px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[19%] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Patient" field="name" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden w-[160px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
+                <TableHead className="hidden w-[16%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
                   <SortHeader label="Doctor" field="doctor_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden min-w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
+                <TableHead className="hidden w-[12%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
                   <SortHeader label="Service" field="service_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[11%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[14%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[180px] pr-3 text-end" />
+                <TableHead className="hidden w-[12%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
+                  <SortHeader label="Created" field="created_at" sort={sort} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead className="w-[16%] pr-3 text-end" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -699,6 +739,7 @@ export default function ConsultationsPage() {
                   <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-28" /></TableCell>
+                  <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell />
                 </TableRow>
               ))}
@@ -716,9 +757,10 @@ export default function ConsultationsPage() {
                         patientId={row.patient_id ?? null}
                         phone={row.phone ?? null}
                         search={debouncedSearch}
+                        avatar
                       />
                     </TableCell>
-                    <TableCell className="hidden max-w-[160px] py-2.5 lg:table-cell">
+                    <TableCell className="hidden py-2.5 lg:table-cell">
                       <div
                         className="truncate text-[13px] text-fg-muted"
                         title={row.doctor?.name ?? undefined}
@@ -734,7 +776,7 @@ export default function ConsultationsPage() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="hidden max-w-[110px] py-2.5 text-[13px] text-fg-muted xl:table-cell">
+                    <TableCell className="hidden py-2.5 text-[13px] text-fg-muted xl:table-cell">
                       <div className="truncate" title={row.service?.name ?? undefined}>
                         {row.service?.name ?? '—'}
                       </div>
@@ -770,11 +812,11 @@ export default function ConsultationsPage() {
                             className="rounded-md text-left text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                             title="Reschedule"
                           >
-                            <DateTimeCell value={row.scheduled_at} />
+                            <DateTimeCell value={row.scheduled_at} inline />
                           </button>
                         ) : (
                           <span className="text-fg-muted">
-                            <DateTimeCell value={row.scheduled_at} />
+                            <DateTimeCell value={row.scheduled_at} inline />
                           </span>
                         )
                       ) : scheduleClickable ? (
@@ -789,26 +831,59 @@ export default function ConsultationsPage() {
                         <span className="text-fg-subtle italic">Not scheduled</span>
                       )}
                     </TableCell>
+                    <TableCell className="hidden whitespace-nowrap py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                      {row.created_at ? (
+                        <DateTimeCell value={row.created_at} />
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
-                      {/* All actions inline (no overflow dropdown):
-                          View, Edit, Invoice, SMS, Delete. */}
+                      {/* Inline icons keep the row-level actions
+                          telecallers reach for most: invoice + SMS log.
+                          View / Edit / Delete live in the overflow
+                          menu so the row stays compact. */}
                       <div className="flex items-center justify-end gap-0.5">
-                        <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                        <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                         <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                         <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          title={
-                            row.has_children
-                              ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
-                              : 'Delete'
-                          }
-                          destructive
-                          disabled={!!row.has_children}
-                          onClick={() => setDeleteTarget(row)}
-                        />
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label="More actions"
+                              title="More actions"
+                              className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                            >
+                              <MoreHorizontal className="size-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="min-w-[160px]">
+                            <DropdownMenuItem onSelect={() => setDetailId(row.id)}>
+                              <Eye className="size-3.5 text-fg-subtle" /> View
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setEditId(row.id)}>
+                              <PencilLine className="size-3.5 text-fg-subtle" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={!!row.has_children}
+                              onSelect={(e) => {
+                                if (row.has_children) {
+                                  e.preventDefault();
+                                  return;
+                                }
+                                setDeleteTarget(row);
+                              }}
+                              className="text-danger focus:text-danger"
+                              title={
+                                row.has_children
+                                  ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
+                                  : undefined
+                              }
+                            >
+                              <Trash2 className="size-3.5" /> Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </TableCell>
                   </TableRow>

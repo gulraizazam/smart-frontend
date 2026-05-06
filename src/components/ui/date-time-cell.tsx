@@ -1,6 +1,7 @@
 /**
  * Compact date/time cell — renders a stacked two-line cell (date on
- * top, time muted below). Matches the typography of the plans
+ * top, time muted below) by default, or a single-line "date · time"
+ * when `inline` is set. Matches the typography of the plans
  * `LastActivityCell` so the Scheduled / Created / Last activity columns
  * across listings read as one family: small date (`text-[11.5px]`),
  * 2-digit year, even smaller muted second line (`text-[10.5px]`).
@@ -12,7 +13,13 @@
  * Falls back to the literal value if a raw timestamp doesn't parse,
  * so a weird shape never renders as "Invalid Date".
  */
-export function DateTimeCell({ value }: { value: string | null | undefined }) {
+export function DateTimeCell({
+  value,
+  inline = false,
+}: {
+  value: string | null | undefined;
+  inline?: boolean;
+}) {
   if (!value) return <span className="text-[11.5px] text-fg-subtle/60">—</span>;
 
   // Normalise both formats to a single parseable shape:
@@ -35,6 +42,13 @@ export function DateTimeCell({ value }: { value: string | null | undefined }) {
     minute: '2-digit',
     hour12: true,
   });
+  if (inline) {
+    return (
+      <span className="whitespace-nowrap text-[11.5px] tabular-nums">
+        {date} <span className="text-fg-subtle/60">·</span> <span className="text-[10.5px]">{time}</span>
+      </span>
+    );
+  }
   return (
     <div className="text-[11.5px] tabular-nums">
       <div>{date}</div>

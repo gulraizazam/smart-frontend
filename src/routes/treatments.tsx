@@ -769,6 +769,7 @@ export default function TreatmentsPage() {
                         patientId={row.patient_id ?? null}
                         phone={row.phone ?? null}
                         search={debouncedSearch}
+                        avatar
                       />
                     </TableCell>
                     <TableCell className="hidden max-w-[160px] py-2.5 lg:table-cell">

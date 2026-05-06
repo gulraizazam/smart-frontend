@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronLeft,
+  ChevronDown,
   ChevronRight,
   Folder,
+  FolderOpen,
   KeyRound,
   Loader2,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Trash2,
   X,
 } from 'lucide-react';
-import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { api, ApiError } from '@/lib/api';
@@ -23,17 +22,8 @@ import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -42,129 +32,123 @@ import {
 } from '@/components/ui/dialog';
 import { PermissionFormDialog } from '@/components/permissions/permission-form-dialog';
 import type {
-  ParentGroupLookup,
-  PermissionsDatatableResponse,
+  PermissionTreeChild,
+  PermissionTreeNode,
+  PermissionTreeResponse,
 } from '@/components/permissions/types';
 import { useAppDispatch, useAppSelector } from '@/store';
-import {
-  clearFilters,
-  closeDialog,
-  openDialog,
-  setPage,
-  setParentId,
-  setPerPage,
-  setSearch,
-  setSort,
-} from '@/store/permissions-slice';
+import { closeDialog, openDialog, setSearch } from '@/store/permissions-slice';
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-
+/**
+ * Permissions — tree view.
+ *
+ * Mirrors the services-page idea (parents on top, children visually
+ * nested) but with proper expand/collapse per parent group, since each
+ * parent typically has 10–20 children. One round-trip:
+ *
+ *   GET /api/permissions/tree → { tree: [{ ...parent, children: [...] }] }
+ *
+ * Status / edit / delete actions stay on every row. Search filters across
+ * both parents and children; any parent with matching descendants is
+ * auto-expanded so the hits are visible without an extra click.
+ */
 export default function PermissionsPage() {
   const qc = useQueryClient();
   const dispatch = useAppDispatch();
-  const { filters, page, perPage, sort, dialog } = useAppSelector((s) => s.permissions);
+  const { filters, dialog } = useAppSelector((s) => s.permissions);
   const { has } = usePermissions();
 
   const [searchInput, setSearchInput] = useState(filters.search);
   useEffect(() => {
     const t = setTimeout(() => {
       if (searchInput !== filters.search) dispatch(setSearch(searchInput.trim()));
-    }, 300);
+    }, 250);
     return () => clearTimeout(t);
   }, [searchInput, filters.search, dispatch]);
 
-  const query = useQuery({
-    queryKey: [
-      'permissions',
-      'datatable',
-      page,
-      perPage,
-      filters.search,
-      filters.parentId,
-      sort.field,
-      sort.dir,
-    ],
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      api.post<PermissionsDatatableResponse>(
-        '/api/permissions/datatable',
-        {
-          pagination: { page, perpage: perPage },
-          sort: { field: sort.field, sort: sort.dir },
-          query: {
-            search: {
-              ...(filters.search ? { search: filters.search } : {}),
-              ...(filters.parentId !== '' ? { parent_id: filters.parentId } : {}),
-            },
-          },
-        },
-        { raw: true },
-      ),
-  });
-
-  // Parent-group lookup for the filter pill. Cheap (cached server-side)
-  // and shared between filter + forms by dedicating a query key.
-  const parents = useQuery({
-    queryKey: ['permissions', 'parent-groups'],
-    queryFn: () =>
-      api.get<{ parent_groups: ParentGroupLookup }>('/api/permissions/parent-groups'),
+  const tree = useQuery({
+    queryKey: ['permissions', 'tree'],
+    queryFn: () => api.get<PermissionTreeResponse>('/api/permissions/tree'),
     staleTime: 5 * 60 * 1000,
   });
 
-  const parentOptions = useMemo(() => {
-    const raw = parents.data?.parent_groups ?? {};
-    return Object.entries(raw)
-      // Drop the server's "Select a Parent Group" sentinel (empty key) —
-      // the filter pill has its own "Clear" affordance.
-      .filter(([id]) => id !== '')
-      .map(([id, label]) => ({ id, name: id === '0' ? 'Top-level groups' : String(label) }));
-  }, [parents.data]);
-
-  const parentLabel = parentOptions.find((o) => o.id === filters.parentId)?.name;
-
-  const rows = query.data?.data ?? [];
-  const meta = query.data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const perms = query.data?.permissions ?? {};
-
+  const perms = tree.data?.permissions ?? {};
   const canCreate = has('permissions_create') && perms.create !== false;
   const canEdit = perms.edit !== false;
   const canDelete = perms.delete !== false;
 
-  const hasFilters = !!filters.search || filters.parentId !== '';
+  const allNodes = tree.data?.tree ?? [];
+
+  // Apply the search filter client-side. A parent is kept either because
+  // it matches itself or because it has at least one matching child; in
+  // the latter case we keep only the matching children to make the tree
+  // feel like a real search result, not a list with collapsed misses.
+  const needle = filters.search.trim().toLowerCase();
+  const filtered = useMemo(() => {
+    if (!needle) return allNodes;
+    return allNodes
+      .map((parent) => {
+        const parentMatches = matchesNode(parent, needle);
+        const matchingChildren = parent.children.filter((c) => matchesNode(c, needle));
+        if (parentMatches) {
+          return parent; // keep all children when the parent itself matches
+        }
+        if (matchingChildren.length > 0) {
+          return { ...parent, children: matchingChildren };
+        }
+        return null;
+      })
+      .filter((n): n is PermissionTreeNode => n !== null);
+  }, [allNodes, needle]);
+
+  // Expand-state map. Default = all collapsed; when a search is active
+  // the matched parents are forced open so the hits are visible.
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+  const isExpanded = (id: number) => (needle ? true : !!expanded[id]);
+  const toggleExpand = (id: number) =>
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const expandAll = () =>
+    setExpanded(Object.fromEntries(allNodes.map((n) => [n.id, true])));
+  const collapseAll = () => setExpanded({});
+
+  const totalChildren = useMemo(
+    () => allNodes.reduce((acc, n) => acc + n.children.length, 0),
+    [allNodes],
+  );
+  const totalNodes = allNodes.length + totalChildren;
+
+  /* ─── Mutations ─── */
 
   const deleteMut = useMutation({
     mutationFn: (id: number) => api.delete(`/api/permissions/${id}`),
     onSuccess: () => {
       toast.error('Permission deleted');
       dispatch(closeDialog());
-      qc.invalidateQueries({ queryKey: ['permissions', 'datatable'] });
-      qc.invalidateQueries({ queryKey: ['permissions', 'parent-groups'] });
+      qc.invalidateQueries({ queryKey: ['permissions'] });
     },
-    onError: (err) => {
-      toast.error((err as ApiError).message || 'Could not delete permission');
-    },
+    onError: (err) =>
+      toast.error((err as ApiError).message || 'Could not delete permission'),
   });
 
-  const onSort = (field: 'id' | 'name' | 'title' | 'parent.name' | 'created_at') => {
-    if (sort.field === field) {
-      dispatch(setSort({ field, dir: sort.dir === 'asc' ? 'desc' : 'asc' }));
-    } else {
-      dispatch(setSort({ field, dir: 'asc' }));
-    }
-  };
-
-  const clearAll = () => {
-    setSearchInput('');
-    dispatch(clearFilters());
-  };
+  const statusMut = useMutation({
+    mutationFn: (vars: { id: number; status: 0 | 1 }) =>
+      api.patch(`/api/permissions/${vars.id}/status`, { status: vars.status }),
+    onSuccess: (_data, vars) => {
+      if (vars.status === 1) toast.success('Permission activated');
+      else toast.error('Permission deactivated');
+      dispatch(closeDialog());
+      qc.invalidateQueries({ queryKey: ['permissions'] });
+    },
+    onError: (err) =>
+      toast.error((err as ApiError).message || 'Could not update status'),
+  });
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <ListPageHeader
         title="Permissions"
-        total={total}
+        total={totalNodes}
         actions={
           canCreate && (
             <Button size="sm" onClick={() => dispatch(openDialog({ kind: 'create' }))}>
@@ -181,226 +165,93 @@ export default function PermissionsPage() {
           placeholder="Search by name or title…"
           ariaLabel="Search permissions"
         />
-        <FilterPill
-          icon={Folder}
-          label="Parent"
-          value={parentLabel}
-          onClear={() => dispatch(setParentId(''))}
-          popover={
-            <ComboPicker
-              title="Parent group"
-              options={parentOptions}
-              value={filters.parentId}
-              onChange={(v) => dispatch(setParentId(v))}
-            />
-          }
-        />
-        {hasFilters && (
+        {!needle && allNodes.length > 0 && (
+          <div className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={expandAll}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            >
+              Expand all
+            </button>
+            <button
+              type="button"
+              onClick={collapseAll}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            >
+              Collapse all
+            </button>
+          </div>
+        )}
+        {needle && (
           <button
             type="button"
-            onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            onClick={() => {
+              setSearchInput('');
+              dispatch(setSearch(''));
+            }}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
-            <X className="size-3.5" /> Clear
+            <X className="size-3.5" /> Clear search
           </button>
         )}
       </div>
 
-      <Card className="overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="border-b border-hairline">
-              <TableHead className="w-[28%] pl-4">
-                <SortHeader label="Name" field="name" current={sort.field} dir={sort.dir} onSort={onSort} />
-              </TableHead>
-              <TableHead className="w-[26%]">
-                <SortHeader label="Title" field="title" current={sort.field} dir={sort.dir} onSort={onSort} />
-              </TableHead>
-              <TableHead className="w-[22%]">
-                <SortHeader label="Parent" field="parent.name" current={sort.field} dir={sort.dir} onSort={onSort} />
-              </TableHead>
-              <TableHead className="w-[10%]">Status</TableHead>
-              <TableHead className="w-[140px] pr-3 text-end" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {query.isLoading &&
-              Array.from({ length: 8 }).map((_, i) => (
-                <TableRow key={`sk-${i}`}>
-                  <TableCell className="py-2.5 pl-4"><Skeleton className="h-6 w-48" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-4 w-40" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-5 w-24 rounded-full" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
-                  <TableCell />
-                </TableRow>
-              ))}
-            {!query.isLoading &&
-              rows.map((p) => {
-                const isParent = !!p.main_group;
-                const active = !!p.status;
-                return (
-                  <TableRow key={p.id} className="group">
-                    <TableCell className="py-2.5 pl-4">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={cn(
-                            'inline-flex size-7 shrink-0 items-center justify-center rounded-md',
-                            isParent
-                              ? 'bg-brand-blue-soft text-brand-blue'
-                              : 'bg-accent-cyan-soft text-accent-cyan',
-                          )}
-                        >
-                          {isParent ? <Folder className="size-3.5" /> : <KeyRound className="size-3.5" />}
-                        </span>
-                        <div className="min-w-0">
-                          {canEdit ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                dispatch(openDialog({ kind: 'edit', permissionId: p.id }))
-                              }
-                              className="block max-w-full truncate text-start font-mono text-[12.5px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
-                            >
-                              {p.name}
-                            </button>
-                          ) : (
-                            <div className="truncate font-mono text-[12.5px] font-medium text-fg">
-                              {p.name}
-                            </div>
-                          )}
-                          <div className="text-[11px] text-fg-subtle nums-tabular">ID {p.id}</div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
-                      {p.title ? (
-                        <span className="line-clamp-2">{p.title}</span>
-                      ) : (
-                        <span className="text-fg-subtle">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-2.5">
-                      {isParent ? (
-                        <Badge variant="brand">Top-level group</Badge>
-                      ) : p.parent?.name ? (
-                        <span className="inline-flex items-center gap-1 text-[12px] text-fg-muted">
-                          <Folder className="size-3 text-fg-subtle" />
-                          <span className="truncate font-mono">{p.parent.name}</span>
-                        </span>
-                      ) : (
-                        <span className="text-[12px] text-fg-subtle">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-2.5">
-                      {active ? (
-                        <Badge variant="success" dot>Active</Badge>
-                      ) : (
-                        <Badge variant="danger" dot>Inactive</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-2.5 pr-3 text-end">
-                      <div className="flex items-center justify-end gap-0.5">
-                        {canEdit && (
-                          <RowIconAction
-                            icon={Pencil}
-                            label="Edit"
-                            onClick={() => dispatch(openDialog({ kind: 'edit', permissionId: p.id }))}
-                          />
-                        )}
-                        {canDelete && (
-                          <RowIconAction
-                            icon={Trash2}
-                            label="Delete"
-                            destructive
-                            onClick={() =>
-                              dispatch(
-                                openDialog({
-                                  kind: 'delete',
-                                  permissionId: p.id,
-                                  name: p.name,
-                                  isParent,
-                                }),
-                              )
-                            }
-                          />
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-          </TableBody>
-        </Table>
+      {tree.isLoading && (
+        <div className="space-y-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full rounded-lg" />
+          ))}
+        </div>
+      )}
 
-        {!query.isLoading && rows.length === 0 && (
+      {tree.error && (
+        <Card className="overflow-hidden">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+            Couldn't load permissions: {(tree.error as Error).message}
+          </div>
+        </Card>
+      )}
+
+      {!tree.isLoading && filtered.length === 0 && (
+        <Card className="overflow-hidden">
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <KeyRound className="size-5" />
             </div>
             <h3 className="mt-4 text-[14px] font-medium text-fg">
-              {hasFilters ? 'No permissions match your filters' : 'No permissions yet'}
+              {needle ? 'No permissions match your search' : 'No permissions yet'}
             </h3>
             <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
-              {hasFilters ? 'Try clearing filters or adjusting your search.' : 'Add a permission to get started.'}
+              {needle
+                ? 'Try a different name or title.'
+                : 'Add a permission to get started.'}
             </p>
-            {hasFilters && (
-              <Button size="sm" variant="secondary" className="mt-4" onClick={clearAll}>
-                Clear filters
-              </Button>
-            )}
           </div>
-        )}
+        </Card>
+      )}
 
-        {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
-            Couldn't load permissions: {(query.error as Error).message}
-          </div>
-        )}
-
-        {!!meta && rows.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
-              <span>Rows per page</span>
-              <Select
-                value={String(perPage)}
-                onChange={(e) => dispatch(setPerPage(Number(e.target.value)))}
-                className="h-8 w-20"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span className="ml-2">
-                {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of{' '}
-                {total.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1 || query.isFetching}
-                onClick={() => dispatch(setPage(page - 1))}
-              >
-                <ChevronLeft className="size-3.5" /> Prev
-              </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
-                Page <span className="font-medium text-fg">{page}</span> of {totalPages}
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page >= totalPages || query.isFetching}
-                onClick={() => dispatch(setPage(page + 1))}
-              >
-                Next <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
-        )}
-      </Card>
+      {!tree.isLoading && filtered.length > 0 && (
+        <div className="space-y-2">
+          {filtered.map((node) => (
+            <ParentGroup
+              key={node.id}
+              node={node}
+              expanded={isExpanded(node.id)}
+              onToggleExpand={() => toggleExpand(node.id)}
+              canEdit={canEdit}
+              canDelete={canDelete}
+              onEdit={(id) => dispatch(openDialog({ kind: 'edit', permissionId: id }))}
+              onStatus={(id, name, nextStatus) =>
+                dispatch(openDialog({ kind: 'status', permissionId: id, name, nextStatus }))
+              }
+              onDelete={(id, name, isParent) =>
+                dispatch(openDialog({ kind: 'delete', permissionId: id, name, isParent }))
+              }
+            />
+          ))}
+        </div>
+      )}
 
       <PermissionFormDialog
         mode="create"
@@ -414,9 +265,10 @@ export default function PermissionsPage() {
         onOpenChange={(o) => !o && dispatch(closeDialog())}
       />
 
+      {/* Delete confirm */}
       <Dialog
         open={dialog.kind === 'delete'}
-        onOpenChange={(o) => !o && dispatch(closeDialog())}
+        onOpenChange={(o) => !o && !deleteMut.isPending && dispatch(closeDialog())}
       >
         <DialogContent className="max-w-md p-0 overflow-hidden">
           <DialogHero
@@ -473,38 +325,236 @@ export default function PermissionsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Status confirm */}
+      <Dialog
+        open={dialog.kind === 'status'}
+        onOpenChange={(o) => !o && !statusMut.isPending && dispatch(closeDialog())}
+      >
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          {dialog.kind === 'status' && (
+            <>
+              <DialogHero
+                icon={dialog.nextStatus === 1 ? Power : PowerOff}
+                tone={dialog.nextStatus === 1 ? 'brand' : 'warning'}
+                title={dialog.nextStatus === 1 ? 'Activate permission?' : 'Deactivate permission?'}
+                description={
+                  <>
+                    <code className="rounded bg-surface px-1 py-0.5 font-mono text-[12px]">
+                      {dialog.name}
+                    </code>{' '}
+                    {dialog.nextStatus === 1
+                      ? 'will be granted to roles that include it again.'
+                      : "will be hidden from new role assignments. Roles that already include it stay intact."}
+                  </>
+                }
+              />
+              {statusMut.error && (
+                <div
+                  role="alert"
+                  className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+                >
+                  {(statusMut.error as ApiError).message}
+                </div>
+              )}
+              <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => dispatch(closeDialog())}
+                  disabled={statusMut.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant={dialog.nextStatus === 1 ? 'primary' : 'danger'}
+                  size="sm"
+                  onClick={() =>
+                    statusMut.mutate({ id: dialog.permissionId, status: dialog.nextStatus })
+                  }
+                  disabled={statusMut.isPending}
+                >
+                  {statusMut.isPending && <Loader2 className="size-4 animate-spin" />}
+                  {dialog.nextStatus === 1 ? 'Activate' : 'Deactivate'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function SortHeader({
-  label,
-  field,
-  current,
-  dir,
-  onSort,
+/* ─────────────────── Components ─────────────────── */
+
+function ParentGroup({
+  node,
+  expanded,
+  onToggleExpand,
+  canEdit,
+  canDelete,
+  onEdit,
+  onStatus,
+  onDelete,
 }: {
-  label: string;
-  field: 'id' | 'name' | 'title' | 'parent.name' | 'created_at';
-  current: 'id' | 'name' | 'title' | 'parent.name' | 'created_at';
-  dir: 'asc' | 'desc';
-  onSort: (f: 'id' | 'name' | 'title' | 'parent.name' | 'created_at') => void;
+  node: PermissionTreeNode;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  canEdit: boolean;
+  canDelete: boolean;
+  onEdit: (id: number) => void;
+  onStatus: (id: number, name: string, nextStatus: 0 | 1) => void;
+  onDelete: (id: number, name: string, isParent: boolean) => void;
 }) {
-  const active = current === field;
-  const Icon = !active ? ArrowUpDown : dir === 'asc' ? ArrowUp : ArrowDown;
+  const childCount = node.children.length;
+  const activeChildren = node.children.filter((c) => c.status).length;
+
   return (
-    <button
-      type="button"
-      onClick={() => onSort(field)}
-      className={cn(
-        'group/sort -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue',
-        active ? 'text-fg' : 'text-fg-subtle',
+    <Card className="overflow-hidden">
+      {/* Header — clickable expand/collapse for the whole row.
+          Action buttons stop propagation so they don't toggle the group. */}
+      <button
+        type="button"
+        onClick={onToggleExpand}
+        aria-expanded={expanded}
+        className="flex w-full cursor-pointer items-center gap-3 border-b border-hairline px-4 py-3 text-left transition-colors hover:bg-surface/40 focus-visible:outline-none focus-visible:bg-surface/40"
+        style={{ borderBottomWidth: expanded ? 1 : 0 }}
+      >
+        <span className="inline-flex size-5 shrink-0 items-center justify-center text-fg-subtle">
+          {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+        </span>
+        <span
+          className={cn(
+            'inline-flex size-7 shrink-0 items-center justify-center rounded-md',
+            'bg-brand-blue-soft text-brand-blue',
+          )}
+        >
+          {expanded ? <FolderOpen className="size-3.5" /> : <Folder className="size-3.5" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate font-mono text-[13px] font-semibold text-fg">{node.name}</span>
+            {!node.status && <Badge variant="danger" dot>Inactive</Badge>}
+          </div>
+          {node.title && (
+            <div className="mt-0.5 truncate text-[11.5px] text-fg-muted">{node.title}</div>
+          )}
+        </div>
+        <span className="shrink-0 text-[11px] text-fg-subtle nums-tabular">
+          {activeChildren}/{childCount} active
+        </span>
+        <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+          {canEdit && (
+            <RowIconAction
+              icon={Pencil}
+              label="Edit"
+              onClick={() => onEdit(node.id)}
+            />
+          )}
+          {canEdit && (
+            <RowIconAction
+              icon={node.status ? PowerOff : Power}
+              label={node.status ? 'Deactivate' : 'Activate'}
+              destructive={node.status}
+              onClick={() => onStatus(node.id, node.name, node.status ? 0 : 1)}
+            />
+          )}
+          {canDelete && (
+            <RowIconAction
+              icon={Trash2}
+              label="Delete"
+              destructive
+              onClick={() => onDelete(node.id, node.name, true)}
+            />
+          )}
+        </div>
+      </button>
+
+      {expanded && childCount === 0 && (
+        <div className="px-4 py-3 text-center text-[12px] text-fg-subtle">
+          No child permissions under this group.
+        </div>
       )}
-    >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
-      <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
-    </button>
+
+      {expanded && childCount > 0 && (
+        <ul className="divide-y divide-hairline/70">
+          {node.children.map((child) => (
+            <ChildRow
+              key={child.id}
+              child={child}
+              canEdit={canEdit}
+              canDelete={canDelete}
+              onEdit={onEdit}
+              onStatus={onStatus}
+              onDelete={onDelete}
+            />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function ChildRow({
+  child,
+  canEdit,
+  canDelete,
+  onEdit,
+  onStatus,
+  onDelete,
+}: {
+  child: PermissionTreeChild;
+  canEdit: boolean;
+  canDelete: boolean;
+  onEdit: (id: number) => void;
+  onStatus: (id: number, name: string, nextStatus: 0 | 1) => void;
+  onDelete: (id: number, name: string, isParent: boolean) => void;
+}) {
+  return (
+    <li className="group flex items-center gap-3 px-4 py-2 pl-12 transition-colors hover:bg-surface/30">
+      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-accent-cyan-soft text-accent-cyan">
+        <KeyRound className="size-3" />
+      </span>
+      <div className="min-w-0 flex-1">
+        {canEdit ? (
+          <button
+            type="button"
+            onClick={() => onEdit(child.id)}
+            className="block max-w-full cursor-pointer truncate text-start font-mono text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+          >
+            {child.name}
+          </button>
+        ) : (
+          <div className="truncate font-mono text-[12px] font-medium text-fg">{child.name}</div>
+        )}
+        {child.title && (
+          <div className="mt-0.5 truncate text-[11px] text-fg-subtle">{child.title}</div>
+        )}
+      </div>
+      {!child.status && <Badge variant="danger" dot>Inactive</Badge>}
+      <div className="flex items-center gap-0.5">
+        {canEdit && (
+          <RowIconAction icon={Pencil} label="Edit" onClick={() => onEdit(child.id)} />
+        )}
+        {canEdit && (
+          <RowIconAction
+            icon={child.status ? PowerOff : Power}
+            label={child.status ? 'Deactivate' : 'Activate'}
+            destructive={child.status}
+            onClick={() => onStatus(child.id, child.name, child.status ? 0 : 1)}
+          />
+        )}
+        {canDelete && (
+          <RowIconAction
+            icon={Trash2}
+            label="Delete"
+            destructive
+            onClick={() => onDelete(child.id, child.name, false)}
+          />
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -524,9 +574,12 @@ function RowIconAction({
       type="button"
       aria-label={label}
       title={label}
-      onClick={onClick}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         destructive ? 'hover:text-danger' : 'hover:text-fg',
       )}
@@ -534,4 +587,15 @@ function RowIconAction({
       <Icon className="size-3.5" />
     </button>
   );
+}
+
+/* ─────────────────── helpers ─────────────────── */
+
+function matchesNode(
+  node: PermissionTreeNode | PermissionTreeChild,
+  needle: string,
+): boolean {
+  if (node.name.toLowerCase().includes(needle)) return true;
+  if (node.title && node.title.toLowerCase().includes(needle)) return true;
+  return false;
 }

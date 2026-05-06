@@ -105,12 +105,30 @@ export function VoucherTypeAllocationsDialog({ voucherId, open, onOpenChange }: 
     setDrafts((prev) => prev.filter((d) => d.key !== key));
 
   const commit = async () => {
-    if (!voucherId || drafts.length === 0) return;
+    if (!voucherId) return;
     setStageError(null);
+    // If the user filled the form but didn't click "Add to list", fold
+    // that selection into the drafts so Save just works.
+    const pending: Draft[] = [];
+    if (locationId && selected.size > 0) {
+      pending.push({
+        key: localId(),
+        locationId: Number(locationId),
+        locationName: findLocationName(tree, Number(locationId)),
+        serviceIds: Array.from(selected),
+      });
+    }
+    const allDrafts = [...drafts, ...pending];
+    if (allDrafts.length === 0) return;
     // Server takes one (location, service) row at a time. Walk the
     // drafts and fan out per service; remove only fully-saved drafts so
     // a partial failure leaves the rest visible to retry.
-    const remaining = drafts.map((d) => ({ ...d, serviceIds: [...d.serviceIds] }));
+    const remaining = allDrafts.map((d) => ({ ...d, serviceIds: [...d.serviceIds] }));
+    if (pending.length > 0) {
+      setDrafts(allDrafts);
+      setLocationId('');
+      setSelected(new Set());
+    }
     try {
       while (remaining.length > 0) {
         const next = remaining[0];
@@ -294,10 +312,12 @@ export function VoucherTypeAllocationsDialog({ voucherId, open, onOpenChange }: 
         <DialogFooter className="flex-col items-stretch gap-2 border-t border-hairline bg-surface/30 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-[12px] text-fg-subtle">
             {drafts.length > 0
-              ? <><span className="font-medium text-fg">{drafts.length}</span> {drafts.length === 1 ? 'draft' : 'drafts'} ready to save</>
-              : existing.length > 0
-                ? <>Pick a centre to add another allocation.</>
-                : <>Add allocations above, then Save.</>}
+              ? <><span className="font-medium text-fg">{drafts.length}</span> {drafts.length === 1 ? 'draft' : 'drafts'} ready to save{canSave ? ' (+1 in form)' : ''}</>
+              : canSave
+                ? <>Click Save to commit, or Add to list to stage another.</>
+                : existing.length > 0
+                  ? <>Pick a centre to add another allocation.</>
+                  : <>Add allocations above, then Save.</>}
           </div>
           <div className="flex items-center justify-end gap-2">
             <Button
@@ -313,11 +333,11 @@ export function VoucherTypeAllocationsDialog({ voucherId, open, onOpenChange }: 
             </Button>
             <Button
               size="sm"
-              disabled={drafts.length === 0 || saveMut.isPending}
+              disabled={(drafts.length === 0 && !canSave) || saveMut.isPending}
               onClick={commit}
             >
               {saveMut.isPending && <Loader2 className="size-3.5 animate-spin" />}
-              Save {drafts.length > 0 ? `(${drafts.length})` : ''}
+              Save {drafts.length + (canSave ? 1 : 0) > 0 ? `(${drafts.length + (canSave ? 1 : 0)})` : ''}
             </Button>
           </div>
         </DialogFooter>

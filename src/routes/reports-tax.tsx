@@ -140,14 +140,14 @@ export default function TaxCalculationReportPage() {
 
   const downloadExcel = () => {
     if (!canSubmit) return;
-    downloadBlob('POST', '/admin/invoices/export-exempt', toBody(params)).catch((e) =>
+    downloadBlob('POST', '/api/invoices/export-exempt', toBody(params)).catch((e) =>
       toast.error((e as ApiError).message || 'Could not export Excel'),
     );
   };
 
   const downloadZip = () => {
     if (!canSubmit) return;
-    downloadBlob('POST', '/admin/invoices/download-invoices-zip', toBody(params)).catch((e) =>
+    downloadBlob('POST', '/api/invoices/download-invoices-zip', toBody(params)).catch((e) =>
       toast.error((e as ApiError).message || 'Could not generate invoice ZIP'),
     );
   };

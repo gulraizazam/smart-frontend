@@ -15,13 +15,14 @@ import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import type { UserCreateLookup, UserEditLookup, UserFormPayload } from './types';
 
 /**
  * Create / edit form — mirrors `ApplicationUserRequest` rules.
  *
- *   POST  /api/users         { name, email, password, roles[], phone?, gender?, centers?, warehouse?, hr_managed? }
- *   PUT   /api/users/{id}    { name, email, phone, gender, roles[], centers?, warehouse?, hr_managed? }
+ *   POST  /api/users         { name, email, password, roles[], phone?, gender?, centers?, hr_managed? }
+ *   PUT   /api/users/{id}    { name, email, phone, gender, roles[], centers?, hr_managed? }
  *
  * On edit, phone and gender become required (rules in ApplicationUserRequest).
  * Password regex matches the server: one lower, upper, digit, special, min 8.
@@ -45,7 +46,6 @@ const buildSchema = (mode: 'create' | 'edit') =>
       password: z.string().optional().default(''),
       roles: z.array(z.number().int().positive()).min(1, 'Pick at least one role'),
       centers: z.array(z.union([z.string(), z.number()])).optional().default([]),
-      warehouse: z.array(z.union([z.string(), z.number()])).optional().default([]),
       hr_managed: z.union([z.literal('0'), z.literal('1')]).default('1'),
     })
     .superRefine((v, ctx) => {
@@ -74,7 +74,6 @@ type FormValues = {
   password: string;
   roles: number[];
   centers: Array<string | number>;
-  warehouse: Array<string | number>;
   hr_managed: '0' | '1';
 };
 
@@ -118,7 +117,6 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
       password: '',
       roles: [],
       centers: [],
-      warehouse: [],
       hr_managed: '1',
     },
   });
@@ -134,11 +132,10 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
         password: '',
         roles: [],
         centers: [],
-        warehouse: [],
         hr_managed: '1',
       });
     } else if (editLookup.data) {
-      const { user, user_has_locations, user_has_warehouse, user_roles } = editLookup.data;
+      const { user, user_has_locations, user_roles } = editLookup.data;
       reset({
         name: user.name ?? '',
         email: user.email ?? '',
@@ -152,7 +149,6 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
         // generatelocationArrayEdit already returns a flat array of ids;
         // no need to unwrap a `{ location_id }` shape.
         centers: (user_has_locations ?? []) as Array<number | string>,
-        warehouse: user_has_warehouse ?? [],
         hr_managed: user.hr_managed === 0 ? '0' : '1',
       });
     }
@@ -169,11 +165,6 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
     return normalizeLookup(raw);
   }, [mode, createLookup.data, editLookup.data]);
 
-  const warehouseOptions = useMemo(() => {
-    const raw = mode === 'create' ? createLookup.data?.warehouse : editLookup.data?.warehouse;
-    return (raw ?? []).map((w) => ({ id: w.id, name: w.name ?? `Warehouse #${w.id}` }));
-  }, [mode, createLookup.data, editLookup.data]);
-
   const submit = useFormDialogMutation<unknown, FormValues, FormValues>({
     mutationFn: (values) => {
       const body: UserFormPayload = {
@@ -183,7 +174,6 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
         gender: values.gender === '1' || values.gender === '2' ? values.gender : undefined,
         roles: values.roles,
         centers: values.centers,
-        warehouse: values.warehouse,
         hr_managed: values.hr_managed === '0' ? 0 : 1,
       };
       if (mode === 'create') {
@@ -318,27 +308,16 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
                   </FormField>
                 )}
 
-                {warehouseOptions.length > 0 && (
-                  <FormField label="Warehouses" className="sm:col-span-2">
-                    <Controller
-                      control={control}
-                      name="warehouse"
-                      render={({ field }) => (
-                        <MultiCheckbox<number>
-                          options={warehouseOptions}
-                          value={(field.value ?? []).map((v) => Number(v))}
-                          onChange={(ids) => field.onChange(ids)}
-                        />
-                      )}
-                    />
-                  </FormField>
-                )}
-
-                <FormField label="HR managed" className="sm:col-span-2">
-                  <Select {...register('hr_managed')} className="h-9">
-                    <option value="1">Yes</option>
-                    <option value="0">No</option>
-                  </Select>
+                <FormField
+                  label="HR managed"
+                  description="Show this user in the HR module's employee list."
+                  className="sm:col-span-2"
+                >
+                  <Switch
+                    {...register('hr_managed')}
+                    onLabel="Yes"
+                    offLabel="No"
+                  />
                 </FormField>
               </div>
             </form>
@@ -413,10 +392,10 @@ function MultiCheckbox<T extends number | string>({
  *     ...
  *   ]
  *
- * The widget leans on select2 optgroup semantics. We don't have grouped
- * options in MultiCheckbox, so we flatten children out and prefix each
- * label with its region name. HTML `&nbsp;` indentation from the backend
- * is stripped here so labels read cleanly.
+ * The widget leans on select2 optgroup semantics. MultiCheckbox renders a
+ * flat chip list, so we drop the regions and emit just the leaf locations.
+ * HTML `&nbsp;` indentation from the backend is stripped so labels read
+ * cleanly.
  */
 type LookupNode = {
   id: number | string;
@@ -445,24 +424,36 @@ function normalizeLookup(
   for (const node of nodes) {
     const children = node.children;
     if (children && (Array.isArray(children) ? children.length : Object.keys(children).length)) {
-      const region = node.optgroup ?? node.name ?? node.region_name ?? '';
+      // Region wrapper — emit only its child locations, no region prefix.
       const items = Array.isArray(children) ? children : Object.values(children);
       for (const child of items) {
-        const label = stripNbsp(child.name ?? '') || `#${child.id}`;
-        out.push({
-          id: String(child.id),
-          name: region ? `${region} — ${label}` : label,
-        });
+        const label = stripCityPrefix(stripNbsp(child.name ?? '')) || `#${child.id}`;
+        out.push({ id: String(child.id), name: label });
       }
       continue;
     }
     // Leaf node — no children, render directly.
     out.push({
       id: String(node.id),
-      name: stripNbsp(node.name ?? node.optgroup ?? node.region_name ?? '') || `#${node.id}`,
+      name:
+        stripCityPrefix(stripNbsp(node.name ?? node.optgroup ?? node.region_name ?? '')) ||
+        `#${node.id}`,
     });
   }
   return out;
+}
+
+/**
+ * The backend's `Locations::full_address` accessor renders as
+ * `"<city> - <location-name>"` (e.g. `"Lahore - Johar Town Lahore"`),
+ * which `LocationsWidget::generateDropDownArray` injects into the picker
+ * payload. Operators on this form only need the location name, so trim
+ * everything up to and including the first ` - `. Other consumers of the
+ * widget still get the prefixed string from the same endpoint.
+ */
+function stripCityPrefix(s: string): string {
+  const idx = s.indexOf(' - ');
+  return idx >= 0 ? s.slice(idx + 3).trim() : s;
 }
 
 function stripNbsp(s: string): string {
