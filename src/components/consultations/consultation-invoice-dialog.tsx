@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileText, Loader2, Printer, Receipt } from 'lucide-react';
 import { ApiError } from '@/lib/api';
@@ -6,7 +6,7 @@ import {
   consultationsApi,
   type ConsultancyInvoice,
 } from '@/lib/consultations-api';
-import { useAllAppointmentStatuses } from '@/lib/lookups';
+import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHero } from '@/components/ui/dialog';
@@ -69,8 +69,6 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
     staleTime: 0,
   });
 
-  const statusesQuery = useAllAppointmentStatuses({ enabled: open });
-
   const invoice = invoiceQuery.data;
   // `invoice_status === true` means a paid invoice already exists in
   // the legacy table — we treat that as "already Arrived" because the
@@ -87,13 +85,14 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
     consultationStatusFlags?.is_arrived || consultationStatusFlags?.is_converted
   );
 
-  const arrivedStatusId = useMemo(() => {
-    const list = statusesQuery.data ?? [];
-    return list.find((s) => s.is_arrived === true)?.id ?? null;
-  }, [statusesQuery.data]);
-
   const [arrivedNow, setArrivedNow] = useState(false);
   const [printingInvoice, setPrintingInvoice] = useState(false);
+
+  // First-print saves the invoice (write-side) and needs `appointments_manage`.
+  // A re-print (alreadyInvoiced) only opens the print page (read-side) and is
+  // allowed for users with `appointments_view`.
+  const { has } = usePermissions();
+  const canSaveInvoice = has('appointments_manage');
 
   // The dialog stays mounted in the parent tree (open is driven by
   // `consultancyId !== null`), so component state survives close/reopen.
@@ -122,26 +121,63 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
     if (!invoice || !consultancyId) return;
     setPrintingInvoice(true);
     try {
-      // Flip status to Arrived first — only if we haven't already.
-      // The legacy save-invoice path triggers the same flip server-side,
-      // so callers reopening an already-paid invoice skip this step.
+      // First click on a fresh consultation: persist the invoice via the
+      // legacy save-invoice path. That endpoint atomically creates the
+      // Invoice + PackageAdvance rows AND flips the appointment to
+      // Arrived inside the same transaction (bypassing the manual-Arrived
+      // guard on /status, which exists to enforce exactly this funnel).
+      // Re-prints (alreadyInvoiced) skip the save and just open the print
+      // window with the cached invoice payload.
       if (!isArrived) {
-        if (!arrivedStatusId) {
-          toast.error('Could not resolve the Arrived status. Please try again.');
-          return;
-        }
-        await consultationsApi.updateStatus(consultancyId, {
-          appointment_status_id: arrivedStatusId,
+        // Backend `saveInvoice` field semantics (see ConsultancyInvoiceService):
+        //   price          → InvoiceDetails.tax_including_price (TOTAL inc tax)
+        //   amount_create  → InvoiceDetails.tax_exclusive_serviceprice (pre-tax base)
+        //   tax_create     → InvoiceDetails.tax_price (tax amount)
+        // `invoice.price` from the calculator is the pre-tax base; the
+        // SummaryGrid in the dialog already treats `tax_amt` as the total.
+        const basePriceNum = num(invoice.price);
+        const taxAmount = Math.max(0, total - basePriceNum);
+        // Default payment mode = first non-"Select" entry (typically Cash).
+        const paymentModeId = (() => {
+          const entries = Object.entries(invoice.payment_modes ?? {});
+          const real = entries.find(([id]) => id !== '0' && id !== '');
+          return real ? Number(real[0]) : 0;
+        })();
+
+        await consultationsApi.invoice.save({
+          appointment_id: consultancyId,
+          price: total,
+          amount_create: basePriceNum,
+          tax_create: taxAmount,
+          cash: total,
+          settle: total,
+          payment_mode_id: paymentModeId,
+          tax_treatment_type_id: invoice.service?.tax_treatment_type_id ?? null,
         });
         setArrivedNow(true);
-        // Refresh list/detail caches so the Arrived state lands in the
-        // datatable and any open drawer immediately.
+        toast.success('Invoice saved successfully.');
+        // Refresh caches so the new invoice + Arrived state land in the
+        // datatable / open drawers immediately.
         qc.invalidateQueries({ queryKey: ['consultations'] });
+        qc.invalidateQueries({ queryKey: ['consultations', 'detail', consultancyId] });
+        qc.invalidateQueries({ queryKey: ['consultations', 'activities', consultancyId] });
+        qc.invalidateQueries({ queryKey: ['consultancy', 'invoice', consultancyId] });
         qc.invalidateQueries({ queryKey: ['leads'] });
       }
-      printInvoice(invoice);
+      // Open the SPA's printable page in a new tab — same pattern the
+      // plans module uses (see plan-print.tsx). `?auto=1` makes the new
+      // tab fire window.print() once data + logo settle, then close on
+      // afterprint. BASE_URL handles the prod `/admin-v2/` basename.
+      const popup = window.open(
+        `${import.meta.env.BASE_URL}consultations/${consultancyId}/invoice/print?auto=1`,
+        '_blank',
+        'noopener',
+      );
+      if (!popup) {
+        toast.error('Popup blocked. Allow popups for this site to print.');
+      }
     } catch (e) {
-      const msg = e instanceof ApiError ? e.message : 'Could not update consultation status.';
+      const msg = e instanceof ApiError ? e.message : 'Could not save consultation invoice.';
       toast.error(msg);
     } finally {
       setPrintingInvoice(false);
@@ -211,7 +247,16 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
               <Button
                 size="sm"
                 onClick={handlePrintInvoice}
-                disabled={printingInvoice || statusesQuery.isLoading}
+                // Re-prints (alreadyInvoiced) just open the print page —
+                // safe for read-only users. First-print writes the
+                // invoice + flips the appointment to Arrived, so it
+                // requires the manage permission.
+                disabled={printingInvoice || (!alreadyInvoiced && !canSaveInvoice)}
+                title={
+                  !alreadyInvoiced && !canSaveInvoice
+                    ? "You don't have permission to generate this invoice."
+                    : undefined
+                }
               >
                 {printingInvoice ? (
                   <Loader2 className="size-3.5 animate-spin" />
@@ -309,37 +354,6 @@ function openPrintWindow(title: string, body: string, css: string) {
   win.document.close();
 }
 
-/* Invoice CSS — original spacing, kept comfortable. Don't compress this
- * stylesheet to fit a single page; the invoice print is already happy
- * the way it is. The compact layout lives in `FORM_CSS` below. */
-const INVOICE_CSS = `
-  @page { size: A4; margin: 12mm; }
-  * { box-sizing: border-box; }
-  body { font-family: arial, sans-serif; color: #111; margin: 0; padding: 0; font-size: 12px; line-height: 1.45; }
-  .doc { max-width: 760px; margin: 0 auto; padding: 0 4px; }
-  table { width: 100%; border-collapse: collapse; }
-  td, th { padding: 8px 10px; font-size: 12px; vertical-align: top; }
-  .brand-row td { padding: 0 0 6px 0; vertical-align: top; }
-  .brand { font-size: 22px; font-weight: 700; letter-spacing: 1px; color: #1d1d1b; }
-  .brand-sub { font-size: 11px; color: #555; margin-top: 2px; }
-  .badge { display: inline-block; background: #1d1d1b; color: #fff; padding: 6px 22px; font-size: 16px; letter-spacing: 4px; text-transform: uppercase; }
-  .meta-row td { padding: 4px 0; font-size: 13px; }
-  .meta-row strong { font-weight: 700; font-size: 13px; }
-  .lines-table { border: 1px solid #ddd; margin-top: 14px; }
-  .lines-table th { background: #f5f5f5; border: 1px solid #ddd; font-weight: 700; font-size: 11px; }
-  .lines-table td { border: 1px solid #ddd; }
-  .right { text-align: right; }
-  .totals { margin-top: 8px; }
-  .totals td { padding: 4px 10px; }
-  .totals .label { color: #555; text-align: right; }
-  .totals .grand td { border-top: 2px solid #111; font-weight: 700; font-size: 14px; padding-top: 8px; }
-  .footer { margin-top: 36px; }
-  .footer .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
-  .footer .sign { font-weight: 700; font-size: 12.5px; }
-  .footer .sign .line { display: inline-block; min-width: 220px; border-bottom: 1px solid #444; margin-left: 6px; }
-  .footer .right-col { text-align: right; font-size: 11.5px; color: #333; }
-`;
-
 /* Form CSS — compressed to keep the consultation form on a single A4
  * page (smaller margins, tighter padding, smaller fonts, lower row
  * heights). Intentionally separate from INVOICE_CSS so the invoice
@@ -405,68 +419,6 @@ function buildBrandHeader(invoice: ConsultancyInvoice, badgeText: string): strin
         </td>
       </tr>
     </table>`;
-}
-
-function printInvoice(invoice: ConsultancyInvoice) {
-  const basePrice = num(invoice.price_tax);
-  const taxRate = num(invoice.tax);
-  const total = num(invoice.tax_amt) || basePrice;
-  const taxAmt = Math.max(0, total - basePrice);
-  const subtotal = Math.max(0, total - taxAmt);
-
-  const today = new Date();
-  const dateLine = today.toLocaleDateString(undefined, {
-    month: 'long', day: 'numeric', year: 'numeric',
-  });
-  const timeLine = today.toLocaleTimeString(undefined, {
-    hour: 'numeric', minute: '2-digit', hour12: true,
-  });
-  const patientName = (invoice.patient?.name ?? '').replace(/\b\w/g, (c) => c.toUpperCase());
-
-  const body = `
-    ${buildBrandHeader(invoice, 'Invoice')}
-
-    <table class="meta-row" style="margin-top:14px;">
-      <tr><td>${escapeHtml(dateLine)}, ${escapeHtml(timeLine)}</td></tr>
-      <tr><td>Consultancy Invoice</td></tr>
-      <tr><td><strong>${escapeHtml(patientName || '—')}</strong>${invoice.patient?.id ? `, <strong>C-${invoice.patient.id}</strong>` : ''}</td></tr>
-    </table>
-
-    <table class="lines-table">
-      <thead>
-        <tr>
-          <th style="width:32px;">#</th>
-          <th>Service</th>
-          <th class="right" style="width:110px;">Price</th>
-          ${taxRate ? `<th class="right" style="width:60px;">Tax %</th><th class="right" style="width:90px;">Tax</th>` : ''}
-          <th class="right" style="width:110px;">Total</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>1</td>
-          <td>${escapeHtml(invoice.service?.name ?? 'Consultation')}</td>
-          <td class="right">${fmt(subtotal)}</td>
-          ${taxRate ? `<td class="right">${fmt(taxRate)}</td><td class="right">${fmt(taxAmt)}</td>` : ''}
-          <td class="right">${fmt(total)}</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <table class="totals">
-      <tr><td class="label">Subtotal</td><td class="right" style="width:120px;">Rs. ${fmt(subtotal)}</td></tr>
-      ${taxRate ? `<tr><td class="label">Tax (${fmt(taxRate)}%)</td><td class="right">Rs. ${fmt(taxAmt)}</td></tr>` : ''}
-      <tr class="grand"><td class="label">Grand total</td><td class="right">Rs. ${fmt(total)}</td></tr>
-    </table>
-
-    <div class="footer">
-      <div class="row">
-        <div class="sign">Patient signature: <span class="line"></span></div>
-        <div class="sign">Doctor signature: <span class="line"></span></div>
-      </div>
-    </div>`;
-
-  openPrintWindow('Consultancy Invoice', body, INVOICE_CSS);
 }
 
 function printConsultationForm(invoice: ConsultancyInvoice) {

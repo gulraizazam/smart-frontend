@@ -30,8 +30,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
+import { PhoneLink } from '@/components/ui/phone-link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import {
   Dialog,
   DialogContent,
@@ -508,16 +510,22 @@ function CandidateRow({
   return (
     <TableRow className="group">
       <TableCell className="py-2.5 pl-4">
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={() => dispatch(openDialog({ kind: 'detail', candidateId: c.id }))}
-            className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
-          >
-            {c.name}
-          </button>
-          <div className="truncate text-[11px] text-fg-subtle">
-            {c.email || c.phone || '—'}
+        <div className="flex items-center gap-3">
+          <UserAvatar className="size-8 shrink-0" name={c.name} />
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => dispatch(openDialog({ kind: 'detail', candidateId: c.id }))}
+              className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline focus-visible:outline-none focus-visible:underline"
+            >
+              {c.name}
+            </button>
+            <div className="mt-0.5 flex items-center gap-x-1.5 whitespace-nowrap text-[11px] text-fg-subtle">
+              {c.email && <span className="truncate">{c.email}</span>}
+              {c.email && c.phone && <span className="text-fg-subtle/40">·</span>}
+              {c.phone && <PhoneLink phone={c.phone} search="" />}
+              {!c.email && !c.phone && <span>—</span>}
+            </div>
           </div>
         </div>
       </TableCell>

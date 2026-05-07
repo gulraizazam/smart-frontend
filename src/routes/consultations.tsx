@@ -7,10 +7,10 @@ import {
   CalendarRange,
   Download,
   Eye,
+  Copy,
   List as ListIcon,
   Loader2,
   MessageSquare,
-  MoreHorizontal,
   PencilLine,
   Receipt,
   SlidersHorizontal,
@@ -29,12 +29,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { RowIconAction } from '@/components/ui/row-icon-action';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { ErrorBox } from '@/components/ui/error-box';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { SortHeader } from '@/components/ui/sort-header';
@@ -48,6 +42,7 @@ import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { usePermissions } from '@/lib/permissions';
 import {
   consultationsApi,
   type Consultancy,
@@ -123,6 +118,19 @@ function statusTone(name: string | undefined | null): BadgeTone {
 
 export default function ConsultationsPage() {
   const qc = useQueryClient();
+  const { has } = usePermissions();
+
+  // Surface the same permission slugs the backend enforces so action
+  // buttons hide / disable for users who would otherwise see them only
+  // to get a 403 on click. Backend gates live on the api/consultancy
+  // endpoints (`appointments_manage` for write, `appointments_view` for
+  // read, `appointments_consultancy` for create, `appointments_export`
+  // for the XLSX export).
+  const canManage = has('appointments_manage');
+  const canCreate = has('appointments_consultancy') || canManage;
+  const canDelete = canManage;
+  const canView = canManage || has('appointments_view');
+  const canExport = has('appointments_export');
 
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
@@ -154,6 +162,10 @@ export default function ConsultationsPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [smsLogId, setSmsLogId] = useState<number | null>(null);
   const [invoiceId, setInvoiceId] = useState<number | null>(null);
+  /** Tracks which row's "Copy WhatsApp message" action is in flight so we
+   * can spin / disable only that row's icon, not every copy button at once.
+   * Null when no copy is pending. */
+  const [copyingId, setCopyingId] = useState<number | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
   const [createPrefill, setCreatePrefill] = useState<{
@@ -273,6 +285,29 @@ export default function ConsultationsPage() {
       toast.error(e.message || 'Could not delete consultation.');
     },
   });
+
+  const handleCopyWhatsappMessage = async (id: number) => {
+    if (copyingId !== null) return;
+    setCopyingId(id);
+    try {
+      const data = await consultationsApi.whatsappData(id);
+      if (!data?.message) {
+        toast.error('No WhatsApp message available for this consultation.');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(data.message);
+        toast.success('WhatsApp message copied to clipboard.');
+      } catch {
+        toast.error('Could not copy to clipboard.');
+      }
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : (err as Error).message;
+      toast.error(msg || 'Could not load WhatsApp message.');
+    } finally {
+      setCopyingId(null);
+    }
+  };
 
   const handleExport = async () => {
     if (exportLoading) return;
@@ -398,16 +433,18 @@ export default function ConsultationsPage() {
         total={total}
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleExport}
-              disabled={exportLoading}
-              title="Download filtered list as .xlsx"
-            >
-              {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-              Export
-            </Button>
+            {canExport && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleExport}
+                disabled={exportLoading}
+                title="Download filtered list as .xlsx"
+              >
+                {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+                Export
+              </Button>
+            )}
             <div className="inline-flex h-8 items-center rounded-xl bg-elevated p-0.5 ring-1 ring-inset ring-hairline shadow-xs">
               <button
                 type="button"
@@ -445,15 +482,23 @@ export default function ConsultationsPage() {
       {tab === 'calendar' && (
         <ConsultationResourceCalendar
           onOpenEvent={(id) => setDetailId(id)}
-          onCreateInSlot={({ locationId, doctorId, date, time }) => {
-            setCreatePrefill({
-              location_id: locationId,
-              doctor_id: doctorId,
-              scheduled_date: date,
-              scheduled_time: time,
-            });
-            setAddOpen(true);
-          }}
+          // Without `appointments_consultancy` (or `appointments_manage`)
+          // the user can't create from a slot — swallow the click so the
+          // form dialog doesn't open and immediately 403 on submit.
+          onCreateInSlot={
+            canCreate
+              ? ({ locationId, doctorId, date, time }) => {
+                  setCreatePrefill({
+                    location_id: locationId,
+                    doctor_id: doctorId,
+                    scheduled_date: date,
+                    scheduled_time: time,
+                  });
+                  setAddOpen(true);
+                }
+              : undefined
+          }
+          canReschedule={canManage}
         />
       )}
 
@@ -748,7 +793,10 @@ export default function ConsultationsPage() {
                 // which broke on rename and missed is_unscheduled / is_cancelled).
                 const flags = row.appointment_status;
                 const isTerminalStatus = !!(flags?.is_arrived || flags?.is_converted);
-                const scheduleClickable = !isTerminalStatus;
+                // The status pill + scheduled cell are interactive only
+                // when (a) the user has the manage permission and (b) the
+                // status isn't a terminal one (Arrived / Converted).
+                const scheduleClickable = canManage && !isTerminalStatus;
                 return (
                   <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                     <TableCell className="min-w-[260px] py-2.5 pl-4">
@@ -809,7 +857,7 @@ export default function ConsultationsPage() {
                           <button
                             type="button"
                             onClick={() => setScheduleTarget(row)}
-                            className="rounded-md text-left text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                            className="cursor-pointer rounded-md text-left text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                             title="Reschedule"
                           >
                             <DateTimeCell value={row.scheduled_at} inline />
@@ -823,7 +871,7 @@ export default function ConsultationsPage() {
                         <button
                           type="button"
                           onClick={() => setScheduleTarget(row)}
-                          className="italic text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline"
+                          className="cursor-pointer italic text-accent-cyan-hover transition-colors hover:text-accent-cyan hover:underline"
                         >
                           Not scheduled
                         </button>
@@ -839,51 +887,44 @@ export default function ConsultationsPage() {
                       )}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
-                      {/* Inline icons keep the row-level actions
-                          telecallers reach for most: invoice + SMS log.
-                          View / Edit / Delete live in the overflow
-                          menu so the row stays compact. */}
                       <div className="flex items-center justify-end gap-0.5">
-                        <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
-                        <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label="More actions"
-                              title="More actions"
-                              className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                            >
-                              <MoreHorizontal className="size-4" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="min-w-[160px]">
-                            <DropdownMenuItem onSelect={() => setDetailId(row.id)}>
-                              <Eye className="size-3.5 text-fg-subtle" /> View
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setEditId(row.id)}>
-                              <PencilLine className="size-3.5 text-fg-subtle" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={!!row.has_children}
-                              onSelect={(e) => {
-                                if (row.has_children) {
-                                  e.preventDefault();
-                                  return;
-                                }
-                                setDeleteTarget(row);
-                              }}
-                              className="text-danger focus:text-danger"
-                              title={
-                                row.has_children
-                                  ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
-                                  : undefined
-                              }
-                            >
-                              <Trash2 className="size-3.5" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {canView && (
+                          <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                        )}
+                        {canManage && (
+                          <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
+                        )}
+                        {canView && (
+                          <RowIconAction
+                            icon={copyingId === row.id ? Loader2 : Copy}
+                            label="Copy WhatsApp message"
+                            spinning={copyingId === row.id}
+                            disabled={copyingId !== null && copyingId !== row.id}
+                            onClick={() => handleCopyWhatsappMessage(row.id)}
+                          />
+                        )}
+                        {canManage && (
+                          <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
+                        )}
+                        {canView && (
+                          <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
+                        )}
+                        {canDelete && (
+                          <RowIconAction
+                            icon={Trash2}
+                            label={
+                              row.has_children
+                                ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
+                                : 'Delete'
+                            }
+                            destructive
+                            disabled={!!row.has_children}
+                            onClick={() => {
+                              if (row.has_children) return;
+                              setDeleteTarget(row);
+                            }}
+                          />
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -900,7 +941,7 @@ export default function ConsultationsPage() {
           ))}
           {!list.isLoading && rows.map((row) => {
             const flags = row.appointment_status;
-            const scheduleClickable = !(flags?.is_arrived || flags?.is_converted);
+            const scheduleClickable = canManage && !(flags?.is_arrived || flags?.is_converted);
             return (
               <div key={row.id} className="p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -949,7 +990,7 @@ export default function ConsultationsPage() {
                             <button
                               type="button"
                               onClick={() => setScheduleTarget(row)}
-                              className="text-accent-cyan-hover hover:text-accent-cyan hover:underline"
+                              className="cursor-pointer text-accent-cyan-hover hover:text-accent-cyan hover:underline"
                             >
                               {row.scheduled_at}
                             </button>
@@ -960,22 +1001,32 @@ export default function ConsultationsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap shrink-0 items-center justify-end gap-0.5">
-                    <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                    <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
-                    <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
-                    <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                    <RowIconAction
-                      icon={Trash2}
-                      label="Delete"
-                      title={
-                        row.has_children
-                          ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
-                          : 'Delete'
-                      }
-                      destructive
-                      disabled={!!row.has_children}
-                      onClick={() => setDeleteTarget(row)}
-                    />
+                    {canView && (
+                      <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                    )}
+                    {canManage && (
+                      <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
+                    )}
+                    {canManage && (
+                      <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
+                    )}
+                    {canView && (
+                      <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
+                    )}
+                    {canDelete && (
+                      <RowIconAction
+                        icon={Trash2}
+                        label="Delete"
+                        title={
+                          row.has_children
+                            ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
+                            : 'Delete'
+                        }
+                        destructive
+                        disabled={!!row.has_children}
+                        onClick={() => setDeleteTarget(row)}
+                      />
+                    )}
                   </div>
                 </div>
               </div>

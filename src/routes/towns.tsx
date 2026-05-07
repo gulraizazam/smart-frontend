@@ -6,6 +6,8 @@ import {
   Map,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Tag,
 } from 'lucide-react';
 import { ComboPicker, FilterPill, RadioPicker } from '@/components/filters/filter-pill';
@@ -21,6 +23,7 @@ import { RowIconAction } from '@/components/ui/row-icon-action';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import { TownFormDialog } from '@/components/towns/town-form-dialog';
 import type { Town } from '@/components/towns/types';
 import type { CityDropdownItem } from '@/components/cities/types';
@@ -30,7 +33,8 @@ import { useGetDataTable } from '@/lib/use-get-data-table';
 type DialogState =
   | { kind: 'none' }
   | { kind: 'create' }
-  | { kind: 'edit'; id: number };
+  | { kind: 'edit'; id: number }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 };
 
 const STATUS_OPTIONS = [
   { id: '1', name: 'Active' },
@@ -89,6 +93,7 @@ export default function TownsPage() {
       api.patch(`/api/towns/${id}/status`, { status: next }),
     onSuccess: () => {
       toast.success('Town status updated.');
+      setDialog({ kind: 'none' });
       qc.invalidateQueries({ queryKey: ['towns'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -202,7 +207,9 @@ export default function TownsPage() {
                   canToggleActive={t.active ? canInactivate : canActivate}
                   toggling={statusMut.isPending && statusMut.variables?.id === t.id}
                   onEdit={() => setDialog({ kind: 'edit', id: t.id })}
-                  onToggle={(next) => statusMut.mutate({ id: t.id, next })}
+                  onToggle={(next) =>
+                    setDialog({ kind: 'toggle', id: t.id, name: t.name, nextActive: next })
+                  }
                 />
               ))}
           </TableBody>
@@ -254,6 +261,20 @@ export default function TownsPage() {
           onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
         />
       )}
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
+        entity="town"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, next: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -284,7 +305,7 @@ function TownRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {t.name}
           </button>
@@ -312,7 +333,7 @@ function TownRow({
                 : 'Click to activate'
               : undefined
           }
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={t.active ? 'success' : 'neutral'} dot>
             {t.active ? 'Active' : 'Inactive'}
@@ -322,6 +343,15 @@ function TownRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && (
+            <RowIconAction
+              icon={t.active ? PowerOff : Power}
+              label={t.active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggle(t.active ? 0 : 1)}
+              disabled={toggling}
+              destructive={t.active}
+            />
+          )}
           {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={onEdit} />}
         </div>
       </TableCell>

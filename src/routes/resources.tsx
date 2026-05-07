@@ -7,6 +7,8 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Tag,
   Trash2,
   Wrench,
@@ -32,6 +34,7 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { ResourceFormDialog } from '@/components/resources/resource-form-dialog';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import type {
   Resource,
   ResourceFormData,
@@ -43,7 +46,8 @@ type DialogState =
   | { kind: 'none' }
   | { kind: 'create' }
   | { kind: 'edit'; id: number }
-  | { kind: 'delete'; id: number; name: string };
+  | { kind: 'delete'; id: number; name: string }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 };
 
 const STATUS_OPTIONS = [
   { id: '1', name: 'Active' },
@@ -126,6 +130,7 @@ export default function ResourcesPage() {
       api.patch(`/api/resources/${id}/status`, { status: next }),
     onSuccess: () => {
       toast.success('Resource status updated.');
+      setDialog({ kind: 'none' });
       qc.invalidateQueries({ queryKey: ['resources'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -295,7 +300,9 @@ export default function ResourcesPage() {
                   toggling={statusMut.isPending && statusMut.variables?.id === r.id}
                   onEdit={() => setDialog({ kind: 'edit', id: r.id })}
                   onDelete={() => setDialog({ kind: 'delete', id: r.id, name: r.name })}
-                  onToggle={(next) => statusMut.mutate({ id: r.id, next })}
+                  onToggle={(next) =>
+                    setDialog({ kind: 'toggle', id: r.id, name: r.name, nextActive: next })
+                  }
                 />
               ))}
           </TableBody>
@@ -392,6 +399,20 @@ export default function ResourcesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
+        entity="resource"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, next: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -426,7 +447,7 @@ function ResourceRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {r.name}
           </button>
@@ -453,7 +474,7 @@ function ResourceRow({
                 : 'Click to activate'
               : undefined
           }
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={r.active ? 'success' : 'neutral'} dot>
             {r.active ? 'Active' : 'Inactive'}
@@ -463,6 +484,15 @@ function ResourceRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && (
+            <RowIconAction
+              icon={r.active ? PowerOff : Power}
+              label={r.active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggle(r.active ? 0 : 1)}
+              disabled={toggling}
+              destructive={r.active}
+            />
+          )}
           {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={onEdit} />}
           {canDelete && <RowIconAction icon={Trash2} label="Delete" destructive onClick={onDelete} />}
         </div>

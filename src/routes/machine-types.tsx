@@ -7,6 +7,8 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Search,
   Tag,
   Wrench,
@@ -26,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { ServiceNode } from '@/components/discounts/service-picker';
 import { MachineTypeFormDialog } from '@/components/machine-types/machine-type-form-dialog';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import type { MachineType } from '@/components/machine-types/types';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useGetDataTable } from '@/lib/use-get-data-table';
@@ -35,7 +38,8 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 type DialogState =
   | { kind: 'none' }
   | { kind: 'create' }
-  | { kind: 'edit'; id: number };
+  | { kind: 'edit'; id: number }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 };
 
 const STATUS_OPTIONS = [
   { id: '1', name: 'Active' },
@@ -113,6 +117,7 @@ export default function MachineTypesPage() {
       api.patch(`/api/machine_types/${id}/status`, { status: next }),
     onSuccess: () => {
       toast.success('Machine type status updated.');
+      setDialog({ kind: 'none' });
       qc.invalidateQueries({ queryKey: ['machine-types'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -243,7 +248,9 @@ export default function MachineTypesPage() {
                   canToggleActive={m.active ? canInactivate : canActivate}
                   toggling={statusMut.isPending && statusMut.variables?.id === m.id}
                   onEdit={() => setDialog({ kind: 'edit', id: m.id })}
-                  onToggle={(next) => statusMut.mutate({ id: m.id, next })}
+                  onToggle={(next) =>
+                    setDialog({ kind: 'toggle', id: m.id, name: m.name, nextActive: next })
+                  }
                 />
               ))}
           </TableBody>
@@ -316,6 +323,20 @@ export default function MachineTypesPage() {
           onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
         />
       )}
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
+        entity="machine type"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, next: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -347,7 +368,7 @@ function MachineTypeRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {m.name}
           </button>
@@ -383,7 +404,7 @@ function MachineTypeRow({
                 : 'Click to activate'
               : undefined
           }
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={m.active ? 'success' : 'neutral'} dot>
             {m.active ? 'Active' : 'Inactive'}
@@ -393,6 +414,15 @@ function MachineTypeRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && (
+            <RowIcon
+              icon={m.active ? PowerOff : Power}
+              label={m.active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggle(m.active ? 0 : 1)}
+              disabled={toggling}
+              destructive={m.active}
+            />
+          )}
           {canEdit && <RowIcon icon={Pencil} label="Edit" onClick={onEdit} />}
         </div>
       </TableCell>
@@ -405,11 +435,13 @@ function RowIcon({
   label,
   onClick,
   destructive,
+  disabled,
 }: {
   icon: typeof Pencil;
   label: string;
   onClick: () => void;
   destructive?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -417,9 +449,11 @@ function RowIcon({
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
         destructive ? 'hover:text-danger' : 'hover:text-fg',
       )}
     >

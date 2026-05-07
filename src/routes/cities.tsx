@@ -9,6 +9,8 @@ import {
   MapPin,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Search,
   Sparkles,
   Tag,
@@ -28,6 +30,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CityFormDialog } from '@/components/cities/city-form-dialog';
 import { CitiesSortDialog } from '@/components/cities/cities-sort-dialog';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import type { City } from '@/components/cities/types';
 import type { Region } from '@/components/regions/types';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -39,6 +42,7 @@ type DialogState =
   | { kind: 'none' }
   | { kind: 'create' }
   | { kind: 'edit'; id: number }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 }
   | { kind: 'sort' };
 
 const STATUS_OPTIONS = [
@@ -108,6 +112,7 @@ export default function CitiesPage() {
       api.patch(`/api/cities/${id}/status`, { status: next }),
     onSuccess: () => {
       toast.success('City status updated.');
+      setDialog({ kind: 'none' });
       qc.invalidateQueries({ queryKey: ['cities'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -264,7 +269,9 @@ export default function CitiesPage() {
                   canToggleActive={c.active ? canInactivate : canActivate}
                   toggling={statusMut.isPending && statusMut.variables?.id === c.id}
                   onEdit={() => setDialog({ kind: 'edit', id: c.id })}
-                  onToggle={(next) => statusMut.mutate({ id: c.id, next })}
+                  onToggle={(next) =>
+                    setDialog({ kind: 'toggle', id: c.id, name: c.name, nextActive: next })
+                  }
                 />
               ))}
           </TableBody>
@@ -340,6 +347,20 @@ export default function CitiesPage() {
       {dialog.kind === 'sort' && (
         <CitiesSortDialog open onOpenChange={(o) => !o && setDialog({ kind: 'none' })} />
       )}
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
+        entity="city"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, next: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -370,7 +391,7 @@ function CityRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {c.name}
           </button>
@@ -405,7 +426,7 @@ function CityRow({
                 : 'Click to activate'
               : undefined
           }
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={c.active ? 'success' : 'neutral'} dot>
             {c.active ? 'Active' : 'Inactive'}
@@ -418,6 +439,15 @@ function CityRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && (
+            <RowIcon
+              icon={c.active ? PowerOff : Power}
+              label={c.active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggle(c.active ? 0 : 1)}
+              disabled={toggling}
+              destructive={c.active}
+            />
+          )}
           {canEdit && <RowIcon icon={Pencil} label="Edit" onClick={onEdit} />}
         </div>
       </TableCell>
@@ -430,11 +460,13 @@ function RowIcon({
   label,
   onClick,
   destructive,
+  disabled,
 }: {
   icon: typeof Pencil;
   label: string;
   onClick: () => void;
   destructive?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -442,9 +474,11 @@ function RowIcon({
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
         destructive ? 'hover:text-danger' : 'hover:text-fg',
       )}
     >

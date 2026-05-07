@@ -16,6 +16,7 @@ export type PaymentModesDialog =
   | { kind: 'create' }
   | { kind: 'edit'; id: number }
   | { kind: 'delete'; id: number; name: string }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 }
   | { kind: 'sort' };
 
 type State = {

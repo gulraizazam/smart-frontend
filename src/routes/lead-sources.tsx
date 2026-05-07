@@ -8,6 +8,8 @@ import {
   Megaphone,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Search,
   Tag,
   X,
@@ -26,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LeadSourceFormDialog } from '@/components/lead-sources/lead-source-form-dialog';
 import { LeadSourcesSortDialog } from '@/components/lead-sources/lead-sources-sort-dialog';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import type { LeadSource } from '@/components/lead-sources/types';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useGetDataTable } from '@/lib/use-get-data-table';
@@ -36,6 +39,7 @@ type DialogState =
   | { kind: 'none' }
   | { kind: 'create' }
   | { kind: 'edit'; id: number }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 }
   | { kind: 'sort' };
 
 const STATUS_OPTIONS = [
@@ -82,6 +86,7 @@ export default function LeadSourcesPage() {
       api.patch(`/api/lead_sources/${id}/status`, { status: next }),
     onSuccess: () => {
       toast.success('Lead source status updated.');
+      setDialog({ kind: 'none' });
       qc.invalidateQueries({ queryKey: ['lead-sources'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -204,7 +209,9 @@ export default function LeadSourcesPage() {
                   canToggleActive={s.active ? canInactivate : canActivate}
                   toggling={statusMut.isPending && statusMut.variables?.id === s.id}
                   onEdit={() => setDialog({ kind: 'edit', id: s.id })}
-                  onToggle={(next) => statusMut.mutate({ id: s.id, next })}
+                  onToggle={(next) =>
+                    setDialog({ kind: 'toggle', id: s.id, name: s.name, nextActive: next })
+                  }
                 />
               ))}
           </TableBody>
@@ -280,6 +287,20 @@ export default function LeadSourcesPage() {
       {dialog.kind === 'sort' && (
         <LeadSourcesSortDialog open onOpenChange={(o) => !o && setDialog({ kind: 'none' })} />
       )}
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
+        entity="lead source"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, next: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -310,7 +331,7 @@ function LeadSourceRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {s.name}
           </button>
@@ -328,7 +349,7 @@ function LeadSourceRow({
                 : 'Click to activate'
               : undefined
           }
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={s.active ? 'success' : 'neutral'} dot>
             {s.active ? 'Active' : 'Inactive'}
@@ -341,6 +362,15 @@ function LeadSourceRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && (
+            <RowIcon
+              icon={s.active ? PowerOff : Power}
+              label={s.active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggle(s.active ? 0 : 1)}
+              disabled={toggling}
+              destructive={s.active}
+            />
+          )}
           {canEdit && <RowIcon icon={Pencil} label="Edit" onClick={onEdit} />}
         </div>
       </TableCell>
@@ -353,11 +383,13 @@ function RowIcon({
   label,
   onClick,
   destructive,
+  disabled,
 }: {
   icon: typeof Pencil;
   label: string;
   onClick: () => void;
   destructive?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -365,9 +397,11 @@ function RowIcon({
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
         destructive ? 'hover:text-danger' : 'hover:text-fg',
       )}
     >

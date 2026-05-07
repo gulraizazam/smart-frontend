@@ -37,7 +37,7 @@ export function RowIconAction({
       title={label}
       disabled={disabled || spinning}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
         destructive ? 'hover:text-danger' : 'hover:text-fg',

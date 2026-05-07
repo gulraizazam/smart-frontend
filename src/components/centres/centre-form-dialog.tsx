@@ -274,6 +274,16 @@ function CentreFormBody({
 
   const selectedRegionId = watch('region_id');
 
+  // Set-equality check between the picker state and the originally-loaded
+  // ids, so the footer's dirty calc can light up on services-only edits.
+  const servicesChanged = useMemo(() => {
+    if (selectedServices.size !== initialServiceIds.length) return true;
+    for (const id of initialServiceIds) {
+      if (!selectedServices.has(id)) return true;
+    }
+    return false;
+  }, [selectedServices, initialServiceIds]);
+
   const cities = useQuery({
     queryKey: ['cities', 'dropdown', selectedRegionId || 'all'],
     queryFn: () => {
@@ -513,7 +523,14 @@ function CentreFormBody({
       <FormDialogFooter
         mode={mode}
         isSubmitting={mutation.isPending}
-        isDirty={isDirty}
+        // Logo + services live outside react-hook-form, so isDirty alone
+        // misses those changes. Treat any of them as a dirty signal so
+        // the user can save service-only or logo-only edits.
+        isDirty={
+          mode === 'create'
+            ? undefined
+            : isDirty || logoFile !== null || logoCleared || servicesChanged
+        }
         onCancel={onClose}
         onSubmit={handleSubmit((v) => mutation.mutate(v))}
       />

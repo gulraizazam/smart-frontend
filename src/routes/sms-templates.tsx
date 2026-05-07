@@ -4,6 +4,8 @@ import {
   Loader2,
   MessageSquare,
   Pencil,
+  Power,
+  PowerOff,
   Tag,
   Trash2,
 } from 'lucide-react';
@@ -28,6 +30,7 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { SMSTemplateFormDialog } from '@/components/sms-templates/sms-template-form-dialog';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import type { SMSTemplate } from '@/components/sms-templates/types';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useGetDataTable } from '@/lib/use-get-data-table';
@@ -35,7 +38,8 @@ import { useGetDataTable } from '@/lib/use-get-data-table';
 type DialogState =
   | { kind: 'none' }
   | { kind: 'edit'; id: number }
-  | { kind: 'delete'; id: number; name: string };
+  | { kind: 'delete'; id: number; name: string }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 };
 
 const STATUS_OPTIONS = [
   { id: '1', name: 'Active' },
@@ -79,6 +83,7 @@ export default function SMSTemplatesPage() {
       api.patch(`/api/sms_templates/${id}/status`, { status: next }),
     onSuccess: () => {
       toast.success('Template status updated.');
+      setDialog({ kind: 'none' });
       qc.invalidateQueries({ queryKey: ['sms-templates'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -191,7 +196,9 @@ export default function SMSTemplatesPage() {
                   onDelete={() =>
                     setDialog({ kind: 'delete', id: t.id, name: t.name })
                   }
-                  onToggle={(next) => statusMut.mutate({ id: t.id, next })}
+                  onToggle={(next) =>
+                    setDialog({ kind: 'toggle', id: t.id, name: t.name, nextActive: next })
+                  }
                 />
               ))}
           </TableBody>
@@ -280,6 +287,20 @@ export default function SMSTemplatesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
+        entity="SMS template"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, next: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -315,7 +336,7 @@ function TemplateRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {t.name}
           </button>
@@ -347,7 +368,7 @@ function TemplateRow({
                 : 'Click to activate'
               : undefined
           }
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={t.active ? 'success' : 'neutral'} dot>
             {t.active ? 'Active' : 'Inactive'}
@@ -357,6 +378,15 @@ function TemplateRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && (
+            <RowIconAction
+              icon={t.active ? PowerOff : Power}
+              label={t.active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggle(t.active ? 0 : 1)}
+              disabled={toggling}
+              destructive={t.active}
+            />
+          )}
           {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={onEdit} />}
           {canDelete && isCustom && (
             <RowIconAction icon={Trash2} label="Delete" destructive onClick={onDelete} />

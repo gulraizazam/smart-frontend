@@ -238,6 +238,33 @@ function toQuery(params: Record<string, unknown>): string {
   return s ? `?${s}` : '';
 }
 
+/* ───────── WhatsApp prefill ───────── */
+
+export type WhatsappPrefill = {
+  /** Phone in PK country-coded form (e.g. `923011234567`). */
+  whatsapp: string;
+  /** Templated message with `#token#` placeholders already substituted. */
+  message: string;
+};
+
+/* ───────── Per-consultation activity timeline ───────── */
+
+export type ConsultationActivityRow = {
+  id: number;
+  /** Activity type slug (e.g. `appointment_rescheduled`, `invoice_created`). */
+  type: string;
+  /** Plain-text description (HTML stripped). */
+  description: string;
+  /** Description as rendered by ActivityLogRenderer — leading uppercase
+   *  tag (LEAD / APT / RESC / EDIT / RCVD …) becomes a coloured pill in
+   *  the SPA via the shared `DescriptionWithTag` component. */
+  description_html: string;
+  created_at: string | null;
+  time_formatted: string | null;
+  time_short: string | null;
+  actor: { id: number; name: string } | null;
+};
+
 /* ───────── Invoice ───────── */
 
 /**
@@ -390,6 +417,14 @@ export const consultationsApi = {
 
   statistics: (filters: Partial<ConsultancyListFilters> = {}) =>
     api.get<ConsultancyStatistics>(`/api/consultancy/statistics/data${toQuery(filters)}`),
+
+  whatsappData: (id: number) =>
+    api.get<WhatsappPrefill>(`/api/consultancy/${id}/whatsapp-data`),
+
+  activities: (id: number) =>
+    api.get<{ rows: ConsultationActivityRow[]; count: number }>(
+      `/api/consultancy/${id}/activities`,
+    ),
 
   /**
    * Stream the filtered list as an .xlsx. Filters mirror the index;

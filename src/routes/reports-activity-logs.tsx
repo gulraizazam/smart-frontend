@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
+import { DescriptionWithTag } from '@/components/ui/activity-tag-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -713,7 +714,9 @@ function Result({
                   <span className="text-[11px] text-fg-subtle">—</span>
                 )}
               </div>
-              <div className="min-w-0 flex-1 text-[12.5px] text-fg">{row.description || '—'}</div>
+              <div className="min-w-0 flex-1 text-[12.5px] text-fg">
+                <DescriptionWithTag text={row.description ?? ''} />
+              </div>
             </li>
           ))}
         </ol>
@@ -729,3 +732,7 @@ function Result({
     </Card>
   );
 }
+
+// `DescriptionWithTag` and the tag→variant map live in
+// `src/components/ui/activity-tag-badge.tsx` so the per-consultation
+// timeline panel can reuse the same renderer without duplication.

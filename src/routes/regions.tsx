@@ -8,6 +8,8 @@ import {
   MapPin,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Search,
   Tag,
   Trash2,
@@ -33,6 +35,7 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import { RegionFormDialog } from '@/components/regions/region-form-dialog';
 import { RegionsSortDialog } from '@/components/regions/regions-sort-dialog';
 import type { Region } from '@/components/regions/types';
@@ -44,6 +47,7 @@ type DialogState =
   | { kind: 'create' }
   | { kind: 'edit'; id: number }
   | { kind: 'delete'; id: number; name: string }
+  | { kind: 'toggle'; id: number; name: string; nextActive: 0 | 1 }
   | { kind: 'sort' };
 
 const STATUS_OPTIONS = [
@@ -92,6 +96,7 @@ export default function RegionsPage() {
       api.patch(`/api/regions/${id}/status`, { status: next }),
     onSuccess: () => {
       toast.success('Region status updated.');
+      setDialog({ kind: 'none' });
       qc.invalidateQueries({ queryKey: ['regions'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -228,7 +233,9 @@ export default function RegionsPage() {
                   toggling={statusMut.isPending && statusMut.variables?.id === r.id}
                   onEdit={() => setDialog({ kind: 'edit', id: r.id })}
                   onDelete={() => setDialog({ kind: 'delete', id: r.id, name: r.name })}
-                  onToggle={(next) => statusMut.mutate({ id: r.id, next })}
+                  onToggle={(next) =>
+                    setDialog({ kind: 'toggle', id: r.id, name: r.name, nextActive: next })
+                  }
                 />
               ))}
           </TableBody>
@@ -341,6 +348,20 @@ export default function RegionsPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'none' })}
+        entity="region"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, next: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -375,7 +396,7 @@ function RegionRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit || r.is_root}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {r.name}
           </button>
@@ -408,7 +429,7 @@ function RegionRow({
                 ? (r.active ? 'Click to deactivate' : 'Click to activate')
                 : undefined
           }
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={r.active ? 'success' : 'neutral'} dot>
             {r.active ? 'Active' : 'Inactive'}
@@ -421,6 +442,15 @@ function RegionRow({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && !r.is_root && (
+            <RowIcon
+              icon={r.active ? PowerOff : Power}
+              label={r.active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggle(r.active ? 0 : 1)}
+              disabled={toggling}
+              destructive={r.active}
+            />
+          )}
           {canEdit && !r.is_root && (
             <RowIcon icon={Pencil} label="Edit" onClick={onEdit} />
           )}
@@ -438,11 +468,13 @@ function RowIcon({
   label,
   onClick,
   destructive,
+  disabled,
 }: {
   icon: typeof Pencil;
   label: string;
   onClick: () => void;
   destructive?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -450,9 +482,11 @@ function RowIcon({
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
         destructive ? 'hover:text-danger' : 'hover:text-fg',
       )}
     >

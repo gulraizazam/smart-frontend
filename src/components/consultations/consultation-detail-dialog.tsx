@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import {
+  Activity as ActivityIcon,
   IdCard,
   Info,
   Loader2,
@@ -11,12 +12,17 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { consultationsApi, type PatientRef } from '@/lib/consultations-api';
+import {
+  consultationsApi,
+  type ConsultationActivityRow,
+  type PatientRef,
+} from '@/lib/consultations-api';
 import {
   Dialog,
   DialogContent,
   DialogHero,
 } from '@/components/ui/dialog';
+import { DescriptionWithTag } from '@/components/ui/activity-tag-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 /* Button stays — still used inside the Comments panel's Send action. */
@@ -155,6 +161,8 @@ export function ConsultationDetailDialog({ id, onOpenChange }: Props) {
               </InfoRow>
             </div>
           )}
+
+          {d && <ActivityPanel consultancyId={d.id} />}
 
           {d && <CommentsPanel appointmentId={d.id} />}
         </div>
@@ -416,4 +424,78 @@ function formatCommentTime(ts: string | undefined | null): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+/* ───────── Activity panel ─────────
+ *
+ * Per-consultation lifecycle timeline. Hits
+ *   GET /api/consultancy/{id}/activities
+ * which scopes Activity rows by `appointment_id` and renders each one
+ * through the same `ActivityLogRenderer` engine the global activity-logs
+ * report uses — so descriptions arrive pre-tagged (LEAD / APT / RESC /
+ * EDIT / RCVD / DEL …) and the SPA peels off the leading tag into a
+ * coloured pill via the shared `DescriptionWithTag` component.
+ *
+ * Times: the backend pre-formats `time_short` (e.g. `05-07-2026 23:13`)
+ * in the configured app timezone — render that verbatim so the panel
+ * always agrees with the global report's columns.
+ */
+function ActivityPanel({ consultancyId }: { consultancyId: number }) {
+  const query = useQuery({
+    queryKey: ['consultations', 'activities', consultancyId],
+    queryFn: () => consultationsApi.activities(consultancyId),
+    enabled: !!consultancyId,
+    // Refetch on window focus is fine here — the timeline is small and
+    // stale state is more annoying than the extra round-trip.
+    staleTime: 15 * 1000,
+  });
+
+  const rows = query.data?.rows ?? [];
+
+  return (
+    <section className="mt-5">
+      <header className="mb-2 flex items-center gap-2 text-[12px] font-medium uppercase tracking-wide text-fg-subtle">
+        <ActivityIcon className="size-3.5" /> Activity
+        {!query.isLoading && rows.length > 0 && (
+          <span className="font-normal normal-case text-fg-subtle">· {rows.length}</span>
+        )}
+      </header>
+
+      {query.isLoading ? (
+        <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+          <Loader2 className="size-3.5 animate-spin" /> Loading activity…
+        </div>
+      ) : query.error ? (
+        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          {(query.error as Error).message}
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="rounded-lg bg-surface/40 px-3 py-3 text-[12.5px] text-fg-muted ring-1 ring-inset ring-hairline">
+          No activity recorded for this consultation yet.
+        </p>
+      ) : (
+        <ol className="divide-y divide-hairline/60 rounded-lg ring-1 ring-inset ring-hairline overflow-hidden">
+          {rows.map((row) => (
+            <ActivityRow key={row.id} row={row} />
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function ActivityRow({ row }: { row: ConsultationActivityRow }) {
+  return (
+    <li className="grid grid-cols-[140px_1fr] items-start gap-3 px-3 py-2.5 text-[12.5px]">
+      <div
+        className="text-[11.5px] tabular-nums text-fg-subtle"
+        title={row.time_formatted ?? undefined}
+      >
+        {row.time_short ?? row.time_formatted ?? '—'}
+      </div>
+      <div className="min-w-0 text-fg">
+        <DescriptionWithTag text={row.description ?? ''} />
+      </div>
+    </li>
+  );
 }

@@ -10,6 +10,8 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   Search,
   Tag,
   Trash2,
@@ -34,6 +36,7 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { PaymentModeFormDialog } from '@/components/payment-modes/payment-mode-form-dialog';
+import { StatusConfirmDialog } from '@/components/ui/status-confirm-dialog';
 import { PaymentModesSortDialog } from '@/components/payment-modes/payment-modes-sort-dialog';
 import {
   PAYMENT_TYPE_OPTIONS,
@@ -136,6 +139,7 @@ export default function PaymentModesPage() {
       api.post('/api/payment_modes/status', { id, status }),
     onSuccess: () => {
       toast.success('Status updated.');
+      dispatch(closeDialog());
       qc.invalidateQueries({ queryKey: ['payment-modes'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -309,7 +313,9 @@ export default function PaymentModesPage() {
                   toggling={statusMut.isPending && statusMut.variables?.id === r.id}
                   onEdit={() => dispatch(openDialog({ kind: 'edit', id: r.id }))}
                   onDelete={() => dispatch(openDialog({ kind: 'delete', id: r.id, name: r.name }))}
-                  onToggleStatus={(next) => statusMut.mutate({ id: r.id, status: next })}
+                  onToggleStatus={(next) =>
+                    dispatch(openDialog({ kind: 'toggle', id: r.id, name: r.name, nextActive: next }))
+                  }
                 />
               ))}
           </TableBody>
@@ -429,6 +435,20 @@ export default function PaymentModesPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <StatusConfirmDialog
+        open={dialog.kind === 'toggle'}
+        onOpenChange={(o) => !o && dispatch(closeDialog())}
+        entity="payment mode"
+        name={dialog.kind === 'toggle' ? dialog.name : ''}
+        nextActive={dialog.kind === 'toggle' ? dialog.nextActive : 1}
+        busy={statusMut.isPending}
+        errorMessage={statusMut.error ? (statusMut.error as ApiError).message : null}
+        onConfirm={() => {
+          if (dialog.kind !== 'toggle') return;
+          statusMut.mutate({ id: dialog.id, status: dialog.nextActive });
+        }}
+      />
     </div>
   );
 }
@@ -464,7 +484,7 @@ function Row({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {r.name}
           </button>
@@ -482,7 +502,7 @@ function Row({
           disabled={!canToggleActive || toggling}
           onClick={() => onToggleStatus(active ? 0 : 1)}
           title={canToggleActive ? (active ? 'Click to deactivate' : 'Click to activate') : undefined}
-          className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Badge variant={active ? 'success' : 'neutral'} dot>
             {active ? 'Active' : 'Inactive'}
@@ -492,6 +512,15 @@ function Row({
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {canToggleActive && (
+            <RowIcon
+              icon={active ? PowerOff : Power}
+              label={active ? 'Deactivate' : 'Activate'}
+              onClick={() => onToggleStatus(active ? 0 : 1)}
+              disabled={toggling}
+              destructive={active}
+            />
+          )}
           {canEdit && (
             <RowIcon icon={Pencil} label="Edit" onClick={onEdit} />
           )}
@@ -540,11 +569,13 @@ function RowIcon({
   label,
   onClick,
   destructive,
+  disabled,
 }: {
   icon: typeof Pencil;
   label: string;
   onClick: () => void;
   destructive?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -552,9 +583,11 @@ function RowIcon({
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
+        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
         destructive ? 'hover:text-danger' : 'hover:text-fg',
       )}
     >

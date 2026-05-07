@@ -101,10 +101,21 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
     staleTime: 10 * 60 * 1000,
   });
 
-  const interviewerOptions = useMemo(
-    () => (interviewers.data?.data ?? []).map((u) => ({ id: String(u.id), name: u.name })),
-    [interviewers.data],
-  );
+  const interviewerOptions = useMemo(() => {
+    const loaded = (interviewers.data?.data ?? []).map((u) => ({
+      id: String(u.id),
+      name: u.name,
+    }));
+    // The interviewers query is paginated (top 200) and excludes inactive
+    // accounts, so a previously-saved interviewer may not appear in the
+    // list. Surface them anyway so the saved value resolves to a labelled
+    // option instead of falling back to the empty placeholder.
+    const saved = interview?.interviewer;
+    if (saved && !loaded.some((o) => o.id === String(saved.id))) {
+      loaded.unshift({ id: String(saved.id), name: saved.name });
+    }
+    return loaded;
+  }, [interviewers.data, interview?.interviewer]);
 
   const {
     register,
@@ -151,7 +162,12 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
     } else {
       reset();
     }
-  }, [open, mode, interview, reset]);
+    // `interviewerOptions` is in the dep list so we re-run once the
+    // async interviewers query resolves — without this the native
+    // <select> renders before its <option> exists, the value the form
+    // tracks doesn't match anything, and the browser snaps the visible
+    // selection back to the empty placeholder.
+  }, [open, mode, interview, reset, interviewerOptions]);
 
   const mutation = useFormDialogMutation<unknown, Parsed, Values>({
     mutationFn: (parsed) => {

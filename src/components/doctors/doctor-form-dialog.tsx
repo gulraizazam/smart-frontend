@@ -16,6 +16,7 @@ import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import type {
   DoctorCreateLookup,
   DoctorEditLookup,
@@ -270,10 +271,12 @@ export function DoctorFormDialog({ mode, doctorId, open, onOpenChange }: DoctorF
                   </FormField>
                 )}
                 <FormField label="Can perform consultation">
-                  <Select {...register('can_perform_consultation')} className="h-9">
-                    <option value="0">No</option>
-                    <option value="1">Yes</option>
-                  </Select>
+                  <Switch
+                    {...register('can_perform_consultation')}
+                    onLabel="Yes"
+                    offLabel="No"
+                    className="h-9"
+                  />
                 </FormField>
                 {mode === 'create' && (
                   <FormField
