@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
+  Activity as ActivityIcon,
   Building2,
   CalendarDays,
   CalendarPlus,
@@ -83,6 +84,7 @@ import { ConsultationStatusDialog } from '@/components/consultations/consultatio
 import { ConsultationDetailDialog } from '@/components/consultations/consultation-detail-dialog';
 import { ConsultationFormDialog } from '@/components/consultations/consultation-form-dialog';
 import { ConsultationSmsLogsDialog } from '@/components/consultations/consultation-sms-logs-dialog';
+import { ConsultationActivityDialog } from '@/components/consultations/consultation-activity-dialog';
 import { ConsultationResourceCalendar } from '@/components/consultations/consultation-resource-calendar';
 import { ConsultationInvoiceDialog } from '@/components/consultations/consultation-invoice-dialog';
 import { Link } from 'react-router';
@@ -161,6 +163,7 @@ export default function ConsultationsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [smsLogId, setSmsLogId] = useState<number | null>(null);
+  const [activityLogId, setActivityLogId] = useState<number | null>(null);
   const [invoiceId, setInvoiceId] = useState<number | null>(null);
   /** Tracks which row's "Copy WhatsApp message" action is in flight so we
    * can spin / disable only that row's icon, not every copy button at once.
@@ -909,6 +912,9 @@ export default function ConsultationsPage() {
                         {canView && (
                           <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
                         )}
+                        {canView && (
+                          <RowIconAction icon={ActivityIcon} label="Activity logs" onClick={() => setActivityLogId(row.id)} />
+                        )}
                         {canDelete && (
                           <RowIconAction
                             icon={Trash2}
@@ -1013,6 +1019,9 @@ export default function ConsultationsPage() {
                     {canView && (
                       <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
                     )}
+                    {canView && (
+                      <RowIconAction icon={ActivityIcon} label="Activity logs" onClick={() => setActivityLogId(row.id)} />
+                    )}
                     {canDelete && (
                       <RowIconAction
                         icon={Trash2}
@@ -1098,6 +1107,8 @@ export default function ConsultationsPage() {
       />
 
       <ConsultationSmsLogsDialog id={smsLogId} onOpenChange={() => setSmsLogId(null)} />
+
+      <ConsultationActivityDialog id={activityLogId} onOpenChange={() => setActivityLogId(null)} />
 
       <ConsultationInvoiceDialog
         consultancyId={invoiceId}

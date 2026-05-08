@@ -342,7 +342,11 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
       qc.invalidateQueries({ queryKey: ['consultations'] });
       // Resource calendar events are cached under a separate query key;
       // invalidate them so new/edited bookings appear without a reload.
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      // `refetchType: 'all'` covers the case where the calendar tab is
+      // not the active view at submit time — without it React Query
+      // would only mark inactive queries stale and wait for a remount,
+      // so a subsequent tab switch would briefly show the stale data.
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
       onOpenChange(false);
     },
     onError: (err) => {

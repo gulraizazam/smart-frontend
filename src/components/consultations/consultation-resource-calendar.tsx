@@ -154,12 +154,12 @@ export function ConsultationResourceCalendar({ onOpenEvent, onCreateInSlot, canR
     }) => api.post('/api/appointments/check-and-save-appointment', params),
     onSuccess: () => {
       toast.success('Consultation rescheduled.');
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
       qc.invalidateQueries({ queryKey: ['consultations'] });
     },
     onError: (err) => {
       toast.error((err as Error).message || 'Could not reschedule.');
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
     },
   });
 

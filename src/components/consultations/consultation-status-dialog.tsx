@@ -164,7 +164,12 @@ export function ConsultationStatusDialog({ target, onOpenChange }: Props) {
     return !!sel?.is_cancelled;
   }, [selectedId, allStatuses.data]);
 
+  // Filter to consultation-scoped reasons. The seed stores each reason
+  // twice — once per appointment_type_id (1 = Consultancy, 2 = Treatment)
+  // — so without this the dropdown shows the same name twice. Matches
+  // the legacy admin form which always submitted the consultation id.
   const cancellationReasons = useCancellationReasons({
+    appointmentTypeId: 1,
     enabled: open && isCancelledStatus,
   });
 
@@ -180,7 +185,7 @@ export function ConsultationStatusDialog({ target, onOpenChange }: Props) {
     onSuccess: () => {
       toast.success('Consultation status updated.');
       qc.invalidateQueries({ queryKey: ['consultations'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
       // The status-tree query (/api/appointments/show/status?id=…) is
       // keyed separately and caches the appointment's old status; if we
       // don't invalidate it, reopening the dialog shows stale data.

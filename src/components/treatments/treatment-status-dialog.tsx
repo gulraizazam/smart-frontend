@@ -130,7 +130,11 @@ export function TreatmentStatusDialog({ target, onOpenChange }: Props) {
     return !!sel?.is_cancelled;
   }, [selectedId, allStatuses.data]);
 
+  // Filter to treatment-scoped reasons. The seed stores each name
+  // twice — once per appointment_type_id (1 = Consultancy, 2 = Treatment)
+  // — so without this the dropdown shows the same name twice.
   const cancellationReasons = useCancellationReasons({
+    appointmentTypeId: 2,
     enabled: open && isCancelledStatus,
   });
 
