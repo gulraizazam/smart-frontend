@@ -580,6 +580,23 @@ export type StagedPlanRow = {
     id: number;
     service?: { id: number; price?: number | string | null } | null;
   } | null;
+  /** Discount id stamped on this bundle row (= `package_bundles.discount_id`).
+   *  Null when the row was added without a discount. The edit-mode trash
+   *  handler uses this together with `discount.discount_type` to decide
+   *  whether the row is voucher-discounted (which gets immediate-delete
+   *  treatment so the voucher balance becomes available again in the
+   *  same dialog session). */
+  discount_id?: number | null;
+  /** Eager-loaded `Discounts` row matching `discount_id`. We rely on its
+   *  `discount_type` column to detect voucher rows even when the voucher
+   *  itself has been depleted (and is therefore filtered out of the
+   *  `formData.discounts` catalog) — a cross-ref against the catalog
+   *  alone would miss those rows. */
+  discount?: {
+    id: number;
+    name?: string;
+    discount_type?: string | null;
+  } | null;
 };
 
 /**
@@ -640,6 +657,15 @@ export async function addServiceRow(payload: {
   user_id: number;
   sold_by?: number | null;
   plan_type?: 'plan' | 'bundle' | 'membership';
+  /** Set when the caller already invoked `reserveVoucher` for this row.
+   *  The backend's `consumeVoucherForBundle` would otherwise decrement
+   *  `user_vouchers.amount` a second time on top of the SPA's reserve
+   *  — observed double-charging the voucher on production plan #47275.
+   *  When this flag is on, the backend skips the second decrement and
+   *  only writes the PackageVouchers journal row with the
+   *  pre-reserved amount (= `discount_price`). The delete path
+   *  refunds from that journal, so the round-trip is correct. */
+  voucher_pre_reserved?: boolean;
 }): Promise<StagedPlanRow[]> {
   // The legacy admin's plan-form.js passes the request as a GET with
   // every field on the URL. Mirror that contract so the SPA hits the
@@ -655,6 +681,7 @@ export async function addServiceRow(payload: {
     is_exclusive: '0',
     package_total: '0', // only used by the Configurable branch on the server
     ...(payload.sold_by ? { sold_by: String(payload.sold_by) } : {}),
+    ...(payload.voucher_pre_reserved ? { voucher_pre_reserved: '1' } : {}),
   }).toString();
 
   const resp = await api.get<SaveServiceForPlanResp>(

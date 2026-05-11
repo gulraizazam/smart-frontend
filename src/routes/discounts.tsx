@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Clock,
@@ -69,6 +69,7 @@ type DiscountPermissions = {
   delete?: boolean;
   active?: boolean;
   inactive?: boolean;
+  create?: boolean;
   allocate?: boolean;
 };
 
@@ -77,12 +78,11 @@ export default function DiscountsPage() {
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [typeFilter, setTypeFilter] = useState<string>('');
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [allocateId, setAllocateId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DiscountRow | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [bulkOpen, setBulkOpen] = useState(false);
 
   const dt = useDataTable<DiscountRow, DiscountPermissions>({
     feature: 'discounts',
@@ -90,18 +90,13 @@ export default function DiscountsPage() {
     search: {
       name: debouncedSearch || undefined,
       status: statusFilter || undefined,
+      type_group: typeFilter || undefined,
     },
-    filterDeps: [debouncedSearch, statusFilter],
+    filterDeps: [debouncedSearch, statusFilter, typeFilter],
   });
   const { rows, total, totalPages, page, perPage, setPage, setPerPage, isLoading } = dt;
   const list = dt.query;
   const perms = dt.permissions ?? {};
-
-  // Reset bulk-selection whenever filters or per-page change. (page reset is
-  // handled by the hook.)
-  useEffect(() => {
-    setSelected(new Set());
-  }, [debouncedSearch, statusFilter, perPage]);
 
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
@@ -117,47 +112,12 @@ export default function DiscountsPage() {
     },
   });
 
-  const bulkDelete = useMutation({
-    mutationFn: (ids: number[]) =>
-      api.post(
-        '/api/discounts/datatable',
-        { query: { search: { delete: ids.join(',') } } },
-        { raw: true },
-      ),
-    onSuccess: () => {
-      setBulkOpen(false);
-      setSelected(new Set());
-      qc.invalidateQueries({ queryKey: ['discounts', 'datatable'] });
-    },
-  });
-
-  const hasFilters = !!(debouncedSearch || statusFilter);
-
-  const visibleIds = useMemo(() => rows.map((r) => r.id), [rows]);
-  const allSelectedOnPage = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
-  const someSelectedOnPage = visibleIds.some((id) => selected.has(id));
-
-  const togglePageSelection = () => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (allSelectedOnPage) visibleIds.forEach((id) => next.delete(id));
-      else visibleIds.forEach((id) => next.add(id));
-      return next;
-    });
-  };
-
-  const toggleRowSelection = (id: number) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const hasFilters = !!(debouncedSearch || statusFilter || typeFilter);
 
   const clearFilters = () => {
     setSearchInput('');
     setStatusFilter('');
+    setTypeFilter('');
   };
 
   const typeBadgeTone = (t: DiscountRow['type']) =>
@@ -188,20 +148,18 @@ export default function DiscountsPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          {selected.size > 0 && perms.delete !== false && (
-            <>
-              <span className="text-[12.5px] text-fg-muted">{selected.size}</span>
-              <Button size="sm" variant="danger" onClick={() => setBulkOpen(true)}>
-                <Trash2 className="size-3.5" />
-                <span className="hidden sm:inline">Delete selected</span>
-              </Button>
-            </>
+          {/* `discounts_create` is enforced by both the store controller
+              and `DiscountsController::create` form-data endpoint, so the
+              dialog wouldn't load for an FDM anyway — but the button
+              should disappear too. Backend exposes the `create` flag via
+              resolvePermissions(); read it instead of always rendering. */}
+          {perms.create !== false && (
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" />
+              <span className="hidden xs:inline">Add discount</span>
+              <span className="xs:hidden">Add</span>
+            </Button>
           )}
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" />
-            <span className="hidden xs:inline">Add discount</span>
-            <span className="xs:hidden">Add</span>
-          </Button>
         </div>
       </div>
 
@@ -230,6 +188,23 @@ export default function DiscountsPage() {
             />
           }
         />
+        <FilterPill
+          icon={Tag}
+          label="Type"
+          value={typeFilter === 'simple' ? 'Simple' : typeFilter === 'configurable' ? 'Configurable' : undefined}
+          onClear={() => setTypeFilter('')}
+          popover={
+            <RadioPicker
+              title="Discount type"
+              options={[
+                { id: 'simple', name: 'Simple' },
+                { id: 'configurable', name: 'Configurable' },
+              ]}
+              value={typeFilter}
+              onChange={setTypeFilter}
+            />
+          }
+        />
       </DataTableToolbar>
 
       <Card className="overflow-hidden">
@@ -237,20 +212,6 @@ export default function DiscountsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                {perms.delete !== false && (
-                  <TableHead className="w-[44px] pl-4">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all on page"
-                      checked={allSelectedOnPage}
-                      ref={(el) => {
-                        if (el) el.indeterminate = !allSelectedOnPage && someSelectedOnPage;
-                      }}
-                      onChange={togglePageSelection}
-                      className="size-3.5 rounded border-hairline text-brand-blue focus:ring-2 focus:ring-accent-cyan/50"
-                    />
-                  </TableHead>
-                )}
                 <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
                 <TableHead className="w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
                 <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Amount</TableHead>
@@ -262,7 +223,6 @@ export default function DiscountsPage() {
             <TableBody>
               {isLoading && Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
-                  {perms.delete !== false && <TableCell className="pl-4"><Skeleton className="size-3.5" /></TableCell>}
                   <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-full max-w-[280px]" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
@@ -274,23 +234,11 @@ export default function DiscountsPage() {
               {!isLoading && rows.map((row) => {
                 const daysLeft = row.active ? daysUntil(row.end) : null;
                 const expiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
-                const isSelected = selected.has(row.id);
                 const notAllocated = typeof row.allocations_count === 'number' && row.allocations_count === 0;
                 const plansUsing = row.plans_count ?? 0;
                 const inUse = plansUsing > 0;
                 return (
-                <TableRow key={row.id} className={cn(isSelected && 'bg-surface')}>
-                  {perms.delete !== false && (
-                    <TableCell className="pl-4">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${row.name}`}
-                        checked={isSelected}
-                        onChange={() => toggleRowSelection(row.id)}
-                        className="size-3.5 rounded border-hairline text-brand-blue focus:ring-2 focus:ring-accent-cyan/50"
-                      />
-                    </TableCell>
-                  )}
+                <TableRow key={row.id}>
                   <TableCell className="py-2.5 pl-4">
                     <div className="flex items-center gap-2">
                       <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
@@ -345,12 +293,14 @@ export default function DiscountsPage() {
                           onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
                         />
                       )}
-                      <RowIconAction
-                        icon={MapPin}
-                        label="Allocate"
-                        attention={notAllocated}
-                        onClick={() => setAllocateId(row.id)}
-                      />
+                      {perms.allocate !== false && (
+                        <RowIconAction
+                          icon={MapPin}
+                          label="Allocate"
+                          attention={notAllocated}
+                          onClick={() => setAllocateId(row.id)}
+                        />
+                      )}
                       {perms.edit !== false && (
                         <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
                       )}
@@ -410,12 +360,14 @@ export default function DiscountsPage() {
                     label={row.active ? 'Off' : 'On'}
                     onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
                   />
-                  <MobileActionBtn
-                    icon={MapPin}
-                    label="Allocate"
-                    attention={notAllocated}
-                    onClick={() => setAllocateId(row.id)}
-                  />
+                  {perms.allocate !== false && (
+                    <MobileActionBtn
+                      icon={MapPin}
+                      label="Allocate"
+                      attention={notAllocated}
+                      onClick={() => setAllocateId(row.id)}
+                    />
+                  )}
                   <MobileActionBtn icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
                   <MobileActionBtn
                     icon={Trash2}
@@ -479,8 +431,12 @@ export default function DiscountsPage() {
           // Hand-off: as soon as the discount is saved, open the allocation
           // dialog for it. A brand-new discount is inert until allocated;
           // auto-advancing saves operators an extra round of "find the row,
-          // click the Allocate icon."
-          setAllocateId(id);
+          // click the Allocate icon." Skip the auto-open for roles that
+          // can create but not allocate — the allocate endpoints 403 and
+          // the dialog would render with empty data + dead Save button.
+          if (perms.allocate !== false) {
+            setAllocateId(id);
+          }
         }}
       />
       <DiscountFormDialog
@@ -527,36 +483,6 @@ export default function DiscountsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent className="max-w-md p-0 overflow-hidden">
-          <DialogHero
-            icon={Trash2}
-            tone="danger"
-            title={`Delete ${selected.size} discounts?`}
-            description="This will permanently delete the selected discounts. Allocations (service + location bindings) are removed along with them."
-          />
-          {bulkDelete.error && (
-            <ErrorBox className="mx-5 mt-3">
-              {(bulkDelete.error as Error).message}
-            </ErrorBox>
-          )}
-          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-            <Button variant="secondary" size="sm" onClick={() => setBulkOpen(false)} disabled={bulkDelete.isPending}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => bulkDelete.mutate(Array.from(selected))}
-              disabled={bulkDelete.isPending || selected.size === 0}
-            >
-              {bulkDelete.isPending && <Spinner />}
-              Delete {selected.size}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Bottom-anchored status toast — both success and error paths. The
           delete dialog closes on success (deleteRow.onSuccess clears target),
           so operators need this to confirm the action actually happened.
@@ -570,16 +496,6 @@ export default function DiscountsPage() {
           {deleteRow.isSuccess
             ? 'Discount deleted.'
             : (deleteRow.error as Error | undefined)?.message ?? 'Delete failed.'}
-        </FlashFeedback>
-      )}
-      {(bulkDelete.isSuccess || bulkDelete.isError) && (
-        <FlashFeedback
-          type={bulkDelete.isSuccess ? 'success' : 'danger'}
-          onDismiss={() => bulkDelete.reset()}
-        >
-          {bulkDelete.isSuccess
-            ? 'Selected discounts deleted.'
-            : (bulkDelete.error as Error | undefined)?.message ?? 'Bulk delete failed.'}
         </FlashFeedback>
       )}
     </div>

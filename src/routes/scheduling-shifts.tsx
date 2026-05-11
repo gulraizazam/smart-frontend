@@ -87,6 +87,8 @@ export default function SchedulingShiftsPage() {
   const { has } = usePermissions();
   const canManage = has('resourcerotas_manage');
   const canCreate = has('resourcerotas_create');
+  const canEdit   = has('resourcerotas_edit');
+  const canDelete = has('resourcerotas_destroy');
 
   const { startDate, endDate, days, label, goPrev, goNext, goToday } = useScheduleWeek();
 
@@ -235,7 +237,7 @@ export default function SchedulingShiftsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Scheduling Shifts</h1>
           <span className="text-[13px] text-fg-subtle">Plan when each resource is available.</span>
         </div>
-        {canCreate && (
+        {(canCreate || canDelete) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" className="ml-auto">
@@ -243,18 +245,29 @@ export default function SchedulingShiftsPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[200px]">
-              <DropdownMenuItem
-                onSelect={() => setDialog({ kind: 'time-off-create' })}
-              >
-                <CalendarOff className="size-3.5" /> Time off
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => navigate('/business-closures')}>
-                <ShieldOff className="size-3.5" /> Business closed period
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem destructive onSelect={() => setDialog({ kind: 'bulk-delete' })}>
-                <Trash2 className="size-3.5" /> Delete shifts
-              </DropdownMenuItem>
+              {/* Create items — gated on resourcerotas_create. */}
+              {canCreate && (
+                <>
+                  <DropdownMenuItem
+                    onSelect={() => setDialog({ kind: 'time-off-create' })}
+                  >
+                    <CalendarOff className="size-3.5" /> Time off
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate('/business-closures')}>
+                    <ShieldOff className="size-3.5" /> Business closed period
+                  </DropdownMenuItem>
+                </>
+              )}
+              {/* Bulk-delete is destructive and was previously nested in
+                  the canCreate-only dropdown, so view-only + delete roles
+                  (and view-only-no-delete FDMs) hit the wrong gate. Gate
+                  it on resourcerotas_destroy independently. */}
+              {canCreate && canDelete && <DropdownMenuSeparator />}
+              {canDelete && (
+                <DropdownMenuItem destructive onSelect={() => setDialog({ kind: 'bulk-delete' })}>
+                  <Trash2 className="size-3.5" /> Delete shifts
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -465,6 +478,9 @@ export default function SchedulingShiftsPage() {
           date={dialog.date}
           dayLabel={dialog.dayLabel}
           existing={dialog.existing}
+          canCreate={canCreate}
+          canEdit={canEdit}
+          canDelete={canDelete}
         />
       )}
 

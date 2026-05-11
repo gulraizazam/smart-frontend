@@ -109,6 +109,10 @@ export type Treatment = {
    */
   has_paid_invoice?: boolean;
   has_children?: boolean;
+  /** True when a treatment-feedback row exists for this appointment.
+   *  Drives the yellow star icon on the listing so operators can spot
+   *  which arrived treatments already have feedback recorded. */
+  has_feedback?: boolean;
   created_at: string | null;
   updated_at: string | null;
 };

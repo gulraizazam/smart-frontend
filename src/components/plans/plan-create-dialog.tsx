@@ -19,6 +19,7 @@ import {
   updatePlan,
   type BundleCatalogItem,
   type PatientSearchResult,
+  type PlanCreateFormData,
   type StagedPlanRow,
 } from '@/lib/plan-api';
 import { ApiError } from '@/lib/api';
@@ -135,9 +136,31 @@ export function PlanCreateDialog({
       : 'plan'
     : subtypeProp;
 
+  // Stable random_id for the create session. The backend regenerates
+  // `random_id` on every `getCreateFormData` call (the
+  // `Str::random(32)` line in PlanService), so reading
+  // `formData.data?.random_id` directly meant the value silently
+  // rotated on any formData refetch — including the ones we trigger
+  // ourselves via `qc.invalidateQueries(['plans','create','form-data',…])`
+  // after voucher reservations and row deletes. When that happened
+  // between addServiceRow and savePlan, the save sent the NEW random_id
+  // while the staged `package_bundles` rows still carried the OLD one;
+  // `storePackageBundlesOptimized`'s bind step (which filters on
+  // `id + random_id`) silently no-op'd and the saved package landed
+  // empty — exactly the plan #47288 symptom. Capture the random_id
+  // on first read and pin it for the rest of the session.
+  const [stableCreateRandomId, setStableCreateRandomId] = useState<string>('');
+  useEffect(() => {
+    if (isEdit) return;
+    const fromServer = formData.data?.random_id ?? '';
+    if (fromServer && !stableCreateRandomId) {
+      setStableCreateRandomId(fromServer);
+    }
+  }, [formData.data?.random_id, isEdit, stableCreateRandomId]);
+
   const randomId = isEdit
     ? editData.data?.package.random_id ?? ''
-    : formData.data?.random_id ?? '';
+    : stableCreateRandomId;
   const paymentmodes = formData.data?.paymentmodes ?? {};
   const discountCatalog = formData.data?.discounts ?? [];
   const settled = isEdit && editData.data?.is_settled === true;
@@ -409,6 +432,13 @@ export function PlanCreateDialog({
         user_id: patient.id,
         sold_by: soldByUserId,
         plan_type: 'plan',
+        // Tell the backend the SPA has already reserved the voucher
+        // balance for this row — without the flag, the backend's
+        // `consumeVoucherForBundle` would decrement `user_vouchers`
+        // a second time, double-charging the patient. The save path
+        // still writes the PackageVouchers journal so delete-time
+        // refunds use the right amount.
+        voucher_pre_reserved: isVoucher && discountPrice > 0,
       });
 
       // Voucher reservation only attaches to the BUY row (rows[0]) — GETs
@@ -431,6 +461,31 @@ export function PlanCreateDialog({
             voucher_id: voucher.voucher_id,
             amount: voucher.amount,
           }),
+        );
+        // Drop the just-reserved voucher from the cached form data so
+        // the dropdown doesn't keep offering it for the next row
+        // (where the freshly-zeroed balance would land in the
+        // depleted-voucher branch and produce a row tagged with the
+        // voucher but with no actual discount applied).
+        //
+        // CRITICAL: must NOT invalidate the form-data query — the
+        // server regenerates `random_id` on every fetch
+        // (`PlanService::getCreateFormData` → `Str::random(32)`), so a
+        // refetch rotates the id the dialog has been threading
+        // through `addServiceRow`. The next `savePlan` would send the
+        // NEW random_id and the backend's bind step
+        // (`PlanService::storePackageBundlesOptimized`) would no-op:
+        // `package_bundles.random_id` still holds the OLD value, the
+        // bundles never get `package_id` stamped on them, and the
+        // saved `packages` row ends up with `total_price` set but
+        // zero bundles attached. That's the empty-plan-after-save bug
+        // observed on plan #47288. Surgically updating the cached
+        // payload keeps the random_id stable.
+        qc.setQueryData<PlanCreateFormData>(
+          ['plans', 'create', 'form-data', patient?.id ?? 0],
+          (old) => old
+            ? { ...old, discounts: old.discounts.filter((d) => d.id !== voucher.voucher_id) }
+            : old,
         );
       }
       setDraftServiceId('');
@@ -517,11 +572,15 @@ export function PlanCreateDialog({
       return { removed: result.removed_ids, failures: [] as { id: number; error: unknown }[] };
     },
     onSuccess: ({ removed }) => {
-      // removeRow only runs in create mode now (edit-mode deletes are
-      // staged in pendingRemovedServiceIds and flushed by save). The
-      // rows being removed are unbound orphans tied to random_id, so
-      // there's no cached plan to invalidate — stagedRows stays in
-      // sync locally and that's the only surface that reads them.
+      // removeRow runs in create mode, AND in edit mode for voucher-
+      // discounted rows (immediate cascade so the voucher balance is
+      // freed up in the same dialog session). For unbound create-mode
+      // rows there's no cached plan to invalidate. For edit-mode
+      // voucher rows the backend just refunded the user_vouchers
+      // ledger, so the formData query needs to refetch — otherwise
+      // the catalog still believes the voucher is depleted and the
+      // operator can't pick it for another row without saving and
+      // reopening the dialog.
       const removedSet = new Set(removed);
       setStagedRows((prev) => prev.filter((r) => !removedSet.has(r.id)));
       setVoucherLedger((prev) => {
@@ -529,6 +588,7 @@ export function PlanCreateDialog({
         for (const id of removed) next.delete(id);
         return next;
       });
+      qc.invalidateQueries({ queryKey: ['plans', 'create', 'form-data', patient?.id ?? 0] });
     },
     onError: (err) => {
       // The cascade endpoint returns a single error message when the
@@ -1455,7 +1515,24 @@ export function PlanCreateDialog({
                             ? groupRows!.map((g) => g.id)
                             : checkRows.map((s) => s.id);
                           if (ids.length === 0) return;
-                          if (isEdit) {
+                          // Detect voucher-discounted rows in the targeted
+                          // set. Vouchers ride a different teardown path
+                          // because deferring the refund until "Update
+                          // plan" would leave the patient's balance at 0
+                          // server-side, so a follow-up Add row in the
+                          // SAME dialog session can't re-use the voucher
+                          // (it's filtered out of the catalog and
+                          // reserveVoucher returns VOUCHER_EXHAUSTED).
+                          // Triggering the cascade immediately commits
+                          // the refund, the formData refetch picks the
+                          // voucher back up, and the operator can apply
+                          // it elsewhere without saving + reopening the
+                          // dialog first.
+                          const hasVoucherRow = ids.some((id) => {
+                            const r = stagedRows.find((s) => s.id === id);
+                            return r?.discount?.discount_type === 'voucher';
+                          });
+                          if (isEdit && !hasVoucherRow) {
                             // Toggle: undo if already marked, otherwise
                             // mark. The marked state renders the row
                             // struck-through so the operator sees the
@@ -1487,6 +1564,20 @@ export function PlanCreateDialog({
                               for (const id of ids) next.add(id);
                               return next;
                             });
+                          } else if (isEdit && hasVoucherRow) {
+                            // Voucher path — immediate cascade. The row
+                            // delete and the voucher refund commit
+                            // together; reopening the dialog isn't
+                            // required. Cancel from this point can't
+                            // undo the deletion — call that out in the
+                            // confirm so the operator knows.
+                            const confirmMsg = isGroupAnchor
+                              ? `Remove this discount group? All ${groupSize} services will be deleted now and any voucher balance refunded immediately. This can't be undone via Cancel.`
+                              : hasChildren
+                                ? `Remove "${row.serviceName}"? Its ${childCount} ${childCount === 1 ? 'service' : 'services'} will be deleted now and any voucher balance refunded immediately. This can't be undone via Cancel.`
+                                : `Remove "${row.serviceName}"? The voucher balance will be refunded immediately. This can't be undone via Cancel.`;
+                            if (!window.confirm(confirmMsg)) return;
+                            removeRow.mutate(ids);
                           } else {
                             // Create-mode rows are server-side orphans
                             // tied to random_id; immediate cleanup keeps

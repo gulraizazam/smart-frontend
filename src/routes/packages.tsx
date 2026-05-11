@@ -73,6 +73,9 @@ type PackagePermissions = {
   delete?: boolean;
   active?: boolean;
   inactive?: boolean;
+  create?: boolean;
+  sort?: boolean;
+  details?: boolean;
 };
 
 export default function PackagesPage() {
@@ -143,17 +146,27 @@ export default function PackagesPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">
-            <ListOrdered className="size-3.5" /> Reorder
-          </Button>
-          <Button variant="secondary" size="icon" aria-label="Reorder" className="sm:hidden" onClick={() => setSortOpen(true)}>
-            <ListOrdered className="size-4" />
-          </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" />
-            <span className="hidden xs:inline sm:inline">Add package</span>
-            <span className="xs:hidden sm:hidden">Add</span>
-          </Button>
+          {/* Gated on `packages_sort` and `packages_create` (both seeded
+              by PermissionSeeder under parent_id=195). Backend re-checks
+              each gate (sortOrderSave + store controller), so hiding the
+              buttons here just trims the UI to match the role. */}
+          {perms.sort && (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">
+                <ListOrdered className="size-3.5" /> Reorder
+              </Button>
+              <Button variant="secondary" size="icon" aria-label="Reorder" className="sm:hidden" onClick={() => setSortOpen(true)}>
+                <ListOrdered className="size-4" />
+              </Button>
+            </>
+          )}
+          {perms.create && (
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" />
+              <span className="hidden xs:inline sm:inline">Add package</span>
+              <span className="xs:hidden sm:hidden">Add</span>
+            </Button>
+          )}
         </div>
       </div>
 

@@ -3,9 +3,10 @@ import { NavLink, useLocation, useNavigate } from 'react-router';
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
+import { usePermissions } from '@/lib/permissions';
 import { recordVisit } from '@/lib/page-frecency';
 import { UserAvatar } from '@/components/ui/user-avatar';
-import { NAV, activeGroupForPath, isSubsection, type NavItem, type NavLeaf, type NavSubsection } from './sidebar-data';
+import { NAV, activeGroupForPath, filterNavByPermissions, isSubsection, type NavItem, type NavLeaf, type NavSubsection } from './sidebar-data';
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -42,7 +43,12 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const filtered = useMemo(() => filterNav(NAV, query.trim().toLowerCase()), [query]);
+  // Permission filter runs BEFORE the search filter so users never even
+  // see entries they can't open (sidebar, ⌘K search, or otherwise). The
+  // route guards still need to enforce — direct URL nav skips this.
+  const { has } = usePermissions();
+  const permitted = useMemo(() => filterNavByPermissions(NAV, has), [has]);
+  const filtered = useMemo(() => filterNav(permitted, query.trim().toLowerCase()), [permitted, query]);
 
   const userRole = typeof user?.role === 'string' ? user.role : 'Member';
   const userName = typeof user?.name === 'string' ? user.name : 'User';

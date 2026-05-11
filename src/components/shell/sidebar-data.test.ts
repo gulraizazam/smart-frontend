@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { NAV, activeGroupForPath, isSubsection } from './sidebar-data';
+import { Stethoscope } from 'lucide-react';
+import { NAV, activeGroupForPath, filterNavByPermissions, isSubsection } from './sidebar-data';
 
 describe('sidebar IA', () => {
   it('Dashboard is the only top-level link, rest are groups', () => {
@@ -45,5 +46,60 @@ describe('isSubsection type guard', () => {
   it('discriminates a leaf vs a subsection', () => {
     expect(isSubsection({ label: 'X', to: '/x' })).toBe(false);
     expect(isSubsection({ type: 'subsection', label: 'HR', items: [] })).toBe(true);
+  });
+});
+
+describe('filterNavByPermissions', () => {
+  /**
+   * Pins the gate on Scheduling Shifts. FDM and other roles without
+   * `resourcerotas_manage` reported the entry was visible despite the
+   * underlying page returning the "you don't have permission" panel —
+   * the menu must hide it up-front.
+   */
+  it('hides Scheduling Shifts when resourcerotas_manage is missing', () => {
+    const filtered = filterNavByPermissions(NAV, () => false);
+    const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
+    expect(clinic).toBeTruthy();
+    if (clinic?.type === 'group') {
+      const labels = clinic.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).not.toContain('Scheduling Shifts');
+      // Sanity: ungated entries in the same group survive.
+      expect(labels).toContain('Treatments');
+    }
+  });
+
+  it('keeps Scheduling Shifts when resourcerotas_manage is granted', () => {
+    const filtered = filterNavByPermissions(
+      NAV,
+      (g) => g === 'resourcerotas_manage',
+    );
+    const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
+    if (clinic?.type === 'group') {
+      const labels = clinic.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).toContain('Scheduling Shifts');
+    }
+  });
+
+  it('prunes a group when every item is gated out', () => {
+    // Build a synthetic NAV slice where the entire group is gated.
+    const synthetic = [
+      {
+        type: 'group' as const,
+        group: {
+          key: 'demo',
+          label: 'Demo',
+          icon: Stethoscope,
+          items: [
+            { label: 'A', to: '/a', permission: 'never' },
+            { label: 'B', to: '/b', permission: ['never1', 'never2'] },
+          ],
+        },
+      },
+    ];
+    expect(filterNavByPermissions(synthetic, () => false)).toEqual([]);
   });
 });

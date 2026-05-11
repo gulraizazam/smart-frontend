@@ -106,6 +106,7 @@ const ComingSoonPage = lazy(() => import('@/routes/coming-soon'));
 const PlanPrintPage = lazy(() => import('@/routes/plan-print'));
 const ConsultationInvoicePrintPage = lazy(() => import('@/routes/consultation-invoice-print'));
 const ConsultationFormPrintPage = lazy(() => import('@/routes/consultation-form-print'));
+const TreatmentInvoicePrintPage = lazy(() => import('@/routes/treatment-invoice-print'));
 const ForgotPasswordPage = lazy(() => import('@/routes/forgot-password'));
 const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
 
@@ -142,6 +143,10 @@ const router = createBrowserRouter([
   {
     path: '/consultations/:id/form/print',
     element: <ConsultationFormPrintPage />,
+  },
+  {
+    path: '/treatments/:id/invoice/print',
+    element: <TreatmentInvoicePrintPage />,
   },
   {
     element: (

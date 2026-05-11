@@ -150,6 +150,13 @@ export function TreatmentStatusDialog({ target, onOpenChange }: Props) {
     onSuccess: () => {
       toast.success('Treatment status updated.');
       qc.invalidateQueries({ queryKey: ['treatments'] });
+      // Status change can flip is_arrived / is_converted / is_cancelled
+      // flags that drive the calendar card colouring + clickability, so
+      // refresh the calendar too.
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-treatments'],
+        refetchType: 'all',
+      });
       qc.invalidateQueries({ queryKey: ['lookup', 'appointment-status-tree'] });
       // Cross-entity refresh — backend may cascade the lead's status
       // (No-show → Open, Pending → Booked). Without this an open lead

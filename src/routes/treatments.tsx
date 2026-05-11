@@ -161,6 +161,26 @@ export default function TreatmentsPage() {
   const [exportLoading, setExportLoading] = useState(false);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
 
+  /**
+   * Tab switch that refreshes the destination view's data. Without this,
+   * creating a treatment on the calendar and switching to the list
+   * shows the cached list (still fresh under the global 30s staleTime)
+   * even though the new row exists server-side. Invalidating on switch
+   * forces a refetch as the destination mounts.
+   */
+  const switchTab = (next: 'list' | 'calendar') => {
+    if (next === tab) return;
+    setTab(next);
+    if (next === 'list') {
+      qc.invalidateQueries({ queryKey: ['treatments', 'list'] });
+    } else {
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-treatments'],
+        refetchType: 'all',
+      });
+    }
+  };
+
   // Reset page whenever filters or sort change — otherwise a sort flip
   // can land the user on a page that no longer exists in the new order.
   useEffect(() => {
@@ -436,7 +456,7 @@ export default function TreatmentsPage() {
             <div className="inline-flex h-8 items-center rounded-xl bg-elevated p-0.5 ring-1 ring-inset ring-hairline shadow-xs">
               <button
                 type="button"
-                onClick={() => setTab('list')}
+                onClick={() => switchTab('list')}
                 aria-pressed={tab === 'list'}
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
@@ -450,7 +470,7 @@ export default function TreatmentsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setTab('calendar')}
+                onClick={() => switchTab('calendar')}
                 aria-pressed={tab === 'calendar'}
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
@@ -733,11 +753,14 @@ export default function TreatmentsPage() {
                 <TableHead className="hidden min-w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
                   <SortHeader label="Service" field="service_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
+                <TableHead className="w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
+                </TableHead>
                 <TableHead className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-                  <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
+                <TableHead className="hidden w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
+                  <SortHeader label="Created" field="created_at" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[180px] pr-3 text-end" />
               </TableRow>
@@ -750,8 +773,9 @@ export default function TreatmentsPage() {
                   </TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
-                  <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="h-4 w-28" /></TableCell>
+                  <TableCell className="py-2.5"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
+                  <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell />
                 </TableRow>
               ))}
@@ -793,28 +817,6 @@ export default function TreatmentsPage() {
                         {row.service?.name ?? '—'}
                       </div>
                     </TableCell>
-                    <TableCell className="py-2.5">
-                      {row.appointment_status?.name ? (
-                        scheduleClickable ? (
-                          <button
-                            type="button"
-                            onClick={() => setStatusTarget(row)}
-                            title="Update status"
-                            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                          >
-                            <Badge variant={statusTone(row.appointment_status.name)} dot>
-                              {row.appointment_status.name}
-                            </Badge>
-                          </button>
-                        ) : (
-                          <Badge variant={statusTone(row.appointment_status.name)} dot>
-                            {row.appointment_status.name}
-                          </Badge>
-                        )
-                      ) : (
-                        <span className="text-fg-subtle">—</span>
-                      )}
-                    </TableCell>
                     <TableCell className="w-[100px] whitespace-nowrap py-2.5 text-[12.5px]">
                       {row.scheduled_at ? (
                         scheduleClickable ? (
@@ -843,6 +845,31 @@ export default function TreatmentsPage() {
                         <span className="text-fg-subtle italic">Not scheduled</span>
                       )}
                     </TableCell>
+                    <TableCell className="py-2.5">
+                      {row.appointment_status?.name ? (
+                        scheduleClickable ? (
+                          <button
+                            type="button"
+                            onClick={() => setStatusTarget(row)}
+                            title="Update status"
+                            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                          >
+                            <Badge variant={statusTone(row.appointment_status.name)} dot>
+                              {row.appointment_status.name}
+                            </Badge>
+                          </button>
+                        ) : (
+                          <Badge variant={statusTone(row.appointment_status.name)} dot>
+                            {row.appointment_status.name}
+                          </Badge>
+                        )
+                      ) : (
+                        <span className="text-fg-subtle">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden w-[120px] whitespace-nowrap py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                      {row.created_at ? <DateTimeCell value={row.created_at} /> : <span className="text-fg-subtle">—</span>}
+                    </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
                       {/* All actions inline (no overflow dropdown):
                           View, Edit, Invoice, SMS, Feedback (only on
@@ -855,8 +882,9 @@ export default function TreatmentsPage() {
                         {flags?.is_arrived && (
                           <RowIconAction
                             icon={Star}
-                            label="Feedback"
+                            label={row.has_feedback ? 'Feedback recorded — view' : 'Feedback'}
                             onClick={() => setFeedbackTarget(row)}
+                            className={row.has_feedback ? 'text-warning hover:text-warning' : undefined}
                           />
                         )}
                         <RowIconAction
@@ -954,8 +982,9 @@ export default function TreatmentsPage() {
                     {flags?.is_arrived && (
                       <RowIconAction
                         icon={Star}
-                        label="Feedback"
+                        label={row.has_feedback ? 'Feedback recorded — view' : 'Feedback'}
                         onClick={() => setFeedbackTarget(row)}
+                        className={row.has_feedback ? 'text-warning hover:text-warning' : undefined}
                       />
                     )}
                     <RowIconAction

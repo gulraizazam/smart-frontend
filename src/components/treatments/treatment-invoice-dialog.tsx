@@ -10,7 +10,6 @@ import {
   type TreatmentInvoicePlanInfo,
   type TreatmentInvoiceService,
 } from '@/lib/treatments-api';
-import { invoicePrintUrl } from '@/lib/legacy-asset-urls';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -259,15 +258,19 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
     if (!invoice || !treatmentId || saving) return;
 
     // Reprint path: the invoice was already saved for this treatment.
-    // Skip the save flow entirely and open the print URL for the
-    // existing invoice id — operators routinely need a second copy
-    // (lost print, patient asks for a duplicate, audit, etc.).
+    // Skip the save flow entirely and open the SPA print page for this
+    // appointment — operators routinely need a second copy (lost print,
+    // patient asks for a duplicate, audit, etc.). The SPA route renders
+    // with the same `invoice-logo.png` the plans and consultancy prints
+    // use; the legacy `/api/invoices/{id}/pdf/print/1` PDF didn't.
     if (alreadyPaid) {
-      const existingId = invoice.invoice_id ?? savedInvoiceId;
-      if (existingId) {
-        window.open(invoicePrintUrl(existingId), '_blank', 'noopener');
-      } else {
-        toast.error('Saved invoice id is missing — cannot reprint.');
+      const popup = window.open(
+        `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`,
+        '_blank',
+        'noopener',
+      );
+      if (!popup) {
+        toast.error('Popup blocked. Allow popups for this site to print.');
       }
       return;
     }
@@ -331,12 +334,28 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       qc.invalidateQueries({ queryKey: ['treatments'] });
       // Cross-entity refresh — treatment invoice consumption may
       // flip the lead status (and the calendar). Without this an
-      // open lead drawer / list shows stale state.
+      // open lead drawer / list shows stale state. The treatment
+      // calendar is keyed `['calendar', 'scheduled-treatments', …]`
+      // (not `'scheduled'` — RHQ matches array elements exactly).
       qc.invalidateQueries({ queryKey: ['leads'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-treatments'],
+        refetchType: 'all',
+      });
 
+      // Open the SPA's printable page in a new tab — same pattern the
+      // plans and consultancy modules use. `?auto=1` makes the new tab
+      // fire window.print() once data + logo settle, then close on
+      // afterprint. BASE_URL handles the prod `/admin-v2/` basename.
       window.setTimeout(() => {
-        window.open(invoicePrintUrl(newId), '_blank', 'noopener');
+        const popup = window.open(
+          `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`,
+          '_blank',
+          'noopener',
+        );
+        if (!popup) {
+          toast.error('Popup blocked. Allow popups for this site to print.');
+        }
       }, 100);
     } catch (err) {
       // Three known business-error shapes from the legacy controller.

@@ -171,6 +171,26 @@ export default function ConsultationsPage() {
   const [copyingId, setCopyingId] = useState<number | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
   const [tab, setTab] = useState<'list' | 'calendar'>('list');
+
+  /**
+   * Tab switch that refreshes the destination view's data. Without this,
+   * creating a consultation on the calendar and switching to the list
+   * shows the cached list (still fresh under the global 30s staleTime)
+   * even though the new row exists server-side. Invalidating on switch
+   * forces a refetch as the destination mounts.
+   */
+  const switchTab = (next: 'list' | 'calendar') => {
+    if (next === tab) return;
+    setTab(next);
+    if (next === 'list') {
+      qc.invalidateQueries({ queryKey: ['consultations', 'list'] });
+    } else {
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled'],
+        refetchType: 'all',
+      });
+    }
+  };
   const [createPrefill, setCreatePrefill] = useState<{
     location_id: number;
     doctor_id: number;
@@ -451,7 +471,7 @@ export default function ConsultationsPage() {
             <div className="inline-flex h-8 items-center rounded-xl bg-elevated p-0.5 ring-1 ring-inset ring-hairline shadow-xs">
               <button
                 type="button"
-                onClick={() => setTab('list')}
+                onClick={() => switchTab('list')}
                 aria-pressed={tab === 'list'}
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
@@ -465,7 +485,7 @@ export default function ConsultationsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setTab('calendar')}
+                onClick={() => switchTab('calendar')}
                 aria-pressed={tab === 'calendar'}
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
