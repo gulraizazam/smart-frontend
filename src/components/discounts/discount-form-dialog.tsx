@@ -390,53 +390,59 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
 
             <div>
               <Label>Type <span className="text-danger">*</span></Label>
-              <div className="flex flex-wrap gap-3 pt-1 text-[13px]">
-                {/* Collapsed to two modes. "Simple" covers Fixed + Percentage —
-                    the actual Fixed/Percentage + amount decision now lives on
-                    each allocation so different centres can apply different
-                    terms under the same named discount. On submit, Simple is
-                    mapped to Percentage with amount=0 as a server placeholder;
-                    the first allocation saved overwrites both fields via
-                    DiscountService::saveAllocations. */}
-                <label
-                  className={
-                    'inline-flex items-center gap-2 ' +
-                    (mode === 'edit' ? 'cursor-not-allowed opacity-60' : '')
-                  }
-                >
-                  <input
-                    type="radio"
-                    value="Percentage"
-                    disabled={loading || mode === 'edit'}
-                    {...register('type')}
-                  />
-                  Simple
-                </label>
-                <label
-                  className={
-                    'inline-flex items-center gap-2 ' +
-                    (mode === 'edit' ? 'cursor-not-allowed opacity-60' : '')
-                  }
-                >
-                  <input
-                    type="radio"
-                    value="Configurable"
-                    disabled={loading || mode === 'edit'}
-                    {...register('type')}
-                  />
-                  Configurable (Buy/Get)
-                </label>
-              </div>
+              {/* Collapsed to two modes. "Simple" covers Fixed + Percentage —
+                  the actual Fixed/Percentage + amount decision now lives on
+                  each allocation so different centres can apply different
+                  terms under the same named discount. On submit, Simple is
+                  mapped to Percentage with amount=0 as a server placeholder;
+                  the first allocation saved overwrites both fields via
+                  DiscountService::saveAllocations. */}
               {mode === 'edit' ? (
-                <p className="mt-1 text-[11.5px] text-fg-subtle">
-                  Type is locked after creation. Create a new discount to change this.
-                </p>
+                // Render the type as a static display in edit mode rather
+                // than two disabled radios. Passing `disabled` to an input
+                // registered with RHF makes RHF treat the field as
+                // unregistered and its value as `undefined` — which then
+                // fails the zod enum check on `type` and silently aborts
+                // submit (no mutation fires, no error surfaces because
+                // there's no error renderer for `type`). Keeping the
+                // radios out of the DOM in edit mode preserves the value
+                // from `reset()` and lets the form actually submit.
+                <>
+                  <div className="pt-1 text-[13px] text-fg">
+                    {type === 'Configurable' ? 'Configurable (Buy/Get)' : 'Simple'}
+                  </div>
+                  <p className="mt-1 text-[11.5px] text-fg-subtle">
+                    Type is locked after creation. Create a new discount to change this.
+                  </p>
+                </>
               ) : (
-                <p className="mt-1 text-[11.5px] text-fg-subtle">
-                  {type === 'Configurable'
-                    ? 'Configurable — buy N of one service, get M of another at a discount.'
-                    : 'Simple — a fixed amount or percentage off, set per centre.'}
-                </p>
+                <>
+                  <div className="flex flex-wrap gap-3 pt-1 text-[13px]">
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="radio"
+                        value="Percentage"
+                        disabled={loading}
+                        {...register('type')}
+                      />
+                      Simple
+                    </label>
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="radio"
+                        value="Configurable"
+                        disabled={loading}
+                        {...register('type')}
+                      />
+                      Configurable (Buy/Get)
+                    </label>
+                  </div>
+                  <p className="mt-1 text-[11.5px] text-fg-subtle">
+                    {type === 'Configurable'
+                      ? 'Configurable — buy N of one service, get M of another at a discount.'
+                      : 'Simple — a fixed amount or percentage off, set per centre.'}
+                  </p>
+                </>
               )}
             </div>
 

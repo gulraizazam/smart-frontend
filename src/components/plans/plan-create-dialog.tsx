@@ -1115,12 +1115,23 @@ export function PlanCreateDialog({
                             expectations on the dropdown step itself.
                             Closes G8 (no backend change needed:
                             `discounts.type` is already on the
-                            catalog enum). */}
-                        {eligibleDiscounts.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}{d.type === 'Configurable' ? ' · Buy/Get' : ''}
-                          </option>
-                        ))}
+                            catalog enum).
+                            Vouchers and discounts share this table —
+                            tag each option with `(voucher)` /
+                            `(discount)` so the operator can tell
+                            them apart at a glance (the kind drives
+                            different downstream behaviour: vouchers
+                            decrement `user_vouchers.amount`, regular
+                            discounts don't). */}
+                        {eligibleDiscounts.map((d) => {
+                          const kindLabel = d.discount_type === 'voucher' ? ' (voucher)' : ' (discount)';
+                          const configurableSuffix = d.type === 'Configurable' ? ' · Buy/Get' : '';
+                          return (
+                            <option key={d.id} value={d.id}>
+                              {d.name}{kindLabel}{configurableSuffix}
+                            </option>
+                          );
+                        })}
                       </Select>
                     );
                   })()}

@@ -39,12 +39,20 @@ export type PlanCreateFormData = {
     /** Discount kind on the `discounts.type` enum — 'Fixed' / 'Percentage'
      *  for simple discounts, 'Configurable' for Buy/Get groups. */
     type: string;
+    /** Category on `discounts.discount_type` — 'voucher' for patient-
+     *  assigned vouchers (also stored in this table), otherwise the
+     *  legacy "Treatment" / NULL marker used for regular discounts.
+     *  The dialog uses this to suffix the option label with
+     *  `(voucher)` vs `(discount)` so operators can tell the two apart
+     *  before picking. */
+    discount_type?: string | null;
     /** Services this discount is allocated to. The dropdown only shows
      *  the discount when the operator's selected service is in this
      *  list. Sourced from:
      *    • Configurable → `base_discount_services` (BUY anchors only;
      *      the backend auto-applies the GET portions at save time).
-     *    • Simple       → `discount_has_locations` allocations. */
+     *    • Simple / voucher → `discount_has_locations` allocations
+     *      (vouchers use the same service-allocation table). */
     service_ids: number[];
   }>;
   patient_specific_data_loaded?: boolean;
