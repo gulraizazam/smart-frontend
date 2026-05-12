@@ -7,14 +7,14 @@ Guidance for Claude Code when working in this repo.
 A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **frontend layer only** for the Cutera admin CRM. The backend is a separate Laravel app.
 
 - Frontend dev: `http://localhost:5173/` (`npm run dev`)
-- Backend: `http://cutera-upgradation.test/` (Laravel, Herd)
+- Backend: `http://backend.test/` (Laravel, Herd)
 - Dev proxy: Vite forwards `/api/*` to `VITE_API_PROXY_TARGET` (set in `.env.local`). Browser sees a single origin — no CORS in dev.
 
 ## Repo separation and cross-repo work
 
 Three distinct things — keep them straight:
 
-**1. Code organization (still split).** This repo (`crm-frontend`) contains **only frontend code**. Backend code lives in the sibling Laravel repo at `/Users/shah4moon/Documents/cutera/cutera-upgradation`.
+**1. Code organization (still split).** This repo (`frontend`) contains **only frontend code**. Backend code lives in the sibling Laravel repo at `/Users/shah4moon/Documents/cutera/backend`.
 
 - Nothing server-side belongs in *this* tree: no Laravel, PHP, Blade, Eloquent models, DB migrations, queue workers, mail templates, or server-rendered views.
 - Don't symlink, copy, or hardcode paths between the two repos.
@@ -84,13 +84,13 @@ Path alias: `@/*` → `src/*`.
 - Use React Query for reads (`useQuery`) and writes (`useMutation`). Invalidate the minimal set of query keys on success; don't blow away the whole cache.
 - Query keys: `[feature, 'list', params]` / `[feature, 'detail', id]`. Keep them stable and serializable.
 
-Never hardcode `http://cutera-upgradation.test` in source. Use relative `/api/...` paths so the Vite proxy (dev) and same-origin deploy (prod) both work. Override origins via `VITE_API_BASE_URL` only.
+Never hardcode `http://backend.test` in source. Use relative `/api/...` paths so the Vite proxy (dev) and same-origin deploy (prod) both work. Override origins via `VITE_API_BASE_URL` only.
 
 ## Environment
 
 `.env.local` (gitignored) overrides `.env.example`:
 
-- `VITE_API_PROXY_TARGET` — dev proxy upstream (default `http://localhost:8000`; set to `http://cutera-upgradation.test` for Herd).
+- `VITE_API_PROXY_TARGET` — dev proxy upstream (default `http://localhost:8000`; set to `http://backend.test` for Herd).
 - `VITE_API_BASE_URL` — prefix for fetches when SPA and API are on different origins in prod. Leave unset for same-origin.
 - `VITE_AUTH_MODE` — `cookie` | `bearer` | `passport`.
 
@@ -171,7 +171,7 @@ Don't:
 
 ## Invariant map — re-read before editing
 
-Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Users-shah4moon-crm-frontend/memory/`). Re-read the listed memory files before changing code in the corresponding paths — these are areas where regressions have already happened or where the rule isn't obvious from the code alone.
+Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Users-shah4moon-Documents-cutera-frontend/memory/`). Re-read the listed memory files before changing code in the corresponding paths — these are areas where regressions have already happened or where the rule isn't obvious from the code alone.
 
 | Touching… | Re-read first |
 |---|---|

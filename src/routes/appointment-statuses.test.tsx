@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -7,10 +7,10 @@ import type { ReactNode } from 'react';
 /**
  * Pins the optimistic-toggle contract on /settings/appointment-statuses.
  *
- * The status pill (Active / Inactive) flips IMMEDIATELY when clicked,
- * before the server's PATCH /api/appointment_statuses/{id}/status call
- * resolves. Pre-fix the row stayed stale until invalidate refetched —
- * which felt sluggish over real network latency.
+ * Flow: click row pill → StatusConfirmDialog opens → click Deactivate
+ * (in dialog) → onMutate flips the cached row optimistically, before
+ * the PATCH resolves. Pre-fix the row stayed stale until invalidate
+ * refetched — which felt sluggish over real network latency.
  *
  * The test stages the PATCH to never resolve and asserts the row's
  * pill text changes anyway (driven by onMutate's cache write).
@@ -109,7 +109,9 @@ describe('AppointmentStatusesPage — optimistic toggle', () => {
     // PATCH never resolves — the optimistic write is what flips the UI.
     apiPatchMock.mockReturnValue(new Promise(() => {}));
 
-    const user = userEvent.setup();
+    // Radix Dialog sets pointer-events:none on body, which user-event v14
+    // treats as a blocker for clicks inside the dialog. Disable the check.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(wrap(<AppointmentStatusesPage />));
 
     await waitFor(() => expect(screen.getByText('Booked')).toBeInTheDocument());
@@ -117,14 +119,16 @@ describe('AppointmentStatusesPage — optimistic toggle', () => {
     // Sanity: row pill says "Active" before the click.
     expect(screen.getByText('Active')).toBeInTheDocument();
 
-    // The pill itself is the toggle button (title="Click to deactivate").
-    // The toggle is the wrapping <button> whose accessible name is the
-    // pill text ("Active" or "Inactive"). Find by name = "Active".
+    // Clicking the pill opens a confirmation dialog; the mutation
+    // only fires from the dialog's confirm action.
     const pill = screen.getByRole('button', { name: 'Active' });
     await user.click(pill);
 
-    // The PATCH is in-flight (never resolves), but the UI already shows
-    // Inactive — driven by onMutate's optimistic cache write.
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+
+    // The PATCH is in-flight (never resolves), but the row pill already
+    // reads Inactive — driven by onMutate's optimistic cache write.
     await waitFor(() => {
       expect(screen.getByText('Inactive')).toBeInTheDocument();
     });
@@ -140,22 +144,38 @@ describe('AppointmentStatusesPage — optimistic toggle', () => {
       }
       return Promise.reject(new Error(`Unexpected api.get: ${url}`));
     });
-    apiPatchMock.mockRejectedValue(new Error('Could not update status'));
+    // Defer the rejection so we can assert the optimistic flip first,
+    // then trigger onError and assert the rollback.
+    let rejectPatch: (err: Error) => void = () => {};
+    apiPatchMock.mockReturnValue(
+      new Promise((_, reject) => {
+        rejectPatch = reject;
+      }),
+    );
 
-    const user = userEvent.setup();
+    // Radix Dialog sets pointer-events:none on body, which user-event v14
+    // treats as a blocker for clicks inside the dialog. Disable the check.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(wrap(<AppointmentStatusesPage />));
 
     await waitFor(() => expect(screen.getByText('Booked')).toBeInTheDocument());
 
-    // The toggle is the wrapping <button> whose accessible name is the
-    // pill text ("Active" or "Inactive"). Find by name = "Active".
     const pill = screen.getByRole('button', { name: 'Active' });
     await user.click(pill);
 
-    // Mutation rejects → onError restores the snapshot. Pill text
-    // returns to "Active" (the button's accessible name reflects it).
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+
+    // Optimistic flip lands first while the PATCH is still pending.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Active' })).toBeInTheDocument();
+      expect(screen.getByText('Inactive')).toBeInTheDocument();
+    });
+
+    // Trigger the rejection — onError restores the snapshot.
+    rejectPatch(new Error('Could not update status'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Active')).toBeInTheDocument();
     });
   });
 });

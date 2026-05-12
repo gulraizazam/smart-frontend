@@ -8,7 +8,7 @@ const projectRoot = resolve(here, '..');
 
 const laravelPath = process.env.CUTERA_LARAVEL_PATH
   ? resolve(process.env.CUTERA_LARAVEL_PATH)
-  : resolve(projectRoot, '..', 'cutera-upgradation');
+  : resolve(projectRoot, '..', 'backend');
 
 const dist = resolve(projectRoot, 'dist');
 const target = resolve(laravelPath, 'public', 'admin-v2');
@@ -29,7 +29,7 @@ if (!(await exists(dist))) {
 
 if (!(await exists(laravelPath))) {
   console.error(
-    `[deploy] Laravel path not found: ${laravelPath}. Set CUTERA_LARAVEL_PATH or place the SPA repo as a sibling of cutera-upgradation/.`,
+    `[deploy] Laravel path not found: ${laravelPath}. Set CUTERA_LARAVEL_PATH or place the SPA repo as a sibling of backend/.`,
   );
   process.exit(1);
 }

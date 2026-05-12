@@ -11,6 +11,23 @@ describe('sidebar IA', () => {
     expect(groups.length).toBe(8); // Clinic, Catalog, Finance, Cash Flow, Inventory, Reports, People, Settings
   });
 
+  /**
+   * /cashflow is a permission-aware redirector (cashflow-index.tsx →
+   * first allowed child), not a real page — surfacing it as a menu
+   * entry duplicates the destination and confuses users. Pinned after
+   * a 2026-05-12 regression where a merge re-introduced the entry.
+   */
+  it('Cash Flow group has no "Dashboard" entry pointing at /cashflow', () => {
+    const cashflow = NAV.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow).toBeTruthy();
+    if (cashflow?.type === 'group') {
+      const dashEntry = cashflow.group.items.find(
+        (i) => !isSubsection(i) && (i as { to: string }).to === '/cashflow',
+      );
+      expect(dashEntry).toBeUndefined();
+    }
+  });
+
   it('Leads is implemented in the Clinic group', () => {
     const clinic = NAV.find((n) => n.type === 'group' && n.group.key === 'clinic');
     expect(clinic).toBeTruthy();

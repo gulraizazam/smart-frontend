@@ -131,7 +131,6 @@ export const NAV: NavItem[] = [
         // user with zero cashflow permissions sees no items here, and
         // `filterNavByPermissions` then prunes the entire Cash Flow group
         // so the section header disappears too.
-        { label: 'Dashboard', to: '/cashflow', implemented: true, permission: ['cashflow_dashboard', 'cashflow_manage'] },
         { label: 'Expenses', to: '/cashflow/expenses', implemented: true, permission: ['cashflow_expense_view', 'cashflow_manage'] },
         { label: 'Transfers', to: '/cashflow/transfers', implemented: true, permission: ['cashflow_transfer_view', 'cashflow_manage'] },
         { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow_vendor_view', 'cashflow_manage'] },
