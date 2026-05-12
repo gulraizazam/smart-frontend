@@ -4,7 +4,8 @@ import { CornerDownLeft, Search, Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
 import { getTopPaths, recordVisit, subscribeFrecency } from '@/lib/page-frecency';
-import { NAV, isSubsection } from './sidebar-data';
+import { usePermissions } from '@/lib/permissions';
+import { NAV, filterNavByPermissions, isSubsection } from './sidebar-data';
 
 /**
  * Command palette — ⌘K-driven jump bar.
@@ -28,9 +29,16 @@ type Result = {
    still visible without scrolling — this is a shortcut, not the menu. */
 const FREQUENT_LIMIT = 5;
 
-const ALL_RESULTS: Result[] = (() => {
+/**
+ * Build the palette's result list from a NAV tree. Pulled out of the
+ * module-level constant so we can apply per-user permission filtering
+ * inside the hook below (the constant was a frozen snapshot computed
+ * before auth resolved, which leaked Scheduling Shifts and other gated
+ * entries into the ⌘K search regardless of role).
+ */
+function buildResults(items: typeof NAV): Result[] {
   const out: Result[] = [];
-  for (const item of NAV) {
+  for (const item of items) {
     if (item.type === 'link') {
       out.push({ label: item.label, to: item.to, implemented: item.implemented });
       continue;
@@ -57,7 +65,7 @@ const ALL_RESULTS: Result[] = (() => {
     }
   }
   return out;
-})();
+}
 
 interface CommandPaletteProps {
   open: boolean;
@@ -66,6 +74,7 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const { has } = usePermissions();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   /* Tick bumps whenever frecency changes; used as a dep to recompute
@@ -79,24 +88,33 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   const trimmed = query.trim().toLowerCase();
 
+  // Per-user palette catalogue — gated entries (e.g. Scheduling Shifts
+  // for non-`resourcerotas_manage` roles) are dropped before any frecency
+  // / search ranking so users can't ⌘K-jump to pages they'd just bounce
+  // off of.
+  const allResults = useMemo<Result[]>(
+    () => buildResults(filterNavByPermissions(NAV, has)),
+    [has],
+  );
+
   /* Empty-query state: top N frecency-ranked entries rendered above the
      full sidebar IA. When the user types, we fall back to the score-based
      search over every entry — intent beats habit. */
   const frequent = useMemo<Result[]>(() => {
     if (trimmed) return [];
-    const byPath = new Map(ALL_RESULTS.map((r) => [r.to, r] as const));
+    const byPath = new Map(allResults.map((r) => [r.to, r] as const));
     return getTopPaths(FREQUENT_LIMIT)
       .map((p) => byPath.get(p))
       .filter((r): r is Result => !!r);
-  }, [trimmed, frecencyTick, open]);
+  }, [trimmed, frecencyTick, open, allResults]);
 
   const frequentPaths = useMemo(() => new Set(frequent.map((r) => r.to)), [frequent]);
 
   const body = useMemo<Result[]>(() => {
     if (!trimmed) {
-      return ALL_RESULTS.filter((r) => !frequentPaths.has(r.to)).slice(0, 12);
+      return allResults.filter((r) => !frequentPaths.has(r.to)).slice(0, 12);
     }
-    return ALL_RESULTS
+    return allResults
       .map((r) => {
         const label = r.label.toLowerCase();
         const hint = r.hint?.toLowerCase() ?? '';
@@ -113,7 +131,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       .sort((a, b) => b.score - a.score)
       .slice(0, 30)
       .map(({ r }) => r);
-  }, [trimmed, frequentPaths]);
+  }, [trimmed, frequentPaths, allResults]);
 
   /* Flat index over [frequent, body] for keyboard nav. Each item knows
      which section it belongs to so the renderer can insert headers

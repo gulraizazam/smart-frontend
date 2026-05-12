@@ -69,7 +69,11 @@ type ServicePermissions = {
   delete?: boolean;
   active?: boolean;
   inactive?: boolean;
+  create?: boolean;
+  sort?: boolean;
+  export?: boolean;
   duplicate?: boolean;
+  detail?: boolean;
 };
 
 export default function ServicesPage() {
@@ -193,28 +197,39 @@ export default function ServicesPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Services tree PDF export — opens in a new tab. URL builder
-              centralised in `src/lib/legacy-asset-urls.ts` so the
-              cutover audit only has to grep one file. */}
-          <a
-            href={servicesExportPdfUrl()}
-            target="_blank"
-            rel="noreferrer"
-            className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-elevated px-3 text-[12.5px] font-medium text-fg-muted shadow-xs transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          >
-            <FileDown className="size-3.5" /> Export PDF
-          </a>
-          <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">
-            <ListOrdered className="size-3.5" /> Reorder
-          </Button>
-          <Button variant="secondary" size="icon" aria-label="Reorder" className="sm:hidden" onClick={() => setSortOpen(true)}>
-            <ListOrdered className="size-4" />
-          </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" />
-            <span className="hidden xs:inline sm:inline">Add service</span>
-            <span className="xs:hidden sm:hidden">Add</span>
-          </Button>
+          {/* Gated on `services_export`, `services_sort`, `services_create`
+              — three distinct permissions seeded by PermissionSeeder. The
+              backend re-checks each gate (exportPdf controller, sort
+              FormRequest, store controller), so hiding the buttons here
+              just trims the UI to match the role; bypass attempts still
+              get a 403. */}
+          {perms.export && (
+            <a
+              href={servicesExportPdfUrl()}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-hairline bg-elevated px-3 text-[12.5px] font-medium text-fg-muted shadow-xs transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            >
+              <FileDown className="size-3.5" /> Export PDF
+            </a>
+          )}
+          {perms.sort && (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">
+                <ListOrdered className="size-3.5" /> Reorder
+              </Button>
+              <Button variant="secondary" size="icon" aria-label="Reorder" className="sm:hidden" onClick={() => setSortOpen(true)}>
+                <ListOrdered className="size-4" />
+              </Button>
+            </>
+          )}
+          {perms.create && (
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" />
+              <span className="hidden xs:inline sm:inline">Add service</span>
+              <span className="xs:hidden sm:hidden">Add</span>
+            </Button>
+          )}
         </div>
       </div>
 

@@ -13,6 +13,7 @@ import { MembershipBadge, type MembershipInfo } from '@/components/plans/members
 import { classifySearch, highlightDigits, highlightMatch } from '@/lib/highlight';
 import { usePermissions } from '@/lib/permissions';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { PhoneLink } from '@/components/ui/phone-link';
@@ -161,7 +162,7 @@ type DatatableResponse = {
   };
 };
 
-type SortField = 'created_at' | 'latest_activity' | 'total' | 'session_count' | 'consumed_count';
+type SortField = 'created_at' | 'latest_activity' | 'total' | 'cash_receive' | 'settle_amount' | 'session_count' | 'consumed_count';
 type SortDir = 'asc' | 'desc';
 
 export default function PlansPage() {
@@ -379,33 +380,22 @@ export default function PlansPage() {
         <FilterPill
           icon={CalendarRange}
           label="Created"
-          value={createdAt || undefined}
+          value={formatDateRangeLabel(createdFrom, createdTo)}
           onClear={() => {
             setCreatedFrom('');
             setCreatedTo('');
           }}
-          popoverWidth="min-w-[280px]"
+          popoverWidth="w-[300px]"
           popover={
-            <div className="p-3">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Created between</div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={createdFrom}
-                  onChange={(e) => setCreatedFrom(e.target.value)}
-                  className="h-8 flex-1 rounded-md bg-elevated px-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                  aria-label="From date"
-                />
-                <span className="text-fg-subtle">→</span>
-                <input
-                  type="date"
-                  value={createdTo}
-                  onChange={(e) => setCreatedTo(e.target.value)}
-                  className="h-8 flex-1 rounded-md bg-elevated px-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                  aria-label="To date"
-                />
-              </div>
-            </div>
+            <DateRangePicker
+              from={createdFrom}
+              to={createdTo}
+              presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth']}
+              onChange={(from, to) => {
+                setCreatedFrom(from);
+                setCreatedTo(to);
+              }}
+            />
           }
         />
         {hasFilters && (
@@ -476,6 +466,18 @@ export default function PlansPage() {
                 <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">
                   <SortHeader field="total" label="Total" align="right" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
+                <TableHead
+                  className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell"
+                  title="Sum of all payments received against this plan (cash_flow=in, excluding cancelled)"
+                >
+                  <SortHeader field="cash_receive" label="Cash in" align="right" sort={sortState} onToggle={toggleSort} />
+                </TableHead>
+                <TableHead
+                  className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell"
+                  title="Sum of amounts settled against this plan (cash_flow=out, excluding refunds)"
+                >
+                  <SortHeader field="settle_amount" label="Settled" align="right" sort={sortState} onToggle={toggleSort} />
+                </TableHead>
                 <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Outstanding</TableHead>
                 <TableHead
                   className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell"
@@ -494,6 +496,8 @@ export default function PlansPage() {
                   <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                   <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="ml-auto h-4 w-12" /></TableCell>
                   <TableCell className="py-2.5"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
+                  <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
+                  <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
                   <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
                   <TableCell />
@@ -548,6 +552,24 @@ export default function PlansPage() {
                     </TableCell>
                     <TableCell className="py-2.5 text-right nums-tabular text-[13px] font-medium text-fg">
                       {row.total}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        'hidden py-2.5 text-right nums-tabular text-[12.5px] lg:table-cell',
+                        row.cash_receive_raw > 0 ? 'text-fg' : 'text-fg-subtle',
+                      )}
+                      title="Sum of all payments received on this plan"
+                    >
+                      {row.cash_receive}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        'hidden py-2.5 text-right nums-tabular text-[12.5px] lg:table-cell',
+                        row.settle_amount_raw > 0 ? 'text-fg' : 'text-fg-subtle',
+                      )}
+                      title="Sum of settled amounts on this plan"
+                    >
+                      {row.settle_amount}
                     </TableCell>
                     <TableCell
                       className={cn(

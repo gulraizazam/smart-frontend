@@ -10,7 +10,6 @@ import {
   type TreatmentInvoicePlanInfo,
   type TreatmentInvoiceService,
 } from '@/lib/treatments-api';
-import { invoicePrintUrl } from '@/lib/legacy-asset-urls';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -258,6 +257,24 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
   const handlePrintInvoice = async () => {
     if (!invoice || !treatmentId || saving) return;
 
+    // Reprint path: the invoice was already saved for this treatment.
+    // Skip the save flow entirely and open the SPA print page for this
+    // appointment — operators routinely need a second copy (lost print,
+    // patient asks for a duplicate, audit, etc.). The SPA route renders
+    // with the same `invoice-logo.png` the plans and consultancy prints
+    // use; the legacy `/api/invoices/{id}/pdf/print/1` PDF didn't.
+    if (alreadyPaid) {
+      const popup = window.open(
+        `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`,
+        '_blank',
+        'noopener',
+      );
+      if (!popup) {
+        toast.error('Popup blocked. Allow popups for this site to print.');
+      }
+      return;
+    }
+
     if (blockedByPlan) {
       toast.error('Add this service to the patient\'s plan before invoicing.');
       return;
@@ -317,12 +334,28 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       qc.invalidateQueries({ queryKey: ['treatments'] });
       // Cross-entity refresh — treatment invoice consumption may
       // flip the lead status (and the calendar). Without this an
-      // open lead drawer / list shows stale state.
+      // open lead drawer / list shows stale state. The treatment
+      // calendar is keyed `['calendar', 'scheduled-treatments', …]`
+      // (not `'scheduled'` — RHQ matches array elements exactly).
       qc.invalidateQueries({ queryKey: ['leads'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-treatments'],
+        refetchType: 'all',
+      });
 
+      // Open the SPA's printable page in a new tab — same pattern the
+      // plans and consultancy modules use. `?auto=1` makes the new tab
+      // fire window.print() once data + logo settle, then close on
+      // afterprint. BASE_URL handles the prod `/admin-v2/` basename.
       window.setTimeout(() => {
-        window.open(invoicePrintUrl(newId), '_blank', 'noopener');
+        const popup = window.open(
+          `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`,
+          '_blank',
+          'noopener',
+        );
+        if (!popup) {
+          toast.error('Popup blocked. Allow popups for this site to print.');
+        }
       }, 100);
     } catch (err) {
       // Three known business-error shapes from the legacy controller.
@@ -473,27 +506,37 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
                   size="md"
                   onClick={handlePrintInvoice}
                   disabled={
-                    saving
-                    || savedInvoiceId !== null
-                    || blockedByPlan
-                    || !selectedPlanId
-                    || !selectedServiceId
-                    || !priceQuery.data
-                    || !!lockReason
-                    || liveOutstanding > 0
+                    // alreadyPaid is the reprint path — bypass every
+                    // save-flow gate (plan picker, service picker,
+                    // outstanding, lock) because the invoice already
+                    // exists; the click just opens the print URL.
+                    alreadyPaid
+                      ? false
+                      : (
+                        saving
+                        || savedInvoiceId !== null
+                        || blockedByPlan
+                        || !selectedPlanId
+                        || !selectedServiceId
+                        || !priceQuery.data
+                        || !!lockReason
+                        || liveOutstanding > 0
+                      )
                   }
                   title={
-                    blockedByPlan
-                      ? 'Service is not part of the patient\'s plan.'
-                      : !selectedPlanId
-                        ? 'Pick a plan to consume from.'
-                        : !selectedServiceId
-                          ? 'Pick a service from the bundle table.'
-                          : lockReason ?? (liveOutstanding > 0 ? 'Outstanding amount unresolved.' : undefined)
+                    alreadyPaid
+                      ? 'Reprint the saved invoice.'
+                      : blockedByPlan
+                        ? 'Service is not part of the patient\'s plan.'
+                        : !selectedPlanId
+                          ? 'Pick a plan to consume from.'
+                          : !selectedServiceId
+                            ? 'Pick a service from the bundle table.'
+                            : lockReason ?? (liveOutstanding > 0 ? 'Outstanding amount unresolved.' : undefined)
                   }
                 >
                   {saving ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
-                  Print Invoice
+                  {alreadyPaid ? 'Print Invoice (Reprint)' : 'Print Invoice'}
                 </Button>
               </div>
 

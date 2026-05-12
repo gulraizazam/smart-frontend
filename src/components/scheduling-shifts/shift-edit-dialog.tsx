@@ -60,6 +60,16 @@ interface Props {
   dayLabel: string;    // human-readable: "Mon, Feb 16, 2026"
   /** Existing shifts for the day; when empty we treat it as create mode. */
   existing: ScheduleShift[];
+  /**
+   * Permission gates — passed from the page so this dialog renders the
+   * right action set per role. Without these, a view-only role
+   * (`resourcerotas_manage` only) saw the "Delete all shifts" button
+   * and could wipe a doctor's day. Server enforcement is independent;
+   * these hide the UI affordance and disable inputs to match.
+   */
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
 }
 
 const DEFAULT_SHIFT: ShiftRow = { start_time: '10:00', end_time: '19:00' };
@@ -73,11 +83,22 @@ export function ShiftEditDialog({
   date,
   dayLabel,
   existing,
+  canCreate,
+  canEdit,
+  canDelete,
 }: Props) {
   const [rows, setRows] = useState<ShiftRow[]>([{ ...DEFAULT_SHIFT }]);
   const [error, setError] = useState<string | null>(null);
 
   const isEdit = existing.length > 0;
+  // Save covers both writes: create-mode save needs `resourcerotas_create`,
+  // edit-mode save needs `resourcerotas_edit`. Without the gate the button
+  // bounces off the server with a 403 toast, so hide it instead.
+  const canSave = isEdit ? canEdit : canCreate;
+  // True when the role can't change anything in this dialog — used to
+  // disable the time selects so view-only operators can inspect shifts
+  // without producing dirty state that goes nowhere on close.
+  const readOnly = !canSave && !canDelete;
 
   const storeMut = useStoreShifts();
   const deleteAllMut = useDeleteShiftsForDate();
@@ -195,7 +216,7 @@ export function ShiftEditDialog({
       <DialogContent className="max-w-md p-0 overflow-hidden">
         <DialogHero
           icon={CalendarClock}
-          title={isEdit ? 'Edit shifts' : 'Add shift'}
+          title={readOnly ? 'Shifts' : isEdit ? 'Edit shifts' : 'Add shift'}
           description={
             <>
               <span className="font-medium text-fg">{resourceName}</span> · {dayLabel}
@@ -217,6 +238,7 @@ export function ShiftEditDialog({
                 onChange={(e) => updateRow(i, { start_time: e.target.value })}
                 className="h-9 flex-1"
                 searchable={false}
+                disabled={readOnly}
               >
                 {TIME_OPTIONS_24H.map((t) => (
                   <option key={`s-${i}-${t}`} value={t}>
@@ -230,6 +252,7 @@ export function ShiftEditDialog({
                 onChange={(e) => updateRow(i, { end_time: e.target.value })}
                 className="h-9 flex-1"
                 searchable={false}
+                disabled={readOnly}
               >
                 {TIME_OPTIONS_24H.map((t) => (
                   <option key={`e-${i}-${t}`} value={t}>
@@ -238,27 +261,35 @@ export function ShiftEditDialog({
                 ))}
                 <option value="00:00">12:00am (midnight)</option>
               </Select>
-              <button
-                type="button"
-                aria-label={row.id ? 'Delete this shift' : 'Remove shift'}
-                title={row.id ? 'Delete this shift' : 'Remove'}
-                onClick={() => removeRow(i)}
-                disabled={busy || (!row.id && rows.length === 1)}
-                className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle hover:bg-surface hover:text-danger disabled:opacity-40 disabled:hover:text-fg-subtle"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+              {/* Per-row trash. Persisted rows hit the destroy gate; brand-
+                  new in-memory rows just drop locally and ride along with
+                  the canSave (create/edit) gate so view-only users don't
+                  see a phantom remove affordance. */}
+              {((row.id && canDelete) || (!row.id && canSave)) && (
+                <button
+                  type="button"
+                  aria-label={row.id ? 'Delete this shift' : 'Remove shift'}
+                  title={row.id ? 'Delete this shift' : 'Remove'}
+                  onClick={() => removeRow(i)}
+                  disabled={busy || (!row.id && rows.length === 1)}
+                  className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle hover:bg-surface hover:text-danger disabled:opacity-40 disabled:hover:text-fg-subtle"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              )}
             </div>
           ))}
 
-          <button
-            type="button"
-            onClick={addRow}
-            disabled={busy}
-            className="inline-flex items-center gap-1 text-[12.5px] font-medium text-accent-cyan-hover hover:text-accent-cyan disabled:opacity-50"
-          >
-            <Plus className="size-3.5" /> Add another shift
-          </button>
+          {canSave && (
+            <button
+              type="button"
+              onClick={addRow}
+              disabled={busy}
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-accent-cyan-hover hover:text-accent-cyan disabled:opacity-50"
+            >
+              <Plus className="size-3.5" /> Add another shift
+            </button>
+          )}
 
           {error && (
             <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
@@ -268,7 +299,7 @@ export function ShiftEditDialog({
         </div>
 
         <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          {isEdit && (
+          {isEdit && canDelete && (
             <Button
               type="button"
               variant="danger"
@@ -283,12 +314,14 @@ export function ShiftEditDialog({
             </Button>
           )}
           <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
+            {readOnly ? 'Close' : 'Cancel'}
           </Button>
-          <Button type="button" size="sm" onClick={onSubmit} disabled={busy}>
-            {storeMut.isPending && <Loader2 className="size-3.5 animate-spin" />}
-            Save
-          </Button>
+          {canSave && (
+            <Button type="button" size="sm" onClick={onSubmit} disabled={busy}>
+              {storeMut.isPending && <Loader2 className="size-3.5 animate-spin" />}
+              Save
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

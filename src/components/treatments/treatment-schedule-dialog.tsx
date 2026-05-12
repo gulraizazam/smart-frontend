@@ -97,6 +97,12 @@ export function TreatmentScheduleDialog({ target, onOpenChange }: Props) {
     onSuccess: () => {
       toast.success('Treatment scheduled.');
       qc.invalidateQueries({ queryKey: ['treatments'] });
+      // Resource calendar events are keyed `['calendar', 'scheduled-treatments', …]`;
+      // without this the scheduled card doesn't appear until manual reload.
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-treatments'],
+        refetchType: 'all',
+      });
       onOpenChange(false);
     },
     onError: (err) => {

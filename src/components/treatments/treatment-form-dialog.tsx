@@ -439,9 +439,17 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
     onSuccess: () => {
       toast.success(mode === 'create' ? 'Treatment created.' : 'Treatment updated.');
       qc.invalidateQueries({ queryKey: ['treatments'] });
-      // Resource calendar events are cached under a separate query key;
-      // invalidate them so new/edited bookings appear without a reload.
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      // Resource calendar events are cached under a per-doctor key
+      // `['calendar', 'scheduled-treatments', locationId, doctorId, date]`
+      // (see treatment-resource-calendar.tsx). Prior code invalidated
+      // `['calendar', 'scheduled']` which is a prefix mismatch (RHQ does
+      // element-wise compare, not string-prefix), so the calendar showed
+      // stale data until manual reload. `refetchType: 'all'` covers the
+      // case where the calendar tab is mounted but inactive.
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-treatments'],
+        refetchType: 'all',
+      });
       onOpenChange(false);
     },
     onError: (err) => {

@@ -27,6 +27,14 @@ export type NavLeaf = {
   label: string;
   to: string;
   implemented?: boolean;
+  /**
+   * Optional permission gate(s) — names mirror Laravel's `Gate::allows`.
+   * Single string = required gate; string[] = user needs ANY of them.
+   * Omit to make the item visible to every authenticated user (default).
+   * The page itself must still enforce; this only hides menu/cmd-palette
+   * surfaces for users who'd otherwise see entries they can't open.
+   */
+  permission?: string | string[];
 };
 
 export type NavSubsection = {
@@ -43,7 +51,7 @@ export type NavGroup = {
 };
 
 export type NavItem =
-  | { type: 'link'; label: string; to: string; icon: LucideIcon; implemented?: boolean }
+  | { type: 'link'; label: string; to: string; icon: LucideIcon; implemented?: boolean; permission?: string | string[] }
   | { type: 'group'; group: NavGroup };
 
 /** Type guard — TS can't narrow NavLeaf vs NavSubsection without a shared
@@ -71,9 +79,9 @@ export const NAV: NavItem[] = [
         { label: 'Leads', to: '/leads', implemented: true },
         { label: 'Consultancies', to: '/consultancies', implemented: true },
         { label: 'Treatments', to: '/treatments', implemented: true },
-        { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true },
-        { label: 'Business Closed Periods', to: '/business-closures', implemented: true },
-        { label: 'Business Working Days', to: '/business-working-days', implemented: true },
+        { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true, permission: 'resourcerotas_manage' },
+        { label: 'Business Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures_manage' },
+        { label: 'Business Working Days', to: '/business-working-days', implemented: true, permission: 'schedule_manage' },
       ],
     },
   },
@@ -89,7 +97,7 @@ export const NAV: NavItem[] = [
         { label: 'Packages', to: '/packages', implemented: true },
         { label: 'Plans', to: '/plans', implemented: true },
         { label: 'Discounts', to: '/discounts', implemented: true },
-        { label: 'Voucher Types', to: '/voucher-types', implemented: true },
+        { label: 'Voucher Types', to: '/voucher-types', implemented: true, permission: 'voucher_types_manage' },
         { label: 'Vouchers', to: '/vouchers', implemented: true },
         { label: 'Membership Types', to: '/membership-types', implemented: true },
         { label: 'Memberships', to: '/memberships', implemented: true },
@@ -103,9 +111,9 @@ export const NAV: NavItem[] = [
       label: 'Finance',
       icon: Wallet,
       items: [
-        { label: 'Invoices', to: '/invoices', implemented: true },
+        { label: 'Invoices', to: '/invoices', implemented: true, permission: 'invoices_manage' },
         { label: 'Refunds', to: '/refunds', implemented: true },
-        { label: 'Payment Modes', to: '/payment-modes', implemented: true },
+        { label: 'Payment Modes', to: '/payment-modes', implemented: true, permission: 'payment_modes_manage' },
       ],
     },
   },
@@ -116,13 +124,21 @@ export const NAV: NavItem[] = [
       label: 'Cash Flow',
       icon: Banknote,
       items: [
-        { label: 'Expenses', to: '/cashflow/expenses', implemented: true },
-        { label: 'Transfers', to: '/cashflow/transfers', implemented: true },
-        { label: 'Vendors', to: '/cashflow/vendors', implemented: true },
-        { label: 'Staff Advances', to: '/cashflow/staff', implemented: true },
-        { label: 'FDM View', to: '/cashflow/fdm', implemented: true },
-        { label: 'Reports', to: '/cashflow/reports' },
-        { label: 'Settings', to: '/cashflow/settings', implemented: true },
+        // Each Cash Flow screen has its own view gate (defined in
+        // CashflowPermissionsSeeder + CashFlowPolicy). `cashflow_manage`
+        // is the admin override that grants every screen — pass both as
+        // an array so `filterNavByPermissions` uses any-of semantics. A
+        // user with zero cashflow permissions sees no items here, and
+        // `filterNavByPermissions` then prunes the entire Cash Flow group
+        // so the section header disappears too.
+        { label: 'Dashboard', to: '/cashflow', implemented: true, permission: ['cashflow_dashboard', 'cashflow_manage'] },
+        { label: 'Expenses', to: '/cashflow/expenses', implemented: true, permission: ['cashflow_expense_view', 'cashflow_manage'] },
+        { label: 'Transfers', to: '/cashflow/transfers', implemented: true, permission: ['cashflow_transfer_view', 'cashflow_manage'] },
+        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow_vendor_view', 'cashflow_manage'] },
+        { label: 'Staff Advances', to: '/cashflow/staff', implemented: true, permission: ['cashflow_staff_advance_view', 'cashflow_manage'] },
+        { label: 'FDM View', to: '/cashflow/fdm', implemented: true, permission: ['cashflow_fdm_view', 'cashflow_manage'] },
+        { label: 'Reports', to: '/cashflow/reports', permission: ['cashflow_reports', 'cashflow_manage'] },
+        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow_settings', 'cashflow_manage'] },
       ],
     },
   },
@@ -254,6 +270,49 @@ export const NAV: NavItem[] = [
     },
   },
 ];
+
+/**
+ * Filter NAV to only the items the current user is allowed to see, based
+ * on each leaf's optional `permission` gate. Leaves without a `permission`
+ * field stay visible to everyone. Empty subsections and empty groups are
+ * pruned so the sidebar doesn't render hollow chevrons.
+ *
+ * `has(gate)` is the same predicate `usePermissions` exposes — passing it
+ * in (rather than calling the hook here) keeps this file framework-free
+ * so it can be unit-tested without a React tree.
+ */
+export function filterNavByPermissions(
+  items: NavItem[],
+  has: (gate: string) => boolean,
+): NavItem[] {
+  const allow = (perm: NavLeaf['permission']): boolean => {
+    if (perm == null) return true;
+    if (Array.isArray(perm)) return perm.some((p) => has(p));
+    return has(perm);
+  };
+
+  const out: NavItem[] = [];
+  for (const item of items) {
+    if (item.type === 'link') {
+      if (allow(item.permission)) out.push(item);
+      continue;
+    }
+    const g = item.group;
+    const filteredItems: (NavLeaf | NavSubsection)[] = [];
+    for (const sub of g.items) {
+      if (isSubsection(sub)) {
+        const leaves = sub.items.filter((l) => allow(l.permission));
+        if (leaves.length > 0) filteredItems.push({ ...sub, items: leaves });
+      } else if (allow(sub.permission)) {
+        filteredItems.push(sub);
+      }
+    }
+    if (filteredItems.length > 0) {
+      out.push({ type: 'group', group: { ...g, items: filteredItems } });
+    }
+  }
+  return out;
+}
 
 /** Resolve which group key owns a given path so the sidebar auto-expands it. */
 export function activeGroupForPath(pathname: string): string {
