@@ -136,17 +136,39 @@ export default function LoginPage() {
           <span className="text-base font-semibold tracking-tight">Cutera Aesthetics</span>
         </div>
 
-        <div className="space-y-5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
-            <Sparkles className="size-3" /> New experience
+        <div className="max-w-md space-y-6">
+          {/* "What's new" — refresh per release, drop items as they age out. */}
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
+              <Sparkles className="size-3" /> Latest release
+            </div>
+            <h1 className="text-2xl font-semibold leading-tight tracking-tight">
+              What&rsquo;s new
+            </h1>
+            <ul className="space-y-2 text-[13.5px] leading-relaxed text-white/75">
+              <li>
+                <span className="font-medium text-white/95">Cashflow dashboard</span> &mdash; live cash position across all centres
+              </li>
+              <li>
+                <span className="font-medium text-white/95">Reports</span> &mdash; Doctor Incentive, Upselling, Conversion, Tax
+              </li>
+              <li>
+                <span className="font-medium text-white/95">Plans</span> &mdash; Configurable Buy/Get discount preview
+              </li>
+              <li>
+                <span className="font-medium text-white/95">Consultations</span> &mdash; printable form &amp; invoice
+              </li>
+            </ul>
           </div>
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight">
-            A faster, fresher<br />admin for your clinics.
-          </h1>
-          <p className="max-w-md text-[14px] leading-relaxed text-white/65">
-            Same data, same permissions — rebuilt as a modern, API-driven
-            interface so your team can move at the speed of the day.
-          </p>
+
+          <div className="space-y-1.5 rounded-lg bg-white/5 p-4 text-[12.5px] leading-relaxed text-white/70 ring-1 ring-inset ring-white/10">
+            <p>
+              <span className="font-medium text-white/90">Browser:</span> Chrome or Edge work best. Bookmark this page for quick access.
+            </p>
+            <p>
+              <span className="font-medium text-white/90">Locked out?</span> Contact your branch admin.
+            </p>
+          </div>
         </div>
 
         <div className="text-[12px] text-white/40">
