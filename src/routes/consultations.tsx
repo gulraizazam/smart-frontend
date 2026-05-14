@@ -186,7 +186,7 @@ export default function ConsultationsPage() {
       qc.invalidateQueries({ queryKey: ['consultations', 'list'] });
     } else {
       qc.invalidateQueries({
-        queryKey: ['calendar', 'scheduled'],
+        queryKey: ['calendar', 'scheduled-consultations'],
         refetchType: 'all',
       });
     }
@@ -301,7 +301,7 @@ export default function ConsultationsPage() {
       toast.success('Consultation deleted.');
       setDeleteTarget(null);
       qc.invalidateQueries({ queryKey: ['consultations'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'] });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled-consultations'] });
     },
     onError: (err) => {
       const e = err as ApiError;

@@ -340,13 +340,17 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     onSuccess: () => {
       toast.success(mode === 'create' ? 'Consultation created.' : 'Consultation updated.');
       qc.invalidateQueries({ queryKey: ['consultations'] });
-      // Resource calendar events are cached under a separate query key;
-      // invalidate them so new/edited bookings appear without a reload.
-      // `refetchType: 'all'` covers the case where the calendar tab is
-      // not the active view at submit time — without it React Query
-      // would only mark inactive queries stale and wait for a remount,
-      // so a subsequent tab switch would briefly show the stale data.
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
+      // Resource calendar events are cached per-doctor under
+      // `['calendar', 'scheduled-consultations', locationId, doctorId, date]`
+      // (see consultation-resource-calendar.tsx). The previous shorter
+      // prefix `['calendar', 'scheduled']` collided with stale entries
+      // and didn't reliably trigger a refetch — the calendar showed
+      // stale data until manual reload. `refetchType: 'all'` covers the
+      // case where the calendar tab is mounted but inactive.
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-consultations'],
+        refetchType: 'all',
+      });
       onOpenChange(false);
     },
     onError: (err) => {

@@ -154,12 +154,12 @@ export function ConsultationResourceCalendar({ onOpenEvent, onCreateInSlot, canR
     }) => api.post('/api/appointments/check-and-save-appointment', params),
     onSuccess: () => {
       toast.success('Consultation rescheduled.');
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled-consultations'], refetchType: 'all' });
       qc.invalidateQueries({ queryKey: ['consultations'] });
     },
     onError: (err) => {
       toast.error((err as Error).message || 'Could not reschedule.');
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled-consultations'], refetchType: 'all' });
     },
   });
 
@@ -183,7 +183,7 @@ export function ConsultationResourceCalendar({ onOpenEvent, onCreateInSlot, canR
 
   const perDoctor = useQueries({
     queries: (doctors.data ?? []).map((d) => ({
-      queryKey: ['calendar', 'scheduled', locationId, d.id, date],
+      queryKey: ['calendar', 'scheduled-consultations', locationId, d.id, date],
       queryFn: () => fetchDoctorSchedule({ locationId: locationId!, doctorId: d.id, date }),
       enabled: !!locationId,
       staleTime: 30_000,

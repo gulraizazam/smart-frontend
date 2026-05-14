@@ -90,7 +90,7 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
     onSuccess: () => {
       toast.success('Consultation scheduled.');
       qc.invalidateQueries({ queryKey: ['consultations'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled-consultations'], refetchType: 'all' });
       onOpenChange(false);
     },
     onError: (err) => {

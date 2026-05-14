@@ -398,7 +398,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
         <section className="mt-10 grid grid-cols-2 gap-6 text-[11px] avoid-break">
           {[
             { label: 'Patient Signature', sub: patientName },
-            { label: 'Treating Clinician', sub: doctorDisplay ?? '—' },
+            { label: 'Treatment Doctor', sub: doctorDisplay ?? '—' },
           ].map((s) => (
             <div key={s.label}>
               <div
