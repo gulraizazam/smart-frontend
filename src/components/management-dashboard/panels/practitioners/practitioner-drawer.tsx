@@ -49,6 +49,11 @@ export function PractitionerDrawer({
         />
         <DialogPrimitive.Content
           aria-describedby={undefined}
+          // Project-wide modal rule — outside-click does not close. Only
+          // the X / ESC / explicit Cancel paths dismiss. Matches the
+          // shared DialogContent / DialogSheet defaults in ui/dialog.tsx.
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
           className={cn(
             'fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-elevated shadow-xl ring-1 ring-inset ring-hairline',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right',

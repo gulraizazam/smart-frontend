@@ -30,6 +30,46 @@ export function formatPercent(n: number | null | undefined, fractionDigits = 1):
   return `${n.toFixed(fractionDigits)}%`;
 }
 
+/**
+ * Format a date-only value (DOB, joining date, etc.) into a short readable
+ * label like "1 Jan 1996". Handles two server shapes safely:
+ *
+ *  • `"1996-01-01"` — date column without a time. We parse the parts and
+ *    construct a local-midnight Date, so a negative-offset browser (e.g.
+ *    UTC-5) doesn't render the prior day from `new Date("1996-01-01")`'s
+ *    implicit UTC-midnight interpretation.
+ *
+ *  • `"1995-12-31T19:00:00.000000Z"` — a timestamp Laravel emits when the
+ *    column is cast as a datetime. The Z is honest UTC and `new Date()`
+ *    will project it into the browser's local TZ, which for a Pakistan
+ *    user correctly lands on Jan 1, 1996.
+ *
+ * Returns "—" for empty / unparseable input so callers can pass the value
+ * directly without a guard.
+ */
+export function formatDateOnly(input: string | Date | null | undefined): string {
+  if (!input) return '—';
+  if (typeof input === 'string') {
+    const dateOnly = input.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnly) {
+      const [, y, m, d] = dateOnly;
+      const local = new Date(Number(y), Number(m) - 1, Number(d));
+      return local.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+    }
+  }
+  const date = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
 export function formatRelativeTime(input: string | Date | null | undefined): string {
   if (!input) return '';
   const date = input instanceof Date ? input : new Date(input);

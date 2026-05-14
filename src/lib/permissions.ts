@@ -38,11 +38,11 @@ export function isSuperAdminRole(role: unknown): boolean {
 export function usePermissions() {
   const { user } = useAuth();
   const perms = Array.isArray(user?.permissions) ? user?.permissions : undefined;
-  const isSuperAdmin = isSuperAdminRole(user?.role);
+  const superAdmin = isSuperAdminRole(user?.role);
   return {
-    has: (gate: string) => isSuperAdmin || hasPermission(perms, gate),
-    hasAny: (gates: string[]) => isSuperAdmin || hasAnyPermission(perms, gates),
-    isSuperAdmin,
+    has: (gate: string) => superAdmin || hasPermission(perms, gate),
+    hasAny: (gates: string[]) => superAdmin || hasAnyPermission(perms, gates),
     list: perms,
+    isSuperAdmin: superAdmin,
   };
 }

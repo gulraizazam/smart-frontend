@@ -106,6 +106,7 @@ const PlanPrintPage = lazy(() => import('@/routes/plan-print'));
 const ConsultationInvoicePrintPage = lazy(() => import('@/routes/consultation-invoice-print'));
 const ConsultationFormPrintPage = lazy(() => import('@/routes/consultation-form-print'));
 const TreatmentInvoicePrintPage = lazy(() => import('@/routes/treatment-invoice-print'));
+const InvoicePrintPage = lazy(() => import('@/routes/invoice-print'));
 const ForgotPasswordPage = lazy(() => import('@/routes/forgot-password'));
 const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
 
@@ -146,6 +147,13 @@ const router = createBrowserRouter([
   {
     path: '/treatments/:id/invoice/print',
     element: <TreatmentInvoicePrintPage />,
+  },
+  // Reprint route for the Invoices module — shares the layout family
+  // with the consultation/treatment/plan receipts so a reprint from the
+  // Invoices list reads visually identical to the original issuing module.
+  {
+    path: '/invoices/:id/print',
+    element: <InvoicePrintPage />,
   },
   {
     element: (

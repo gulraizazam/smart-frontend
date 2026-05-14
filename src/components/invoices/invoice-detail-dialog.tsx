@@ -56,10 +56,13 @@ export function InvoiceDetailDialog({
 
   const handlePrint = () => {
     if (!invoiceId) return;
-    // The legacy /api/invoices/{id}/pdf endpoint serves an inline PDF when
-    // download=0; opening it in a new tab triggers the browser's native
-    // print preview. Cookie auth rides along on the same origin.
-    window.open(`/api/invoices/${invoiceId}/pdf/0`, '_blank', 'noopener,noreferrer');
+    // SPA print route — shares the same Tailwind layout family as the
+    // consultation / treatment / plan receipts, so an invoice reprinted
+    // from this module reads visually identical to one issued from the
+    // originating module. `?auto=1` makes the new tab fire window.print()
+    // once the data + logo settle, then closes itself.
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+    window.open(`${base}/invoices/${invoiceId}/print?auto=1`, '_blank', 'noopener,noreferrer');
   };
 
   const detail = useQuery({

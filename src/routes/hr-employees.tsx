@@ -62,7 +62,7 @@ export default function HrEmployeesPage() {
   const qc = useQueryClient();
   const dispatch = useAppDispatch();
   const { filters, page, perPage, sort, dialog } = useAppSelector((s) => s.hrEmployees);
-  const { has } = usePermissions();
+  const { has, isSuperAdmin } = usePermissions();
 
   const [searchInput, setSearchInput] = useState(filters.search);
   useEffect(() => {
@@ -142,11 +142,14 @@ export default function HrEmployeesPage() {
   const { rows, meta, total, totalPages } = dt;
   const perms = dt.permissions ?? {};
 
-  const canView = perms.view !== false && has('hr_employees_view');
-  const canCreate = has('hr_employees_manage');
-  const canEdit = perms.edit !== false && has('hr_employees_manage');
-  const canDelete = has('hr_employees_manage');
-  const canToggleStatus = has('hr_employees_manage');
+  // Super-admin bypasses both the per-row `perms.*` flags (server may emit
+  // them as `false` when the gate slug isn't in the role's permission list)
+  // and the gate slug itself — backend `Gate::before` still enforces.
+  const canView = isSuperAdmin || (perms.view !== false && has('hr_employees_view'));
+  const canCreate = isSuperAdmin || has('hr_employees_manage');
+  const canEdit = isSuperAdmin || (perms.edit !== false && has('hr_employees_manage'));
+  const canDelete = isSuperAdmin || has('hr_employees_manage');
+  const canToggleStatus = isSuperAdmin || has('hr_employees_manage');
 
   const hasFilters =
     !!filters.search ||

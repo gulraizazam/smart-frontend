@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { formatPhone, formatTableDate, initials } from '@/lib/format';
+import { formatDateOnly, formatPhone, formatTableDate, initials } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { PhoneLink } from '@/components/ui/phone-link';
@@ -314,7 +314,7 @@ function ProfileTab({
           <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] sm:grid-cols-2">
             <DetailRow label="Email" value={patient.email || '—'} />
             <DetailRow label="Gender" value={patient.gender_label || (patient.gender === 1 ? 'Male' : patient.gender === 2 ? 'Female' : '—')} />
-            <DetailRow label="Date of birth" value={patient.dob || '—'} />
+            <DetailRow label="Date of birth" value={formatDateOnly(patient.dob)} />
             <DetailRow label="CNIC" value={patient.cnic || '—'} />
             <DetailRow
               label="Referred by"
