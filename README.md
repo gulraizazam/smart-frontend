@@ -1,7 +1,7 @@
 # Cutera Admin SPA
 
 Standalone React SPA that consumes the Laravel API (`/api/*`) from
-`cutera-upgradation/`. Lives as its own repo in a sibling directory — the
+`backend/`. Lives as its own repo in a sibling directory — the
 Laravel app is not modified. The legacy Blade admin at `/admin/*` is
 untouched and continues to serve every page until each one is migrated here.
 
@@ -9,7 +9,7 @@ Expected layout on disk:
 
 ```
 laragon/www/
-├── cutera-upgradation/   ← Laravel app
+├── backend/   ← Laravel app
 └── cutera-admin-spa/     ← this repo
 ```
 
@@ -66,7 +66,7 @@ preflight roundtrip during dev).
 If your Laravel runs on a non-default port or domain, override the proxy target:
 
 ```bash
-echo 'VITE_API_PROXY_TARGET=http://cutera-upgradation.test' > .env.local
+echo 'VITE_API_PROXY_TARGET=http://backend.test' > .env.local
 ```
 
 ### Production CORS (when SPA is served from a different origin)
@@ -171,11 +171,11 @@ npm run build          # → dist/  (index.html + hashed assets, base=/admin-v2/
 npm run deploy:laravel # build + copy dist/* into Laravel's public/admin-v2/
 ```
 
-`deploy:laravel` assumes the Laravel repo is at `../cutera-upgradation`
+`deploy:laravel` assumes the Laravel repo is at `../backend`
 relative to this project. Override with `CUTERA_LARAVEL_PATH`:
 
 ```bash
-CUTERA_LARAVEL_PATH=/path/to/cutera-upgradation npm run deploy:laravel
+CUTERA_LARAVEL_PATH=/path/to/backend npm run deploy:laravel
 ```
 
 The SPA is served statically out of Laravel's `public/admin-v2/` at
