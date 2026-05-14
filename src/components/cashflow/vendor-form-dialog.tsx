@@ -148,7 +148,7 @@ export function VendorFormDialog({ mode, vendor, open, onOpenChange, onSaved }: 
           description={
             isRequest
               ? 'An admin will review this request. The vendor becomes selectable once approved.'
-              : "Vendors appear on expense / purchase forms when their category has 'vendor emphasis' enabled."
+              : "Vendors appear on payment / purchase forms when their category has 'vendor emphasis' enabled."
           }
         />
         <form

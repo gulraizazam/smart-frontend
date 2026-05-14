@@ -40,7 +40,7 @@ export function FdmCashPanel({
 }) {
   const q = useQuery({
     queryKey: ['fdm', 'cash', branchId ?? 'all'],
-    queryFn: ({ signal }) => fetchFdmCashData(branchId ?? null, signal),
+    queryFn: ({ signal }) => fetchFdmCashData(branchId ?? null, undefined, undefined, signal),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
@@ -198,7 +198,7 @@ function CompactExpensesColumn({
   return (
     <div className="flex flex-col gap-1.5">
       <CompactColumnHeader
-        title="Expenses"
+        title="Payments"
         count={rows.length}
         total={weekTotal}
         tone="rose"
@@ -399,7 +399,7 @@ function WeekStatsRow({ data, loading }: { data: FdmCashData | undefined; loadin
     <div className={cn('flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums', dashboardText.label)}>
       <Stat label="Services in" value={data.services_cash_inflows} count={data.services_cash_inflows_count} tone="emerald" />
       <Stat label="Inventory in" value={data.inventory_cash_inflows} count={data.inventory_cash_inflows_count} tone="emerald" />
-      <Stat label="Expenses" value={data.week_expenses_total} count={data.week_expenses_count} tone="rose" />
+      <Stat label="Payments" value={data.week_expenses_total} count={data.week_expenses_count} tone="rose" />
       <Stat label="Transfers" value={data.week_transfers_total} count={data.week_transfers_count} tone="cyan" />
       <Stat label="Advances" value={data.week_advances_total} count={data.week_advances_count} tone="amber" />
     </div>
@@ -429,7 +429,7 @@ function Stat({ label, value, count, tone }: { label: string; value: number; cou
 
 function ExpensesSection({ rows, loading }: { rows: FdmExpense[]; loading: boolean }) {
   return (
-    <Section title="Expenses" count={rows.length} loading={loading}>
+    <Section title="Payments" count={rows.length} loading={loading}>
       {loading ? (
         <div className="space-y-1">
           {Array.from({ length: 2 }).map((_, i) => (
@@ -437,7 +437,7 @@ function ExpensesSection({ rows, loading }: { rows: FdmExpense[]; loading: boole
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <CollapsedEmpty text="No expenses in the last 7 days." />
+        <CollapsedEmpty text="No payments in the last 7 days." />
       ) : (
         <table className="w-full text-[11.5px]">
           <thead className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">

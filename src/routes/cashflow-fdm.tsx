@@ -5,18 +5,29 @@ import {
   ArrowRightLeft,
   ArrowUpFromLine,
   Building2,
+  Calendar,
   Coins,
+  ExternalLink,
+  Lock,
   Receipt,
   ShoppingBag,
   Wallet,
 } from 'lucide-react';
+import { Link } from 'react-router';
+
+const MONTH_SHORT = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
 import {
   type FdmBranch,
   type FdmCashData,
   fetchFdmBranches,
   fetchFdmCashData,
+  fetchPeriodLocks,
 } from '@/lib/cashflow-api';
 import { cn } from '@/lib/cn';
+import { monthOverlapsRange, sundayOf, todayISO } from '@/lib/dates';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +50,12 @@ export default function CashFlowFdmPage() {
   // null = "All Centres" combined view (default for multi-branch FDMs).
   const [branchId, setBranchId] = useState<number | null>(null);
 
+  // Date-range filter — defaults to the current week (Sunday → today) to
+  // preserve the legacy view. Backend now accepts `date_from` / `date_to`
+  // overrides (Plan C-1).
+  const [dateFrom, setDateFrom] = useState(() => sundayOf(new Date()));
+  const [dateTo, setDateTo] = useState(() => todayISO());
+
   const branches = useQuery({
     queryKey: ['cashflow', 'fdm-branches'] as const,
     queryFn: ({ signal }) => fetchFdmBranches(signal),
@@ -46,10 +63,23 @@ export default function CashFlowFdmPage() {
   });
 
   const data = useQuery({
-    queryKey: ['cashflow', 'fdm-data', branchId] as const,
-    queryFn: ({ signal }) => fetchFdmCashData(branchId, signal),
+    queryKey: ['cashflow', 'fdm-data', branchId, dateFrom, dateTo] as const,
+    queryFn: ({ signal }) => fetchFdmCashData(branchId, dateFrom, dateTo, signal),
     enabled: canView,
   });
+
+  // Period-lock awareness — banner appears when the selected range overlaps
+  // any active lock. Independent query (lock state changes rarely) so the
+  // FDM data refetch isn't blocked by it.
+  const periodLocks = useQuery({
+    queryKey: ['cashflow', 'period-locks'] as const,
+    queryFn: ({ signal }) => fetchPeriodLocks(signal),
+    enabled: canView,
+    staleTime: 60_000,
+  });
+  const overlappingLocks = (periodLocks.data ?? []).filter(
+    (l) => !l.unlocked_at && monthOverlapsRange(l.month, l.year, dateFrom, dateTo),
+  );
 
   if (!canView) {
     return (
@@ -69,10 +99,35 @@ export default function CashFlowFdmPage() {
         branchId={branchId}
         onBranchChange={setBranchId}
         loadingBranches={branches.isLoading}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        onDateChange={(from, to) => {
+          setDateFrom(from);
+          setDateTo(to);
+        }}
       />
 
       {data.error && (
         <ErrorBox>Couldn't load FDM cash view: {(data.error as Error).message}</ErrorBox>
+      )}
+
+      {overlappingLocks.length > 0 && (
+        <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft/40 px-3 py-2 text-[12.5px] text-warning">
+          <Lock className="size-3.5 shrink-0 translate-y-0.5" aria-hidden />
+          <div>
+            <span className="font-medium">Period locked.</span>{' '}
+            The selected range overlaps {overlappingLocks.length}{' '}
+            locked period{overlappingLocks.length === 1 ? '' : 's'}:{' '}
+            <span className="text-fg-muted">
+              {overlappingLocks
+                .map((l) => `${MONTH_SHORT[l.month - 1]} ${l.year}`)
+                .join(', ')}
+            </span>
+            . Numbers below stay accurate, but creating or editing entries
+            (on Payments / Transfers / Staff pages) against these months
+            will be rejected by the server.
+          </div>
+        </div>
       )}
 
       <LiveBalanceCard data={data.data} loading={data.isLoading} />
@@ -95,16 +150,51 @@ function Header({
   branchId,
   onBranchChange,
   loadingBranches,
+  dateFrom,
+  dateTo,
+  onDateChange,
 }: {
   branches: FdmBranch[];
   branchId: number | null;
   onBranchChange: (id: number | null) => void;
   loadingBranches: boolean;
+  dateFrom: string;
+  dateTo: string;
+  onDateChange: (from: string, to: string) => void;
 }) {
+  const resetToCurrentWeek = () => onDateChange(sundayOf(new Date()), todayISO());
   return (
     <div className="flex flex-wrap items-center gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">FDM Cash View</h1>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-2">
+        <label className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-elevated px-2.5 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+          <Calendar className="size-3.5 text-fg-subtle" aria-hidden />
+          <span className="text-[11px] font-medium text-fg-subtle">From</span>
+          <input
+            type="date"
+            value={dateFrom}
+            max={dateTo}
+            onChange={(e) => onDateChange(e.target.value || sundayOf(new Date()), dateTo)}
+            className="bg-transparent text-fg focus:outline-none"
+          />
+          <span className="text-fg-subtle">→</span>
+          <input
+            type="date"
+            value={dateTo}
+            min={dateFrom}
+            max={todayISO()}
+            onChange={(e) => onDateChange(dateFrom, e.target.value || todayISO())}
+            className="bg-transparent text-fg focus:outline-none"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={resetToCurrentWeek}
+          className="h-9 rounded-lg bg-elevated px-2.5 text-[12px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline hover:text-fg"
+          title="Reset to Sunday → today"
+        >
+          This week
+        </button>
         <label className="inline-flex h-9 items-center gap-2 rounded-lg bg-elevated px-2.5 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
           <Building2 className="size-3.5 text-fg-subtle" />
           <span className="text-[11px] font-medium text-fg-subtle">Branch</span>
@@ -180,13 +270,7 @@ function KpiRow({ data, loading }: { data: FdmCashData | undefined; loading: boo
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      <KpiTile
-        tone="info"
-        icon={Wallet}
-        label="Opening balance"
-        value={formatCurrency(data.opening_balance)}
-        sub={`as of ${weekStart}`}
-      />
+      <OpeningBalanceTile data={data} weekStart={weekStart} />
       <KpiTile
         tone="success"
         icon={Coins}
@@ -204,7 +288,7 @@ function KpiRow({ data, loading }: { data: FdmCashData | undefined; loading: boo
       <KpiTile
         tone="danger"
         icon={Receipt}
-        label="Expenses"
+        label="Payments"
         value={formatCurrency(data.week_expenses_total)}
         sub={`${data.week_expenses_count.toLocaleString()} record${data.week_expenses_count === 1 ? '' : 's'}`}
       />
@@ -271,6 +355,91 @@ function KpiTile({
   );
 }
 
+// Opening-balance tile variant (Plan C-4) — same shape as `KpiTile` but with
+// a "How is this computed?" toggle that expands to show the 9-component
+// breakdown the backend returns alongside the scalar.
+function OpeningBalanceTile({
+  data,
+  weekStart,
+}: {
+  data: FdmCashData;
+  weekStart: string;
+}) {
+  const [showBreakdown, setShowBreakdown] = useState(false);
+  const breakdown = data.opening_balance_breakdown;
+
+  return (
+    <Card className="border-l-4 border-l-brand-blue px-3 py-2.5">
+      <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <Wallet className="size-3" />
+        Opening balance
+        {breakdown && (
+          <button
+            type="button"
+            onClick={() => setShowBreakdown((v) => !v)}
+            aria-expanded={showBreakdown}
+            aria-label={showBreakdown ? 'Hide opening-balance breakdown' : 'Show opening-balance breakdown'}
+            title="How is this computed?"
+            className="ml-auto inline-flex size-4 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
+          >
+            {showBreakdown ? '−' : '?'}
+          </button>
+        )}
+      </div>
+      <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">
+        {formatCurrency(data.opening_balance)}
+      </div>
+      <div className="mt-0.5 text-[11px] text-fg-subtle">as of {weekStart}</div>
+
+      {showBreakdown && breakdown && (
+        <dl className="mt-2 space-y-0.5 border-t border-hairline pt-2 text-[11px]">
+          <BreakdownRow label="Static opening" value={breakdown.static_opening} />
+          <BreakdownRow label="+ Services cash in" value={breakdown.services_in} positive />
+          <BreakdownRow label="− Services refunds" value={-breakdown.services_out} />
+          <BreakdownRow label="+ Inventory sales" value={breakdown.inventory_sales} positive />
+          <BreakdownRow label="− Inventory refunds" value={-breakdown.inventory_refunds} />
+          <BreakdownRow label="− Payments" value={-breakdown.expenses} />
+          <BreakdownRow label="− Transfers out" value={-breakdown.transfers_out} />
+          <BreakdownRow label="+ Transfers in" value={breakdown.transfers_in} positive />
+          <BreakdownRow label="− Staff advances" value={-breakdown.staff_advances} />
+          <BreakdownRow label="+ Staff returns" value={breakdown.staff_returns} positive />
+          <BreakdownRow
+            label="= Calculated opening"
+            value={breakdown.calculated_opening}
+            bold
+          />
+        </dl>
+      )}
+    </Card>
+  );
+}
+
+function BreakdownRow({
+  label,
+  value,
+  positive,
+  bold,
+}: {
+  label: string;
+  value: number;
+  positive?: boolean;
+  bold?: boolean;
+}) {
+  return (
+    <div className={cn('flex items-center justify-between', bold && 'border-t border-hairline pt-1 font-semibold text-fg')}>
+      <dt className="text-fg-muted">{label}</dt>
+      <dd
+        className={cn(
+          'tabular-nums',
+          !bold && (positive ? 'text-success' : value < 0 ? 'text-danger' : 'text-fg'),
+        )}
+      >
+        {formatCurrency(value)}
+      </dd>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Three transaction tables.
 // ---------------------------------------------------------------------------
@@ -281,33 +450,34 @@ function ExpensesCard({ data, loading }: { data: FdmCashData | undefined; loadin
     <Card className="overflow-hidden">
       <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
         <h3 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
-          <Receipt className="size-4 text-danger" /> Expenses
+          <Receipt className="size-4 text-danger" /> Payments
           {period && <span className="text-[11.5px] font-normal text-fg-subtle">{period}</span>}
         </h3>
       </header>
       <Table>
         <TableHeader>
           <TableRow className="border-b border-hairline">
-            <TableHead className="w-[10%] pl-4">Date</TableHead>
-            <TableHead className="w-[36%]">Description</TableHead>
-            <TableHead className="w-[16%]">Category</TableHead>
-            <TableHead className="w-[16%]">Paid from</TableHead>
+            <TableHead className="w-[9%] pl-4">Date</TableHead>
+            <TableHead className="w-[33%]">Description</TableHead>
+            <TableHead className="w-[15%]">Category</TableHead>
+            <TableHead className="w-[15%]">Paid from</TableHead>
             <TableHead className="w-[12%] text-end">Amount</TableHead>
-            <TableHead className="w-[10%]">Status</TableHead>
+            <TableHead className="w-[9%]">Status</TableHead>
+            <TableHead className="w-[7%] pr-4 text-end" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading && (
             <TableRow>
-              <TableCell colSpan={6} className="py-3 pl-4">
+              <TableCell colSpan={7} className="py-3 pl-4">
                 <Skeleton className="h-4 w-full" />
               </TableCell>
             </TableRow>
           )}
           {!loading && (data?.expenses ?? []).length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="py-8 text-center text-[12.5px] text-fg-muted">
-                No expenses in this period.
+              <TableCell colSpan={7} className="py-8 text-center text-[12.5px] text-fg-muted">
+                No payments in this period.
               </TableCell>
             </TableRow>
           )}
@@ -336,6 +506,16 @@ function ExpensesCard({ data, loading }: { data: FdmCashData | undefined; loadin
                     {e.status}
                   </Badge>
                 </TableCell>
+                <TableCell className="pr-4 text-end">
+                  <Link
+                    to={`/cashflow/expenses?focus=${e.id}`}
+                    aria-label="View payment on Expenses page"
+                    title="View on Expenses page"
+                    className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-accent-cyan"
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </Link>
+                </TableCell>
               </TableRow>
             ))}
         </TableBody>
@@ -357,26 +537,27 @@ function TransfersCard({ data, loading }: { data: FdmCashData | undefined; loadi
       <Table>
         <TableHeader>
           <TableRow className="border-b border-hairline">
-            <TableHead className="w-[10%] pl-4">Date</TableHead>
+            <TableHead className="w-[9%] pl-4">Date</TableHead>
             <TableHead className="w-[8%]">Direction</TableHead>
-            <TableHead className="w-[20%]">From</TableHead>
-            <TableHead className="w-[20%]">To</TableHead>
-            <TableHead className="w-[12%] text-end">Amount</TableHead>
-            <TableHead className="w-[12%]">Method</TableHead>
-            <TableHead className="w-[18%]">By</TableHead>
+            <TableHead className="w-[19%]">From</TableHead>
+            <TableHead className="w-[19%]">To</TableHead>
+            <TableHead className="w-[11%] text-end">Amount</TableHead>
+            <TableHead className="w-[11%]">Method</TableHead>
+            <TableHead className="w-[16%]">By</TableHead>
+            <TableHead className="w-[7%] pr-4 text-end" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading && (
             <TableRow>
-              <TableCell colSpan={7} className="py-3 pl-4">
+              <TableCell colSpan={8} className="py-3 pl-4">
                 <Skeleton className="h-4 w-full" />
               </TableCell>
             </TableRow>
           )}
           {!loading && (data?.transfers ?? []).length === 0 && (
             <TableRow>
-              <TableCell colSpan={7} className="py-8 text-center text-[12.5px] text-fg-muted">
+              <TableCell colSpan={8} className="py-8 text-center text-[12.5px] text-fg-muted">
                 No transfers in this period.
               </TableCell>
             </TableRow>
@@ -408,6 +589,16 @@ function TransfersCard({ data, loading }: { data: FdmCashData | undefined; loadi
                   <span className="capitalize">{t.method.replace('_', ' ')}</span>
                 </TableCell>
                 <TableCell className="text-[12.5px] text-fg-muted">{t.created_by}</TableCell>
+                <TableCell className="pr-4 text-end">
+                  <Link
+                    to={`/cashflow/movements?focus=transfer:${t.id}`}
+                    aria-label="View transfer on Transfers page"
+                    title="View on Cash Movements"
+                    className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-accent-cyan"
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </Link>
+                </TableCell>
               </TableRow>
             ))}
         </TableBody>
@@ -429,24 +620,25 @@ function StaffAdvancesCard({ data, loading }: { data: FdmCashData | undefined; l
       <Table>
         <TableHeader>
           <TableRow className="border-b border-hairline">
-            <TableHead className="w-[10%] pl-4">Date</TableHead>
-            <TableHead className="w-[28%]">Staff member</TableHead>
-            <TableHead className="w-[24%]">Pool</TableHead>
-            <TableHead className="w-[12%] text-end">Amount</TableHead>
-            <TableHead className="w-[26%]">Description</TableHead>
+            <TableHead className="w-[9%] pl-4">Date</TableHead>
+            <TableHead className="w-[26%]">Staff member</TableHead>
+            <TableHead className="w-[22%]">Pool</TableHead>
+            <TableHead className="w-[11%] text-end">Amount</TableHead>
+            <TableHead className="w-[25%]">Description</TableHead>
+            <TableHead className="w-[7%] pr-4 text-end" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading && (
             <TableRow>
-              <TableCell colSpan={5} className="py-3 pl-4">
+              <TableCell colSpan={6} className="py-3 pl-4">
                 <Skeleton className="h-4 w-full" />
               </TableCell>
             </TableRow>
           )}
           {!loading && (data?.staff_advances ?? []).length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-8 text-center text-[12.5px] text-fg-muted">
+              <TableCell colSpan={6} className="py-8 text-center text-[12.5px] text-fg-muted">
                 No staff advances in this period.
               </TableCell>
             </TableRow>
@@ -464,6 +656,16 @@ function StaffAdvancesCard({ data, loading }: { data: FdmCashData | undefined; l
                 </TableCell>
                 <TableCell className="text-[12.5px] text-fg-muted">
                   <span className="line-clamp-1">{a.description ?? '—'}</span>
+                </TableCell>
+                <TableCell className="pr-4 text-end">
+                  <Link
+                    to={`/cashflow/movements?wallet=staff:${a.user_id}`}
+                    aria-label="View on Staff Advances page"
+                    title="View on Cash Movements"
+                    className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-accent-cyan"
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </Link>
                 </TableCell>
               </TableRow>
             ))}

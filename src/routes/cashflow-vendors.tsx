@@ -19,6 +19,7 @@ import {
   Inbox,
   Pencil,
   Plus,
+  Receipt,
   Search,
   ShoppingCart,
   Store,
@@ -27,6 +28,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router';
 import { ApiError, downloadBlob } from '@/lib/api';
 import {
   type CashFlowVendor,
@@ -96,7 +98,7 @@ export default function CashFlowVendorsPage() {
   const canTransaction = has('cashflow_vendor_transaction');
   const canDeliver = has('cashflow_vendor_deliver');
   const canTransactionEdit = has('cashflow_vendor_transaction_edit');
-  const canTransactionDelete = has('cashflow_vendor_transaction');
+  const canTransactionDelete = has('cashflow_vendor_transaction_delete');
   const canManage = has('cashflow_vendor_manage');
   const canRequest = has('cashflow_vendor_request');
   const canAudit = has('cashflow_audit_view');
@@ -1228,13 +1230,14 @@ function VendorLedger({
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="w-[10%] pl-4">Date</TableHead>
-              <TableHead className="w-[8%]">Type</TableHead>
-              <TableHead className="w-[34%]">Description</TableHead>
-              <TableHead className="w-[12%]">Branch</TableHead>
-              <TableHead className="w-[10%] text-end">Purchase</TableHead>
-              <TableHead className="w-[10%] text-end">Payment</TableHead>
-              <TableHead className="w-[12%] pr-3 text-end" />
+              <TableHead className="w-[9%] pl-4">Date</TableHead>
+              <TableHead className="w-[7%]">Type</TableHead>
+              <TableHead className="w-[28%]">Description</TableHead>
+              <TableHead className="w-[10%]">Branch</TableHead>
+              <TableHead className="w-[9%] text-end">Purchase</TableHead>
+              <TableHead className="w-[9%] text-end">Payment</TableHead>
+              <TableHead className="w-[10%] text-end">Balance</TableHead>
+              <TableHead className="w-[11%] pr-3 text-end" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1347,8 +1350,33 @@ function LedgerRow({
       <TableCell className="text-end text-[13px] font-medium tabular-nums">
         {!isPurchase ? <span className="text-success">{formatCurrency(Number(tx.amount))}</span> : '—'}
       </TableCell>
+      <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+        {tx.running_balance != null ? (
+          <span className={Number(tx.running_balance) > 0 ? 'text-warning' : 'text-fg-muted'}>
+            {formatCurrency(Number(tx.running_balance))}
+          </span>
+        ) : (
+          <span className="text-fg-subtle" title="Ordered purchases don't affect balance until delivered">
+            —
+          </span>
+        )}
+      </TableCell>
       <TableCell className="pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
+          {/* Source-expense drill-down: vendor purchase rows that were auto-
+              created from an expense (vendor_emphasis category) carry
+              `expense_id` so the admin can jump back to the originating
+              expense for full context. */}
+          {tx.expense_id && (
+            <Link
+              to={`/cashflow/expenses?focus=${tx.expense_id}`}
+              aria-label="View source expense"
+              title="View source expense"
+              className="inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-accent-cyan"
+            >
+              <Receipt className="size-3.5" />
+            </Link>
+          )}
           {tx.attachment_url && (
             <a
               href={tx.attachment_url}
@@ -1432,6 +1460,9 @@ function DeleteTransactionDialog({
       qc.invalidateQueries({ queryKey: ['cashflow', 'vendor-ledger', vendorId] });
       qc.invalidateQueries({ queryKey: ['cashflow', 'vendors-overview'] });
       qc.invalidateQueries({ queryKey: ['cashflow', 'vendors'] });
+      // Deleting a vendor purchase rewinds the vendor's cached_balance, which
+      // is also surfaced on the Settings page; refresh that cache too.
+      qc.invalidateQueries({ queryKey: ['cashflow', 'settings'] });
       onClose();
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not delete'),

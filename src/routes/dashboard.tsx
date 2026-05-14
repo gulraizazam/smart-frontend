@@ -26,18 +26,21 @@ type DashboardSection = 'overview' | 'practitioners' | 'marketing' | 'fdm';
  */
 export default function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { list: permissions } = usePermissions();
+  const { list: permissions, isSuperAdmin } = usePermissions();
 
   // Compute available tabs once per permission change. Order matters —
   // it determines the fallback when the URL points at a forbidden tab.
+  // Super admins bypass per-tab gating to mirror backend Gate::before.
   const availableTabs = useMemo<DashboardSection[]>(() => {
     const out: DashboardSection[] = [];
-    if (tabHasAccess(permissions, 'overview')) out.push('overview');
-    if (tabHasAccess(permissions, 'practitioners')) out.push('practitioners');
-    if (tabHasAccess(permissions, 'marketing')) out.push('marketing');
-    if (tabHasAccess(permissions, 'fdm')) out.push('fdm');
+    const allow = (tab: 'overview' | 'practitioners' | 'marketing' | 'fdm') =>
+      isSuperAdmin || tabHasAccess(permissions, tab);
+    if (allow('overview')) out.push('overview');
+    if (allow('practitioners')) out.push('practitioners');
+    if (allow('marketing')) out.push('marketing');
+    if (allow('fdm')) out.push('fdm');
     return out;
-  }, [permissions]);
+  }, [permissions, isSuperAdmin]);
 
   const raw = searchParams.get('section');
   const requested: DashboardSection =
