@@ -6,6 +6,8 @@ import {
   Info,
   Loader2,
   MessageSquare,
+  PencilLine,
+  Printer,
   Send,
   UserRound,
 } from 'lucide-react';
@@ -18,6 +20,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
@@ -73,9 +76,13 @@ function formatGender(g: PatientRef['gender'] | null | undefined): string {
 interface Props {
   id: number | null;
   onOpenChange: (open: boolean) => void;
+  /** Caller supplies these only when the current user has the relevant
+   * permission — the buttons hide entirely when the callback is omitted. */
+  onEdit?: (id: number) => void;
+  onPrintInvoice?: (id: number) => void;
 }
 
-export function ConsultationDetailDialog({ id, onOpenChange }: Props) {
+export function ConsultationDetailDialog({ id, onOpenChange, onEdit, onPrintInvoice }: Props) {
   const query = useQuery({
     queryKey: ['consultations', 'detail', id],
     queryFn: () => consultationsApi.show(id!),
@@ -160,6 +167,30 @@ export function ConsultationDetailDialog({ id, onOpenChange }: Props) {
 
           {d && <CommentsPanel appointmentId={d.id} />}
         </div>
+
+        {d && (onEdit || onPrintInvoice) && (
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+            {onPrintInvoice && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => onPrintInvoice(d.id)}
+              >
+                <Printer className="size-3.5" /> Print invoice
+              </Button>
+            )}
+            {onEdit && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onEdit(d.id)}
+              >
+                <PencilLine className="size-3.5" /> Edit
+              </Button>
+            )}
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

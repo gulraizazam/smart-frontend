@@ -145,12 +145,12 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
     ? `INV-${invoice.invoice_id}`
     : `APT-${invoice.appointment_id ?? '—'}`;
 
-  // Brand accent. Cyan matches the rest of the SPA chrome and gives the
-  // treatment receipt a clear identity distinct from the plain
-  // consultation invoice (which keeps the all-black bordered style).
-  const accent = '#0891b2';
-  const accentSoft = '#ecfeff';
-  const accentBorder = '#a5f3fc';
+  // Monochrome palette — single dark "accent" used for rules + the
+  // Amount Paid band, neutral light fill for the patient card, and a
+  // standard hairline border. No cyan/teal/coloured tints.
+  const accent = '#111827';
+  const accentSoft = '#f9fafb';
+  const accentBorder = '#e5e7eb';
 
   return (
     <div className="min-h-screen bg-white text-[13px] text-black antialiased">

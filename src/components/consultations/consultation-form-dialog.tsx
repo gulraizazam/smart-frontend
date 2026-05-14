@@ -31,6 +31,8 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DatePickerInput } from '@/components/ui/date-picker-input';
+import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { Label } from '@/components/ui/label';
 import {
   Popover,
@@ -496,9 +498,8 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="c-sched-date-edit">Scheduled date</Label>
-                  <Input
+                  <DatePickerInput
                     id="c-sched-date-edit"
-                    type="date"
                     {...register('scheduled_date')}
                   />
                   {errors.scheduled_date && (
@@ -507,9 +508,8 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                 </div>
                 <div>
                   <Label htmlFor="c-sched-time-edit">Scheduled time</Label>
-                  <Input
+                  <TimePickerInput
                     id="c-sched-time-edit"
-                    type="time"
                     step={60 * 15}
                     {...register('scheduled_time', {
                       onBlur: (e) => {
@@ -618,9 +618,8 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                 <Label htmlFor="c-sched-time">
                   Scheduled time <span className="text-danger">*</span>
                 </Label>
-                <Input
+                <TimePickerInput
                   id="c-sched-time"
-                  type="time"
                   step={60 * 15}
                   {...register('scheduled_time', {
                     onBlur: (e) => {

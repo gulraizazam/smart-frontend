@@ -25,12 +25,25 @@ export function hasAnyPermission(
   return gates.some((g) => permissions.includes(g));
 }
 
+/**
+ * Super-admin bypass for client-side gate checks. Mirrors the Laravel
+ * `Gate::before` hook that grants every gate to super-admin roles — without
+ * it the SPA hides actions on pages whose per-feature gate slugs aren't
+ * explicitly listed in the super-admin's permissions array (HR is the
+ * canonical case). This is UX only; the backend still enforces every gate.
+ */
+function isSuperAdminRole(role: unknown): boolean {
+  return typeof role === 'string' && role.toLowerCase().includes('super');
+}
+
 export function usePermissions() {
   const { user } = useAuth();
   const perms = Array.isArray(user?.permissions) ? user?.permissions : undefined;
+  const superAdmin = isSuperAdminRole(user?.role);
   return {
-    has: (gate: string) => hasPermission(perms, gate),
-    hasAny: (gates: string[]) => hasAnyPermission(perms, gates),
+    has: (gate: string) => (superAdmin ? true : hasPermission(perms, gate)),
+    hasAny: (gates: string[]) => (superAdmin ? true : hasAnyPermission(perms, gates)),
     list: perms,
+    isSuperAdmin: superAdmin,
   };
 }

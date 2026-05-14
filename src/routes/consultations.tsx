@@ -1124,6 +1124,28 @@ export default function ConsultationsPage() {
       <ConsultationDetailDialog
         id={detailId}
         onOpenChange={() => setDetailId(null)}
+        onEdit={
+          canManage
+            ? (rid) => {
+                setDetailId(null);
+                setEditId(rid);
+              }
+            : undefined
+        }
+        onPrintInvoice={
+          canManage
+            ? (rid) => {
+                // Route through ConsultationInvoiceDialog (the same flow
+                // the list-page row action uses) so a Pending consultation
+                // gets its invoice persisted + status flipped to Arrived
+                // before the print window opens. Skipping that and opening
+                // the print URL directly would bypass the legacy
+                // `saveInvoice` transaction and leak a stale Pending row.
+                setDetailId(null);
+                setInvoiceId(rid);
+              }
+            : undefined
+        }
       />
 
       <ConsultationSmsLogsDialog id={smsLogId} onOpenChange={() => setSmsLogId(null)} />

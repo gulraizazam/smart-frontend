@@ -11,6 +11,8 @@ import {
   Eye,
   Loader2,
   Pencil,
+  Power,
+  PowerOff,
   Search,
   Sparkles,
   Tag,
@@ -79,6 +81,10 @@ export default function PatientsPage() {
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [editPatientId, setEditPatientId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
+  // Activate/deactivate confirmation target. Mirrors the deleteTarget shape
+  // and the products/memberships modules' pattern — we never mutate status
+  // straight from the row click; the user must confirm in the dialog first.
+  const [statusTarget, setStatusTarget] = useState<{ id: number; name: string; active: boolean } | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -165,11 +171,14 @@ export default function PatientsPage() {
 
   // Row-level Activate/Deactivate — legacy datatable module still uses the
   // POST `/status` envelope (mirrors /patients/{id} patient-detail page).
+  // Toast wording follows the next-state so success copy matches what the
+  // user just confirmed in the dialog ("Patient activated." vs "deactivated.").
   const statusMut = useMutation({
     mutationFn: ({ id, next }: { id: number; next: 0 | 1 }) =>
       api.post('/api/patients/status', { id, status: next }),
-    onSuccess: () => {
-      toast.success('Status updated.');
+    onSuccess: (_data, vars) => {
+      toast.success(vars.next === 1 ? 'Patient activated.' : 'Patient deactivated.');
+      setStatusTarget(null);
       qc.invalidateQueries({ queryKey: ['patients', 'datatable'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not update status'),
@@ -359,39 +368,27 @@ export default function PatientsPage() {
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5" onClick={(e) => e.stopPropagation()}>
-                      {(() => {
-                        const isActive = !!p.active;
-                        const canToggleActive = isActive ? canInactivate : canActivate;
-                        const toggling =
-                          statusMut.isPending && statusMut.variables?.id === p.id;
-                        return (
-                          <button
-                            type="button"
-                            disabled={!canToggleActive || toggling}
-                            onClick={() =>
-                              statusMut.mutate({ id: p.id, next: isActive ? 0 : 1 })
-                            }
-                            title={
-                              canToggleActive
-                                ? isActive
-                                  ? 'Click to deactivate'
-                                  : 'Click to activate'
-                                : undefined
-                            }
-                            className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
-                          >
-                            <Badge variant={isActive ? 'success' : 'neutral'} dot>
-                              {isActive ? 'Active' : 'Inactive'}
-                            </Badge>
-                            {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
-                          </button>
-                        );
-                      })()}
+                    <TableCell className="py-2.5">
+                      {p.active ? (
+                        <Badge variant="success" dot>Active</Badge>
+                      ) : (
+                        <Badge variant="neutral" dot>Inactive</Badge>
+                      )}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-0.5">
                         <RowIconAction icon={Eye} label="View patient" onClick={() => navigate(`/patients/${p.id}`)} />
+                        {/* Activate/Deactivate — same Power/PowerOff pattern used
+                            across services, products, users, etc. Permission gate
+                            is per-direction: hide when the user can't make the
+                            move from the current state. */}
+                        {(p.active ? canInactivate : canActivate) && (
+                          <RowIconAction
+                            icon={p.active ? PowerOff : Power}
+                            label={p.active ? 'Deactivate' : 'Activate'}
+                            onClick={() => setStatusTarget({ id: p.id, name: p.name, active: !!p.active })}
+                          />
+                        )}
                         {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditPatientId(p.id)} />}
                         {canDelete && <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget({ id: p.id, name: p.name })} />}
                       </div>
@@ -411,45 +408,24 @@ export default function PatientsPage() {
             </div>
           ))}
           {!patients.isLoading && rows.map((p) => (
-            <button
+            <div
               key={p.id}
-              type="button"
-              onClick={() => navigate(`/patients/${p.id}`)}
-              className="flex w-full items-center gap-3 p-4 text-start transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+              className="flex items-center gap-3 p-4 transition-colors hover:bg-surface"
             >
-              <UserAvatar className="size-10 shrink-0" name={p.name} />
-              <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => navigate(`/patients/${p.id}`)}
+                className="flex flex-1 items-center gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+              >
+                <UserAvatar className="size-10 shrink-0" name={p.name} />
+                <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <div className="truncate text-[14px] font-medium text-fg">{p.name || 'Unnamed patient'}</div>
-                  {(() => {
-                    const isActive = !!p.active;
-                    const canToggleActive = isActive ? canInactivate : canActivate;
-                    const toggling =
-                      statusMut.isPending && statusMut.variables?.id === p.id;
-                    return (
-                      <button
-                        type="button"
-                        disabled={!canToggleActive || toggling}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          statusMut.mutate({ id: p.id, next: isActive ? 0 : 1 });
-                        }}
-                        title={
-                          canToggleActive
-                            ? isActive
-                              ? 'Click to deactivate'
-                              : 'Click to activate'
-                            : undefined
-                        }
-                        className="inline-flex items-center gap-1 rounded-full outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
-                      >
-                        <Badge variant={isActive ? 'success' : 'neutral'} dot>
-                          {isActive ? 'Active' : 'Inactive'}
-                        </Badge>
-                        {toggling && <Loader2 className="size-3 animate-spin text-fg-subtle" />}
-                      </button>
-                    );
-                  })()}
+                  {p.active ? (
+                    <Badge variant="success" dot>Active</Badge>
+                  ) : (
+                    <Badge variant="neutral" dot>Inactive</Badge>
+                  )}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-fg-subtle">
                   <CopyableId value={String(p.id)} ariaLabel={`Copy patient id C-${p.id}`}>C-{p.id}</CopyableId>
@@ -491,8 +467,16 @@ export default function PatientsPage() {
                     </span>
                   )}
                 </div>
-              </div>
-            </button>
+                </div>
+              </button>
+              {(p.active ? canInactivate : canActivate) && (
+                <RowIconAction
+                  icon={p.active ? PowerOff : Power}
+                  label={p.active ? 'Deactivate' : 'Activate'}
+                  onClick={() => setStatusTarget({ id: p.id, name: p.name, active: !!p.active })}
+                />
+              )}
+            </div>
           ))}
         </div>
 
@@ -562,6 +546,57 @@ export default function PatientsPage() {
           onOpenChange={(o) => !o && setEditPatientId(null)}
         />
       )}
+
+      {/* Activate / Deactivate confirm — same dialog pattern as products /
+          memberships. Hero icon + tone flip based on the direction we're
+          moving in; the destructive look only kicks in for deactivate. */}
+      <Dialog
+        open={statusTarget !== null}
+        onOpenChange={(o) => !o && !statusMut.isPending && setStatusTarget(null)}
+      >
+        <DialogContent className="max-w-sm p-0 overflow-hidden">
+          <DialogHero
+            icon={statusTarget?.active ? PowerOff : Power}
+            tone={statusTarget?.active ? 'warning' : 'brand'}
+            title={statusTarget?.active ? 'Deactivate patient?' : 'Activate patient?'}
+            description={
+              statusTarget ? (
+                <>
+                  <span className="font-medium text-fg">{statusTarget.name || 'This patient'}</span>{' '}
+                  {statusTarget.active
+                    ? 'will be marked inactive. They stay in records but get hidden from active pickers and lists. You can reactivate them anytime.'
+                    : 'will be marked active again and show up in the standard patient pickers and lists.'}
+                </>
+              ) : (
+                'Confirm to continue.'
+              )
+            }
+          />
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setStatusTarget(null)}
+              disabled={statusMut.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={statusTarget?.active ? 'secondary' : 'primary'}
+              size="sm"
+              onClick={() =>
+                statusTarget &&
+                statusMut.mutate({ id: statusTarget.id, next: statusTarget.active ? 0 : 1 })
+              }
+              disabled={statusMut.isPending}
+              className={statusTarget?.active ? 'text-danger' : undefined}
+            >
+              {statusMut.isPending && <Loader2 className="size-3.5 animate-spin" />}
+              {statusTarget?.active ? 'Deactivate' : 'Activate'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete confirm — server may reject with a list of blocking child records */}
       <Dialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>

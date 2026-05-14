@@ -23,17 +23,6 @@ export type StatsBlock = {
   };
 };
 
-export type CentreSalesRow = {
-  branch_id: number;
-  branch_name: string;
-  sales: number;
-};
-
-export type CentreSales = {
-  rows: CentreSalesRow[];
-  total: number;
-};
-
 export type SalesDeltaBlock = {
   current: number;
   previous: number;
@@ -50,7 +39,6 @@ export type SalesDeltas = {
 
 export type OverviewResponse = {
   stats: StatsBlock;
-  centre_sales: CentreSales;
   sales_deltas: SalesDeltas;
 };
 

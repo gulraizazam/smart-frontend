@@ -229,23 +229,44 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
             <SectionHeader icon={Sparkles} title="Round details" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField label="Type" error={errors.interview_type?.message} required>
-                <Select {...register('interview_type')}>
-                  {INTERVIEW_TYPES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </Select>
+                <Controller
+                  control={control}
+                  name="interview_type"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? ''}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      onBlur={field.onBlur}
+                    >
+                      {INTERVIEW_TYPES.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                />
               </FormField>
               <FormField label="Interviewer" error={errors.interviewer_id?.message} required>
-                <Select {...register('interviewer_id')} placeholder="Select interviewer…">
-                  <option value="">Select interviewer…</option>
-                  {interviewerOptions.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </Select>
+                <Controller
+                  control={control}
+                  name="interviewer_id"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? ''}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      onBlur={field.onBlur}
+                      placeholder="Select interviewer…"
+                    >
+                      <option value="">Select interviewer…</option>
+                      {interviewerOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                />
               </FormField>
               <FormField
                 label="Date & time"

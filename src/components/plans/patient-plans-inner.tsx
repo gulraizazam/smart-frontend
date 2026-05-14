@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import {
   Table,
   TableBody,
@@ -222,33 +223,22 @@ export function PatientPlansInner({
         <FilterPill
           icon={CalendarRange}
           label="Created"
-          value={createdAt || undefined}
+          value={formatDateRangeLabel(createdFrom, createdTo)}
           onClear={() => {
             setCreatedFrom('');
             setCreatedTo('');
           }}
-          popoverWidth="min-w-[280px]"
+          popoverWidth="w-[300px]"
           popover={
-            <div className="p-3">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Created between</div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={createdFrom}
-                  onChange={(e) => setCreatedFrom(e.target.value)}
-                  className="h-8 flex-1 rounded-md bg-elevated px-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                  aria-label="From date"
-                />
-                <span className="text-fg-subtle">→</span>
-                <input
-                  type="date"
-                  value={createdTo}
-                  onChange={(e) => setCreatedTo(e.target.value)}
-                  className="h-8 flex-1 rounded-md bg-elevated px-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-                  aria-label="To date"
-                />
-              </div>
-            </div>
+            <DateRangePicker
+              from={createdFrom}
+              to={createdTo}
+              presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth']}
+              onChange={(from, to) => {
+                setCreatedFrom(from);
+                setCreatedTo(to);
+              }}
+            />
           }
         />
         {hasFilters && (
