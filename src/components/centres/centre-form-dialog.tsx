@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Building, ImageIcon, Upload, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { maybeCompressImage } from '@/lib/image-compress';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Button } from '@/components/ui/button';
 import {
@@ -326,7 +327,7 @@ function CentreFormBody({
   };
 
   const mutation = useFormDialogMutation<Centre, Values, Values>({
-    mutationFn: (v) => {
+    mutationFn: async (v) => {
       const fd = new FormData();
       fd.append('name', v.name);
       fd.append('city_id', v.city_id);
@@ -341,8 +342,10 @@ function CentreFormBody({
       // Services list — one `services[]` entry per selected id. The
       // backend validates `services.*` as integers.
       for (const id of selectedServices) fd.append('services[]', String(id));
-      // Backend rule name is `file`, not `logo`.
-      if (logoFile) fd.append('file', logoFile);
+      // Backend rule name is `file`, not `logo`. Compress before upload
+      // so phone-camera logos don't pile R2 cost. Non-image or already-
+      // small files fall through unchanged.
+      if (logoFile) fd.append('file', await maybeCompressImage(logoFile));
       if (logoCleared) fd.append('remove_logo', '1');
 
       if (mode === 'create') {

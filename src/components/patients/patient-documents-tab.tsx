@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Loader2, Pencil, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { maybeCompressImage } from '@/lib/image-compress';
 import { safeHref } from '@/lib/url';
 import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
@@ -77,11 +78,13 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
   });
 
   const upload = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!file) throw new Error('Choose a file first.');
       if (!type) throw new Error('Pick a document type first.');
+      // Compress images (ID scans, prescription photos) before upload.
+      // PDFs and other non-image documents pass through unchanged.
       const fd = new FormData();
-      fd.append('file', file);
+      fd.append('file', await maybeCompressImage(file));
       fd.append('document_type', type);
       return api.post(`/api/patients/${patientId}/upload-document`, fd);
     },
@@ -392,14 +395,14 @@ function DocumentEditDialog({ patientId, doc, onClose }: DocumentEditDialogProps
   }
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!doc) throw new Error('No document selected.');
       if (replaceFile && replaceFile.size > MAX_SIZE_BYTES) {
         throw new Error(`File is too large — max ${formatBytes(MAX_SIZE_BYTES)}.`);
       }
       const fd = new FormData();
       fd.append('document_type', type);
-      if (replaceFile) fd.append('file', replaceFile);
+      if (replaceFile) fd.append('file', await maybeCompressImage(replaceFile));
       return api.post(
         `/api/patients/${patientId}/update-document/${doc.id}`,
         fd,

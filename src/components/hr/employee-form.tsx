@@ -8,6 +8,7 @@ import { ArrowLeft, Camera, Check, Loader2, MapPin, Search, Trash2, Upload } fro
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/format';
+import { maybeCompressImage } from '@/lib/image-compress';
 import { toast } from '@/lib/toast';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -661,9 +662,13 @@ function AvatarUploader({
   const [localPreview, setLocalPreview] = useState<string | null>(null);
 
   const upload = useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: async (file: File) => {
+      // Compress before upload — phone avatars routinely come in at
+      // 5+ MB; the helper transparently passes through non-image
+      // formats and already-small files.
+      const compressed = await maybeCompressImage(file);
       const fd = new FormData();
-      fd.append('avatar', file);
+      fd.append('avatar', compressed);
       return api.post<EmployeeDetail>(`/api/hr/employees/${userId}/avatar`, fd);
     },
     onSuccess: (fresh) => {

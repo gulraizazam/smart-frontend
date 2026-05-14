@@ -5,8 +5,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Calendar, Clock, Paperclip, UserPlus, X } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { cn } from '@/lib/cn';
+import { maybeCompressImage } from '@/lib/image-compress';
+import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
   DialogContent,
@@ -186,7 +187,10 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
       fd.append('city_id', v.city_id);
       fd.append('location_id', v.location_id);
       if (v.notes) fd.append('notes', v.notes);
-      if (cvFile) fd.append('cv', cvFile);
+      // Most CVs are PDFs (helper passes through), but scanned CVs do
+      // come in as JPEGs and benefit from compression. Safe to wrap
+      // regardless of input format.
+      if (cvFile) fd.append('cv', await maybeCompressImage(cvFile));
 
       if (mode === 'create') {
         const cv = v as CreateValues;
