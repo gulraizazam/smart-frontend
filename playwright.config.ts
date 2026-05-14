@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Playwright config for Cutera admin-v2 QA.
  *
- * Tests hit the Herd-served app at `http://cutera-upgradation.test`; auth
+ * Tests hit the Herd-served app at `http://backend.test`; auth
  * is handled by injecting a Sanctum PAT into `sessionStorage` before any
  * navigation, so the login page is bypassed. Mint a token ahead of each
  * run via `php artisan tinker --execute "echo App\\Models\\User::find(X)->createToken('qa',['*'],now()->addMinutes(30))->plainTextToken;"`
@@ -19,7 +19,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
-    baseURL: 'http://cutera-upgradation.test',
+    baseURL: 'http://backend.test',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

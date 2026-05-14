@@ -78,7 +78,7 @@ export function CategoryFormDialog({ mode, category, open, onOpenChange }: Props
         <DialogHero
           icon={Tags}
           title={mode === 'create' ? 'Add category' : 'Edit category'}
-          description="Categories tag every expense and roll up into the category-trend report."
+          description="Categories tag every payment and roll up into the category-trend report."
         />
         <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="px-5 py-4 space-y-3">
           <FormField label="Name" error={errors.name?.message} required>
@@ -87,7 +87,7 @@ export function CategoryFormDialog({ mode, category, open, onOpenChange }: Props
           <FormField
             label="Description"
             error={errors.description?.message}
-            description="Optional. Shown to staff when they pick the category on a new expense."
+            description="Optional. Shown to staff when they pick the category on a new payment."
           >
             <textarea
               {...register('description')}
@@ -97,7 +97,7 @@ export function CategoryFormDialog({ mode, category, open, onOpenChange }: Props
           </FormField>
           <FormField
             label="Vendor emphasis"
-            description="When this category is selected on an expense, highlight the vendor field — useful for stock or supplier categories where a vendor is mandatory."
+            description="When this category is selected on a payment, highlight the vendor field — useful for stock or supplier categories where a vendor is mandatory."
           >
             <label className="flex items-center gap-2 text-[13px] text-fg">
               <input type="checkbox" {...register('vendor_emphasis')} className="size-4 rounded border-hairline" />

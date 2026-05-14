@@ -1,43 +1,53 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Ban,
   CalendarDays,
-  CheckCircle2,
+  Copy,
   Download,
   Flag,
   History,
-  Pencil,
+  Paperclip,
   Plus,
   Receipt,
-  RefreshCcw,
-  Search,
+  RotateCcw,
+  Tag,
+  Wallet,
   X,
-  XCircle,
 } from 'lucide-react';
-import { FilterPill } from '@/components/filters/filter-pill';
+import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { ListPageHeader } from '@/components/ui/list-page-header';
+import { ListSearchInput } from '@/components/ui/list-search-input';
+import { PresetChip, type PresetChipTone } from '@/components/ui/preset-chip';
 import { ApiError, downloadBlob } from '@/lib/api';
 import {
   type ExpenseListItem,
-  type ExpenseStatusCounts,
   type ExpenseStatusFilter,
-  approveExpense,
+  FLAG_REASONS,
   fetchExpenseAudit,
+  fetchExpenseById,
   fetchExpenseFormData,
   fetchExpenses,
   rejectExpense,
   unflagExpense,
   voidExpense,
 } from '@/lib/cashflow-api';
+import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatTableDate } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHero,
+} from '@/components/ui/dialog';
 import { Card } from '@/components/ui/card';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { ErrorBox } from '@/components/ui/error-box';
@@ -54,26 +64,83 @@ import {
 import { ExpenseFormDialog } from '@/components/cashflow/expense-form-dialog';
 import { ReasonPromptDialog } from '@/components/cashflow/reason-prompt-dialog';
 import { AuditTrailDialog } from '@/components/cashflow/audit-trail-dialog';
+import { ExpenseViewDialog } from '@/components/cashflow/expense-view-dialog';
+import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
+import type { ExpenseAttachment } from '@/lib/cashflow-api';
 
 type DialogState =
   | { kind: 'closed' }
   | { kind: 'create' }
   | { kind: 'edit'; expense: ExpenseListItem }
-  | { kind: 'resubmit'; expense: ExpenseListItem }
-  | { kind: 'reject'; expense: ExpenseListItem }
+  | { kind: 'unflag'; expense: ExpenseListItem }
   | { kind: 'void'; expense: ExpenseListItem }
-  | { kind: 'audit'; expense: ExpenseListItem };
+  | { kind: 'reject'; expense: ExpenseListItem }
+  | { kind: 'audit'; expense: ExpenseListItem }
+  | { kind: 'view'; expense: ExpenseListItem }
+  | { kind: 'duplicate'; expense: ExpenseListItem };
 
-const STATUS_TABS: ReadonlyArray<{ key: ExpenseStatusFilter; label: string }> = [
-  { key: '', label: 'All' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'approved', label: 'Approved' },
-  { key: 'rejected', label: 'Rejected' },
-  { key: 'flagged', label: 'Flagged' },
-  { key: 'voided', label: 'Voided' },
+// Quick-filter presets — matches the Consultations/Treatments pattern:
+// no "All" chip (clearing a chip equals all), tones drawn from
+// PresetChip's slate/amber/rose/emerald palette.
+type Preset = {
+  key: Exclude<ExpenseStatusFilter, ''>;
+  label: string;
+  tone: PresetChipTone;
+};
+// Generic state chips, then one chip per curated flag rule. The 5
+// other rules (Above threshold, Duplicate description, Voided twin,
+// Vendor overpaid, Pool negative) still tag rows but live inside the
+// per-row flag badge — no top-level chip for them.
+const STATUS_PRESETS: ReadonlyArray<Preset> = [
+  { key: 'flagged', label: 'Flagged', tone: 'amber' },
+  { key: 'voided', label: 'Voided', tone: 'slate' },
+  ...FLAG_REASONS.map<Preset>((reason) => ({
+    key: `flag:${reason}` as const,
+    label: reason,
+    tone: 'amber',
+  })),
 ];
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+
+/**
+ * Pull the first flag reason out of the server's `;`-separated `flag_reason`
+ * string. Backend keeps individual reasons short (e.g. "No invoice",
+ * "Duplicate description") so they can be shown inline next to the flag
+ * icon. The full multi-reason string still rides along in the cell's
+ * `title` attribute for the rare row that fires more than one rule.
+ */
+function firstFlagReason(raw: string | null | undefined): string {
+  if (!raw) return 'Flagged';
+  const first = raw.split(';')[0]?.trim();
+  return first && first.length > 0 ? first : 'Flagged';
+}
+
+/**
+ * Count of additional flag reasons beyond the first. 0 for single-reason
+ * rows (most common), >=1 only when the backend joined multiple rules.
+ * Drives the "+N" badge that hints at hidden reasons.
+ */
+function extraFlagCount(raw: string | null | undefined): number {
+  if (!raw) return 0;
+  const parts = raw.split(';').map((s) => s.trim()).filter((s) => s.length > 0);
+  return Math.max(0, parts.length - 1);
+}
+
+/**
+ * Compact a pool name for the list cell. Pool names are templated like
+ * "CUTERA Johar Town Lahore Cash" or "Cutera HBL Bank Account" — the
+ * "CUTERA " prefix is redundant (every row has it) and the Cash / Bank
+ * Account suffix is noise once the row already shows a payment method.
+ * The full name still lives in the cell's `title` attribute on hover.
+ */
+function shortPoolName(name: string): string {
+  return name
+    .replace(/^cutera\s+/i, '')
+    .replace(/\s+cash$/i, '')
+    .replace(/\s+bank\s+account$/i, '')
+    .trim();
+}
 
 export default function CashFlowExpensesPage() {
   const qc = useQueryClient();
@@ -84,19 +151,27 @@ export default function CashFlowExpensesPage() {
   // hide buttons we know they can't use to keep the UI calm.
   const canView = has('cashflow_expense_view') || has('cashflow_manage');
   const canCreate = has('cashflow_expense_create');
-  const canApprove = has('cashflow_expense_approve');
-  const canReject = has('cashflow_expense_reject');
   const canEdit = has('cashflow_expense_edit');
-  const canResubmit = has('cashflow_expense_resubmit');
+  const { user } = useAuth();
+  const currentUserId = typeof user?.id === 'number' ? user.id : null;
+  // Creator-on-rejected escape hatch (2026-05-14): the row's creator
+  // can edit their own rejected payment even without the global edit
+  // slug. Mirrors the backend's `UpdateExpenseRequest::authorize`.
+  const canEditExpense = (e: ExpenseListItem): boolean => {
+    if (canEdit) return true;
+    if (e.status !== 'rejected') return false;
+    return currentUserId !== null && e.creator?.id === currentUserId;
+  };
   const canVoid = has('cashflow_expense_void');
   const canUnflag = has('cashflow_expense_unflag');
+  const canReject = has('cashflow_expense_reject');
   const canExport = has('cashflow_expense_export');
   const canViewAudit = has('cashflow_audit_view');
+  const canDuplicate = has('cashflow_expense_duplicate');
 
   const [statusFilter, setStatusFilter] = useState<ExpenseStatusFilter>('');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [branch, setBranch] = useState<string>('');
   const [pool, setPool] = useState<string>('');
   const [category, setCategory] = useState<string>('');
   const [dateFrom, setDateFrom] = useState('');
@@ -104,16 +179,35 @@ export default function CashFlowExpensesPage() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [dialog, setDialog] = useState<DialogState>({ kind: 'closed' });
+  // Unified preview state — `AttachmentGalleryDialog` handles both
+  // uploaded multi-file attachments and the legacy Drive `attachment_url`,
+  // so we only need one source of truth here.
+  const [preview, setPreview] = useState<
+    { kind: 'attachments'; attachments: ExpenseAttachment[]; initialIndex?: number }
+    | { kind: 'legacy'; url: string }
+    | null
+  >(null);
+
+  // Drill-down support: `/cashflow/expenses?focus=<id>` (used by the Vendors
+  // ledger to jump to a source expense). When focus is set we scroll the
+  // matching row into view and surface a subtle highlight ring.
+  const [searchParams] = useSearchParams();
+  const focusId = searchParams.get('focus');
+  const focusedRef = useRef<HTMLTableRowElement | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    // Only trim the leading edge — a trailing space is meaningful: it's the
+    // user's "I'm done with this token" signal that triggers backend
+    // word-boundary search (so "pens " no longer matches "Dispenser"). The
+    // backend trims the value before using it as a LIKE pattern.
+    const t = setTimeout(() => setDebouncedSearch(search.trimStart()), 300);
     return () => clearTimeout(t);
   }, [search]);
 
   // Reset to page 1 whenever a filter changes.
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, debouncedSearch, branch, pool, category, dateFrom, dateTo, perPage]);
+  }, [statusFilter, debouncedSearch, pool, category, dateFrom, dateTo, perPage]);
 
   // Form-data drives the filter dropdowns too — same payload as the
   // create-expense form. Cached for a minute, refetched on focus.
@@ -130,7 +224,6 @@ export default function CashFlowExpensesPage() {
       'expenses',
       statusFilter,
       debouncedSearch,
-      branch,
       pool,
       category,
       dateFrom,
@@ -143,7 +236,6 @@ export default function CashFlowExpensesPage() {
         {
           status: statusFilter || undefined,
           search: debouncedSearch || undefined,
-          branch_id: branch === 'general' ? 'general' : branch ? Number(branch) : undefined,
           pool_id: pool ? Number(pool) : undefined,
           category_id: category ? Number(category) : undefined,
           date_from: dateFrom || undefined,
@@ -157,27 +249,18 @@ export default function CashFlowExpensesPage() {
     placeholderData: keepPreviousData,
   });
 
-  const counts: ExpenseStatusCounts = list.data?.status_counts ?? {
-    pending: 0,
-    approved: 0,
-    rejected: 0,
-    flagged: 0,
-  };
-
-  const approve = useMutation({
-    mutationFn: (id: number) => approveExpense(id),
-    onSuccess: () => {
-      toast.success('Expense approved.');
-      qc.invalidateQueries({ queryKey: ['cashflow', 'expenses'] });
-      qc.invalidateQueries({ queryKey: ['cashflow', 'settings'] });
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not approve'),
-  });
+  // Scroll the `?focus=<id>` row into view once the list data has resolved.
+  useEffect(() => {
+    if (!focusId) return;
+    requestAnimationFrame(() => {
+      focusedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [focusId, list.data]);
 
   const unflag = useMutation({
     mutationFn: (id: number) => unflagExpense(id),
     onSuccess: () => {
-      toast.success('Expense unflagged.');
+      toast.success('Payment unflagged.');
       qc.invalidateQueries({ queryKey: ['cashflow', 'expenses'] });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not unflag'),
@@ -188,7 +271,7 @@ export default function CashFlowExpensesPage() {
       const params = new URLSearchParams();
       if (statusFilter) params.set('status', statusFilter);
       if (debouncedSearch) params.set('search', debouncedSearch);
-      if (branch) params.set('branch_id', branch);
+      if (pool) params.set('pool_id', pool);
       if (category) params.set('category_id', category);
       if (dateFrom) params.set('date_from', dateFrom);
       if (dateTo) params.set('date_to', dateTo);
@@ -199,7 +282,6 @@ export default function CashFlowExpensesPage() {
 
   const clearAll = () => {
     setSearch('');
-    setBranch('');
     setPool('');
     setCategory('');
     setDateFrom('');
@@ -207,14 +289,28 @@ export default function CashFlowExpensesPage() {
   };
 
   const hasFilters =
-    !!debouncedSearch || !!branch || !!pool || !!category || !!dateFrom || !!dateTo;
+    !!debouncedSearch || !!pool || !!category || !!dateFrom || !!dateTo;
+
+  // ComboPicker options + active-value labels for the Pool / Category pills.
+  const poolOptions = (formData.data?.pools ?? []).map((p) => ({
+    id: String(p.id),
+    name: p.name,
+  }));
+  const categoryOptions = (formData.data?.categories ?? []).map((c) => ({
+    id: String(c.id),
+    name: c.name,
+  }));
+  const poolLabel = pool ? poolOptions.find((o) => o.id === pool)?.name : undefined;
+  const categoryLabel = category
+    ? categoryOptions.find((o) => o.id === category)?.name
+    : undefined;
 
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
-          <h1 className="text-lg font-semibold text-fg">Expenses</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view expenses.</p>
+          <h1 className="text-lg font-semibold text-fg">Payments</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view payments.</p>
         </Card>
       </div>
     );
@@ -228,7 +324,7 @@ export default function CashFlowExpensesPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       {/* Header + KPI tiles */}
       <ListPageHeader
-        title="Expenses"
+        title="Payments"
         total={total}
         actions={
           <>
@@ -244,90 +340,50 @@ export default function CashFlowExpensesPage() {
             )}
             {canCreate && (
               <Button size="sm" onClick={() => setDialog({ kind: 'create' })}>
-                <Plus className="size-3.5" /> New expense
+                <Plus className="size-3.5" /> New payment
               </Button>
             )}
           </>
         }
       />
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <KpiTile label="Pending" count={counts.pending} tone="warning" />
-        <KpiTile label="Approved" count={counts.approved} tone="success" />
-        <KpiTile label="Rejected" count={counts.rejected} tone="danger" />
-        <KpiTile label="Flagged" count={counts.flagged} tone="warning" />
-      </div>
-
-      {/* Status tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-hairline">
-        {STATUS_TABS.map((tab) => {
-          const active = statusFilter === tab.key;
-          return (
-            <button
-              key={tab.key || 'all'}
-              type="button"
-              onClick={() => setStatusFilter(tab.key)}
-              className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-[12.5px] font-medium transition-colors',
-                active
-                  ? 'border-accent-cyan text-fg'
-                  : 'border-transparent text-fg-muted hover:text-fg',
-              )}
-            >
-              {tab.label}
-              {tab.key && tab.key in counts && (
-                <span className="ml-1.5 rounded-full bg-surface px-1.5 py-px text-[10.5px] tabular-nums text-fg-subtle">
-                  {(counts as Record<string, number | undefined>)[tab.key] ?? 0}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filter row */}
+      {/* Filter row — same shell primitives as Consultations / Treatments
+          (ListSearchInput + FilterPill+ComboPicker) so the page reads as
+          part of the same admin, not a bespoke screen. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-[260px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search description, ref no, vendor, amount…"
-            aria-label="Search expenses"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-          />
-          {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch('')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </div>
-        <FilterSelect
-          label="Branch"
-          value={branch}
-          onChange={setBranch}
-          options={[
-            { value: 'general', label: 'General / Company-wide' },
-            ...(formData.data?.branches ?? []).map((b) => ({ value: String(b.id), label: b.name })),
-          ]}
+        <ListSearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search description, ref, category, pool, vendor, staff, creator, amount, notes…"
+          ariaLabel="Search payments"
         />
-        <FilterSelect
+        <FilterPill
+          icon={Wallet}
           label="Pool"
-          value={pool}
-          onChange={setPool}
-          options={(formData.data?.pools ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+          value={poolLabel}
+          onClear={() => setPool('')}
+          popover={
+            <ComboPicker
+              title="Pool"
+              options={poolOptions}
+              value={pool}
+              onChange={setPool}
+            />
+          }
         />
-        <FilterSelect
+        <FilterPill
+          icon={Tag}
           label="Category"
-          value={category}
-          onChange={setCategory}
-          options={(formData.data?.categories ?? []).map((c) => ({ value: String(c.id), label: c.name }))}
+          value={categoryLabel}
+          onClear={() => setCategory('')}
+          popover={
+            <ComboPicker
+              title="Category"
+              options={categoryOptions}
+              value={category}
+              onChange={setCategory}
+            />
+          }
         />
         <FilterPill
           icon={CalendarDays}
@@ -361,17 +417,37 @@ export default function CashFlowExpensesPage() {
         )}
       </div>
 
+      {/* Quick filters — sits BELOW the filter row to match the
+          Consultations / Treatments page layout. Clicking an active chip
+          toggles it off (= show all). */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        {STATUS_PRESETS.map((p) => {
+          const active = statusFilter === p.key;
+          return (
+            <PresetChip
+              key={p.key}
+              label={p.label}
+              tone={p.tone}
+              active={active}
+              onToggle={() => setStatusFilter(active ? '' : p.key)}
+            />
+          );
+        })}
+      </div>
+
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="w-[10%] pl-4">Date</TableHead>
-              <TableHead className="w-[26%]">Description</TableHead>
-              <TableHead className="w-[12%]">Category</TableHead>
-              <TableHead className="w-[14%]">Branch / Pool</TableHead>
-              <TableHead className="w-[10%] text-end">Amount</TableHead>
-              <TableHead className="w-[10%]">Status</TableHead>
-              <TableHead className="w-[18%] pr-3 text-end" />
+              <TableHead className="w-[9%] pl-4">Date</TableHead>
+              <TableHead className="w-[42%]">Description</TableHead>
+              <TableHead className="w-[14%]">Category</TableHead>
+              <TableHead className="w-[9%]">Pool</TableHead>
+              <TableHead className="w-[11%] pr-6 text-end">Amount</TableHead>
+              <TableHead className="w-[15%] pr-3 text-end" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -393,26 +469,28 @@ export default function CashFlowExpensesPage() {
                 <ExpenseRow
                   key={e.id}
                   expense={e}
+                  isFocused={focusId != null && Number(focusId) === e.id}
+                  focusedRef={focusedRef}
                   permissions={{
-                    approve: canApprove,
-                    reject: canReject,
-                    edit: canEdit,
-                    resubmit: canResubmit,
                     void: canVoid,
                     unflag: canUnflag,
+                    reject: canReject,
                     audit: canViewAudit,
+                    // Server enforces `cashflow_expense_create` on the
+                    // resulting POST /store; the slug above is purely a UX
+                    // gate so the Copy icon doesn't show for users who
+                    // can't actually persist the duplicate.
+                    duplicate: canDuplicate && canCreate,
                   }}
-                  busyId={
-                    approve.isPending ? approve.variables ?? null :
-                    unflag.isPending ? unflag.variables ?? null : null
-                  }
-                  onApprove={() => approve.mutate(e.id)}
-                  onUnflag={() => unflag.mutate(e.id)}
-                  onReject={() => setDialog({ kind: 'reject', expense: e })}
-                  onEdit={() => setDialog({ kind: 'edit', expense: e })}
-                  onResubmit={() => setDialog({ kind: 'resubmit', expense: e })}
+                  busyId={unflag.isPending ? unflag.variables ?? null : null}
+                  onUnflag={() => setDialog({ kind: 'unflag', expense: e })}
                   onVoid={() => setDialog({ kind: 'void', expense: e })}
+                  onReject={() => setDialog({ kind: 'reject', expense: e })}
                   onAudit={() => setDialog({ kind: 'audit', expense: e })}
+                  onView={() => setDialog({ kind: 'view', expense: e })}
+                  onPreviewAttachment={(url) => setPreview({ kind: 'legacy', url })}
+                  onPreviewAttachments={(atts) => setPreview({ kind: 'attachments', attachments: atts })}
+                  onDuplicate={() => setDialog({ kind: 'duplicate', expense: e })}
                 />
               ))}
           </TableBody>
@@ -424,11 +502,11 @@ export default function CashFlowExpensesPage() {
               <Receipt className="size-5" />
             </div>
             <h3 className="mt-4 text-[14px] font-medium text-fg">
-              {hasFilters || statusFilter ? 'No expenses match these filters' : 'No expenses recorded yet'}
+              {hasFilters || statusFilter ? 'No payments match these filters' : 'No payments recorded yet'}
             </h3>
             {!hasFilters && !statusFilter && canCreate && (
               <Button size="sm" className="mt-3" onClick={() => setDialog({ kind: 'create' })}>
-                <Plus className="size-3.5" /> Record your first expense
+                <Plus className="size-3.5" /> Record your first payment
               </Button>
             )}
           </div>
@@ -436,7 +514,7 @@ export default function CashFlowExpensesPage() {
 
         {list.error && (
           <ErrorBox className="rounded-none border-t border-hairline">
-            Couldn't load expenses: {(list.error as Error).message}
+            Couldn't load payments: {(list.error as Error).message}
           </ErrorBox>
         )}
 
@@ -460,6 +538,14 @@ export default function CashFlowExpensesPage() {
         open={dialog.kind === 'create'}
         onOpenChange={(o) => !o && setDialog({ kind: 'closed' })}
       />
+      {dialog.kind === 'duplicate' && (
+        <ExpenseFormDialog
+          mode="create"
+          prefillFrom={dialog.expense}
+          open
+          onOpenChange={(o) => !o && setDialog({ kind: 'closed' })}
+        />
+      )}
       {dialog.kind === 'edit' && (
         <ExpenseFormDialog
           mode="edit"
@@ -468,35 +554,43 @@ export default function CashFlowExpensesPage() {
           onOpenChange={(o) => !o && setDialog({ kind: 'closed' })}
         />
       )}
-      {dialog.kind === 'resubmit' && (
-        <ExpenseFormDialog
-          mode="resubmit"
+      {dialog.kind === 'unflag' && (
+        <UnflagConfirmDialog
           expense={dialog.expense}
-          open
-          onOpenChange={(o) => !o && setDialog({ kind: 'closed' })}
+          busy={unflag.isPending}
+          onClose={() => setDialog({ kind: 'closed' })}
+          onConfirm={() => {
+            unflag.mutate(dialog.expense.id, {
+              onSuccess: () => setDialog({ kind: 'closed' }),
+            });
+          }}
         />
       )}
-      <ReasonPromptDialog
-        open={dialog.kind === 'reject'}
-        onClose={() => setDialog({ kind: 'closed' })}
-        icon={XCircle}
-        title="Reject expense?"
-        description="The submitter will see your reason and can resubmit a corrected entry."
-        mutate={(reason) => rejectExpense((dialog as { expense: ExpenseListItem }).expense?.id ?? 0, reason)}
-        successMessage="Expense rejected."
-        invalidateKey={['cashflow', 'expenses']}
-        submitLabel="Reject"
-      />
       <ReasonPromptDialog
         open={dialog.kind === 'void'}
         onClose={() => setDialog({ kind: 'closed' })}
         icon={Ban}
-        title="Void expense?"
+        title="Void payment?"
         description="Voiding reverses any pool debit. The entry stays visible in audit logs."
         mutate={(reason) => voidExpense((dialog as { expense: ExpenseListItem }).expense?.id ?? 0, reason)}
-        successMessage="Expense voided."
-        invalidateKey={['cashflow', 'expenses']}
+        successMessage="Payment voided."
+        // Void rewinds the pool deduction, so Settings page pool balances
+        // need to refresh alongside the expense list.
+        invalidateKey={[['cashflow', 'expenses'], ['cashflow', 'settings']]}
         submitLabel="Void"
+        minLength={10}
+      />
+      <ReasonPromptDialog
+        open={dialog.kind === 'reject'}
+        onClose={() => setDialog({ kind: 'closed' })}
+        icon={RotateCcw}
+        title="Reject — send back to creator?"
+        description="The creator can edit this row to apply your fixes (even without the global edit permission). It auto re-approves when they save. Pool balance is unchanged."
+        mutate={(reason) => rejectExpense((dialog as { expense: ExpenseListItem }).expense?.id ?? 0, reason)}
+        successMessage="Payment rejected — sent back for revision."
+        invalidateKey={[['cashflow', 'expenses']]}
+        submitLabel="Reject"
+        minLength={5}
       />
       {dialog.kind === 'audit' && (
         <AuditTrailDialog
@@ -505,72 +599,62 @@ export default function CashFlowExpensesPage() {
           title={`Audit trail · ${dialog.expense.description}`}
           description={
             <>
-              {formatCurrency(Number(dialog.expense.amount))} · {dialog.expense.expense_date.slice(0, 10)}
+              {formatCurrency(Number(dialog.expense.amount))} · {formatTableDate(dialog.expense.expense_date).date}
             </>
           }
           queryKey={['cashflow', 'expenses', 'audit', dialog.expense.id]}
           fetcher={(signal) => fetchExpenseAudit(dialog.expense.id, signal)}
         />
       )}
+      {dialog.kind === 'view' && (
+        <ExpenseViewDialog
+          open
+          onClose={() => setDialog({ kind: 'closed' })}
+          expense={dialog.expense}
+          onPreviewAttachment={(url) => setPreview({ kind: 'legacy', url })}
+          /* Click an uploaded attachment in the body → open the gallery
+             with that file focused. Same modal as the row's paperclip,
+             so the preview flow is unified across the page. */
+          onPreviewAttachments={(atts, idx) =>
+            setPreview({ kind: 'attachments', attachments: atts, initialIndex: idx })
+          }
+          /* Edit is gated by permission AND row-state. Voided rows are
+             immutable. The creator can edit their own rejected row
+             even without `cashflow_expense_edit` (escape hatch). */
+          onRequestEdit={
+            canEditExpense(dialog.expense) && !dialog.expense.voided_at
+              ? () => setDialog({ kind: 'edit', expense: dialog.expense })
+              : undefined
+          }
+          /* Click-through for Reused-receipt #IDs. Fetches the target row
+             through the existing list endpoint (server applies account
+             scoping) and swaps it into the open drawer, so the user can
+             investigate the conflict without unmounting the dialog. */
+          onOpenExpense={async (id) => {
+            try {
+              const row = await fetchExpenseById(id);
+              if (row) {
+                setDialog({ kind: 'view', expense: row });
+              } else {
+                toast.error(`Payment #${id} is no longer available.`);
+              }
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'Could not open payment';
+              toast.error(msg);
+            }
+          }}
+        />
+      )}
+      {preview && (
+        <AttachmentGalleryDialog
+          open
+          onClose={() => setPreview(null)}
+          {...(preview.kind === 'attachments'
+            ? { attachments: preview.attachments, initialIndex: preview.initialIndex }
+            : { legacyUrl: preview.url })}
+        />
+      )}
     </div>
-  );
-}
-
-function KpiTile({
-  label,
-  count,
-  tone,
-}: {
-  label: string;
-  count: number;
-  tone: 'success' | 'warning' | 'danger';
-}) {
-  const dotClass =
-    tone === 'success'
-      ? 'bg-success'
-      : tone === 'warning'
-        ? 'bg-accent-amber'
-        : 'bg-danger';
-  return (
-    <div className="rounded-lg border border-hairline bg-elevated px-3 py-2.5">
-      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-        <span className={cn('inline-block size-1.5 rounded-full', dotClass)} aria-hidden />
-        {label}
-      </div>
-      <div className="mt-0.5 text-[20px] font-semibold tabular-nums text-fg">
-        {count.toLocaleString()}
-      </div>
-    </div>
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-}) {
-  return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent pr-1 text-fg focus:outline-none"
-      >
-        <option value="">All</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 
@@ -578,53 +662,165 @@ function ExpenseRow({
   expense: e,
   permissions,
   busyId,
-  onApprove,
+  isFocused,
+  focusedRef,
   onUnflag,
-  onReject,
-  onEdit,
-  onResubmit,
   onVoid,
+  onReject,
   onAudit,
+  onView,
+  onPreviewAttachment,
+  onPreviewAttachments,
+  onDuplicate,
 }: {
   expense: ExpenseListItem;
   permissions: {
-    approve: boolean;
-    reject: boolean;
-    edit: boolean;
-    resubmit: boolean;
     void: boolean;
     unflag: boolean;
+    reject: boolean;
     audit: boolean;
+    duplicate: boolean;
   };
   busyId: number | null;
-  onApprove: () => void;
+  /** True when this row matches the `?focus=<id>` query param. Drives a
+   *  ring highlight + scroll-into-view via the parent's ref callback. */
+  isFocused: boolean;
+  focusedRef: React.RefObject<HTMLTableRowElement | null>;
   onUnflag: () => void;
-  onReject: () => void;
-  onEdit: () => void;
-  onResubmit: () => void;
   onVoid: () => void;
+  onReject: () => void;
   onAudit: () => void;
+  onView: () => void;
+  onPreviewAttachment: (url: string) => void;
+  /** Multi-file gallery for uploaded `expense_attachments`. Distinct from
+   *  the legacy single-URL preview so the row can choose between them. */
+  onPreviewAttachments: (attachments: ExpenseAttachment[]) => void;
+  onDuplicate: () => void;
 }) {
   const voided = !!e.voided_at;
   const flagged = !!e.is_flagged && !voided;
-  const branch = e.forBranch ?? e.for_branch;
   const pool = e.paidFromPool ?? e.paid_from_pool;
-  const branchLabel = e.is_for_general ? 'General' : branch?.name ?? '—';
-  const poolLabel = pool?.name ?? (e.staff?.name ? `Staff: ${e.staff.name}` : '—');
+  const poolFullLabel = pool?.name ?? (e.staff?.name ? `Staff: ${e.staff.name}` : '—');
+  // Compact the visible label but keep the original on hover via `title`.
+  const poolLabel = pool?.name ? shortPoolName(pool.name) : poolFullLabel;
   const isBusy = busyId === e.id;
 
   return (
-    <TableRow className={cn('group', voided && 'opacity-70')}>
-      <TableCell className="py-2.5 pl-4 text-[12.5px] text-fg-muted nums-tabular">
-        {e.expense_date.slice(0, 10)}
+    <TableRow
+      ref={isFocused ? focusedRef : undefined}
+      className={cn(
+        'group',
+        voided && 'opacity-70',
+        // Status-driven left border. Voided takes priority since it implies
+        // both the row is no longer actionable AND any flag is stale.
+        voided
+          ? 'border-l-2 border-l-fg-subtle/40'
+          : flagged
+            ? 'border-l-2 border-l-warning'
+            : e.status === 'rejected'
+              ? 'border-l-2 border-l-danger'
+              : null,
+        // Soft highlight when this row matches the `?focus=<id>` drill-down.
+        isFocused && 'bg-accent-cyan/10 ring-1 ring-inset ring-accent-cyan/30',
+      )}
+    >
+      <TableCell className="py-2.5 pl-4 text-[12.5px] text-fg-muted nums-tabular whitespace-nowrap">
+        {formatTableDate(e.expense_date).date}
       </TableCell>
       <TableCell>
         <div className="flex items-start gap-2">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
-            <Receipt className="size-3.5" />
-          </div>
+          {/* Payment marker — tight inline chip pairing the Receipt
+              icon (visual identity) with `#<id>` (the actual info).
+              No ring, minimal padding, half the prior height — the
+              chip should read as "row metadata" not "header card".
+              `select-all` scoped to the number so double-click copies
+              `#234` without the icon. Mirrors the `#234` syntax used
+              by Reused-receipt matches and the view-drawer kicker. */}
+          <span
+            className="inline-flex h-5 shrink-0 items-center gap-0.5 self-center rounded-md bg-accent-cyan/10 pl-1 pr-1.5 leading-none text-accent-cyan-hover"
+            title={`Payment #${e.id}`}
+          >
+            <Receipt className="size-3 shrink-0" aria-hidden />
+            <span className="select-all font-mono text-[10px] font-semibold tabular-nums">
+              {e.id}
+            </span>
+          </span>
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-medium text-fg">{e.description}</div>
+            <div className="flex items-center gap-1.5">
+              {/* Description text is the primary click target for opening
+                  the View dialog — the standalone Eye icon in the row's
+                  action column was retired 2026-05-13 in favour of this
+                  click affordance. */}
+              <button
+                type="button"
+                onClick={onView}
+                title="View payment details"
+                className="cursor-pointer truncate text-left text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus:outline-none focus-visible:underline"
+              >
+                {e.description}
+              </button>
+              {/* Status chip — only shown for attention states (Approved is
+                  the silent default). Sits inline with the description so
+                  the Status column can be retired entirely. */}
+              {voided ? (
+                <Badge variant="neutral" dot>Voided</Badge>
+              ) : e.status === 'approved' ? null : (
+                <StatusBadge status={e.status} />
+              )}
+              {/* Attachment chip — paperclip + file count, cyan-tinted
+                  pill. Count covers uploaded files (preferred) or the
+                  legacy URL as a single item. Clicking opens the unified
+                  gallery (gallery mode for uploads, Drive iframe for
+                  the legacy link). Flag status follows below; edit
+                  status lives in the audit-trail action. */}
+              {(() => {
+                const uploaded = e.attachments?.length ?? 0;
+                const count = uploaded > 0 ? uploaded : (e.attachment_url ? 1 : 0);
+                if (count === 0) return null;
+                const label = `${count} file${count === 1 ? '' : 's'} — preview`;
+                return (
+                  <button
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 py-0.5 text-[11px] font-medium text-fg-subtle transition-colors hover:bg-surface hover:text-accent-cyan focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      // Gallery wins when uploads exist (carries more
+                      // files); legacy URL only fires when there are
+                      // no uploads at all.
+                      if (uploaded > 0 && e.attachments) {
+                        onPreviewAttachments(e.attachments);
+                      } else if (e.attachment_url) {
+                        onPreviewAttachment(e.attachment_url);
+                      }
+                    }}
+                  >
+                    <Paperclip className="size-3" aria-hidden />
+                    <span className="tabular-nums">{count}</span>
+                  </button>
+                );
+              })()}
+              {flagged && (
+                <span
+                  tabIndex={0}
+                  aria-label={`Flagged: ${e.flag_reason ?? 'reason unavailable'}`}
+                  title={e.flag_reason ?? 'Flagged'}
+                  className="inline-flex shrink-0 cursor-help items-center gap-0.5 rounded text-[11px] font-medium text-warning focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                >
+                  <Flag className="size-3" aria-hidden />
+                  <span className="truncate">{firstFlagReason(e.flag_reason)}</span>
+                  {extraFlagCount(e.flag_reason) > 0 && (
+                    <span
+                      aria-hidden
+                      className="ml-0.5 rounded-full bg-warning/15 px-1 py-px text-[10px] font-semibold leading-none text-warning"
+                    >
+                      +{extraFlagCount(e.flag_reason)}
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
             <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-fg-subtle">
               {e.reference_no && <span className="truncate">Ref: {e.reference_no}</span>}
               {e.vendor?.name && (
@@ -644,62 +840,39 @@ function ExpenseRow({
         </div>
       </TableCell>
       <TableCell className="text-[12.5px] text-fg-muted">
-        <span className="truncate">{e.category?.name ?? '—'}</span>
+        <div className="line-clamp-2 break-words" title={e.category?.name ?? undefined}>
+          {e.category?.name ?? '—'}
+        </div>
       </TableCell>
       <TableCell className="text-[12.5px] text-fg-muted">
-        <div className="truncate">{branchLabel}</div>
-        <div className="truncate text-[11px] text-fg-subtle">{poolLabel}</div>
-      </TableCell>
-      <TableCell className="text-end text-[13px] font-medium tabular-nums text-fg">
-        {formatCurrency(Number(e.amount))}
-      </TableCell>
-      <TableCell>
-        <div className="flex flex-wrap items-center gap-1">
-          {voided ? (
-            <Badge variant="neutral" dot>Voided</Badge>
-          ) : (
-            <StatusBadge status={e.status} />
-          )}
-          {flagged && (
-            <Badge variant="warning" dot title={e.flag_reason ?? undefined}>
-              <Flag className="mr-1 inline size-3" /> Flagged
-            </Badge>
-          )}
-          {e.edit_reason && !voided && (
-            <Badge variant="neutral" title={`Edited: ${e.edit_reason}`}>edited</Badge>
-          )}
+        <div className="line-clamp-2 break-words" title={poolFullLabel}>
+          {poolLabel}
         </div>
+      </TableCell>
+      <TableCell className="pr-6 text-end text-[13px] font-medium tabular-nums text-fg">
+        {formatCurrency(Number(e.amount))}
       </TableCell>
       <TableCell className="pr-3 text-end">
         <div className="flex items-center justify-end gap-0.5">
-          {!voided && permissions.approve && e.status === 'pending' && (
-            <RowAction
-              icon={CheckCircle2}
-              label="Approve"
-              tone="success"
-              busy={isBusy}
-              onClick={onApprove}
-            />
-          )}
-          {!voided && permissions.reject && e.status === 'pending' && (
-            <RowAction icon={XCircle} label="Reject" tone="danger" onClick={onReject} />
-          )}
+          {/* View action retired 2026-05-13 — click the description text
+              in the row instead. */}
           {!voided && flagged && permissions.unflag && (
             <RowAction icon={AlertTriangle} label="Unflag" busy={isBusy} onClick={onUnflag} />
           )}
-          {!voided && e.status === 'rejected' && permissions.resubmit && (
-            <RowAction
-              icon={RefreshCcw}
-              label="Edit & resubmit"
-              tone="success"
-              onClick={onResubmit}
-            />
-          )}
-          {!voided && permissions.edit && (
-            <RowAction icon={Pencil} label="Edit" onClick={onEdit} />
+          {/* Edit action moved into the View dialog footer 2026-05-13.
+              The row's description button opens View; the dialog then
+              gates the Edit button on cashflow_expense_edit. */}
+          {/* Reject = "send back to the creator for revisions". Hidden
+              on already-rejected and voided rows (no double-rejects,
+              no rejecting a voided row). */}
+          {!voided && e.status !== 'rejected' && permissions.reject && (
+            <RowAction icon={RotateCcw} label="Reject — send back" onClick={onReject} />
           )}
           {!voided && permissions.void && (
             <RowAction icon={Ban} label="Void" tone="danger" onClick={onVoid} />
+          )}
+          {voided && permissions.duplicate && (
+            <RowAction icon={Copy} label="Duplicate as new" onClick={onDuplicate} />
           )}
           {permissions.audit && (
             <RowAction icon={History} label="Audit trail" onClick={onAudit} />
@@ -711,14 +884,18 @@ function ExpenseRow({
 }
 
 function StatusBadge({ status }: { status: ExpenseListItem['status'] }) {
+  // Approved is the silent default and renders nothing. Pending /
+  // Rejected are legacy values that no longer occur on new rows after
+  // Option A (2026-05-13); any pre-existing rows are migrated. Kept
+  // here as a safety net so a stale fixture or import doesn't crash.
   switch (status) {
-    case 'approved':
-      return <Badge variant="success" dot>Approved</Badge>;
     case 'rejected':
-      return <Badge variant="danger" dot>Rejected</Badge>;
+      return <Badge variant="danger" dot>Rejected (legacy)</Badge>;
     case 'pending':
+      return <Badge variant="warning" dot>Pending (legacy)</Badge>;
+    case 'approved':
     default:
-      return <Badge variant="warning" dot>Pending</Badge>;
+      return null;
   }
 }
 
@@ -727,32 +904,109 @@ function RowAction({
   label,
   tone,
   busy,
+  disabled,
+  title,
   onClick,
 }: {
-  icon: typeof Pencil;
+  icon: typeof Ban;
   label: string;
   tone?: 'success' | 'danger';
   busy?: boolean;
+  disabled?: boolean;
+  title?: string;
   onClick: () => void;
 }) {
+  const isDisabled = busy || disabled;
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
+      title={title ?? label}
       onClick={onClick}
-      disabled={busy}
+      disabled={isDisabled}
       className={cn(
         'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         tone === 'success' && 'hover:text-success',
         tone === 'danger' && 'hover:text-danger',
         !tone && 'hover:text-fg',
+        isDisabled && 'cursor-not-allowed opacity-50 hover:bg-transparent',
         busy && 'opacity-60',
       )}
     >
       {busy ? <Spinner className="size-3.5" /> : <Icon className="size-3.5" />}
     </button>
+  );
+}
+
+/**
+ * Confirm dialog for the Unflag row action. Surfaces the row's current
+ * flag reasons so the admin sees exactly what they're dismissing before
+ * the flag state is cleared (the audit trail still preserves the prior
+ * reason — see CashFlowExpensesController::expensesUnflag).
+ */
+function UnflagConfirmDialog({
+  expense,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  expense: ExpenseListItem;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const reasons = (expense.flag_reason ?? '')
+    .split(';')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+
+  return (
+    <Dialog open onOpenChange={(next) => !busy && !next && onClose()}>
+      <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogHero
+          icon={AlertTriangle}
+          tone="warning"
+          title="Clear flag on this payment?"
+          description={
+            <>
+              <span className="font-medium text-fg">{expense.description}</span> · {formatCurrency(Number(expense.amount))}
+              <br />
+              The flag will be removed from the row. The prior reason stays in the audit trail.
+            </>
+          }
+        />
+        <div className="px-5 pt-3 pb-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+            Current flag {reasons.length === 1 ? 'reason' : 'reasons'}
+          </div>
+          {reasons.length > 0 ? (
+            <ul className="mt-1.5 space-y-1">
+              {reasons.map((r, i) => (
+                <li
+                  key={`${r}-${i}`}
+                  className="flex items-start gap-1.5 rounded-md bg-warning-soft/40 px-2.5 py-1.5 text-[12.5px] text-fg ring-1 ring-inset ring-warning/20"
+                >
+                  <Flag className="mt-0.5 size-3 shrink-0 text-warning" aria-hidden />
+                  <span>{r}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="mt-1.5 text-[12.5px] text-fg-subtle">No reason recorded.</div>
+          )}
+        </div>
+        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={onConfirm} disabled={busy}>
+            {busy && <Spinner />}
+            Clear flag
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
