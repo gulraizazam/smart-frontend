@@ -131,10 +131,14 @@ export const NAV: NavItem[] = [
         // user with zero cashflow permissions sees no items here, and
         // `filterNavByPermissions` then prunes the entire Cash Flow group
         // so the section header disappears too.
-        { label: 'Expenses', to: '/cashflow/expenses', implemented: true, permission: ['cashflow_expense_view', 'cashflow_manage'] },
-        { label: 'Transfers', to: '/cashflow/transfers', implemented: true, permission: ['cashflow_transfer_view', 'cashflow_manage'] },
+        { label: 'Payments', to: '/cashflow/payments', implemented: true, permission: ['cashflow_expense_view', 'cashflow_manage'] },
+        // Cash Movements is the unified home for Transfers + Staff Advances +
+        // Staff Returns + Staff-to-Staff handovers. The legacy
+        // /cashflow/transfers and /cashflow/staff paths still resolve (they
+        // redirect to /cashflow/movements via main.tsx) so any stale
+        // bookmarks land here.
+        { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow_transfer_view', 'cashflow_staff_advance_view', 'cashflow_staff_advance', 'cashflow_manage'] },
         { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow_vendor_view', 'cashflow_manage'] },
-        { label: 'Staff Advances', to: '/cashflow/staff', implemented: true, permission: ['cashflow_staff_advance_view', 'cashflow_manage'] },
         { label: 'FDM View', to: '/cashflow/fdm', implemented: true, permission: ['cashflow_fdm_view', 'cashflow_manage'] },
         { label: 'Reports', to: '/cashflow/reports', permission: ['cashflow_reports', 'cashflow_manage'] },
         { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow_settings', 'cashflow_manage'] },

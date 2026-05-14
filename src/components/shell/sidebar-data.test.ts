@@ -44,7 +44,7 @@ describe('sidebar IA', () => {
 describe('activeGroupForPath', () => {
   it('returns the owning group key for a leaf path', () => {
     expect(activeGroupForPath('/leads')).toBe('clinic');
-    expect(activeGroupForPath('/cashflow/expenses')).toBe('cashflow');
+    expect(activeGroupForPath('/cashflow/payments')).toBe('cashflow');
     expect(activeGroupForPath('/hr/employees')).toBe('people');
     expect(activeGroupForPath('/settings/regions')).toBe('settings');
   });
@@ -118,5 +118,25 @@ describe('filterNavByPermissions', () => {
       },
     ];
     expect(filterNavByPermissions(synthetic, () => false)).toEqual([]);
+  });
+
+  /**
+   * Cash Movements is the unified surface for Transfers + Staff Advances +
+   * Staff Returns + Staff-to-Staff handovers. The legacy menu items were
+   * retired 2026-05-13. Their routes remain registered (main.tsx) so direct
+   * bookmarks keep working, but the sidebar shows only the one entry.
+   */
+  it('shows Cash Movements as the only cashflow-movement menu entry (legacy entries retired)', () => {
+    const filtered = filterNavByPermissions(NAV, () => true);
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow).toBeTruthy();
+    if (cashflow?.type === 'group') {
+      const labels = cashflow.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).toContain('Cash Movements');
+      expect(labels).not.toContain('Transfers');
+      expect(labels).not.toContain('Staff Advances');
+    }
   });
 });

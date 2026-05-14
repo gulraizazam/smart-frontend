@@ -171,7 +171,12 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
 
             const g = item.group;
             const Icon = g.icon;
-            const isOpen = openGroup === g.key && !collapsed;
+            // When a search is active, auto-expand every surviving group
+            // so the matching sub-menu items are visible — otherwise the
+            // user types "invoice", sees only the collapsed "Finance"
+            // parent, and has to click to discover where the match is.
+            const isFiltering = query.trim().length > 0;
+            const isOpen = !collapsed && (isFiltering || openGroup === g.key);
             const groupHasActive = activeGroupForPath(location.pathname) === g.key;
 
             return (

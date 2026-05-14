@@ -3,7 +3,7 @@ import { firstAllowedCashflowChild, CASHFLOW_CHILDREN } from './cashflow-nav';
 
 describe('firstAllowedCashflowChild', () => {
   it('returns the first child for a user with cashflow_manage (covers all)', () => {
-    expect(firstAllowedCashflowChild(['cashflow_manage'])).toBe('/cashflow/expenses');
+    expect(firstAllowedCashflowChild(['cashflow_manage'])).toBe('/cashflow/payments');
   });
 
   it('returns the matching child when only a later gate is held', () => {
@@ -11,10 +11,16 @@ describe('firstAllowedCashflowChild', () => {
     expect(firstAllowedCashflowChild(['cashflow_settings'])).toBe('/cashflow/settings');
   });
 
-  it('walks the list in order — expenses wins over transfers when both granted', () => {
+  it('walks the list in order — payments wins over movements when both granted', () => {
     expect(
       firstAllowedCashflowChild(['cashflow_transfer_view', 'cashflow_expense_view']),
-    ).toBe('/cashflow/expenses');
+    ).toBe('/cashflow/payments');
+  });
+
+  it('routes users with only transfer or staff slugs to the unified movements page', () => {
+    expect(firstAllowedCashflowChild(['cashflow_transfer_view'])).toBe('/cashflow/movements');
+    expect(firstAllowedCashflowChild(['cashflow_staff_advance_view'])).toBe('/cashflow/movements');
+    expect(firstAllowedCashflowChild(['cashflow_staff_advance'])).toBe('/cashflow/movements');
   });
 
   it('returns null when no cashflow permission is held', () => {
@@ -24,7 +30,7 @@ describe('firstAllowedCashflowChild', () => {
 
   it('returns the first child when permissions array is undefined (legacy fallback)', () => {
     // hasAnyPermission returns true for undefined input — preserves pre-permissions behavior.
-    expect(firstAllowedCashflowChild(undefined)).toBe('/cashflow/expenses');
+    expect(firstAllowedCashflowChild(undefined)).toBe('/cashflow/payments');
   });
 
   it('every child route is registered under /cashflow/', () => {

@@ -163,21 +163,125 @@ export async function toggleStaffEligibility(userId: number, eligible: boolean):
 }
 
 // ---------------------------------------------------------------------------
+// Period locks — admin-only month/year closures that block backdated writes.
+// `PeriodLockService::getLocks` returns the rows with `lockedByUser` and
+// `unlockedByUser` relations eager-loaded.
+// ---------------------------------------------------------------------------
+
+export type PeriodLock = {
+  id: number;
+  account_id: number;
+  month: number;
+  year: number;
+  locked_by: number;
+  locked_at?: string | null;
+  unlocked_by: number | null;
+  unlocked_at: string | null;
+  unlock_reason: string | null;
+  /** JSON column: balance snapshot at lock-time. Shape varies; treat as opaque. */
+  balance_snapshot: unknown;
+  created_at: string;
+  updated_at: string;
+  lockedByUser?: { id: number; name: string } | null;
+  unlockedByUser?: { id: number; name: string } | null;
+};
+
+export async function fetchPeriodLocks(signal?: AbortSignal): Promise<PeriodLock[]> {
+  return api.get<PeriodLock[]>('/api/cashflow/period-locks/data', { signal });
+}
+
+export async function lockPeriod(month: number, year: number): Promise<PeriodLock> {
+  return api.post<PeriodLock>('/api/cashflow/period-locks/lock', { month, year });
+}
+
+export async function unlockPeriod(id: number, reason: string): Promise<PeriodLock> {
+  return api.post<PeriodLock>(`/api/cashflow/period-locks/${id}/unlock`, { reason });
+}
+
+// ---------------------------------------------------------------------------
+// Module-wide audit log — paginated viewer on the Settings page. Per-entity
+// audit dialogs use the dedicated `/expenses/{id}/audit` etc routes; this is
+// the cross-entity admin viewer.
+// ---------------------------------------------------------------------------
+
+/** Subset of the response shape returned by `CashFlowSettingsController::auditLogs`. */
+export type CashflowAuditLogsResponse = {
+  data: CashflowAuditEntry[];
+  meta: { current_page: number; last_page: number; per_page: number; total: number };
+};
+
+export type CashflowAuditLogFilters = {
+  entity_type?: string;
+  action?: string;
+};
+
+export async function fetchCashflowAuditLogs(
+  filters: CashflowAuditLogFilters,
+  page: number,
+  perPage: number,
+  signal?: AbortSignal,
+): Promise<CashflowAuditLogsResponse> {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('per_page', String(perPage));
+  if (filters.entity_type) params.set('entity_type', filters.entity_type);
+  if (filters.action) params.set('action', filters.action);
+  // The audit-logs endpoint returns the envelope with `meta` sibling outside
+  // of `data` (same shape as expenses list). Use raw mode so api.ts doesn't
+  // strip the meta block.
+  const raw = await api.get<{
+    success: boolean;
+    data: CashflowAuditEntry[];
+    meta: CashflowAuditLogsResponse['meta'];
+  }>(`/api/cashflow/settings/audit-logs?${params.toString()}`, { signal, raw: true });
+  return { data: raw.data, meta: raw.meta };
+}
+
+// ---------------------------------------------------------------------------
 // Expenses — list, filters, CRUD-ish (create / approve / reject / resubmit /
 // edit / void / unflag), per-entity audit log, CSV export.
 // ---------------------------------------------------------------------------
 
 export type ExpenseStatus = 'pending' | 'approved' | 'rejected';
 
-/** Status filter values accepted by the list endpoint — includes derived/virtual ones. */
+/**
+ * Status filter values accepted by the list endpoint — real statuses plus
+ * the derived/virtual ones (flagged/voided/edited). Personal "my_pending" /
+ * "my_rejected" pseudo-statuses were retired 2026-05-13 alongside the
+ * chips that exposed them.
+ */
+// Status filter values used by the list query. `''` = all rows;
+// `'flagged' | 'voided' | 'edited'` are derived flags rather than the
+// row's `status` column. The base `ExpenseStatus` enum members
+// ('approved' | 'pending' | 'rejected') still appear in the union for
+// completeness — legacy rows can carry pending / rejected even though
+// new ones never do post-2026-05-13.
 export type ExpenseStatusFilter =
   | ''
   | ExpenseStatus
   | 'flagged'
   | 'voided'
-  | 'edited'
-  | 'my_pending'
-  | 'my_rejected';
+  /** `flag:<reason>` drills into a specific flag rule (e.g.
+   *  `flag:No invoice`). Backend matches `flag_reason LIKE '%<reason>%'`
+   *  scoped to flagged + non-voided rows. */
+  | `flag:${string}`;
+
+/**
+ * Flag-reason chips shown in the quick-filter rail. This is the
+ * CURATED subset of `ExpenseService::checkAndFlag()`'s 9 rules — the
+ * other 5 (Above threshold, Duplicate description, Voided twin,
+ * Vendor overpaid, Pool negative) still tag rows and surface in the
+ * per-row flag badge, they just don't get a top-level chip.
+ *
+ * Order matters — chips render left-to-right in this sequence.
+ */
+export const FLAG_REASONS = [
+  'No invoice',
+  'Reused receipt',
+  'Duplicate vendor + amount',
+  'Vendor pending',
+] as const;
+export type FlagReason = typeof FLAG_REASONS[number];
 
 export type ExpenseListItem = {
   id: number;
@@ -217,7 +321,75 @@ export type ExpenseListItem = {
   /** Server returns the most recent edit-log row when the expense has been edited. */
   last_edit_log?: { id: number; user?: { id: number; name: string } | null; changes?: unknown; created_at?: string } | null;
   lastEditLog?: { id: number; user?: { id: number; name: string } | null; changes?: unknown; created_at?: string } | null;
+  /** Uploaded receipts/invoices (R2-backed). Legacy rows use `attachment_url` instead and have an empty list here. */
+  attachments?: ExpenseAttachment[];
 };
+
+/**
+ * One uploaded receipt/invoice attached to a payment. The list endpoint
+ * returns the bare metadata; signed download URLs are minted on demand
+ * via `getExpenseAttachmentSignedUrl()` so the URLs stay short-lived.
+ */
+export type ExpenseAttachment = {
+  id: number;
+  expense_id: number | null;
+  file_name: string;
+  file_size: number;
+  mime_type: string;
+  sha256: string;
+  uploaded_at?: string;
+};
+
+/**
+ * Response shape from POST /attachments. The server bakes a 15-min
+ * signed URL into the response so the SPA can render an instant
+ * preview without a second round-trip.
+ */
+export type UploadAttachmentResponse = ExpenseAttachment & {
+  signed_url: string;
+  signed_url_expires_at: string;
+};
+
+export type SignedUrlResponse = {
+  url: string;
+  expires_at: string;
+};
+
+/**
+ * Upload one invoice/receipt file. `expense_id` is optional — the SPA
+ * uploads while the form is still being filled, then passes the
+ * returned IDs along when the expense is finally saved.
+ */
+export async function uploadExpenseAttachment(
+  file: File,
+  expenseId?: number,
+  signal?: AbortSignal,
+): Promise<UploadAttachmentResponse> {
+  const fd = new FormData();
+  fd.append('file', file);
+  if (expenseId) fd.append('expense_id', String(expenseId));
+  return api.post<UploadAttachmentResponse>(
+    '/api/cashflow/expenses/attachments',
+    fd,
+    { signal },
+  );
+}
+
+/** Fresh 15-min signed URL for previewing/downloading an attachment. */
+export async function getExpenseAttachmentSignedUrl(
+  id: number,
+  signal?: AbortSignal,
+): Promise<SignedUrlResponse> {
+  return api.get<SignedUrlResponse>(
+    `/api/cashflow/expenses/attachments/${id}/signed-url`,
+    { signal },
+  );
+}
+
+/** Soft-delete an attachment (R2 blob stays per keep-forever policy). */
+export async function deleteExpenseAttachment(id: number): Promise<void> {
+  await api.delete<unknown>(`/api/cashflow/expenses/attachments/${id}`);
+}
 
 export type ExpenseStatusCounts = {
   pending: number;
@@ -236,6 +408,10 @@ export type ExpenseListFilters = {
   flagged?: 0 | 1;
   voided?: 0 | 1;
   search?: string;
+  /** Single-row lookup. Used by the view drawer's "jump to matching payment"
+   *  affordance on Reused-receipt flags. Server still applies account scoping,
+   *  so a foreign ID returns an empty page rather than leaking. */
+  id?: number;
 };
 
 export type ExpenseListResponse = {
@@ -286,10 +462,29 @@ export type ExpenseFormData = {
   staff: ExpenseFormStaff[];
   /** PKR amount above which an expense needs admin approval (`pending` status). */
   threshold: number;
+  /** True when the account has at least one active period lock. Backend rejects
+   *  create/edit/void if the chosen `expense_date` falls inside a locked range. */
+  has_period_locks?: boolean;
 };
 
 export async function fetchExpenseFormData(signal?: AbortSignal): Promise<ExpenseFormData> {
   return api.get<ExpenseFormData>('/api/cashflow/expenses/form-data', { signal });
+}
+
+/**
+ * Single-row lookup by id. Drives the view drawer's "jump to matching payment"
+ * affordance — clicking a `#234` link in a Reused-receipt flag fetches that
+ * row and swaps it into the open drawer without ever leaving the page.
+ *
+ * Returns null when the id doesn't exist (or belongs to a different tenant,
+ * which the server scopes out before the query runs).
+ */
+export async function fetchExpenseById(
+  id: number,
+  signal?: AbortSignal,
+): Promise<ExpenseListItem | null> {
+  const resp = await fetchExpenses({ id }, 1, 1, signal);
+  return resp.data[0] ?? null;
 }
 
 export type ExpenseCreateInput = {
@@ -306,6 +501,10 @@ export type ExpenseCreateInput = {
   reference_no?: string | null;
   attachment_url?: string | null;
   notes?: string | null;
+  /** IDs of freshly-uploaded attachments to bind to this expense. */
+  attachment_ids?: number[];
+  /** Edit only: explicit signal to drop the legacy `attachment_url`. */
+  remove_attachment_url?: boolean;
 };
 
 export async function createExpense(input: ExpenseCreateInput): Promise<ExpenseListItem> {
@@ -318,20 +517,20 @@ export async function adminEditExpense(id: number, input: ExpenseUpdateInput): P
   return api.post<ExpenseListItem>(`/api/cashflow/expenses/${id}/edit`, input);
 }
 
-export async function approveExpense(id: number): Promise<void> {
-  await api.post<unknown>(`/api/cashflow/expenses/${id}/approve`);
-}
-
-export async function rejectExpense(id: number, reason: string): Promise<void> {
-  await api.post<unknown>(`/api/cashflow/expenses/${id}/reject`, { rejection_reason: reason });
-}
-
-export async function resubmitExpense(id: number, payload: Partial<ExpenseCreateInput>): Promise<void> {
-  await api.post<unknown>(`/api/cashflow/expenses/${id}/resubmit`, payload);
-}
-
 export async function voidExpense(id: number, reason: string): Promise<void> {
   await api.post<unknown>(`/api/cashflow/expenses/${id}/void`, { void_reason: reason });
+}
+
+/**
+ * Reject a payment and send it back to its creator for revisions.
+ *
+ * The row's creator gains edit access (even without `cashflow_expense_edit`)
+ * until they save their fix, at which point the backend auto re-approves
+ * and clears the rejection reason. Different from `voidExpense` in that
+ * the pool balance is NOT reversed — the money still left the till.
+ */
+export async function rejectExpense(id: number, reason: string): Promise<void> {
+  await api.post<unknown>(`/api/cashflow/expenses/${id}/reject`, { rejection_reason: reason });
 }
 
 export async function unflagExpense(id: number): Promise<void> {
@@ -460,6 +659,149 @@ export async function fetchTransferAudit(id: number, signal?: AbortSignal): Prom
 }
 
 // ---------------------------------------------------------------------------
+// Movements — unified surface over Transfers + StaffAdvances + StaffReturns.
+// Phase A: backend dispatches each create to the existing per-kind service,
+// so every invariant they enforce (period-lock, eligibility, threshold,
+// outstanding cap, attachment, transfer-date window) keeps firing untouched.
+// Phase B will add `staff_transfer` kind once `staff_transfers` table ships.
+// ---------------------------------------------------------------------------
+
+export type MovementKind = 'transfer' | 'staff_advance' | 'staff_return' | 'staff_transfer';
+
+export type MovementWalletType = 'pool' | 'staff';
+
+export type MovementWallet = {
+  type: MovementWalletType;
+  id: number;
+  name: string;
+};
+
+export type Movement = {
+  id: number;
+  kind: MovementKind;
+  /** ISO `YYYY-MM-DD`. */
+  date: string;
+  amount: number;
+  source: MovementWallet;
+  dest: MovementWallet;
+  description: string | null;
+  /** Transfer-only fields. */
+  reference_no?: string | null;
+  method?: TransferMethod | null;
+  attachment_url?: string | null;
+  status: 'active' | 'voided';
+  voided_at: string | null;
+  void_reason: string | null;
+  created_by: number;
+  creator?: { id: number; name: string } | null;
+  created_at: string;
+};
+
+export type MovementListFilters = {
+  date_from?: string;
+  date_to?: string;
+  source_type?: MovementWalletType;
+  source_id?: number;
+  dest_type?: MovementWalletType;
+  dest_id?: number;
+  kind?: MovementKind;
+  search?: string;
+  voided?: 'active' | 'voided';
+};
+
+export type MovementListResponse = {
+  data: Movement[];
+  meta: { current_page: number; last_page: number; per_page: number; total: number };
+};
+
+export async function fetchMovements(
+  filters: MovementListFilters,
+  page: number,
+  perPage: number,
+  signal?: AbortSignal,
+): Promise<MovementListResponse> {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('per_page', String(perPage));
+  for (const [k, v] of Object.entries(filters)) {
+    if (v == null || v === '') continue;
+    params.set(k, String(v));
+  }
+  const raw = await api.get<{
+    success: boolean;
+    data: Movement[];
+    meta: MovementListResponse['meta'];
+  }>(`/api/cashflow/movements/data?${params.toString()}`, { signal, raw: true });
+  return {
+    data: raw.data ?? [],
+    meta: raw.meta ?? { current_page: page, last_page: 1, per_page: perPage, total: 0 },
+  };
+}
+
+export type MovementFormPool = {
+  id: number;
+  name: string;
+  type: CashFlowPoolType;
+  location_id: number | null;
+};
+
+export type MovementFormStaff = { id: number; name: string };
+
+export type MovementFormData = {
+  pools: MovementFormPool[];
+  eligible_staff: MovementFormStaff[];
+};
+
+export async function fetchMovementsFormData(signal?: AbortSignal): Promise<MovementFormData> {
+  return api.get<MovementFormData>('/api/cashflow/movements/form-data', { signal });
+}
+
+export type MovementCreateInput = {
+  source_type: MovementWalletType;
+  source_id: number;
+  dest_type: MovementWalletType;
+  dest_id: number;
+  amount: number;
+  description?: string | null;
+  /** Required for pool→pool only. */
+  transfer_date?: string;
+  method?: TransferMethod;
+  attachment_url?: string;
+  reference_no?: string | null;
+};
+
+export async function createMovement(input: MovementCreateInput): Promise<Movement> {
+  return api.post<Movement>('/api/cashflow/movements/store', input);
+}
+
+export async function voidMovement(kind: MovementKind, id: number, reason: string): Promise<void> {
+  await api.post<unknown>(`/api/cashflow/movements/${kind}/${id}/void`, { void_reason: reason });
+}
+
+export async function fetchMovementAudit(
+  kind: MovementKind,
+  id: number,
+  signal?: AbortSignal,
+): Promise<CashflowAuditEntry[]> {
+  return api.get<CashflowAuditEntry[]>(`/api/cashflow/movements/${kind}/${id}/audit`, { signal });
+}
+
+export async function fetchPoolLedger(
+  poolId: number,
+  params?: { dateFrom?: string; dateTo?: string },
+  signal?: AbortSignal,
+): Promise<Movement[]> {
+  const u = new URLSearchParams();
+  if (params?.dateFrom) u.set('date_from', params.dateFrom);
+  if (params?.dateTo) u.set('date_to', params.dateTo);
+  const qs = u.toString();
+  return api.get<Movement[]>(
+    `/api/cashflow/movements/pool/${poolId}/ledger${qs ? '?' + qs : ''}`,
+    { signal },
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Vendors — full surface. Split-pane UI: list + overview/ledger.
 // ---------------------------------------------------------------------------
 
@@ -542,6 +884,9 @@ export type VendorTransaction = {
   for_branch?: { id: number; name: string } | null;
   forBranch?: { id: number; name: string } | null;
   expense?: { id: number; description: string; expense_date: string; attachment_url: string | null } | null;
+  /** Attached server-side by `VendorService::getVendorLedger`. Null for
+   *  ordered (not-yet-delivered) purchases since they don't affect balance. */
+  running_balance?: number | null;
 };
 
 export type VendorTransactionPaginator = {
@@ -652,6 +997,8 @@ export type VendorPurchaseInput = {
   is_for_general?: boolean;
   for_branch_id?: number | null;
   status: VendorTransactionStatus;
+  /** Edit-only — required by backend on PATCH; ignored on create. */
+  edit_reason?: string;
 };
 
 export async function recordVendorPurchase(vendorId: number, input: VendorPurchaseInput): Promise<VendorTransaction> {
@@ -746,6 +1093,61 @@ export async function createVendorRequest(input: VendorRequestInput): Promise<Ve
   return api.post<VendorRequest>('/api/cashflow/vendor-requests/store', input);
 }
 
+/**
+ * Category suggestion — submitted by users without the manage permission.
+ * Backend rules per `StoreCategorySuggestionRequest.php`: `name` required (max 255),
+ * `description` optional (max 500). An admin reviews via the Categories page.
+ */
+export type CategorySuggestionInput = {
+  name: string;
+  description?: string | null;
+};
+
+export type CategorySuggestion = {
+  id: number;
+  account_id: number;
+  name: string;
+  description: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+};
+
+export async function createCategorySuggestion(
+  input: CategorySuggestionInput,
+): Promise<CategorySuggestion> {
+  return api.post<CategorySuggestion>('/api/cashflow/category-requests/store', input);
+}
+
+/** Paginated category-suggestion fetch — admin review surface. */
+export async function fetchCategorySuggestions(
+  status: 'pending' | 'approved' | 'rejected' | '' = '',
+  signal?: AbortSignal,
+): Promise<{
+  data: CategorySuggestion[];
+  meta: { current_page: number; last_page: number; per_page: number; total: number };
+}> {
+  const sp = new URLSearchParams();
+  if (status) sp.set('status', status);
+  const raw = await api.get<{
+    data: CategorySuggestion[];
+    meta: { current_page: number; last_page: number; per_page: number; total: number };
+  }>(`/api/cashflow/category-requests/data?${sp.toString()}`, { signal, raw: true });
+  return {
+    data: raw.data ?? [],
+    meta: raw.meta ?? { current_page: 1, last_page: 1, per_page: 25, total: 0 },
+  };
+}
+
+export async function approveCategorySuggestion(id: number): Promise<CategorySuggestion> {
+  return api.post<CategorySuggestion>(`/api/cashflow/category-requests/${id}/approve`);
+}
+
+export async function dismissCategorySuggestion(id: number, adminNotes?: string): Promise<CategorySuggestion> {
+  return api.post<CategorySuggestion>(`/api/cashflow/category-requests/${id}/dismiss`, {
+    admin_notes: adminNotes ?? null,
+  });
+}
+
 export async function approveVendorRequest(id: number): Promise<VendorRequest> {
   return api.post<VendorRequest>(`/api/cashflow/vendor-requests/${id}/approve`);
 }
@@ -773,8 +1175,25 @@ export type StaffSummaryRow = {
   outstanding: number;
 };
 
-export async function fetchStaffSummary(signal?: AbortSignal): Promise<StaffSummaryRow[]> {
-  return api.get<StaffSummaryRow[]>('/api/cashflow/staff/summary', { signal });
+export async function fetchStaffSummary(
+  params?: { dateFrom?: string; dateTo?: string },
+  signal?: AbortSignal,
+): Promise<StaffSummaryRow[]> {
+  const qs = staffDateRangeQuery(params);
+  return api.get<StaffSummaryRow[]>(`/api/cashflow/staff/summary${qs}`, { signal });
+}
+
+/**
+ * Serialise the optional `{ dateFrom, dateTo }` filter into a query string.
+ * Backend ignores partial input (date_from without date_to or vice versa),
+ * so we mirror that here — both must be present for the param to ship.
+ */
+function staffDateRangeQuery(params?: { dateFrom?: string; dateTo?: string }): string {
+  if (!params?.dateFrom || !params?.dateTo) return '';
+  const u = new URLSearchParams();
+  u.set('date_from', params.dateFrom);
+  u.set('date_to', params.dateTo);
+  return `?${u.toString()}`;
 }
 
 export type StaffActivityItem = {
@@ -838,19 +1257,51 @@ export type StaffExpenseItem = {
   creator?: { id: number; name: string } | null;
 };
 
+/**
+ * Phase-B peer handovers — staff ↔ staff. Each row carries one "other"
+ * user (the source side carries `to_user`, the destination side carries
+ * `from_user`); the SPA shows both directions in the staff ledger.
+ */
+export type StaffTransferItem = {
+  id: number;
+  account_id: number;
+  from_user_id: number;
+  to_user_id: number;
+  amount: number | string;
+  description: string | null;
+  voided_at: string | null;
+  voided_by: number | null;
+  void_reason: string | null;
+  created_at: string;
+  fromUser?: { id: number; name: string } | null;
+  toUser?: { id: number; name: string } | null;
+  creator?: { id: number; name: string } | null;
+};
+
 export type StaffLedger = {
   user: { id: number; name: string; is_advance_eligible: number | boolean };
   advances: StaffAdvanceItem[];
   returns: StaffReturnItem[];
   expenses: StaffExpenseItem[];
+  /** Phase B: peer handovers RECEIVED by this user. */
+  transfers_in?: StaffTransferItem[];
+  /** Phase B: peer handovers GIVEN by this user. */
+  transfers_out?: StaffTransferItem[];
   total_advances: number;
   total_returns: number;
   total_expenses: number;
+  total_transfers_in?: number;
+  total_transfers_out?: number;
   outstanding: number;
 };
 
-export async function fetchStaffLedger(userId: number, signal?: AbortSignal): Promise<StaffLedger> {
-  return api.get<StaffLedger>(`/api/cashflow/staff/${userId}/ledger`, { signal });
+export async function fetchStaffLedger(
+  userId: number,
+  params?: { dateFrom?: string; dateTo?: string },
+  signal?: AbortSignal,
+): Promise<StaffLedger> {
+  const qs = staffDateRangeQuery(params);
+  return api.get<StaffLedger>(`/api/cashflow/staff/${userId}/ledger${qs}`, { signal });
 }
 
 export type EligibleStaffForAdvance = {
@@ -1070,6 +1521,8 @@ export type FdmExpense = {
 
 export type FdmStaffAdvance = {
   id: number;
+  /** Staff user id — drives the `/cashflow/staff?focus=<id>` drill-down. */
+  user_id: number;
   date: string;
   amount: number;
   staff_name: string;
@@ -1077,10 +1530,31 @@ export type FdmStaffAdvance = {
   description: string | null;
 };
 
+/**
+ * Plan C-4: the 9-component breakdown of the opening balance. Returned by
+ * the backend when the displayed week is past the first-week-post-go-live
+ * threshold; null otherwise (the SPA renders the scalar only in that case).
+ */
+export type FdmOpeningBalanceBreakdown = {
+  static_opening: number;
+  services_in: number;
+  services_out: number;
+  inventory_sales: number;
+  inventory_refunds: number;
+  expenses: number;
+  transfers_out: number;
+  transfers_in: number;
+  staff_advances: number;
+  staff_returns: number;
+  calculated_opening: number;
+  last_saturday: string;
+};
+
 export type FdmCashData = {
   branch_name: string;
   pool_balance: number;
   opening_balance: number;
+  opening_balance_breakdown?: FdmOpeningBalanceBreakdown | null;
   week_start: string;
   records_period_start: string;
   records_period_end: string;
@@ -1122,12 +1596,16 @@ export async function fetchFdmBranches(signal?: AbortSignal): Promise<FdmBranch[
  */
 export async function fetchFdmCashData(
   branchId?: number | null,
+  dateFrom?: string,
+  dateTo?: string,
   signal?: AbortSignal,
 ): Promise<FdmCashData> {
-  const path =
-    branchId != null
-      ? `/api/cashflow/fdm/data?branch_id=${branchId}`
-      : '/api/cashflow/fdm/data';
+  const params = new URLSearchParams();
+  if (branchId != null) params.set('branch_id', String(branchId));
+  if (dateFrom) params.set('date_from', dateFrom);
+  if (dateTo) params.set('date_to', dateTo);
+  const qs = params.toString();
+  const path = qs ? `/api/cashflow/fdm/data?${qs}` : '/api/cashflow/fdm/data';
   return api.get<FdmCashData>(path, { signal });
 }
 
