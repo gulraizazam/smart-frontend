@@ -391,8 +391,14 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
         ? (invoiceQuery.error as Error).message
         : null;
 
+  // Backend already prefixes doctor names with "Dr"/"Dr." in the user
+  // record, so an unconditional "Dr. " template wrote "Dr. Dr Arooj Mustafa".
+  // Detect an existing prefix and leave it alone; otherwise add one.
+  const doctorDisplay = (name: string) =>
+    /^dr\.?\s/i.test(name) ? name : `Dr. ${name}`;
+
   const headerTitle = invoice?.patient?.name
-    ? `${invoice.patient.name}${invoice.doctor?.name ? ` — Treatment with Dr. ${invoice.doctor.name}` : ''}`
+    ? `${invoice.patient.name}${invoice.doctor?.name ? ` — Treatment with ${doctorDisplay(invoice.doctor.name)}` : ''}`
     : 'Treatment invoice';
 
   return (
@@ -404,7 +410,7 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
             {invoice?.doctor?.name && (
               <>
                 <span className="text-fg-muted"> — Treatment with </span>
-                <span className="text-accent-cyan-hover">Dr. {invoice.doctor.name}</span>
+                <span className="text-accent-cyan-hover">{doctorDisplay(invoice.doctor.name)}</span>
               </>
             )}
           </DialogTitle>

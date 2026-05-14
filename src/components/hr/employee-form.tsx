@@ -8,6 +8,7 @@ import { ArrowLeft, Camera, Check, Loader2, MapPin, Search, Trash2, Upload } fro
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/format';
+import { maybeCompressImage } from '@/lib/image-compress';
 import { toast } from '@/lib/toast';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -146,7 +147,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
     watch,
     setValue,
     control,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting },
   } = useForm<Values>({
     // zod's default() on optional/union gives cross-generic noise in RHF;
     // casting here keeps the resolver happy without changing runtime.
@@ -178,8 +179,17 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
     },
   });
 
+  // Prefill from the server payload exactly once per employee. The detail
+  // query may refetch in the background (window focus, post-save
+  // invalidation, etc.) and hand us a fresh `detail.data` reference with the
+  // same content — re-running `reset()` then would blow away any in-flight
+  // edits the user has typed. Track the id we've already prefilled and skip
+  // subsequent runs unless the target employee actually changes.
+  const prefilledFor = useRef<number | null>(null);
   useEffect(() => {
     if (mode === 'create' || !detail.data) return;
+    if (userId != null && prefilledFor.current === userId) return;
+    prefilledFor.current = userId ?? null;
     const d = detail.data;
     const p = d.personal_information;
     const e = d.employment_details;
@@ -209,7 +219,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
       emergency_contact_relation: ec?.relation ?? '',
       location_ids: (e.locations ?? []).map((l) => l.id),
     });
-  }, [mode, detail.data, reset]);
+  }, [mode, userId, detail.data, reset]);
 
   const submit = useFormDialogMutation<EmployeeDetail, Values, Values>({
     mutationFn: (values) => {
@@ -287,7 +297,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/hr/employees')}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending || !isDirty}>
+            <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending}>
               {(isSubmitting || submit.isPending) && <Loader2 className="size-4 animate-spin" />}
               {primaryLabel}
             </Button>
@@ -478,7 +488,7 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
           <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/hr/employees')}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending || !isDirty}>
+          <Button type="submit" size="sm" disabled={isSubmitting || submit.isPending}>
             {(isSubmitting || submit.isPending) && <Loader2 className="size-4 animate-spin" />}
             {primaryLabel}
           </Button>
@@ -661,9 +671,13 @@ function AvatarUploader({
   const [localPreview, setLocalPreview] = useState<string | null>(null);
 
   const upload = useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: async (file: File) => {
+      // Compress before upload — phone avatars routinely come in at
+      // 5+ MB; the helper transparently passes through non-image
+      // formats and already-small files.
+      const compressed = await maybeCompressImage(file);
       const fd = new FormData();
-      fd.append('avatar', file);
+      fd.append('avatar', compressed);
       return api.post<EmployeeDetail>(`/api/hr/employees/${userId}/avatar`, fd);
     },
     onSuccess: (fresh) => {

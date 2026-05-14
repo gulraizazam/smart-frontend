@@ -55,6 +55,22 @@ export type TreatmentInvoice = ConsultancyInvoice & {
   amount_create?: number | string | null;
   /** Pre-computed tax amount. */
   tax_create?: number | string | null;
+  /** Saved invoice's `invoice_details` row — only present once the
+   *  consumption has been committed. Lets the printable show the
+   *  regular price + discount applied, rather than a row of zeros for
+   *  complimentary services (which made the saved receipt look like a
+   *  consultation invoice with no signal that a discount happened). */
+  invoice_line?: {
+    service_price: number;
+    discount_name: string | null;
+    discount_type: string | null;
+    discount_price: number;
+    net_amount: number;
+    tax_exclusive_serviceprice: number;
+    tax_percentage: number;
+    tax_price: number;
+    tax_including_price: number;
+  } | null;
 };
 
 export type NamedRef = { id: number; name: string };

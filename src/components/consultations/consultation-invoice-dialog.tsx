@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, FileText, Loader2, Printer, Receipt } from 'lucide-react';
+import { CheckCircle2, FileText, Loader2, Printer } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import {
   consultationsApi,
@@ -9,7 +9,8 @@ import {
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHero } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { DialogTitle } from '@radix-ui/react-dialog';
 
 /**
  * Consultancy invoice dialog (slim version).
@@ -45,6 +46,25 @@ function num(v: unknown, fallback = 0): number {
 function fmt(v: number): string {
   return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
+
+function formatNow(): string {
+  return new Date().toLocaleString(undefined, {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+/**
+ * Backend stores doctor names already prefixed with "Dr"/"Dr." in some
+ * tenants — detect an existing prefix so we don't render
+ * "Dr. Dr Arooj Mustafa".
+ */
+const doctorDisplay = (name: string) =>
+  /^dr\.?\s/i.test(name) ? name : `Dr. ${name}`;
 
 export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props) {
   const open = consultancyId !== null;
@@ -201,19 +221,30 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
     }
   };
 
+  const headerTitle = invoice?.patient?.name
+    ? `${invoice.patient.name}${invoice.doctor?.name ? ` — Consultation with ${doctorDisplay(invoice.doctor.name)}` : ''}`
+    : 'Consultation invoice';
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !printingInvoice && onOpenChange(false)}>
-      <DialogContent className="max-w-lg p-0 overflow-hidden">
-        <DialogHero
-          icon={Receipt}
-          title="Consultancy invoice"
-          description={invoice?.service?.name ?? 'Generate the consultancy invoice'}
-        />
+      <DialogContent className="max-w-3xl p-0 overflow-hidden">
+        <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-3">
+          <DialogTitle className="text-[15px] font-semibold leading-snug">
+            {invoice?.patient?.name ?? 'Consultation invoice'}
+            {invoice?.doctor?.name && (
+              <>
+                <span className="text-fg-muted"> — Consultation with </span>
+                <span className="text-accent-cyan-hover">{doctorDisplay(invoice.doctor.name)}</span>
+              </>
+            )}
+          </DialogTitle>
+          <span className="sr-only">{headerTitle}</span>
+        </header>
 
-        <div className="space-y-4 px-5 py-4">
+        <div className="max-h-[75vh] overflow-y-auto px-5 py-4 space-y-4">
           {invoiceQuery.isLoading && (
             <div className="flex items-center gap-2 text-[13px] text-fg-muted">
-              <Loader2 className="size-4 animate-spin" /> Loading…
+              <Loader2 className="size-4 animate-spin" /> Loading invoice…
             </div>
           )}
 
@@ -223,99 +254,156 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
             </div>
           )}
 
-          {alreadyInvoiced && (
-            <div className="flex items-start gap-3 rounded-lg bg-success/10 px-3 py-3 text-[13px] text-success ring-1 ring-inset ring-success/20">
-              <CheckCircle2 className="mt-0.5 size-4" />
-              <div>
-                <div className="font-medium">Invoice already generated</div>
-                <p className="mt-0.5 text-success/80">
-                  Reprint the invoice or print the consultation form below.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {invoice && (
-            <SummaryGrid invoice={invoice} basePrice={basePrice} tax={tax} total={total} />
-          )}
-        </div>
-
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={printingInvoice}>
-            Close
-          </Button>
           {invoice && (
             <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handlePrintForm}
-                disabled={!isArrived || printingInvoice}
-                title={!isArrived ? 'Click "Print Invoice" first to mark the consultation as arrived.' : undefined}
-              >
-                <FileText className="size-3.5" />
-                Print consultation form
-              </Button>
-              <Button
-                size="sm"
-                onClick={handlePrintInvoice}
-                // Re-prints (alreadyInvoiced) just open the print page —
-                // safe for read-only users. First-print writes the
-                // invoice + flips the appointment to Arrived, so it
-                // requires the manage permission.
-                disabled={printingInvoice || (!alreadyInvoiced && !canSaveInvoice)}
-                title={
-                  !alreadyInvoiced && !canSaveInvoice
-                    ? "You don't have permission to generate this invoice."
-                    : undefined
-                }
-              >
-                {printingInvoice ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Printer className="size-3.5" />
-                )}
-                Print invoice
-              </Button>
+              <Branding invoice={invoice} />
+              <DateBlock invoice={invoice} />
+
+              {alreadyInvoiced && (
+                <div className="flex items-start gap-3 rounded-lg bg-success/10 px-3 py-3 text-[13px] text-success ring-1 ring-inset ring-success/20">
+                  <CheckCircle2 className="mt-0.5 size-4" />
+                  <div>
+                    <div className="font-medium">Invoice already generated</div>
+                    <p className="mt-0.5 text-success/80">
+                      Reprint the invoice or print the consultation form below.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <PriceSummary basePrice={basePrice} tax={tax} total={total} />
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={handlePrintForm}
+                  disabled={!isArrived || printingInvoice}
+                  title={!isArrived ? 'Click "Print Invoice" first to mark the consultation as arrived.' : undefined}
+                >
+                  <FileText className="size-4" />
+                  Print consultation form
+                </Button>
+                <Button
+                  variant="accent"
+                  size="md"
+                  onClick={handlePrintInvoice}
+                  // Re-prints (alreadyInvoiced) just open the print page —
+                  // safe for read-only users. First-print writes the
+                  // invoice + flips the appointment to Arrived, so it
+                  // requires the manage permission.
+                  disabled={printingInvoice || (!alreadyInvoiced && !canSaveInvoice)}
+                  title={
+                    !alreadyInvoiced && !canSaveInvoice
+                      ? "You don't have permission to generate this invoice."
+                      : alreadyInvoiced
+                        ? 'Reprint the saved invoice.'
+                        : undefined
+                  }
+                >
+                  {printingInvoice ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Printer className="size-4" />
+                  )}
+                  {alreadyInvoiced ? 'Print Invoice (Reprint)' : 'Print Invoice'}
+                </Button>
+              </div>
+
+              {alreadyInvoiced && (
+                <p className="pt-1 text-center text-[12px] text-fg-muted">
+                  This consultation is already invoiced — Print Invoice reprints the saved invoice.
+                </p>
+              )}
             </>
           )}
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-function SummaryGrid({
-  invoice,
-  basePrice,
-  tax,
-  total,
-}: {
-  invoice: ConsultancyInvoice;
-  basePrice: number;
-  tax: number;
-  total: number;
-}) {
+/* ───────── Sub-components ───────── */
+
+function Branding({ invoice }: { invoice: ConsultancyInvoice }) {
+  const loc = invoice.location_info;
+  const acct = invoice.account;
   return (
-    <div className="rounded-lg ring-1 ring-inset ring-hairline overflow-hidden">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-3 text-[12.5px]">
-        <Field label="Patient" value={invoice.patient?.name ?? '—'} />
-        <Field label="Doctor" value={invoice.doctor?.name ?? '—'} />
-        <Field label="Service" value={invoice.service?.name ?? '—'} />
-        <Field label="Centre" value={invoice.location_info?.name ?? '—'} />
-        <Field label="Base price" value={`Rs. ${fmt(basePrice)}`} />
-        <Field label="Tax" value={tax ? `${fmt(tax)}%` : '—'} />
-        <Field label="Total (incl. tax)" value={`Rs. ${fmt(total)}`} accent />
+    <div className="flex items-start justify-between gap-4 rounded-lg bg-surface/40 px-4 py-3 ring-1 ring-inset ring-hairline">
+      <div className="min-w-0 flex-1">
+        <div className="text-[14px] font-bold tracking-wider text-fg uppercase">
+          {acct?.name ?? 'Cutera Aesthetics'}
+        </div>
+        {loc?.address && (
+          <div className="mt-1 text-[12px] text-fg-muted">{loc.address}.</div>
+        )}
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11.5px] text-fg-subtle nums-tabular">
+          {loc?.fdo_phone && <span>Phone. {loc.fdo_phone}</span>}
+          {acct?.email && <span>| Email. {acct.email}</span>}
+          <span>| www.cuteraesthetics.com</span>
+          {loc?.ntn && <span>| NTN. {loc.ntn}</span>}
+          {loc?.stn && <span>| STN. {loc.stn}</span>}
+        </div>
+      </div>
+      <div className="shrink-0 rounded-md bg-fg px-3 py-1.5 text-[13px] font-semibold tracking-[0.2em] text-elevated">
+        INVOICE
       </div>
     </div>
   );
 }
 
-function Field({ label, value, accent }: { label: string; value: React.ReactNode; accent?: boolean }) {
+function DateBlock({ invoice }: { invoice: ConsultancyInvoice }) {
   return (
-    <div className="min-w-0">
-      <div className="text-[10.5px] font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className={accent ? 'text-fg font-semibold nums-tabular' : 'text-fg-muted nums-tabular'}>{value}</div>
+    <div className="text-[12.5px] text-fg-muted nums-tabular">
+      <div>{formatNow()}</div>
+      {invoice.patient && (
+        <div>
+          {invoice.patient.name}, <span className="font-semibold text-fg">C-{invoice.patient.id}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PriceSummary({
+  basePrice,
+  tax,
+  total,
+}: {
+  basePrice: number;
+  tax: number;
+  total: number;
+}) {
+  return (
+    <div className="space-y-3 rounded-lg bg-surface/30 p-3 ring-1 ring-inset ring-hairline">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Tile label="Base price" value={`Rs. ${fmt(basePrice)}`} />
+        <Tile label="Tax" value={tax ? `${fmt(tax)}%` : '—'} />
+        <Tile label="Total (incl. tax)" value={`Rs. ${fmt(total)}`} tone="success" />
+      </div>
+    </div>
+  );
+}
+
+function Tile({
+  label,
+  value,
+  tone = 'neutral',
+}: {
+  label: string;
+  value: string;
+  tone?: 'neutral' | 'warning' | 'success';
+}) {
+  const toneClass =
+    tone === 'warning'
+      ? 'bg-warning-soft text-warning ring-warning/20'
+      : tone === 'success'
+        ? 'bg-success/10 text-success ring-success/20'
+        : 'bg-elevated text-fg ring-hairline';
+  return (
+    <div className={`rounded-lg px-3 py-2 ring-1 ring-inset ${toneClass}`}>
+      <div className="text-[10.5px] font-medium uppercase tracking-wide opacity-70">{label}</div>
+      <div className="text-[14px] font-semibold nums-tabular">{value}</div>
     </div>
   );
 }

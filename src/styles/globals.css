@@ -89,6 +89,31 @@
     border-radius: var(--radius-md);
   }
 
+  /* Restore the v3 default: hand cursor on every clickable affordance.
+     Tailwind v4's preflight drops `cursor: pointer` from <button>, which
+     left a generic arrow cursor on all our chips/icons/row actions —
+     they read as not-clickable even when they are. Scoped to enabled
+     elements so disabled buttons still feel disabled. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  a[href],
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Disabled buttons / links keep the "no-go" cue. */
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   /* Honor user motion preferences across all transitions. */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

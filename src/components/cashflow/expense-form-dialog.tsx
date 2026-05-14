@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, useForm, type Control, type UseFormSetValue, type UseFormWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,9 +11,10 @@ import {
   adminEditExpense,
   createExpense,
   fetchExpenseFormData,
-  resubmitExpense,
 } from '@/lib/cashflow-api';
 import { cn } from '@/lib/cn';
+import { minDateISO, todayISO } from '@/lib/dates';
+import { usePermissions } from '@/lib/permissions';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Dialog, DialogContent, DialogHero } from '@/components/ui/dialog';
 import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
@@ -22,46 +23,60 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency } from '@/lib/format';
+import { AttachmentDropZone, type AttachmentDropZoneItem } from './attachment-drop-zone';
+import { VendorFormDialog } from './vendor-form-dialog';
 
 interface Props {
   /**
    * - `create` — POST /expenses/store; adds a new expense.
    * - `edit` — POST /expenses/{id}/edit; admin override on any expense,
-   *   requires an `edit_reason` field that lands in the audit log; status
-   *   stays as-is.
-   * - `resubmit` — POST /expenses/{id}/resubmit; only valid for rejected
-   *   expenses; clears `verified_by` + `rejection_reason` and flips status
-   *   back to `pending`. The original submitter typically uses this after
-   *   addressing the rejection feedback.
+   *   requires an `edit_reason` field that lands in the audit log.
+   *
+   * Resubmit-mode was retired 2026-05-13 (Option A — Pending workflow
+   * collapsed into flags). Voided rows can still be Duplicated-as-new
+   * via the create flow.
    */
-  mode: 'create' | 'edit' | 'resubmit';
+  mode: 'create' | 'edit';
   expense?: ExpenseListItem;
+  /** When provided in `create` mode, the form starts prefilled from this
+   *  expense (date reset to today, edit_reason omitted). Used by the
+   *  "Duplicate as new" action on voided rows. */
+  prefillFrom?: ExpenseListItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-// Server requires expense_date >= 7 days ago and <= today.
-const todayISO = () => new Date().toISOString().slice(0, 10);
-const minDateISO = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 7);
-  return d.toISOString().slice(0, 10);
-};
+// Server requires expense_date >= 7 days ago and <= today — both bounds
+// come from `src/lib/dates.ts` so every cashflow form computes them the
+// same way.
 
 const baseShape = {
   expense_date: z.string().min(1, 'Date is required'),
   amount: z.coerce.number().int('Whole numbers only').min(1, 'Amount must be at least 1').max(99_999_999),
   category_id: z.coerce.number().int().min(1, 'Category is required'),
   payment_method_id: z.coerce.number().int().min(1, 'Payment method is required'),
-  // Branch vs General — UI: 'general' or a numeric id
-  branch_target: z.string().min(1, 'Pick a branch or General/Company-wide'),
-  // Source — UI: 'pool:<id>' or 'staff:<id>'
+  // Source — UI: 'pool:<id>' or 'staff:<id>'. The pool itself implies the
+  // owning branch / head-office, so we no longer ask the user to attribute
+  // the expense to a branch separately (the API still accepts the legacy
+  // `for_branch_id` field but we hardcode `is_for_general: true`).
   source: z.string().min(1, 'Pick a cash pool or staff member'),
+  // Branch attribution — UI value is either a numeric branch id (as a
+  // string) or the literal 'general' for company-wide expenses. Kept
+  // in the form so the SPA can record *which branch's books own this
+  // payment* (separate from the pool, which only says where the money
+  // physically came from).
+  branch_target: z.string().min(1, 'Pick a branch or General/Company-wide'),
   vendor_id: z.string().optional().default(''),
   description: z.string().trim().min(3, 'Description must be at least 3 characters').max(100),
   reference_no: z.string().trim().max(100).optional().default(''),
-  attachment_url: z.string().trim().max(500).optional().default(''),
-  notes: z.string().trim().max(1000).optional().default(''),
+  // Attachments live OUTSIDE react-hook-form because the drop-zone is
+  // controlled separately and each file streams to R2 the moment it
+  // hits the zone. The legacy `attachment_url` field has been retired
+  // as a typeable input on the form (slice 2 of the URL→upload migration).
+  // Notes was retired from the form 2026-05-13 — 0/626 existing rows
+  // ever populated it. The DB column stays for back-compat and to
+  // round-trip legacy values (the view dialog still renders any
+  // populated notes from older imports).
 };
 
 const createSchema = z.object(baseShape);
@@ -73,7 +88,7 @@ const editSchema = z.object({
 type CreateValues = z.infer<typeof createSchema>;
 type EditValues = z.infer<typeof editSchema>;
 
-export function ExpenseFormDialog({ mode, expense, open, onOpenChange }: Props) {
+export function ExpenseFormDialog({ mode, expense, prefillFrom, open, onOpenChange }: Props) {
   const formData = useQuery({
     queryKey: ['cashflow', 'expense-form-data'],
     queryFn: ({ signal }) => fetchExpenseFormData(signal),
@@ -81,10 +96,9 @@ export function ExpenseFormDialog({ mode, expense, open, onOpenChange }: Props) 
     staleTime: 60_000,
   });
 
-  if ((mode === 'edit' || mode === 'resubmit') && expense) {
+  if (mode === 'edit' && expense) {
     return (
       <EditExpenseDialog
-        mode={mode}
         expense={expense}
         formData={formData.data}
         formDataLoading={formData.isLoading}
@@ -99,6 +113,7 @@ export function ExpenseFormDialog({ mode, expense, open, onOpenChange }: Props) 
       formDataLoading={formData.isLoading}
       open={open}
       onOpenChange={onOpenChange}
+      prefillFrom={prefillFrom}
     />
   );
 }
@@ -205,12 +220,34 @@ function CreateExpenseDialog({
   formDataLoading,
   open,
   onOpenChange,
+  prefillFrom,
 }: {
   formData: ExpenseFormData | undefined;
   formDataLoading: boolean;
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  prefillFrom?: ExpenseListItem;
 }) {
+  const initialValues: CreateValues = prefillFrom
+    ? {
+        // Reuse the legacy "duplicate" flow: copy everything, then reset the
+        // date to today (the source's date may be outside the 7-day backdate
+        // window, which the create endpoint rejects).
+        ...(expenseToFormValues(prefillFrom, false) as CreateValues),
+        expense_date: todayISO(),
+      }
+    : {
+        expense_date: todayISO(),
+        amount: 0,
+        category_id: 0,
+        payment_method_id: 0,
+        source: '',
+        branch_target: '',
+        vendor_id: '',
+        description: '',
+        reference_no: '',
+      };
+
   const {
     control,
     register,
@@ -222,24 +259,20 @@ function CreateExpenseDialog({
     formState: { errors, isDirty },
   } = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
-    defaultValues: {
-      expense_date: todayISO(),
-      amount: 0,
-      category_id: 0,
-      payment_method_id: 0,
-      branch_target: '',
-      source: '',
-      vendor_id: '',
-      description: '',
-      reference_no: '',
-      attachment_url: '',
-      notes: '',
-    },
+    defaultValues: initialValues,
   });
 
   useEffect(() => {
-    if (!open) reset();
+    if (!open) {
+      reset();
+      setAttachments([]);
+    }
   }, [open, reset]);
+
+  // Controlled list passed to <AttachmentDropZone>. Orphan uploads — no
+  // expense_id passed to the upload endpoint — so the backend binds them
+  // when the form is submitted.
+  const [attachments, setAttachments] = useState<AttachmentDropZoneItem[]>([]);
 
   const watchedAmount = watch('amount');
   const watchedCategoryId = watch('category_id');
@@ -270,10 +303,13 @@ function CreateExpenseDialog({
   }, [vendorEmphasis, setValue]);
 
   const mutation = useFormDialogMutation<ExpenseListItem, CreateValues, CreateValues>({
-    mutationFn: (v) => createExpense(toApiPayload(v, isCashPm)),
+    mutationFn: (v) =>
+      createExpense(toApiPayload(v, isCashPm, {
+        attachmentIds: attachments.map((a) => a.id),
+      })),
     invalidateKeys: [['cashflow', 'expenses'], ['cashflow', 'settings']],
-    successMessage: willNeedApproval ? 'Expense submitted for approval.' : 'Expense recorded.',
-    errorFallback: 'Could not save expense',
+    successMessage: 'Payment recorded.',
+    errorFallback: 'Could not save payment',
     setError: setError as never,
     fields: [
       'expense_date',
@@ -282,8 +318,6 @@ function CreateExpenseDialog({
       'payment_method_id',
       'description',
       'reference_no',
-      'attachment_url',
-      'notes',
     ] as const,
     onClose: () => onOpenChange(false),
   });
@@ -293,12 +327,8 @@ function CreateExpenseDialog({
       <DialogContent className="max-w-3xl p-0 overflow-hidden">
         <DialogHero
           icon={Receipt}
-          title="New expense"
-          description={
-            formData
-              ? `Auto-approved up to ${formatCurrency(formData.threshold)}; above that an admin will review.`
-              : 'Loading form…'
-          }
+          title={prefillFrom ? 'New payment (from voided)' : 'New payment'}
+          description={prefillFrom ? 'Pre-filled from a voided entry — date reset to today.' : undefined}
         />
         <form
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
@@ -307,7 +337,7 @@ function CreateExpenseDialog({
           {formDataLoading || !formData ? (
             <FormSkeleton />
           ) : (
-            <ExpenseFormFields
+            <ExpenseFormFieldsWithSuggestions
               control={control as unknown as LooseControl}
               register={register as unknown as LooseRegister}
               errors={errors as Record<string, { message?: string } | undefined>}
@@ -318,6 +348,9 @@ function CreateExpenseDialog({
               isCashPm={isCashPm}
               willNeedApproval={willNeedApproval}
               showEditReason={false}
+              attachments={attachments}
+              onAttachmentsChange={setAttachments}
+              legacyUrl={null}
             />
           )}
         </form>
@@ -335,24 +368,18 @@ function CreateExpenseDialog({
 }
 
 function EditExpenseDialog({
-  mode,
   expense,
   formData,
   formDataLoading,
   open,
   onOpenChange,
 }: {
-  mode: 'edit' | 'resubmit';
   expense: ExpenseListItem;
   formData: ExpenseFormData | undefined;
   formDataLoading: boolean;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  // Resubmit doesn't ask for an edit_reason — the rejected status itself
-  // is the audit signal, and the submitter is fixing their own entry.
-  const isResubmit = mode === 'resubmit';
-  const schemaForMode = isResubmit ? createSchema : editSchema;
   type ModeValues = EditValues;
 
   const {
@@ -365,15 +392,42 @@ function EditExpenseDialog({
     watch,
     formState: { errors, isDirty },
   } = useForm<ModeValues>({
-    resolver: zodResolver(schemaForMode) as never,
+    resolver: zodResolver(editSchema) as never,
     defaultValues: expenseToFormValues(expense, true) as ModeValues,
   });
+
+  // Attachments are streamed straight to R2 by the drop-zone. We seed
+  // from the expense's existing list so the user can see + remove what
+  // was previously attached. New uploads pass `expense_id` to the
+  // upload endpoint so they're bound immediately (no orphan window).
+  const initialAttachmentIds = (expense.attachments ?? []).map((a) => a.id).sort().join(',');
+  const [attachments, setAttachments] = useState<AttachmentDropZoneItem[]>(
+    (expense.attachments ?? []).map((a) => ({ ...a })),
+  );
+  // Legacy `attachment_url` lives outside the form schema in slice 2 —
+  // it's no longer typeable. We keep the original URL in local state
+  // so a Remove click can both hide the badge AND signal the backend to
+  // null the column on save.
+  const initialLegacyUrl = expense.attachment_url ?? '';
+  const [removeLegacyUrl, setRemoveLegacyUrl] = useState(false);
+  const showLegacyUrl = !!initialLegacyUrl && !removeLegacyUrl;
 
   useEffect(() => {
     if (open) {
       reset(expenseToFormValues(expense, true) as ModeValues);
+      setAttachments((expense.attachments ?? []).map((a) => ({ ...a })));
+      setRemoveLegacyUrl(false);
     }
   }, [open, expense, reset]);
+
+  // Two side-channel mutations live outside RHF: the legacy-URL "Remove"
+  // toggle and any change to the attachments list. RHF's `isDirty` only
+  // tracks registered fields, so without this OR the user could click
+  // Remove on the legacy badge (or add/delete an attachment) and the
+  // Save button would stay disabled, leaving them stuck.
+  const attachmentsChanged =
+    attachments.map((a) => a.id).sort().join(',') !== initialAttachmentIds;
+  const hasSideStateChanges = removeLegacyUrl || attachmentsChanged;
 
   const watchedAmount = watch('amount');
   const watchedCategoryId = watch('category_id');
@@ -401,22 +455,24 @@ function EditExpenseDialog({
 
   const mutation = useFormDialogMutation<unknown, ModeValues, ModeValues>({
     mutationFn: async (v) => {
-      const payload = toApiPayload(v, isCashPm);
-      if (isResubmit) {
-        await resubmitExpense(expense.id, payload);
-        return null;
-      }
+      // Only NEW attachments (uploaded this session) get re-bound; the
+      // backend `bindAttachments` is a no-op on already-bound rows so
+      // passing the full list is safe either way.
+      const newIds = attachments
+        .filter((a) => !(expense.attachments ?? []).some((existing) => existing.id === a.id))
+        .map((a) => a.id);
+      const payload = toApiPayload(v, isCashPm, {
+        attachmentIds: newIds,
+        removeAttachmentUrl: removeLegacyUrl,
+      });
       await adminEditExpense(expense.id, { ...payload, edit_reason: (v as EditValues).edit_reason });
       return null;
     },
     invalidateKeys: [['cashflow', 'expenses'], ['cashflow', 'settings']],
-    successMessage: isResubmit ? 'Expense resubmitted for approval.' : 'Expense updated.',
-    errorFallback: isResubmit ? 'Could not resubmit expense' : 'Could not save expense',
+    successMessage: 'Payment updated.',
+    errorFallback: 'Could not save payment',
     setError: setError as never,
-    fields: (isResubmit
-      ? (['expense_date', 'amount', 'category_id', 'payment_method_id', 'description', 'reference_no', 'attachment_url', 'notes'] as const)
-      : (['expense_date', 'amount', 'category_id', 'payment_method_id', 'description', 'reference_no', 'attachment_url', 'notes', 'edit_reason'] as const)
-    ) as never,
+    fields: (['expense_date', 'amount', 'category_id', 'payment_method_id', 'description', 'reference_no', 'edit_reason'] as const) as never,
     onClose: () => onOpenChange(false),
   });
 
@@ -425,12 +481,8 @@ function EditExpenseDialog({
       <DialogContent className="max-w-3xl p-0 overflow-hidden">
         <DialogHero
           icon={Receipt}
-          title={isResubmit ? 'Resubmit expense' : 'Edit expense'}
-          description={
-            isResubmit
-              ? `Update fields and resubmit — status will return to Pending. Rejection reason: "${expense.rejection_reason ?? '—'}"`
-              : 'Admin override — every change is logged. Provide a reason at the bottom.'
-          }
+          title="Edit payment"
+          description="Admin override — every change is logged. Provide a reason at the bottom."
         />
         <form
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
@@ -439,7 +491,7 @@ function EditExpenseDialog({
           {formDataLoading || !formData ? (
             <FormSkeleton />
           ) : (
-            <ExpenseFormFields
+            <ExpenseFormFieldsWithSuggestions
               control={control as unknown as LooseControl}
               register={register as unknown as LooseRegister}
               errors={errors as Record<string, { message?: string } | undefined>}
@@ -449,15 +501,20 @@ function EditExpenseDialog({
               vendorEmphasis={vendorEmphasis}
               isCashPm={isCashPm}
               willNeedApproval={willNeedApproval}
-              showEditReason={!isResubmit}
+              showEditReason
+              attachments={attachments}
+              onAttachmentsChange={setAttachments}
+              expenseId={expense.id}
+              legacyUrl={showLegacyUrl ? initialLegacyUrl : null}
+              onRemoveLegacyUrl={showLegacyUrl ? () => setRemoveLegacyUrl(true) : undefined}
             />
           )}
         </form>
         <FormDialogFooter
           mode="edit"
-          submitLabel={isResubmit ? 'Resubmit' : 'Save changes'}
+          submitLabel="Save changes"
           isSubmitting={mutation.isPending}
-          isDirty={isDirty}
+          isDirty={isDirty || hasSideStateChanges}
           submitDisabled={formDataLoading}
           onCancel={() => onOpenChange(false)}
           onSubmit={handleSubmit((v) => mutation.mutate(v))}
@@ -503,6 +560,12 @@ function ExpenseFormFields({
   isCashPm,
   willNeedApproval,
   showEditReason,
+  onSuggestVendor,
+  attachments,
+  onAttachmentsChange,
+  expenseId,
+  legacyUrl,
+  onRemoveLegacyUrl,
 }: {
   control: LooseControl;
   register: LooseRegister;
@@ -514,11 +577,42 @@ function ExpenseFormFields({
   isCashPm: boolean;
   willNeedApproval: boolean;
   showEditReason: boolean;
+  /** Inline "Vendor not listed? Suggest one →" handler — caller decides when
+   *  the user has the `cashflow_vendor_request` permission. */
+  onSuggestVendor?: () => void;
+  /** Drop-zone state — owned by the parent dialog. */
+  attachments: AttachmentDropZoneItem[];
+  onAttachmentsChange: (next: AttachmentDropZoneItem[]) => void;
+  /** Existing expense id, passed to the upload endpoint so new uploads
+   *  are bound immediately. Undefined in create mode. */
+  expenseId?: number;
+  /** Legacy `attachment_url` (when present + not yet removed). Edit mode
+   *  renders a read-only badge with a Remove button. Pass `null` to
+   *  suppress the badge entirely. */
+  legacyUrl?: string | null;
+  /** Called when the user clicks Remove on the legacy badge. */
+  onRemoveLegacyUrl?: () => void;
 }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <FormField label="Date" error={errors.expense_date?.message} required description="Today or up to 7 days ago.">
+        <FormField
+          label="Payment date"
+          error={errors.expense_date?.message}
+          required
+          description={
+            formData.has_period_locks ? (
+              <>
+                {showEditReason ? 'Any past date (audit logged).' : 'Today or up to 7 days ago.'}
+                <span className="mt-1 block text-accent-amber">
+                  ⚠ This account has locked periods — submitting with a date inside a locked range will be rejected.
+                </span>
+              </>
+            ) : (
+              showEditReason ? 'Any past date (audit logged).' : 'Today or up to 7 days ago.'
+            )
+          }
+        >
           <Input type="date" min={minDateISO()} max={todayISO()} {...register('expense_date')} />
         </FormField>
         <FormField
@@ -526,9 +620,14 @@ function ExpenseFormFields({
           error={errors.amount?.message}
           required
           description={
+            // Inline cue only when the amount crosses the threshold —
+            // we don't advertise the number up-front (telegraphs the
+            // split-fraud cutoff). Under Option A this is informational
+            // only: every payment still posts as Approved, just
+            // surfaces an "Above threshold" flag for admin review.
             willNeedApproval
-              ? `Above threshold ${formatCurrency(formData.threshold)} — needs approval.`
-              : `Auto-approved up to ${formatCurrency(formData.threshold)}.`
+              ? `This entry will be flagged for admin review (above ${formatCurrency(formData.threshold)}).`
+              : undefined
           }
         >
           <Input type="number" min="1" step="1" {...register('amount')} />
@@ -584,7 +683,7 @@ function ExpenseFormFields({
           />
         </FormField>
         <FormField
-          label="Source"
+          label="Paid from"
           error={errors.source?.message}
           required
           description={
@@ -636,7 +735,12 @@ function ExpenseFormFields({
             )}
           />
         </FormField>
-        <FormField label="For branch" error={errors.branch_target?.message} required>
+        <FormField
+          label="Paid for"
+          error={errors.branch_target?.message}
+          required
+          description="Which branch's books this payment belongs to, or company-wide."
+        >
           <Controller
             control={control}
             name="branch_target"
@@ -670,7 +774,7 @@ function ExpenseFormFields({
           <FormField
             label="Vendor"
             error={errors.vendor_id?.message}
-            description="This category is tagged as vendor-driven — pick the supplier this expense was paid to."
+            description="This category is tagged as vendor-driven — pick the supplier this payment was paid to."
             className="rounded-lg bg-accent-amber/10 ring-1 ring-inset ring-accent-amber/20 p-2"
           >
             <Controller
@@ -692,36 +796,63 @@ function ExpenseFormFields({
                 </Select>
               )}
             />
+            {onSuggestVendor && (
+              <button
+                type="button"
+                onClick={onSuggestVendor}
+                className="mt-1 text-[11.5px] text-accent-cyan hover:underline"
+              >
+                Vendor not listed? Suggest one →
+              </button>
+            )}
           </FormField>
         )}
-        <FormField
-          label={isCashPm ? 'Attachment URL (required for cash)' : 'Attachment URL'}
-          error={errors.attachment_url?.message}
-          required={isCashPm}
-          description="Google Drive share link to the receipt or supporting document."
-        >
-          <Input
-            type="url"
-            {...register('attachment_url')}
-            placeholder="https://drive.google.com/..."
-          />
-        </FormField>
       </div>
       {/* `reference_no` is no longer collected via the UI but remains in the
           form state so an existing value on an edited expense round-trips
           unchanged. Hidden input keeps RHF aware of the field. */}
       <input type="hidden" {...register('reference_no')} />
 
+      {/* Description sits ABOVE the Receipts drop-zone so the most-typed
+          free-text field is reachable before the heavy upload step. */}
       <div className="mt-3 grid grid-cols-1 gap-3">
         <FormField label="Description" error={errors.description?.message} required description="Short label that shows in lists and reports.">
           <Input {...register('description')} placeholder="e.g. Office stationery purchase" maxLength={100} />
         </FormField>
-        <FormField label="Notes" error={errors.notes?.message} description="Optional extra context (max 1000 chars).">
-          <textarea
-            rows={3}
-            maxLength={1000}
-            {...register('notes')}
-            className="block w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-3">
+        <FormField
+          label="Receipts"
+          required={isCashPm}
+        >
+          {legacyUrl && (
+            <div className="mb-2 flex items-center gap-2 rounded-md bg-surface/40 px-2.5 py-1.5 text-[12px] ring-1 ring-inset ring-hairline">
+              <span className="shrink-0 text-fg-subtle" aria-hidden>🔗</span>
+              <a
+                href={legacyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 flex-1 truncate font-medium text-fg hover:underline"
+                title={legacyUrl}
+              >
+                Legacy receipt link
+              </a>
+              {onRemoveLegacyUrl && (
+                <button
+                  type="button"
+                  onClick={onRemoveLegacyUrl}
+                  className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] font-medium text-fg-subtle transition-colors hover:bg-surface hover:text-danger"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          )}
+          <AttachmentDropZone
+            value={attachments}
+            onChange={onAttachmentsChange}
+            expenseId={expenseId}
           />
         </FormField>
       </div>
@@ -746,8 +877,36 @@ function ExpenseFormFields({
   );
 }
 
+/**
+ * Thin wrapper around `ExpenseFormFields` that owns the local state for the
+ * "Suggest a vendor / category" inline dialogs. Lifting the state here keeps
+ * both the Create and Edit/Resubmit dialog bodies clean — they just render
+ * the wrapper and the suggestion-modal scaffolding rides along.
+ */
+function ExpenseFormFieldsWithSuggestions(props: Omit<
+  React.ComponentProps<typeof ExpenseFormFields>,
+  'onSuggestVendor'
+>) {
+  const { has } = usePermissions();
+  const canSuggestVendor = has('cashflow_vendor_request');
+  const [showVendorRequest, setShowVendorRequest] = useState(false);
+
+  return (
+    <>
+      <ExpenseFormFields
+        {...props}
+        onSuggestVendor={canSuggestVendor ? () => setShowVendorRequest(true) : undefined}
+      />
+      <VendorFormDialog
+        mode="request"
+        open={showVendorRequest}
+        onOpenChange={setShowVendorRequest}
+      />
+    </>
+  );
+}
+
 function expenseToFormValues(e: ExpenseListItem, includeEditReason: boolean): CreateValues | EditValues {
-  const branchTarget = e.is_for_general ? 'general' : e.for_branch_id ? String(e.for_branch_id) : '';
   const source = e.paid_from_pool_id
     ? `pool:${e.paid_from_pool_id}`
     : e.staff_id
@@ -758,23 +917,33 @@ function expenseToFormValues(e: ExpenseListItem, includeEditReason: boolean): Cr
     amount: Number(e.amount),
     category_id: e.category_id,
     payment_method_id: e.payment_method_id,
-    branch_target: branchTarget,
     source,
+    // `branch_target` is either 'general' (company-wide) or the branch
+    // id as a string. Legacy rows that have neither default to '' and
+    // force the user to pick before save — Zod required-string blocks
+    // submission so we never lose attribution silently.
+    branch_target: e.is_for_general
+      ? 'general'
+      : e.for_branch_id
+        ? String(e.for_branch_id)
+        : '',
     vendor_id: e.vendor_id ? String(e.vendor_id) : '',
     description: e.description,
     reference_no: e.reference_no ?? '',
-    attachment_url: e.attachment_url ?? '',
-    notes: e.notes ?? '',
   };
   if (!includeEditReason) return base;
   return { ...base, edit_reason: '' } satisfies EditValues;
 }
 
-function toApiPayload(v: CreateValues, _isCashPm: boolean): ExpenseCreateInput {
-  const branchTarget = v.branch_target;
+function toApiPayload(
+  v: CreateValues,
+  _isCashPm: boolean,
+  extras: {
+    attachmentIds?: number[];
+    removeAttachmentUrl?: boolean;
+  } = {},
+): ExpenseCreateInput {
   const source = v.source;
-  const isGeneral = branchTarget === 'general';
-  const branchId = !isGeneral && branchTarget ? Number(branchTarget) : null;
 
   let paid_from_pool_id: number | null = null;
   let staff_id: number | null = null;
@@ -784,6 +953,16 @@ function toApiPayload(v: CreateValues, _isCashPm: boolean): ExpenseCreateInput {
     staff_id = Number(source.slice(6));
   }
 
+  // Branch attribution — the form's `branch_target` is either the literal
+  // 'general' (company-wide) or the branch id as a string. Translate to the
+  // backend's `for_branch_id` + `is_for_general` pair so the validator is
+  // happy ("either a branch OR mark general") and the audit log is honest
+  // about which branch's books the payment belongs to.
+  const isGeneral = v.branch_target === 'general';
+  const for_branch_id = !isGeneral && v.branch_target
+    ? Number(v.branch_target)
+    : null;
+
   return {
     expense_date: v.expense_date,
     amount: Number(v.amount),
@@ -791,12 +970,14 @@ function toApiPayload(v: CreateValues, _isCashPm: boolean): ExpenseCreateInput {
     payment_method_id: Number(v.payment_method_id),
     paid_from_pool_id,
     staff_id,
-    for_branch_id: branchId,
+    for_branch_id,
     is_for_general: isGeneral,
     vendor_id: v.vendor_id ? Number(v.vendor_id) : null,
     description: v.description,
     reference_no: v.reference_no || null,
-    attachment_url: v.attachment_url || null,
-    notes: v.notes || null,
+    // Attachments — bound by the backend post-save. Always sent (even
+    // empty) so the request shape is stable.
+    attachment_ids: extras.attachmentIds ?? [],
+    ...(extras.removeAttachmentUrl ? { remove_attachment_url: true } : {}),
   };
 }

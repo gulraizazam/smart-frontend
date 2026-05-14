@@ -185,7 +185,7 @@ export function ConsultationStatusDialog({ target, onOpenChange }: Props) {
     onSuccess: () => {
       toast.success('Consultation status updated.');
       qc.invalidateQueries({ queryKey: ['consultations'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled-consultations'], refetchType: 'all' });
       // The status-tree query (/api/appointments/show/status?id=…) is
       // keyed separately and caches the appointment's old status; if we
       // don't invalidate it, reopening the dialog shows stale data.

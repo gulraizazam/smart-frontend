@@ -73,9 +73,8 @@ const ConsultationsPage = lazy(() => import('@/routes/consultations'));
 const CashFlowIndexPage = lazy(() => import('@/routes/cashflow-index'));
 const CashFlowSettingsPage = lazy(() => import('@/routes/cashflow-settings'));
 const CashFlowExpensesPage = lazy(() => import('@/routes/cashflow-expenses'));
-const CashFlowTransfersPage = lazy(() => import('@/routes/cashflow-transfers'));
+const CashFlowMovementsPage = lazy(() => import('@/routes/cashflow-movements'));
 const CashFlowVendorsPage = lazy(() => import('@/routes/cashflow-vendors'));
-const CashFlowStaffPage = lazy(() => import('@/routes/cashflow-staff'));
 const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
 const DoctorRatingsReportPage = lazy(() => import('@/routes/reports-doctor-ratings'));
 const GeneralSalesReportPage = lazy(() => import('@/routes/reports-general-sales'));
@@ -107,6 +106,7 @@ const PlanPrintPage = lazy(() => import('@/routes/plan-print'));
 const ConsultationInvoicePrintPage = lazy(() => import('@/routes/consultation-invoice-print'));
 const ConsultationFormPrintPage = lazy(() => import('@/routes/consultation-form-print'));
 const TreatmentInvoicePrintPage = lazy(() => import('@/routes/treatment-invoice-print'));
+const InvoicePrintPage = lazy(() => import('@/routes/invoice-print'));
 const ForgotPasswordPage = lazy(() => import('@/routes/forgot-password'));
 const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
 
@@ -147,6 +147,13 @@ const router = createBrowserRouter([
   {
     path: '/treatments/:id/invoice/print',
     element: <TreatmentInvoicePrintPage />,
+  },
+  // Reprint route for the Invoices module — shares the layout family
+  // with the consultation/treatment/plan receipts so a reprint from the
+  // Invoices list reads visually identical to the original issuing module.
+  {
+    path: '/invoices/:id/print',
+    element: <InvoicePrintPage />,
   },
   {
     element: (
@@ -214,10 +221,19 @@ const router = createBrowserRouter([
       { path: 'scheduling-shifts/repeating', element: <SchedulingShiftsRepeatingPage /> },
       { path: 'cashflow', element: <CashFlowIndexPage /> },
       { path: 'cashflow/settings', element: <CashFlowSettingsPage /> },
-      { path: 'cashflow/expenses', element: <CashFlowExpensesPage /> },
-      { path: 'cashflow/transfers', element: <CashFlowTransfersPage /> },
+      { path: 'cashflow/payments', element: <CashFlowExpensesPage /> },
+      // Legacy redirect — the route was renamed from /cashflow/expenses to
+      // /cashflow/payments on 2026-05-13. Keep any old bookmarks working.
+      { path: 'cashflow/expenses', element: <Navigate to="/cashflow/payments" replace /> },
+      { path: 'cashflow/movements', element: <CashFlowMovementsPage /> },
+      // Legacy /cashflow/transfers and /cashflow/staff redirect to the
+      // unified Cash Movements page. Any bookmarks (or external email
+      // links from older sessions) land in the right place; the FDM
+      // drill-down has already been updated to point directly at
+      // /cashflow/movements with the appropriate token.
+      { path: 'cashflow/transfers', element: <Navigate to="/cashflow/movements" replace /> },
       { path: 'cashflow/vendors', element: <CashFlowVendorsPage /> },
-      { path: 'cashflow/staff', element: <CashFlowStaffPage /> },
+      { path: 'cashflow/staff', element: <Navigate to="/cashflow/movements" replace /> },
       { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
       { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
       { path: 'reports/feedbacks/:doctorId', element: <DoctorFeedbackDetailPage /> },

@@ -6,7 +6,11 @@ import { z } from 'zod';
 import {
   AlertTriangle,
   Calculator,
+  CheckCircle2,
   CreditCard,
+  History,
+  Inbox,
+  Lock,
   Pencil,
   Plus,
   RefreshCw,
@@ -15,28 +19,43 @@ import {
   Tags,
   Trash2,
   TriangleAlert,
+  Unlock,
   UserCheck,
   Wallet,
   ToggleLeft,
   X,
+  XCircle,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import {
+  type CashflowAuditEntry,
   type CashFlowCategory,
   type CashFlowPaymentMode,
   type CashFlowPoolDetailed,
   type CashFlowSettings,
   type CashFlowSettingsData,
+  type CategorySuggestion,
   type EligibleStaffMember,
+  type PeriodLock,
+  type VendorRequest,
+  approveCategorySuggestion,
+  approveVendorRequest,
   deleteCashFlowPool,
+  dismissCategorySuggestion,
+  dismissVendorRequest,
   fetchCashFlowSettings,
+  fetchCashflowAuditLogs,
+  fetchCategorySuggestions,
   fetchEligibleStaff,
+  fetchPeriodLocks,
+  fetchVendorRequests,
   initializeBranchPools,
   recalculateCashFlowPools,
   resetCashFlowModule,
   saveCashFlowSettings,
   toggleCashFlowCategory,
   toggleStaffEligibility,
+  unlockPeriod,
 } from '@/lib/cashflow-api';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
@@ -54,6 +73,7 @@ import {
 import { ErrorBox } from '@/components/ui/error-box';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -65,7 +85,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { CategoryFormDialog } from '@/components/cashflow/category-form-dialog';
+import { PeriodLockFormDialog } from '@/components/cashflow/period-lock-form-dialog';
 import { PoolFormDialog } from '@/components/cashflow/pool-form-dialog';
+import { ReasonPromptDialog } from '@/components/cashflow/reason-prompt-dialog';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 type DialogState =
   | { kind: 'closed' }
@@ -74,7 +101,9 @@ type DialogState =
   | { kind: 'pool-delete'; pool: CashFlowPoolDetailed }
   | { kind: 'category-create' }
   | { kind: 'category-edit'; category: CashFlowCategory }
-  | { kind: 'reset' };
+  | { kind: 'reset' }
+  | { kind: 'period-lock-create' }
+  | { kind: 'period-lock-unlock'; lock: PeriodLock };
 
 export default function CashFlowSettingsPage() {
   const { has } = usePermissions();
@@ -157,6 +186,40 @@ export default function CashFlowSettingsPage() {
 
       <EligibleStaffCard />
 
+      <PeriodLockManagerCard
+        onLock={() => setDialog({ kind: 'period-lock-create' })}
+        onUnlock={(lock) => setDialog({ kind: 'period-lock-unlock', lock })}
+      />
+
+      <PendingRequestsCard />
+
+      <AuditLogViewerCard />
+
+      <PeriodLockFormDialog
+        open={dialog.kind === 'period-lock-create'}
+        onOpenChange={(o) => !o && setDialog({ kind: 'closed' })}
+      />
+      {dialog.kind === 'period-lock-unlock' && (
+        <ReasonPromptDialog
+          open
+          onClose={() => setDialog({ kind: 'closed' })}
+          icon={Unlock}
+          title={`Unlock ${MONTH_NAMES[dialog.lock.month - 1]} ${dialog.lock.year}?`}
+          description="Unlocking lets users post or edit entries against this month again. The reason is recorded in the audit log."
+          mutate={(reason) => unlockPeriod(dialog.lock.id, reason)}
+          successMessage="Period unlocked."
+          invalidateKey={[
+            ['cashflow', 'period-locks'],
+            ['cashflow', 'settings'],
+            ['cashflow', 'expense-form-data'],
+          ]}
+          submitLabel="Unlock"
+          submitVariant="danger"
+          reasonLabel="Reason for unlocking"
+          minLength={5}
+        />
+      )}
+
       <PoolFormDialog
         mode="create"
         openingFrozen={settings.data?.has_period_locks ?? false}
@@ -200,15 +263,17 @@ export default function CashFlowSettingsPage() {
 }
 
 // ---------------------------------------------------------------------------
-// General settings — the eight scalar knobs that drive expense flagging,
-// digest cadence, and approval thresholds.
+// General settings — scalar knobs that drive expense flagging, digest
+// cadence, and approval thresholds. The backdate-flag-days and
+// daily-auto-approved-limit knobs were retired 2026-05-13 with their flag
+// rules.
 // ---------------------------------------------------------------------------
 
 const settingsSchema = z.object({
   go_live_date: z.string().trim().min(1, 'Go-live date is required'),
   approval_threshold: z.coerce.number().min(0).default(10000),
-  backdate_flag_days: z.coerce.number().int().min(1).max(90).default(7),
-  daily_auto_approved_limit: z.coerce.number().min(0).default(50000),
+  // Backdate-flag-days and daily-auto-approved-limit fields were retired
+  // alongside their flag rules on 2026-05-13.
   advance_aging_days: z.coerce.number().int().min(1).max(365).default(30),
   cumulative_advance_threshold: z.coerce.number().min(0).default(100000),
   dormant_vendor_days: z.coerce.number().int().min(1).max(365).default(90),
@@ -232,8 +297,6 @@ function GeneralSettingsCard({
     return {
       go_live_date: stringSetting(s.go_live_date) ?? '',
       approval_threshold: numberSetting(s.approval_threshold, 10000),
-      backdate_flag_days: numberSetting(s.backdate_flag_days, 7),
-      daily_auto_approved_limit: numberSetting(s.daily_auto_approved_limit, 50000),
       advance_aging_days: numberSetting(s.advance_aging_days, 30),
       cumulative_advance_threshold: numberSetting(s.cumulative_advance_threshold, 100000),
       dormant_vendor_days: numberSetting(s.dormant_vendor_days, 90),
@@ -263,8 +326,6 @@ function GeneralSettingsCard({
     mutationFn: (v: SettingsValues) => {
       const payload: Record<string, string | number> = {
         approval_threshold: v.approval_threshold,
-        backdate_flag_days: v.backdate_flag_days,
-        daily_auto_approved_limit: v.daily_auto_approved_limit,
         advance_aging_days: v.advance_aging_days,
         cumulative_advance_threshold: v.cumulative_advance_threshold,
         dormant_vendor_days: v.dormant_vendor_days,
@@ -324,23 +385,9 @@ function GeneralSettingsCard({
             <FormField
               label="Approval threshold (PKR)"
               error={errors.approval_threshold?.message}
-              description="Expenses above this need admin approval."
+              description="Payments above this need admin approval."
             >
               <Input type="number" min="0" step="1" {...register('approval_threshold')} />
-            </FormField>
-            <FormField
-              label="Backdate flag days"
-              error={errors.backdate_flag_days?.message}
-              description="Expenses backdated beyond this are flagged."
-            >
-              <Input type="number" min="1" max="90" step="1" {...register('backdate_flag_days')} />
-            </FormField>
-            <FormField
-              label="Daily auto-approved limit (PKR)"
-              error={errors.daily_auto_approved_limit?.message}
-              description="Daily total before splitting is flagged."
-            >
-              <Input type="number" min="0" step="1" {...register('daily_auto_approved_limit')} />
             </FormField>
             <FormField
               label="Advance aging days"
@@ -596,7 +643,7 @@ function CategoriesCard({
     <Card className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
-          <Tags className="size-4 text-fg-muted" /> Expense categories
+          <Tags className="size-4 text-fg-muted" /> Payment categories
           <span className="text-[12px] font-normal text-fg-subtle">
             {categories.length} total
           </span>
@@ -848,6 +895,10 @@ function EligibleStaffCard() {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['cashflow', 'eligible-staff'] });
+      // The expense form's "Paid from" dropdown sources its staff list from
+      // `expense-form-data`. When eligibility flips, the form must refresh
+      // so newly-eligible (or newly-ineligible) staff appear correctly.
+      qc.invalidateQueries({ queryKey: ['cashflow', 'expense-form-data'] });
     },
   });
 
@@ -1025,7 +1076,7 @@ function DeletePoolDialog({
               description={
                 <>
                   <span className="font-medium text-fg">{pool.name}</span> will be removed. If any
-                  expense or transfer references this pool, the deletion will be blocked.
+                  payment or transfer references this pool, the deletion will be blocked.
                 </>
               }
             />
@@ -1080,7 +1131,7 @@ function ResetModuleDialog({ open, onClose }: { open: boolean; onClose: () => vo
           icon={AlertTriangle}
           tone="danger"
           title="Reset the cash-flow module?"
-          description="This deletes every expense, transfer, vendor transaction, and staff advance. Pool balances revert to their opening values. Allowed only before the first period lock."
+          description="This deletes every payment, transfer, vendor transaction, and staff advance. Pool balances revert to their opening values. Allowed only before the first period lock."
         />
         <div className="px-5 py-4 space-y-2">
           <label className="block text-[11.5px] font-medium text-fg-muted" htmlFor="cashflow-reset-confirm">
@@ -1166,4 +1217,592 @@ function numberSetting(v: string | number | null | undefined, fallback: number):
   if (v == null || v === '') return fallback;
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? n : fallback;
+}
+
+// ---------------------------------------------------------------------------
+// Period locks card — admin view of every locked month/year. Lock + unlock
+// surfaces from here. Was previously surfaced as just a `has_period_locks`
+// boolean badge on the page header (Plan A Phase 1).
+// ---------------------------------------------------------------------------
+
+function PeriodLockManagerCard({
+  onLock,
+  onUnlock,
+}: {
+  onLock: () => void;
+  onUnlock: (lock: PeriodLock) => void;
+}) {
+  const locks = useQuery({
+    queryKey: ['cashflow', 'period-locks'],
+    queryFn: ({ signal }) => fetchPeriodLocks(signal),
+    staleTime: 30_000,
+  });
+
+  const rows = locks.data ?? [];
+  const activeLocks = rows.filter((l) => !l.unlocked_at);
+  const historyLocks = rows.filter((l) => !!l.unlocked_at);
+
+  return (
+    <Card className="overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
+        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <Lock className="size-4 text-fg-muted" /> Period locks
+          <span className="text-[12px] font-normal text-fg-subtle">
+            {activeLocks.length} active
+          </span>
+        </h2>
+        <Button size="sm" onClick={onLock}>
+          <Plus className="size-3.5" /> Lock a period
+        </Button>
+      </header>
+
+      {locks.isLoading && (
+        <div className="space-y-2 px-5 py-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+      )}
+
+      {locks.error && (
+        <ErrorBox className="rounded-none border-t border-hairline">
+          Couldn't load period locks: {(locks.error as Error).message}
+        </ErrorBox>
+      )}
+
+      {!locks.isLoading && rows.length === 0 && (
+        <div className="px-5 py-8 text-center text-[13px] text-fg-muted">
+          No period locks yet. Locking a month blocks backdated writes against it.
+        </div>
+      )}
+
+      {!locks.isLoading && rows.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow className="border-b border-hairline">
+              <TableHead className="pl-5">Period</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Locked by</TableHead>
+              <TableHead>Locked at</TableHead>
+              <TableHead className="pr-5 text-end">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {[...activeLocks, ...historyLocks].map((lock) => {
+              const isActive = !lock.unlocked_at;
+              return (
+                <TableRow key={lock.id}>
+                  <TableCell className="pl-5 text-[13px] font-medium text-fg">
+                    {MONTH_NAMES[lock.month - 1]} {lock.year}
+                  </TableCell>
+                  <TableCell>
+                    {isActive ? (
+                      <Badge variant="warning" dot>Locked</Badge>
+                    ) : (
+                      <Badge variant="neutral" dot title={lock.unlock_reason ?? undefined}>
+                        Unlocked
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-[12.5px] text-fg-muted">
+                    {lock.lockedByUser?.name ?? '—'}
+                  </TableCell>
+                  <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
+                    {lock.created_at?.slice(0, 10) ?? '—'}
+                  </TableCell>
+                  <TableCell className="pr-5 text-end">
+                    {isActive ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-warning hover:text-warning"
+                        onClick={() => onUnlock(lock)}
+                      >
+                        <Unlock className="size-3.5" /> Unlock
+                      </Button>
+                    ) : (
+                      <span className="text-[11.5px] text-fg-subtle">
+                        Reason: {lock.unlock_reason ?? '—'}
+                      </span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Audit log viewer (Plan A Phase 2) — paginated, filtered timeline of every
+// cashflow write. Per-entity audit dialogs (on Expenses/Vendors/etc) cover
+// single-row history; this card is the cross-entity admin view.
+// ---------------------------------------------------------------------------
+
+const AUDIT_ENTITY_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'All entities' },
+  { value: 'expense', label: 'Expense' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'vendor', label: 'Vendor' },
+  { value: 'vendor_transaction', label: 'Vendor transaction' },
+  { value: 'staff_advance', label: 'Staff advance' },
+  { value: 'staff_return', label: 'Staff return' },
+  { value: 'period_lock', label: 'Period lock' },
+];
+
+const AUDIT_ACTION_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'All actions' },
+  { value: 'created', label: 'Created' },
+  { value: 'updated', label: 'Updated' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'voided', label: 'Voided' },
+  { value: 'resubmitted', label: 'Resubmitted' },
+  { value: 'unflagged', label: 'Unflagged' },
+  { value: 'locked', label: 'Locked' },
+  { value: 'unlocked', label: 'Unlocked' },
+];
+
+const AUDIT_PAGE_SIZE = 25;
+
+function AuditLogViewerCard() {
+  const [entityType, setEntityType] = useState('');
+  const [action, setAction] = useState('');
+  const [page, setPage] = useState(1);
+
+  // Reset to page 1 when filters change.
+  useEffect(() => {
+    setPage(1);
+  }, [entityType, action]);
+
+  const logs = useQuery({
+    queryKey: ['cashflow', 'audit-logs', entityType, action, page] as const,
+    queryFn: ({ signal }) =>
+      fetchCashflowAuditLogs(
+        { entity_type: entityType || undefined, action: action || undefined },
+        page,
+        AUDIT_PAGE_SIZE,
+        signal,
+      ),
+    staleTime: 30_000,
+  });
+
+  const rows = logs.data?.data ?? [];
+  const meta = logs.data?.meta;
+
+  return (
+    <Card className="overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
+        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <History className="size-4 text-fg-muted" /> Audit log
+          {meta && (
+            <span className="text-[12px] font-normal text-fg-subtle">
+              {meta.total} {meta.total === 1 ? 'entry' : 'entries'}
+            </span>
+          )}
+        </h2>
+        <div className="flex items-center gap-1.5">
+          <Select
+            value={entityType}
+            onChange={(e) => setEntityType(e.target.value)}
+            aria-label="Filter by entity"
+            className="w-[160px]"
+          >
+            {AUDIT_ENTITY_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </Select>
+          <Select
+            value={action}
+            onChange={(e) => setAction(e.target.value)}
+            aria-label="Filter by action"
+            className="w-[140px]"
+          >
+            {AUDIT_ACTION_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </Select>
+        </div>
+      </header>
+
+      {logs.isLoading && (
+        <div className="space-y-2 px-5 py-4">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
+        </div>
+      )}
+
+      {logs.error && (
+        <ErrorBox className="rounded-none border-t border-hairline">
+          Couldn't load audit log: {(logs.error as Error).message}
+        </ErrorBox>
+      )}
+
+      {!logs.isLoading && rows.length === 0 && !logs.error && (
+        <div className="px-5 py-8 text-center text-[13px] text-fg-muted">
+          No audit entries match the current filters.
+        </div>
+      )}
+
+      {!logs.isLoading && rows.length > 0 && (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow className="border-b border-hairline">
+                <TableHead className="pl-5">When</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Entity</TableHead>
+                <TableHead>By</TableHead>
+                <TableHead className="pr-5">Reason</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((entry) => (
+                <AuditLogRow key={entry.id} entry={entry} />
+              ))}
+            </TableBody>
+          </Table>
+          {meta && meta.last_page > 1 && (
+            <footer className="flex items-center justify-between border-t border-hairline px-5 py-2.5 text-[12.5px] text-fg-muted">
+              <span>
+                Page {meta.current_page} of {meta.last_page}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={meta.current_page <= 1 || logs.isFetching}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={meta.current_page >= meta.last_page || logs.isFetching}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </footer>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function AuditLogRow({ entry }: { entry: CashflowAuditEntry }) {
+  return (
+    <TableRow>
+      <TableCell className="pl-5 text-[12.5px] text-fg-muted nums-tabular whitespace-nowrap">
+        {entry.created_at.slice(0, 16).replace('T', ' ')}
+      </TableCell>
+      <TableCell>
+        <Badge variant="neutral">{entry.action}</Badge>
+      </TableCell>
+      <TableCell className="text-[12.5px] text-fg-muted">
+        <span>{entry.entity_type}</span>
+        <span className="ml-1 text-fg-subtle">#{entry.entity_id}</span>
+      </TableCell>
+      <TableCell className="text-[12.5px] text-fg-muted">
+        {entry.user?.name ?? 'system'}
+      </TableCell>
+      <TableCell className="pr-5 text-[12px] text-fg-muted">
+        {entry.reason || <span className="text-fg-subtle">—</span>}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pending-requests card (Plan A Phase 3) — admin review surface for vendor
+// and category suggestions that non-admin users submitted via the inline
+// links on the expense form. Approve/dismiss buttons hit the existing
+// backend endpoints; SPA invalidates the relevant dropdowns so freshly
+// approved entries appear immediately.
+// ---------------------------------------------------------------------------
+
+function PendingRequestsCard() {
+  const qc = useQueryClient();
+  const { has } = usePermissions();
+  // Backend gates approve/dismiss on these slugs — hide the buttons for users
+  // who'd just get a 403 on click. We still render the rows so admins without
+  // manage rights can see what's pending and ask the right person to act.
+  const canManageVendors = has('cashflow_vendor_manage');
+  const canManageCategories = has('cashflow_category_manage');
+
+  const vendorRequests = useQuery({
+    queryKey: ['cashflow', 'vendor-requests', 'pending'] as const,
+    queryFn: ({ signal }) => fetchVendorRequests('pending', signal),
+    staleTime: 30_000,
+  });
+
+  const categorySuggestions = useQuery({
+    queryKey: ['cashflow', 'category-requests', 'pending'] as const,
+    queryFn: ({ signal }) => fetchCategorySuggestions('pending', signal),
+    staleTime: 30_000,
+  });
+
+  const vendorRows = vendorRequests.data?.data ?? [];
+  const categoryRows = categorySuggestions.data?.data ?? [];
+  const pendingTotal = vendorRows.length + categoryRows.length;
+
+  const approveVendor = useMutation({
+    mutationFn: (id: number) => approveVendorRequest(id),
+    onSuccess: () => {
+      toast.success('Vendor request approved. New vendor created.');
+      qc.invalidateQueries({ queryKey: ['cashflow', 'vendor-requests'] });
+      qc.invalidateQueries({ queryKey: ['cashflow', 'vendors'] });
+      // Expense form's vendor dropdown reads `expense-form-data`; the
+      // Vendors page's vendor form reads `vendor-form-data`. Both should
+      // refresh so the newly-approved vendor appears in either picker.
+      qc.invalidateQueries({ queryKey: ['cashflow', 'expense-form-data'] });
+      qc.invalidateQueries({ queryKey: ['cashflow', 'vendor-form-data'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not approve vendor'),
+  });
+
+  const dismissVendor = useMutation({
+    mutationFn: (id: number) => dismissVendorRequest(id),
+    onSuccess: () => {
+      toast.success('Vendor request dismissed.');
+      qc.invalidateQueries({ queryKey: ['cashflow', 'vendor-requests'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not dismiss vendor request'),
+  });
+
+  const approveCategory = useMutation({
+    mutationFn: (id: number) => approveCategorySuggestion(id),
+    onSuccess: () => {
+      toast.success('Category suggestion approved. Category created.');
+      qc.invalidateQueries({ queryKey: ['cashflow', 'category-requests'] });
+      qc.invalidateQueries({ queryKey: ['cashflow', 'categories'] });
+      qc.invalidateQueries({ queryKey: ['cashflow', 'settings'] });
+      qc.invalidateQueries({ queryKey: ['cashflow', 'expense-form-data'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not approve category'),
+  });
+
+  const dismissCategory = useMutation({
+    mutationFn: (id: number) => dismissCategorySuggestion(id),
+    onSuccess: () => {
+      toast.success('Category suggestion dismissed.');
+      qc.invalidateQueries({ queryKey: ['cashflow', 'category-requests'] });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Could not dismiss category request'),
+  });
+
+  return (
+    <Card className="overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
+        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <Inbox className="size-4 text-fg-muted" /> Pending requests
+          <span className="text-[12px] font-normal text-fg-subtle">
+            {pendingTotal} waiting
+          </span>
+        </h2>
+      </header>
+
+      {(vendorRequests.isLoading || categorySuggestions.isLoading) && (
+        <div className="space-y-2 px-5 py-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
+        </div>
+      )}
+
+      {(vendorRequests.error || categorySuggestions.error) && (
+        <ErrorBox className="rounded-none border-t border-hairline">
+          Couldn't load pending requests:{' '}
+          {((vendorRequests.error ?? categorySuggestions.error) as Error).message}
+        </ErrorBox>
+      )}
+
+      {!vendorRequests.isLoading
+        && !categorySuggestions.isLoading
+        && pendingTotal === 0 && (
+        <div className="px-5 py-8 text-center text-[13px] text-fg-muted">
+          No pending vendor or category suggestions.
+        </div>
+      )}
+
+      {pendingTotal > 0 && (
+        <div className="divide-y divide-hairline">
+          {vendorRows.length > 0 && (
+            <section>
+              <h3 className="px-5 pt-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+                Vendors ({vendorRows.length})
+              </h3>
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-b border-hairline">
+                    <TableHead className="pl-5">Name</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Submitted by</TableHead>
+                    <TableHead className="pr-5 text-end">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vendorRows.map((req) => (
+                    <PendingVendorRow
+                      key={req.id}
+                      request={req}
+                      canManage={canManageVendors}
+                      busy={approveVendor.isPending || dismissVendor.isPending}
+                      onApprove={() => approveVendor.mutate(req.id)}
+                      onDismiss={() => dismissVendor.mutate(req.id)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            </section>
+          )}
+          {categoryRows.length > 0 && (
+            <section>
+              <h3 className="px-5 pt-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+                Categories ({categoryRows.length})
+              </h3>
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-b border-hairline">
+                    <TableHead className="pl-5">Name</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="pr-5 text-end">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {categoryRows.map((suggestion) => (
+                    <PendingCategoryRow
+                      key={suggestion.id}
+                      suggestion={suggestion}
+                      canManage={canManageCategories}
+                      busy={approveCategory.isPending || dismissCategory.isPending}
+                      onApprove={() => approveCategory.mutate(suggestion.id)}
+                      onDismiss={() => dismissCategory.mutate(suggestion.id)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            </section>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PendingVendorRow({
+  request,
+  canManage,
+  busy,
+  onApprove,
+  onDismiss,
+}: {
+  request: VendorRequest;
+  canManage: boolean;
+  busy: boolean;
+  onApprove: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <TableRow>
+      <TableCell className="pl-5 text-[13px] font-medium text-fg">{request.name}</TableCell>
+      <TableCell className="text-[12.5px] text-fg-muted">
+        <div>{request.contact_person ?? '—'}</div>
+        {request.phone && <div className="text-fg-subtle">{request.phone}</div>}
+      </TableCell>
+      <TableCell className="text-[12.5px] text-fg-muted">
+        {request.creator?.name ?? '—'}
+      </TableCell>
+      <TableCell className="pr-5 text-end">
+        {canManage ? (
+          <div className="inline-flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-success hover:text-success"
+              disabled={busy}
+              onClick={onApprove}
+              title="Approve and create the vendor"
+            >
+              <CheckCircle2 className="size-3.5" /> Approve
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-danger hover:text-danger"
+              disabled={busy}
+              onClick={onDismiss}
+              title="Dismiss this request"
+            >
+              <XCircle className="size-3.5" /> Dismiss
+            </Button>
+          </div>
+        ) : (
+          <span className="text-[11.5px] text-fg-subtle">
+            Needs vendor-manage permission
+          </span>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function PendingCategoryRow({
+  suggestion,
+  canManage,
+  busy,
+  onApprove,
+  onDismiss,
+}: {
+  suggestion: CategorySuggestion;
+  canManage: boolean;
+  busy: boolean;
+  onApprove: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <TableRow>
+      <TableCell className="pl-5 text-[13px] font-medium text-fg">{suggestion.name}</TableCell>
+      <TableCell className="text-[12.5px] text-fg-muted">
+        {suggestion.description || <span className="text-fg-subtle">—</span>}
+      </TableCell>
+      <TableCell className="pr-5 text-end">
+        {canManage ? (
+          <div className="inline-flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-success hover:text-success"
+              disabled={busy}
+              onClick={onApprove}
+              title="Approve and create the category"
+            >
+              <CheckCircle2 className="size-3.5" /> Approve
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-danger hover:text-danger"
+              disabled={busy}
+              onClick={onDismiss}
+              title="Dismiss this suggestion"
+            >
+              <XCircle className="size-3.5" /> Dismiss
+            </Button>
+          </div>
+        ) : (
+          <span className="text-[11.5px] text-fg-subtle">
+            Needs category-manage permission
+          </span>
+        )}
+      </TableCell>
+    </TableRow>
+  );
 }

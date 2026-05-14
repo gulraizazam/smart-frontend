@@ -1,8 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gift, Loader2, Ticket, UserPlus2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useVoucherTypeListing } from '@/lib/voucher-types-api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -107,22 +108,29 @@ export function AssignMembershipDialog({ patientId, open, onOpenChange }: BasePr
 interface AssignVoucherDialogProps extends BaseProps {
   /** Optional patient name for the dialog header — falls back to "this patient". */
   patientName?: string;
-  /**
-   * Catalogue of vouchers the operator can assign. Empty (or absent) means
-   * the catalogue isn't wired yet — the dialog falls back to a free-form
-   * voucher-id input. Source of truth is the patient detail endpoint, which
-   * forwards the legacy `assign_voucher_data` payload.
-   */
-  vouchers?: { id: number | string; name: string }[];
 }
 
-export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChange }: AssignVoucherDialogProps) {
+export function AssignVoucherDialog({ patientId, open, onOpenChange }: AssignVoucherDialogProps) {
   const voucherSelectId = useId();
-  const voucherIdInputId = useId();
   const amountId = useId();
   const [voucherId, setVoucherId] = useState('');
   const [amount, setAmount] = useState('');
   useEffect(() => { if (open) { setVoucherId(''); setAmount(''); } }, [open]);
+
+  // Voucher catalogue lives on the voucher-types listing endpoint —
+  // /api/vouchersTypes/getListing. The dialog owns its data fetch (gated
+  // on `open`) instead of waiting for the parent to thread vouchers in,
+  // which was the source of the empty-dropdown bug: callers were rendering
+  // the dialog with no `vouchers` prop and getting the dead fallback path.
+  const voucherListing = useVoucherTypeListing('', open);
+  const vouchers = voucherListing.data ?? [];
+  // Map id → default amount so picking a voucher with a configured default
+  // pre-fills the amount field. Users can still override before submit.
+  const voucherDefaults = useMemo(() => {
+    const map = new Map<number, number | null>();
+    for (const v of vouchers) map.set(v.id, v.amount ?? null);
+    return map;
+  }, [vouchers]);
 
   const submit = useDialogMutation({
     fn: () =>
@@ -157,28 +165,40 @@ export function AssignVoucherDialog({ patientId, vouchers = [], open, onOpenChan
             <select
               id={voucherSelectId}
               value={voucherId}
-              onChange={(e) => setVoucherId(e.target.value)}
-              className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              onChange={(e) => {
+                const next = e.target.value;
+                setVoucherId(next);
+                // Pre-fill amount when the chosen voucher type has a
+                // configured default. If the user already typed a custom
+                // amount, leave it alone — only fill when blank.
+                const dflt = voucherDefaults.get(Number(next));
+                if (dflt != null && amount === '') setAmount(String(dflt));
+              }}
+              disabled={voucherListing.isLoading || vouchers.length === 0}
+              className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
             >
-              <option value="">Select…</option>
+              <option value="">
+                {voucherListing.isLoading
+                  ? 'Loading vouchers…'
+                  : vouchers.length === 0
+                    ? 'No vouchers configured'
+                    : 'Select…'}
+              </option>
               {vouchers.map((v) => (
-                <option key={v.id} value={v.id}>{v.name}</option>
+                <option key={v.id} value={v.id}>
+                  {v.amount != null ? `${v.name} · ${v.amount.toLocaleString()}` : v.name}
+                </option>
               ))}
             </select>
-            {vouchers.length === 0 && (
-              <p className="text-[11px] text-fg-subtle">
-                Voucher catalog isn't wired yet — type the voucher id directly:
+            {voucherListing.error && (
+              <p className="text-[11px] text-danger">
+                Couldn't load vouchers: {(voucherListing.error as Error).message}
               </p>
             )}
-            {vouchers.length === 0 && (
-              <Input
-                id={voucherIdInputId}
-                aria-label="Voucher ID"
-                value={voucherId}
-                onChange={(e) => setVoucherId(e.target.value)}
-                placeholder="Voucher ID"
-                className="h-9 nums-tabular"
-              />
+            {!voucherListing.isLoading && !voucherListing.error && vouchers.length === 0 && (
+              <p className="text-[11px] text-fg-subtle">
+                No active voucher types yet. Create one under Catalogue → Vouchers.
+              </p>
             )}
           </div>
           <div className="space-y-1">

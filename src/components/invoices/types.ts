@@ -61,9 +61,17 @@ export type InvoiceDetail = {
     email: string | null;
     address: string | null;
   } | null;
-  location: { id: number; name: string; address: string | null } | null;
+  location: {
+    id: number;
+    name: string;
+    address: string | null;
+    fdo_phone?: string | null;
+    ntn?: string | null;
+    stn?: string | null;
+    city?: { id: number; name: string } | null;
+  } | null;
   invoice_status: { id: number; name: string; slug: string | null } | null;
-  account: { id: number; name: string | null } | null;
+  account: { id: number; name: string | null; email?: string | null } | null;
   doctor: { id: number; name: string | null } | null;
   detail: {
     service_id: number | null;

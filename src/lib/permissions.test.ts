@@ -1,0 +1,114 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import {
+  hasPermission,
+  hasAnyPermission,
+  isSuperAdminRole,
+  usePermissions,
+} from './permissions';
+import type { AuthUser } from './auth';
+
+const { useAuthMock } = vi.hoisted(() => ({
+  useAuthMock: vi.fn<() => { user: AuthUser | null }>(),
+}));
+
+vi.mock('./auth', () => ({
+  useAuth: () => useAuthMock(),
+}));
+
+describe('hasPermission', () => {
+  it('returns true when permissions list is undefined (legacy fallback)', () => {
+    expect(hasPermission(undefined, 'anything')).toBe(true);
+  });
+
+  it('returns true when the gate is in the list', () => {
+    expect(hasPermission(['cashflow_manage'], 'cashflow_manage')).toBe(true);
+  });
+
+  it('returns false when the gate is missing from a defined list', () => {
+    expect(hasPermission(['foo'], 'cashflow_manage')).toBe(false);
+    expect(hasPermission([], 'cashflow_manage')).toBe(false);
+  });
+});
+
+describe('hasAnyPermission', () => {
+  it('returns true when permissions list is undefined', () => {
+    expect(hasAnyPermission(undefined, ['a', 'b'])).toBe(true);
+  });
+
+  it('returns true when any gate is held', () => {
+    expect(hasAnyPermission(['b'], ['a', 'b'])).toBe(true);
+  });
+
+  it('returns false when none of the gates are held', () => {
+    expect(hasAnyPermission(['c'], ['a', 'b'])).toBe(false);
+  });
+});
+
+describe('isSuperAdminRole', () => {
+  it('matches role strings containing "super" case-insensitively', () => {
+    expect(isSuperAdminRole('Super Admin')).toBe(true);
+    expect(isSuperAdminRole('super-admin')).toBe(true);
+    expect(isSuperAdminRole('SUPERADMIN')).toBe(true);
+  });
+
+  it('does not match other roles', () => {
+    expect(isSuperAdminRole('Admin')).toBe(false);
+    expect(isSuperAdminRole('Doctor')).toBe(false);
+    expect(isSuperAdminRole('')).toBe(false);
+    expect(isSuperAdminRole(undefined)).toBe(false);
+    expect(isSuperAdminRole(null)).toBe(false);
+  });
+});
+
+describe('usePermissions', () => {
+  beforeEach(() => {
+    useAuthMock.mockReset();
+  });
+
+  it('grants every gate to a super admin regardless of permissions list', () => {
+    // Server-side Gate::before bypass; serialized permissions array may be
+    // empty even for a super admin, so the hook must short-circuit on role.
+    useAuthMock.mockReturnValue({
+      user: {
+        id: 1,
+        name: 'Super',
+        email: 's@x',
+        role: 'Super Admin',
+        permissions: [],
+      } as AuthUser,
+    });
+    const { result } = renderHook(() => usePermissions());
+    expect(result.current.isSuperAdmin).toBe(true);
+    expect(result.current.has('cashflow_expense_view')).toBe(true);
+    expect(result.current.has('any_gate_at_all')).toBe(true);
+    expect(result.current.hasAny(['cashflow_manage', 'cashflow_expense_view'])).toBe(true);
+  });
+
+  it('respects the permissions list for non-super-admin users', () => {
+    useAuthMock.mockReturnValue({
+      user: {
+        id: 2,
+        name: 'Manager',
+        email: 'm@x',
+        role: 'Branch Manager',
+        permissions: ['cashflow_manage'],
+      } as AuthUser,
+    });
+    const { result } = renderHook(() => usePermissions());
+    expect(result.current.isSuperAdmin).toBe(false);
+    expect(result.current.has('cashflow_manage')).toBe(true);
+    expect(result.current.has('cashflow_expense_view')).toBe(false);
+    expect(result.current.list).toEqual(['cashflow_manage']);
+  });
+
+  it('falls open when permissions list is missing (legacy)', () => {
+    useAuthMock.mockReturnValue({
+      user: { id: 3, name: 'Legacy', email: 'l@x', role: 'Member' } as AuthUser,
+    });
+    const { result } = renderHook(() => usePermissions());
+    expect(result.current.isSuperAdmin).toBe(false);
+    expect(result.current.has('any_gate')).toBe(true);
+    expect(result.current.list).toBeUndefined();
+  });
+});

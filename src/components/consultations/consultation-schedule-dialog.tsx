@@ -14,7 +14,8 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DatePickerInput } from '@/components/ui/date-picker-input';
+import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { Label } from '@/components/ui/label';
 import { snapToInterval } from '@/lib/time';
 
@@ -90,7 +91,7 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
     onSuccess: () => {
       toast.success('Consultation scheduled.');
       qc.invalidateQueries({ queryKey: ['consultations'] });
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
+      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled-consultations'], refetchType: 'all' });
       onOpenChange(false);
     },
     onError: (err) => {
@@ -156,7 +157,7 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
             <Label htmlFor="schedule-date">
               Date <span className="text-danger">*</span>
             </Label>
-            <Input id="schedule-date" type="date" {...register('scheduled_date')} />
+            <DatePickerInput id="schedule-date" {...register('scheduled_date')} />
             {errors.scheduled_date && (
               <p role="alert" className="mt-1 text-[12px] text-danger">{errors.scheduled_date.message}</p>
             )}
@@ -166,9 +167,8 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
             <Label htmlFor="schedule-time">
               Time <span className="text-danger">*</span>
             </Label>
-            <Input
+            <TimePickerInput
               id="schedule-time"
-              type="time"
               step={60 * 15}
               {...register('scheduled_time', {
                 onBlur: (e) => {

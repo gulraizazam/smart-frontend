@@ -66,14 +66,22 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string; icon: typeof TrendingUp;
   { key: 'services_sold', label: 'Services Sold', icon: ListChecks },
 ];
 
+/**
+ * Last 30 days INCLUDING today. The earlier "ending yesterday" default
+ * silently hid payments taken on the day the user was viewing the
+ * report — operators rightly read that as "the report is broken".
+ * Using `toLocaleDateString('en-CA')` keeps the ISO Y-m-d shape but
+ * resolves in the browser's local time zone (toISOString shifts to UTC
+ * and can land on the prior day for positive-offset users like PKT).
+ */
 function defaultDateRange(): { from: string; to: string } {
-  const to = new Date();
-  to.setDate(to.getDate() - 1);
-  const from = new Date(to);
-  from.setDate(from.getDate() - 30);
+  const today = new Date();
+  const from = new Date(today);
+  from.setDate(from.getDate() - 29);
+  const fmt = (d: Date) => d.toLocaleDateString('en-CA');
   return {
-    from: from.toISOString().slice(0, 10),
-    to: to.toISOString().slice(0, 10),
+    from: fmt(from),
+    to: fmt(today),
   };
 }
 
@@ -295,7 +303,7 @@ export default function GeneralSalesReportPage() {
               <DateRangePicker
                 from={dateFrom}
                 to={dateTo}
-                presets={['last7days', 'thisweek', 'thismonth', 'lastmonth', 'last30days']}
+                presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth', 'last30days']}
                 onChange={(from, to) => {
                   setDateFrom(from);
                   setDateTo(to);

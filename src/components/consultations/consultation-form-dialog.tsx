@@ -31,6 +31,8 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DatePickerInput } from '@/components/ui/date-picker-input';
+import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { Label } from '@/components/ui/label';
 import {
   Popover,
@@ -340,13 +342,17 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     onSuccess: () => {
       toast.success(mode === 'create' ? 'Consultation created.' : 'Consultation updated.');
       qc.invalidateQueries({ queryKey: ['consultations'] });
-      // Resource calendar events are cached under a separate query key;
-      // invalidate them so new/edited bookings appear without a reload.
-      // `refetchType: 'all'` covers the case where the calendar tab is
-      // not the active view at submit time — without it React Query
-      // would only mark inactive queries stale and wait for a remount,
-      // so a subsequent tab switch would briefly show the stale data.
-      qc.invalidateQueries({ queryKey: ['calendar', 'scheduled'], refetchType: 'all' });
+      // Resource calendar events are cached per-doctor under
+      // `['calendar', 'scheduled-consultations', locationId, doctorId, date]`
+      // (see consultation-resource-calendar.tsx). The previous shorter
+      // prefix `['calendar', 'scheduled']` collided with stale entries
+      // and didn't reliably trigger a refetch — the calendar showed
+      // stale data until manual reload. `refetchType: 'all'` covers the
+      // case where the calendar tab is mounted but inactive.
+      qc.invalidateQueries({
+        queryKey: ['calendar', 'scheduled-consultations'],
+        refetchType: 'all',
+      });
       onOpenChange(false);
     },
     onError: (err) => {
@@ -492,9 +498,8 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="c-sched-date-edit">Scheduled date</Label>
-                  <Input
+                  <DatePickerInput
                     id="c-sched-date-edit"
-                    type="date"
                     {...register('scheduled_date')}
                   />
                   {errors.scheduled_date && (
@@ -503,9 +508,8 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                 </div>
                 <div>
                   <Label htmlFor="c-sched-time-edit">Scheduled time</Label>
-                  <Input
+                  <TimePickerInput
                     id="c-sched-time-edit"
-                    type="time"
                     step={60 * 15}
                     {...register('scheduled_time', {
                       onBlur: (e) => {
@@ -614,9 +618,8 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                 <Label htmlFor="c-sched-time">
                   Scheduled time <span className="text-danger">*</span>
                 </Label>
-                <Input
+                <TimePickerInput
                   id="c-sched-time"
-                  type="time"
                   step={60 * 15}
                   {...register('scheduled_time', {
                     onBlur: (e) => {

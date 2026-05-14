@@ -27,6 +27,8 @@ export function DialogContent({
   className,
   children,
   hideClose,
+  onPointerDownOutside,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { hideClose?: boolean }) {
   return (
@@ -39,6 +41,14 @@ export function DialogContent({
         // so default-opt-out at the primitive level; callers can still override
         // via props if they want an actual description linked up.
         aria-describedby={undefined}
+        // Project-wide modal behavior: only the close (X) button, an
+        // explicit Cancel handler, or the ESC key may dismiss a dialog.
+        // Click-outside / focus-outside DO NOT close — fat-fingered
+        // backdrop clicks were nuking half-filled forms. Callers that
+        // genuinely want outside-click-to-close can override either
+        // handler.
+        onPointerDownOutside={onPointerDownOutside ?? ((e) => e.preventDefault())}
+        onInteractOutside={onInteractOutside ?? ((e) => e.preventDefault())}
         className={cn(
           'fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl bg-elevated p-6 shadow-lg ring-1 ring-inset ring-hairline',
           'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
@@ -174,6 +184,8 @@ export function DialogSheet({
   className,
   children,
   side = 'right',
+  onPointerDownOutside,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { side?: 'right' | 'left' }) {
   return (
@@ -182,6 +194,11 @@ export function DialogSheet({
       <DialogPrimitive.Content
         data-side={side}
         aria-describedby={undefined}
+        // Match DialogContent: outside-click does not dismiss the sheet;
+        // only the X / ESC / Cancel paths close it. See DialogContent for
+        // the rationale.
+        onPointerDownOutside={onPointerDownOutside ?? ((e) => e.preventDefault())}
+        onInteractOutside={onInteractOutside ?? ((e) => e.preventDefault())}
         className={cn(
           'fixed top-0 z-50 flex h-full w-full max-w-md flex-col bg-elevated shadow-lg ring-1 ring-inset ring-hairline',
           side === 'right' ? 'right-0' : 'left-0',

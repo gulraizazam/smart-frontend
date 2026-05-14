@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { Building2 } from 'lucide-react';
+import { useIsFetching } from '@tanstack/react-query';
+import { Building2, Loader2 } from 'lucide-react';
 import type { FilterContextValue } from '@/lib/management-dashboard/filter-context';
 import { FilterContext, useManagementFilters } from '@/lib/management-dashboard/filter-context';
 import type { FilterParams } from '@/lib/management-dashboard/api';
@@ -198,6 +199,15 @@ export function FdmBranchPicker({
   onChange: (id: number) => void;
   loading: boolean;
 }) {
+  // `useIsFetching()` is a global count of in-flight React Query fetches.
+  // While the FDM picker is mounted, the dominant fetchers are the panels
+  // on this tab — so a non-zero count reliably means "panels are still
+  // loading after the user changed branch / date". The badge sits inline
+  // next to the picker so the feedback lands exactly where the user just
+  // interacted, removing the "did anything happen?" ambiguity.
+  const fetchingCount = useIsFetching();
+  const dataLoading = fetchingCount > 0;
+
   if (loading) {
     return (
       <div className="flex items-center gap-2">
@@ -221,6 +231,7 @@ export function FdmBranchPicker({
       <div className="flex items-center gap-1.5 text-[12px]">
         <Building2 aria-hidden className="size-3.5 text-slate-400" strokeWidth={2} />
         <span className="font-medium text-slate-900">{branches[0].name}</span>
+        <FdmDataLoadingBadge visible={dataLoading} />
       </div>
     );
   }
@@ -246,7 +257,30 @@ export function FdmBranchPicker({
           </option>
         ))}
       </select>
+      <FdmDataLoadingBadge visible={dataLoading} />
     </div>
+  );
+}
+
+/**
+ * Inline "Loading…" hint shown next to the FDM branch picker while any
+ * panel query is fetching. Reserves space whether visible or not so the
+ * picker's right edge doesn't shift on every fetch boundary — opacity
+ * carries the state instead.
+ */
+function FdmDataLoadingBadge({ visible }: { visible: boolean }) {
+  return (
+    <span
+      aria-live="polite"
+      aria-busy={visible}
+      className={cn(
+        'inline-flex items-center gap-1 text-[11px] text-slate-500 transition-opacity',
+        visible ? 'opacity-100' : 'opacity-0',
+      )}
+    >
+      <Loader2 aria-hidden className="size-3 animate-spin" />
+      Loading…
+    </span>
   );
 }
 

@@ -21,8 +21,10 @@ export interface ReasonPromptDialogProps {
   /** Server-side mutation. Receives the typed reason. Resolves on success. */
   mutate: (reason: string) => Promise<unknown>;
   successMessage: string;
-  /** What to invalidate on success — usually the parent list query key. */
-  invalidateKey?: readonly unknown[];
+  /** What to invalidate on success — either a single query key or a list of
+   *  keys for cross-cutting mutations (e.g. void expense should refresh both
+   *  the expense list AND the settings page where pool balances live). */
+  invalidateKey?: readonly unknown[] | ReadonlyArray<readonly unknown[]>;
   /** Submit-button label & variant. */
   submitLabel: string;
   submitVariant?: 'primary' | 'danger';
@@ -73,7 +75,20 @@ export function ReasonPromptDialog({
     mutationFn: (r: string) => mutate(r),
     onSuccess: () => {
       toast.success(successMessage);
-      if (invalidateKey) qc.invalidateQueries({ queryKey: invalidateKey as unknown[] });
+      if (invalidateKey) {
+        // A single key looks like ['cashflow', 'expenses'] (entries are strings
+        // or scalar IDs). A list of keys looks like [['cashflow','expenses'],
+        // ['cashflow','settings']] where every entry is itself an array. We
+        // disambiguate by checking the first element.
+        const isListOfKeys =
+          invalidateKey.length > 0 && Array.isArray(invalidateKey[0]);
+        const keys = isListOfKeys
+          ? (invalidateKey as ReadonlyArray<readonly unknown[]>)
+          : [invalidateKey as readonly unknown[]];
+        for (const k of keys) {
+          qc.invalidateQueries({ queryKey: k as unknown[] });
+        }
+      }
       onClose();
     },
     onError: (err) => toast.error((err as ApiError).message || 'Action failed'),

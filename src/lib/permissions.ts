@@ -25,12 +25,24 @@ export function hasAnyPermission(
   return gates.some((g) => permissions.includes(g));
 }
 
+/**
+ * Super-admin detection mirrors Laravel's `Gate::before` short-circuit —
+ * the backend never lists every gate in the serialized permissions array
+ * for a super admin, it just bypasses the gate check entirely. We do the
+ * same on the client so UX gates don't hide actions the server will allow.
+ */
+export function isSuperAdminRole(role: unknown): boolean {
+  return typeof role === 'string' && role.toLowerCase().includes('super');
+}
+
 export function usePermissions() {
   const { user } = useAuth();
   const perms = Array.isArray(user?.permissions) ? user?.permissions : undefined;
+  const superAdmin = isSuperAdminRole(user?.role);
   return {
-    has: (gate: string) => hasPermission(perms, gate),
-    hasAny: (gates: string[]) => hasAnyPermission(perms, gates),
+    has: (gate: string) => superAdmin || hasPermission(perms, gate),
+    hasAny: (gates: string[]) => superAdmin || hasAnyPermission(perms, gates),
     list: perms,
+    isSuperAdmin: superAdmin,
   };
 }

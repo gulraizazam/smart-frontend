@@ -12,6 +12,7 @@ import {
   recordVendorPurchase,
   updateVendorTransaction,
 } from '@/lib/cashflow-api';
+import { minDateISO, todayISO } from '@/lib/dates';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Dialog, DialogContent, DialogHero } from '@/components/ui/dialog';
 import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
@@ -32,14 +33,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
-const minDateISO = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 7);
-  return d.toISOString().slice(0, 10);
-};
-
-const schema = z.object({
+const baseSchema = z.object({
   description: z.string().trim().min(3, 'Description must be at least 3 characters').max(100),
   amount: z.coerce.number().int('Whole numbers only').min(1).max(99_999_999),
   transaction_date: z.string().min(1, 'Date is required'),
@@ -49,7 +43,14 @@ const schema = z.object({
   status: z.enum(['ordered', 'delivered']),
 });
 
-type Values = z.infer<typeof schema>;
+const createSchema = baseSchema;
+// Edit mode requires `edit_reason` so the audit log captures why the row was
+// touched (mirrors Expenses + Transfers edit contracts).
+const editSchema = baseSchema.extend({
+  edit_reason: z.string().trim().min(5, 'Edit reason must be at least 5 characters').max(500),
+});
+
+type Values = z.infer<typeof editSchema>;
 
 export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenChange }: Props) {
   const formData = useQuery({
@@ -68,7 +69,7 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
     watch,
     formState: { errors, isDirty },
   } = useForm<Values>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(mode === 'edit' ? editSchema : createSchema),
     defaultValues: txToValues(transaction),
   });
 
@@ -96,6 +97,9 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
         is_for_general: isGeneral,
         for_branch_id: isGeneral ? null : Number(v.branch_target),
         status: v.status,
+        // Edit-only — the schema gates this field's presence at validation
+        // time, so on `create` it's undefined and the API ignores it.
+        edit_reason: 'edit_reason' in v ? v.edit_reason : undefined,
       };
       // Server enforces attachment_url required when status is delivered.
       if (payload.status === 'delivered' && !payload.attachment_url) {
@@ -109,6 +113,9 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
       ['cashflow', 'vendors'],
       ['cashflow', 'vendors-overview'],
       ['cashflow', 'vendor-ledger', vendor.id] as const,
+      // Vendor `cached_balance` changes on amount edits / delivered toggles;
+      // the Settings page surfaces those balances, so refresh that cache too.
+      ['cashflow', 'settings'],
     ],
     successMessage: mode === 'create' ? 'Purchase recorded.' : 'Purchase updated.',
     errorFallback: 'Could not save purchase',
@@ -188,6 +195,21 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
                   <Input type="url" {...register('attachment_url')} placeholder="https://drive.google.com/..." maxLength={500} />
                 </FormField>
               </div>
+              {mode === 'edit' && (
+                <FormField
+                  label="Edit reason"
+                  error={(errors as Record<string, { message?: string } | undefined>).edit_reason?.message}
+                  required
+                  description="At least 5 characters — captured in the audit trail alongside the field diff."
+                  className="mt-3"
+                >
+                  <Input
+                    {...register('edit_reason' as never)}
+                    maxLength={500}
+                    placeholder="e.g. Corrected amount per supplier invoice"
+                  />
+                </FormField>
+              )}
             </>
           )}
         </form>
@@ -227,5 +249,8 @@ function txToValues(t?: VendorTransaction): Values {
     branch_target: t ? (t.is_for_general ? 'general' : t.for_branch_id ? String(t.for_branch_id) : '') : '',
     attachment_url: t?.attachment_url ?? '',
     status: (t?.status as 'ordered' | 'delivered') ?? 'ordered',
+    // `edit_reason` lives on the edit-mode schema only; harmless to seed
+    // empty on create (the create resolver ignores it).
+    edit_reason: '',
   };
 }
