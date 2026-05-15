@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  CircleDot,
   Loader2,
   Pencil,
   Plus,
@@ -11,6 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { ApiError } from '@/lib/api';
@@ -56,6 +58,9 @@ export default function BrandsPage() {
   const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  /** '' = all, '1' = active, '0' = inactive. String form matches the
+   * ComboPicker value contract. */
+  const [statusFilter, setStatusFilter] = useState<'' | '0' | '1'>('');
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [statusTarget, setStatusTarget] = useState<BrandRow | null>(null);
@@ -68,12 +73,13 @@ export default function BrandsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, perPage]);
+  }, [debouncedSearch, statusFilter, perPage]);
 
   const list = useBrandsDatatable({
     page,
     perpage: perPage,
     search: debouncedSearch || undefined,
+    status: statusFilter === '' ? undefined : (Number(statusFilter) as 0 | 1),
   });
 
   const toggleStatus = useToggleBrandStatus();
@@ -83,7 +89,7 @@ export default function BrandsPage() {
   const total = list.data?.meta?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const perms = list.data?.permissions ?? {};
-  const hasFilters = !!debouncedSearch;
+  const hasFilters = !!debouncedSearch || statusFilter !== '';
 
   const onConfirmStatus = async () => {
     if (!statusTarget) return;
@@ -131,10 +137,32 @@ export default function BrandsPage() {
           placeholder="Search by name…"
           ariaLabel="Search brands"
         />
+        <FilterPill
+          icon={CircleDot}
+          label="Status"
+          value={
+            statusFilter === '1' ? 'Active' : statusFilter === '0' ? 'Inactive' : undefined
+          }
+          onClear={() => setStatusFilter('')}
+          popover={
+            <ComboPicker
+              title="Status"
+              options={[
+                { id: '1', name: 'Active' },
+                { id: '0', name: 'Inactive' },
+              ]}
+              value={statusFilter}
+              onChange={(v) => setStatusFilter((v as '' | '0' | '1') || '')}
+            />
+          }
+        />
         {hasFilters && (
           <button
             type="button"
-            onClick={() => setSearchInput('')}
+            onClick={() => {
+              setSearchInput('');
+              setStatusFilter('');
+            }}
             className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear

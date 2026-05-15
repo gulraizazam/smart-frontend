@@ -33,9 +33,15 @@ export interface OrderRow {
   /** Server flattens 1 → "completed", 0 → "pending". */
   status: string | number | boolean;
   patient_id?: number | null;
-  /** Flattened off the eager-loaded patient relation. */
+  /** Flattened off the eager-loaded patient relation — also carries the
+   * employee's name when `buyer_type === 'employee'` (server picks the
+   * right source). */
   patient_name?: string | null;
   patient_phone?: string | null;
+  /** 'patient' (default) or 'employee'. Drives the "Employee" badge in
+   * the row and disables the patient-detail link for employee sales. */
+  buyer_type?: 'patient' | 'employee';
+  employee_id?: number | null;
   user_id?: number | null;
   location_id?: number | null;
   warehouse_id?: number | null;
