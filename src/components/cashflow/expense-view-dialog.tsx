@@ -456,14 +456,16 @@ function formatBytes(n: number): string {
 }
 
 function StatusBadge({ status }: { status: ExpenseListItem['status'] }) {
-  // Approved is the silent default after the Pending workflow retirement
-  // (2026-05-13 / Option A). Only abnormal states (legacy Pending /
-  // Rejected rows or current Voided rows) deserve a badge.
+  // Approved is the silent default.
+  // Rejected = admin sent the row back to the creator for fixes
+  //   (pool refunded, not counted on the books).
+  // Pending = accountant submitted the fix; awaiting admin re-approval
+  //   (pool still refunded — re-debits when admin clicks Approve).
   switch (status) {
     case 'rejected':
-      return <Badge variant="danger" dot>Rejected (legacy)</Badge>;
+      return <Badge variant="danger" dot>Rejected</Badge>;
     case 'pending':
-      return <Badge variant="warning" dot>Pending (legacy)</Badge>;
+      return <Badge variant="warning" dot>Pending re-approval</Badge>;
     case 'approved':
     default:
       return null;

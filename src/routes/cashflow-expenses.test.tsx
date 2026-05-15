@@ -159,14 +159,18 @@ afterEach(() => {
 });
 
 describe('CashFlowExpensesPage — Phase 1 correctness', () => {
-  it('renders Flagged + Voided + curated per-rule chips (Edited retired 2026-05-14)', async () => {
+  it('renders Flagged + Rejected + Pending + Voided + curated per-rule chips (cycle restored 2026-05-14)', async () => {
     fetchExpensesMock.mockResolvedValue(listResponse([makeExpense()]));
     fetchExpenseFormDataMock.mockResolvedValue(FORM_DATA);
 
     render(wrap(<CashFlowExpensesPage />));
 
-    // Generic state chips.
+    // Generic state chips — the reject/approve cycle has chips on
+    // both sides: Rejected (sent back to accountant) + Pending
+    // re-approval (accountant fixed, awaiting admin).
     await screen.findByRole('button', { name: /^Flagged$/i });
+    await screen.findByRole('button', { name: /^Rejected$/i });
+    await screen.findByRole('button', { name: /^Pending re-approval$/i });
     await screen.findByRole('button', { name: /^Voided$/i });
 
     // Per-flag-reason chips (curated 2026-05-14) — only the four most
@@ -176,7 +180,7 @@ describe('CashFlowExpensesPage — Phase 1 correctness', () => {
       'No invoice',
       'Reused receipt',
       'Duplicate vendor + amount',
-      'Vendor pending',
+      'Vendor missing',
     ]) {
       // Escape any regex meta-chars in the chip label (the `+` in
       // "Duplicate vendor + amount" is a quantifier without this).
@@ -189,13 +193,17 @@ describe('CashFlowExpensesPage — Phase 1 correctness', () => {
     expect(screen.queryByRole('button', { name: /^Above threshold$/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Pool negative$/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Duplicate description$/i })).toBeNull();
+    // Pre-rename label dropped 2026-05-14.
+    expect(screen.queryByRole('button', { name: /^Vendor pending$/i })).toBeNull();
 
-    // Retired affordances.
+    // Retired affordances — Approved isn't a filterable state (it's
+    // the silent default); All/Edited/My pending/My rejected were
+    // retired in Option-A. Rejected came back 2026-05-14 so the
+    // negative assertion for it was lifted.
     expect(screen.queryByRole('button', { name: /^Edited$/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^All$/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Approved$/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Pending$/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Rejected$/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /My pending/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /My rejected/i })).toBeNull();
   });
@@ -265,18 +273,38 @@ describe('CashFlowExpensesPage — Phase 1 correctness', () => {
     expect(url).toMatch(/pool_id=2/);
   });
 
-  it('no longer renders the Approve / Reject row actions (retired 2026-05-13)', async () => {
+  it('shows Approve on Pending + Rejected rows, Reject on Approved + Pending rows', async () => {
+    // The reject/approve cycle came back 2026-05-14. Approve also
+    // works on Rejected rows so admins can undo their own reject
+    // (or override the cycle when no accountant intervention is
+    // needed). Resubmit stays gone — the accountant's edit IS the
+    // resubmit step.
     fetchExpensesMock.mockResolvedValue(listResponse([
-      makeExpense({ id: 5, description: 'Sample row' }),
+      makeExpense({ id: 5, description: 'Approved sample', status: 'approved' }),
+      makeExpense({ id: 6, description: 'Pending sample', status: 'pending' }),
+      makeExpense({ id: 7, description: 'Rejected sample', status: 'rejected', rejection_reason: 'fix this' }),
     ]));
     fetchExpenseFormDataMock.mockResolvedValue(FORM_DATA);
 
     render(wrap(<CashFlowExpensesPage />));
 
-    const row = (await screen.findByText('Sample row')).closest('tr')!;
-    expect(within(row).queryByRole('button', { name: /^Approve$/ })).toBeNull();
-    expect(within(row).queryByRole('button', { name: /^Reject$/ })).toBeNull();
-    expect(within(row).queryByRole('button', { name: /Resubmit/ })).toBeNull();
+    const approvedRow = (await screen.findByText('Approved sample')).closest('tr')!;
+    expect(within(approvedRow).getByRole('button', { name: /Reject/i })).toBeInTheDocument();
+    expect(within(approvedRow).queryByRole('button', { name: /^Approve$/i })).toBeNull();
+
+    const pendingRow = (await screen.findByText('Pending sample')).closest('tr')!;
+    expect(within(pendingRow).getByRole('button', { name: /^Approve$/i })).toBeInTheDocument();
+    expect(within(pendingRow).getByRole('button', { name: /Reject/i })).toBeInTheDocument();
+
+    const rejectedRow = (await screen.findByText('Rejected sample')).closest('tr')!;
+    expect(within(rejectedRow).getByRole('button', { name: /^Approve$/i })).toBeInTheDocument();
+    // No Reject ACTION button on already-Rejected (would be a
+    // double-reject). The description-text button "Rejected sample"
+    // would otherwise match a loose /Reject/ regex — match the row
+    // action's `Reject — send back` text directly.
+    expect(within(rejectedRow).queryByRole('button', { name: /Reject — send back/i })).toBeNull();
+
+    expect(screen.queryByRole('button', { name: /Resubmit/i })).toBeNull();
   });
 });
 
