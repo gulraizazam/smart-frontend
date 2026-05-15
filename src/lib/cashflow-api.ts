@@ -251,11 +251,11 @@ export type ExpenseStatus = 'pending' | 'approved' | 'rejected';
  * chips that exposed them.
  */
 // Status filter values used by the list query. `''` = all rows;
-// `'flagged' | 'voided' | 'edited'` are derived flags rather than the
-// row's `status` column. The base `ExpenseStatus` enum members
-// ('approved' | 'pending' | 'rejected') still appear in the union for
-// completeness — legacy rows can carry pending / rejected even though
-// new ones never do post-2026-05-13.
+// `'flagged' | 'voided'` are derived flags rather than the row's
+// `status` column. The base `ExpenseStatus` enum members
+// ('approved' | 'pending' | 'rejected') all carry meaning in the
+// reject/approve cycle (reinstated 2026-05-14 under Model B —
+// status reflects record-validity, no balance impact except via void).
 export type ExpenseStatusFilter =
   | ''
   | ExpenseStatus
@@ -279,7 +279,7 @@ export const FLAG_REASONS = [
   'No invoice',
   'Reused receipt',
   'Duplicate vendor + amount',
-  'Vendor pending',
+  'Vendor missing',
 ] as const;
 export type FlagReason = typeof FLAG_REASONS[number];
 
@@ -524,13 +524,22 @@ export async function voidExpense(id: number, reason: string): Promise<void> {
 /**
  * Reject a payment and send it back to its creator for revisions.
  *
- * The row's creator gains edit access (even without `cashflow_expense_edit`)
- * until they save their fix, at which point the backend auto re-approves
- * and clears the rejection reason. Different from `voidExpense` in that
- * the pool balance is NOT reversed — the money still left the till.
+ * Three-state cycle (2026-05-14): admin rejects (pool refunded, record
+ * stops counting on the books) → creator's edit moves the row to
+ * Pending → admin approves to close the loop. Different from `voidExpense`
+ * in that the row stays in the list (with a "Pending" / "Rejected"
+ * badge) instead of being terminal.
  */
 export async function rejectExpense(id: number, reason: string): Promise<void> {
   await api.post<unknown>(`/api/cashflow/expenses/${id}/reject`, { rejection_reason: reason });
+}
+
+/**
+ * Approve a Pending payment (the "fixed-and-resubmitted-after-reject"
+ * state). Re-debits the pool and flips status back to Approved.
+ */
+export async function approveExpense(id: number): Promise<void> {
+  await api.post<unknown>(`/api/cashflow/expenses/${id}/approve`);
 }
 
 export async function unflagExpense(id: number): Promise<void> {

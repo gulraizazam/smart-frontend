@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Ban,
   CalendarDays,
+  Check,
   Copy,
   Download,
   Flag,
@@ -27,6 +28,7 @@ import {
   type ExpenseListItem,
   type ExpenseStatusFilter,
   FLAG_REASONS,
+  approveExpense,
   fetchExpenseAudit,
   fetchExpenseById,
   fetchExpenseFormData,
@@ -91,8 +93,15 @@ type Preset = {
 // other rules (Above threshold, Duplicate description, Voided twin,
 // Vendor overpaid, Pool negative) still tag rows but live inside the
 // per-row flag badge — no top-level chip for them.
+//
+// Rejected + Pending re-approval (added 2026-05-14) surface both
+// sides of the reject/approve cycle: Rejected = sent back to the
+// accountant for fixes; Pending re-approval = accountant submitted
+// the fix, waiting on admin sign-off.
 const STATUS_PRESETS: ReadonlyArray<Preset> = [
   { key: 'flagged', label: 'Flagged', tone: 'amber' },
+  { key: 'rejected', label: 'Rejected', tone: 'rose' },
+  { key: 'pending', label: 'Pending re-approval', tone: 'amber' },
   { key: 'voided', label: 'Voided', tone: 'slate' },
   ...FLAG_REASONS.map<Preset>((reason) => ({
     key: `flag:${reason}` as const,
@@ -154,17 +163,37 @@ export default function CashFlowExpensesPage() {
   const canEdit = has('cashflow_expense_edit');
   const { user } = useAuth();
   const currentUserId = typeof user?.id === 'number' ? user.id : null;
-  // Creator-on-rejected escape hatch (2026-05-14): the row's creator
-  // can edit their own rejected payment even without the global edit
-  // slug. Mirrors the backend's `UpdateExpenseRequest::authorize`.
+  // Creator escape hatch (2026-05-14): the row's creator can edit
+  // their own rejected payment even without the global edit slug.
+  // Pending rows (after the creator's first fix, awaiting admin
+  // approval) stay editable by the creator too — in case they spot
+  // something else before the admin reviews. Mirrors the backend's
+  // `UpdateExpenseRequest::authorize`.
   const canEditExpense = (e: ExpenseListItem): boolean => {
     if (canEdit) return true;
-    if (e.status !== 'rejected') return false;
+    if (e.status !== 'rejected' && e.status !== 'pending') return false;
     return currentUserId !== null && e.creator?.id === currentUserId;
   };
   const canVoid = has('cashflow_expense_void');
   const canUnflag = has('cashflow_expense_unflag');
   const canReject = has('cashflow_expense_reject');
+  const canApprove = has('cashflow_expense_approve');
+
+  // Approve action — fires immediately, no reason prompt. Keep optimistic
+  // simple: invalidate the list query so the row re-renders with the
+  // new Approved status + pool balance.
+  const approve = useMutation({
+    mutationFn: (id: number) => approveExpense(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['cashflow', 'expenses'] });
+      qc.invalidateQueries({ queryKey: ['cashflow', 'settings'] });
+      toast.success('Payment approved.');
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : 'Could not approve';
+      toast.error(msg);
+    },
+  });
   const canExport = has('cashflow_expense_export');
   const canViewAudit = has('cashflow_audit_view');
   const canDuplicate = has('cashflow_expense_duplicate');
@@ -475,6 +504,7 @@ export default function CashFlowExpensesPage() {
                     void: canVoid,
                     unflag: canUnflag,
                     reject: canReject,
+                    approve: canApprove,
                     audit: canViewAudit,
                     // Server enforces `cashflow_expense_create` on the
                     // resulting POST /store; the slug above is purely a UX
@@ -486,6 +516,7 @@ export default function CashFlowExpensesPage() {
                   onUnflag={() => setDialog({ kind: 'unflag', expense: e })}
                   onVoid={() => setDialog({ kind: 'void', expense: e })}
                   onReject={() => setDialog({ kind: 'reject', expense: e })}
+                  onApprove={() => approve.mutate(e.id)}
                   onAudit={() => setDialog({ kind: 'audit', expense: e })}
                   onView={() => setDialog({ kind: 'view', expense: e })}
                   onPreviewAttachment={(url) => setPreview({ kind: 'legacy', url })}
@@ -585,7 +616,7 @@ export default function CashFlowExpensesPage() {
         onClose={() => setDialog({ kind: 'closed' })}
         icon={RotateCcw}
         title="Reject — send back to creator?"
-        description="The creator can edit this row to apply your fixes (even without the global edit permission). It auto re-approves when they save. Pool balance is unchanged."
+        description="The creator can edit this row to apply your fixes (even without the global edit permission). When they save, it moves to Pending for your re-approval. Pool balance is unchanged — use Void to actually reverse the cash event."
         mutate={(reason) => rejectExpense((dialog as { expense: ExpenseListItem }).expense?.id ?? 0, reason)}
         successMessage="Payment rejected — sent back for revision."
         invalidateKey={[['cashflow', 'expenses']]}
@@ -667,6 +698,7 @@ function ExpenseRow({
   onUnflag,
   onVoid,
   onReject,
+  onApprove,
   onAudit,
   onView,
   onPreviewAttachment,
@@ -678,6 +710,7 @@ function ExpenseRow({
     void: boolean;
     unflag: boolean;
     reject: boolean;
+    approve: boolean;
     audit: boolean;
     duplicate: boolean;
   };
@@ -689,6 +722,7 @@ function ExpenseRow({
   onUnflag: () => void;
   onVoid: () => void;
   onReject: () => void;
+  onApprove: () => void;
   onAudit: () => void;
   onView: () => void;
   onPreviewAttachment: (url: string) => void;
@@ -862,10 +896,18 @@ function ExpenseRow({
           {/* Edit action moved into the View dialog footer 2026-05-13.
               The row's description button opens View; the dialog then
               gates the Edit button on cashflow_expense_edit. */}
-          {/* Reject = "send back to the creator for revisions". Hidden
-              on already-rejected and voided rows (no double-rejects,
-              no rejecting a voided row). */}
-          {!voided && e.status !== 'rejected' && permissions.reject && (
+          {/* Approve — visible on both Pending AND Rejected rows.
+              Pending = accountant's fix is ready for sign-off.
+              Rejected = admin is overriding their own reject (undoing
+              the mistake, or re-approving without the accountant
+              cycle). Both transitions re-debit the pool on save. */}
+          {!voided && (e.status === 'pending' || e.status === 'rejected') && permissions.approve && (
+            <RowAction icon={Check} label="Approve" tone="success" onClick={onApprove} />
+          )}
+          {/* Reject = "send back to the creator for revisions". Available
+              on Approved + Pending rows; hidden on already-Rejected and
+              voided rows. */}
+          {!voided && (e.status === 'approved' || e.status === 'pending') && permissions.reject && (
             <RowAction icon={RotateCcw} label="Reject — send back" onClick={onReject} />
           )}
           {!voided && permissions.void && (
@@ -884,15 +926,16 @@ function ExpenseRow({
 }
 
 function StatusBadge({ status }: { status: ExpenseListItem['status'] }) {
-  // Approved is the silent default and renders nothing. Pending /
-  // Rejected are legacy values that no longer occur on new rows after
-  // Option A (2026-05-13); any pre-existing rows are migrated. Kept
-  // here as a safety net so a stale fixture or import doesn't crash.
+  // Approved is the silent default and renders nothing.
+  // Rejected = admin sent the row back to the creator for fixes
+  //   (pool refunded, row not counted in books).
+  // Pending = accountant submitted the fix; awaiting admin re-approval
+  //   (pool still refunded — re-debits when admin clicks Approve).
   switch (status) {
     case 'rejected':
-      return <Badge variant="danger" dot>Rejected (legacy)</Badge>;
+      return <Badge variant="danger" dot>Rejected</Badge>;
     case 'pending':
-      return <Badge variant="warning" dot>Pending (legacy)</Badge>;
+      return <Badge variant="warning" dot>Pending re-approval</Badge>;
     case 'approved':
     default:
       return null;

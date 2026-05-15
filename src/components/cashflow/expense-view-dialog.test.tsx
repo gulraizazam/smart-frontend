@@ -76,9 +76,11 @@ describe('ExpenseViewDialog', () => {
     expect(screen.getByText('Supplies')).toBeInTheDocument();
     expect(screen.getByText('Cash')).toBeInTheDocument();
     expect(screen.getByText('HQ Cash')).toBeInTheDocument();
-    // Status chip — legacy "Pending" rows render with a "(legacy)" suffix
-    // since the Pending workflow itself was retired 2026-05-13.
-    expect(screen.getByText(/Pending \(legacy\)/i)).toBeInTheDocument();
+    // Status chip — Pending is now "Pending re-approval" (the
+    // accountant-fixed-after-reject state) after the reject/approve
+    // cycle was reinstated 2026-05-14. The "(legacy)" suffix was
+    // dropped along with it.
+    expect(screen.getByText(/Pending re-approval/i)).toBeInTheDocument();
   });
 
   it('renders the legacy receipt link when attachment_url is set', () => {

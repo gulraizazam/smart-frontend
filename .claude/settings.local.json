@@ -2,24 +2,24 @@
     "permissions": {
       "allow": [                                                                                        
         "Bash(git push:*)",                                                                           
-        "Read(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",
-        "Edit(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                                
-        "Write(/Users/shah4moon/Documents/cutera/cutera-upgradation/**)",
-        "Bash(cd /Users/shah4moon/Documents/cutera/cutera-upgradation*)",                               
+        "Read(/Users/shah4moon/Documents/cutera/backend/**)",
+        "Edit(/Users/shah4moon/Documents/cutera/backend/**)",                                
+        "Write(/Users/shah4moon/Documents/cutera/backend/**)",
+        "Bash(cd /Users/shah4moon/Documents/cutera/backend*)",                               
         "Bash(php artisan *)",                                                                        
-        "Bash(php /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                            
-        "Bash(ls /Users/shah4moon/Documents/cutera/cutera-upgradation*)",                             
+        "Bash(php /Users/shah4moon/Documents/cutera/backend/**)",                            
+        "Bash(ls /Users/shah4moon/Documents/cutera/backend*)",                             
         "Bash(grep *)",                                                                                 
-        "Bash(find /Users/shah4moon/Documents/cutera/cutera-upgradation*)",                           
-        "Bash(cat /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                            
-        "Bash(head /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                           
-        "Bash(tail /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                           
-        "Bash(wc /Users/shah4moon/Documents/cutera/cutera-upgradation/**)",                             
+        "Bash(find /Users/shah4moon/Documents/cutera/backend*)",                           
+        "Bash(cat /Users/shah4moon/Documents/cutera/backend/**)",                            
+        "Bash(head /Users/shah4moon/Documents/cutera/backend/**)",                           
+        "Bash(tail /Users/shah4moon/Documents/cutera/backend/**)",                           
+        "Bash(wc /Users/shah4moon/Documents/cutera/backend/**)",                             
         "Bash(mysql *)",                                                                                
         "Bash(mysqldump *)"                                                                           
       ],                                                                                                
       "additionalDirectories": [                                                                      
-        "/Users/shah4moon/Documents/cutera/cutera-upgradation"                                          
+        "/Users/shah4moon/Documents/cutera/backend"                                          
       ]
     }                                                                                                   
   }    
