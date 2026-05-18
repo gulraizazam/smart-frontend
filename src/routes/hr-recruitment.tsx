@@ -32,6 +32,7 @@ import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { PhoneLink } from '@/components/ui/phone-link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PresetChip } from '@/components/ui/preset-chip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import {
@@ -320,6 +321,38 @@ export default function HrRecruitmentPage() {
             <X className="size-3.5" /> Clear
           </button>
         )}
+      </div>
+
+      {/* Quick-filter preset chips — one-click status scans mirroring
+          the KPI cards above. Pure derived state on the Redux `status`
+          filter, so toggling a chip (or the Status pill) keeps them in
+          sync and Clear resets them. "Open" is intentionally omitted —
+          the "Open only" toggle already covers it. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        {([
+          { id: 'shortlisted', label: 'Shortlisted', tone: 'amber' },
+          { id: 'hired', label: 'Hired', tone: 'emerald' },
+          { id: 'rejected', label: 'Rejected', tone: 'rose' },
+        ] as const).map((p) => (
+          <PresetChip
+            key={p.id}
+            label={p.label}
+            active={filters.status === p.id}
+            onToggle={() =>
+              dispatch(
+                setFilter({
+                  key: 'status',
+                  value: filters.status === p.id ? '' : p.id,
+                }),
+              )
+            }
+            tone={p.tone}
+            title={`Only ${p.label.toLowerCase()} candidates`}
+          />
+        ))}
       </div>
 
       <Card className="overflow-hidden">

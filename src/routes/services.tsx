@@ -86,6 +86,10 @@ export default function ServicesPage() {
   const [duplicateId, setDuplicateId] = useState<number | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ServiceRow | null>(null);
+  /* Activate/deactivate goes through a confirm modal rather than a
+     one-click toggle — flipping a service on/off cascades to bookings,
+     pricing visibility, etc., so the operator should confirm first. */
+  const [statusTarget, setStatusTarget] = useState<ServiceRow | null>(null);
   const [instructionsFor, setInstructionsFor] = useState<ServiceRow | null>(null);
   /* Bulk-delete selection — parity with the legacy Blade datatable which
      exposes row checkboxes + a "Delete selected" button. State is scoped
@@ -115,7 +119,10 @@ export default function ServicesPage() {
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
       api.post('/api/services/status', { id, status: active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['services', 'datatable'] }),
+    onSuccess: () => {
+      setStatusTarget(null);
+      qc.invalidateQueries({ queryKey: ['services', 'datatable'] });
+    },
   });
 
   const deleteRow = useMutation({
@@ -391,7 +398,7 @@ export default function ServicesPage() {
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
                           label={row.active ? 'Deactivate' : 'Activate'}
-                          onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                          onClick={() => setStatusTarget(row)}
                         />
                       )}
                       {perms.duplicate && (
@@ -454,7 +461,7 @@ export default function ServicesPage() {
                 <RowIconAction
                   icon={row.active ? PowerOff : Power}
                   label={row.active ? 'Deactivate' : 'Activate'}
-                  onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                  onClick={() => setStatusTarget(row)}
                 />
                 <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
                 <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
@@ -589,6 +596,63 @@ export default function ServicesPage() {
             >
               {bulkDelete.isPending && <Spinner />}
               Delete {selectedIds.size}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Activate / deactivate confirmation. Same modal handles both
+          directions — copy + tone flip on the target's current state. */}
+      <Dialog
+        open={statusTarget !== null}
+        onOpenChange={(o) => {
+          if (o || toggleStatus.isPending) return;
+          toggleStatus.reset();
+          setStatusTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={statusTarget?.active ? PowerOff : Power}
+            tone={statusTarget?.active ? 'warning' : 'brand'}
+            title={statusTarget?.active ? 'Deactivate service?' : 'Activate service?'}
+            description={statusTarget
+              ? statusTarget.active
+                ? <>This will deactivate <span className="font-medium text-fg">{statusTarget.name}</span>. It will stop appearing for new bookings, plans, and pricing until reactivated.</>
+                : <>This will reactivate <span className="font-medium text-fg">{statusTarget.name}</span> and make it available for bookings, plans, and pricing again.</>
+              : undefined}
+          />
+          {toggleStatus.error && (
+            <ErrorBox className="mx-5 mt-3">
+              {(toggleStatus.error as Error).message}
+            </ErrorBox>
+          )}
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                toggleStatus.reset();
+                setStatusTarget(null);
+              }}
+              disabled={toggleStatus.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={statusTarget?.active ? 'danger' : 'primary'}
+              size="sm"
+              onClick={() =>
+                statusTarget &&
+                toggleStatus.mutate({
+                  id: statusTarget.id,
+                  active: statusTarget.active ? 0 : 1,
+                })
+              }
+              disabled={toggleStatus.isPending}
+            >
+              {toggleStatus.isPending && <Spinner />}
+              {statusTarget?.active ? 'Deactivate' : 'Activate'}
             </Button>
           </DialogFooter>
         </DialogContent>

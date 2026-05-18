@@ -27,6 +27,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { RowIconAction } from '@/components/ui/row-icon-action';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
+import { PresetChip } from '@/components/ui/preset-chip';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import {
   Table,
@@ -107,6 +108,11 @@ export default function BundlesPage() {
   const [detailId, setDetailId] = useState<number | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<BundleRow | null>(null);
+  /* Activate/deactivate goes through a confirm modal rather than a
+     one-click toggle — flipping a bundle on/off cascades to bookings,
+     pricing visibility, etc., so the operator should confirm first.
+     Mirrors the Services screen. */
+  const [statusTarget, setStatusTarget] = useState<BundleRow | null>(null);
   const [collapsedCats, setCollapsedCats] = useState<Set<number>>(new Set());
 
   const toggleCat = (catId: number) =>
@@ -165,7 +171,10 @@ export default function BundlesPage() {
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
       api.post('/api/service-bundles/status', { id, status: active }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['service-bundles', 'datatable'] }),
+    onSuccess: () => {
+      setStatusTarget(null);
+      qc.invalidateQueries({ queryKey: ['service-bundles', 'datatable'] });
+    },
   });
 
   const deleteRow = useMutation({
@@ -181,6 +190,18 @@ export default function BundlesPage() {
     setStatusFilter('');
     setCategoryFilter('');
   };
+
+  // Quick-filter presets — one-click status scans over the existing
+  // `statusFilter` state, so toggling a chip (or changing the Status
+  // pill) keeps the two in sync and auto-deactivates the chip. Mirrors
+  // the PresetChip row on Treatments / Invoices. Only meaningful when
+  // the operator can see inactive rows (same gate as the Status pill).
+  const presetActive = statusFilter === '1';
+  const presetInactive = statusFilter === '0';
+  const togglePresetActive = () =>
+    setStatusFilter((s) => (s === '1' ? '' : '1'));
+  const togglePresetInactive = () =>
+    setStatusFilter((s) => (s === '0' ? '' : '0'));
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
@@ -268,6 +289,32 @@ export default function BundlesPage() {
           />
         )}
       </DataTableToolbar>
+
+      {/* Quick-filter preset chips — one-click status scans operators
+          would otherwise reach for via the Status pill. Pure derived
+          state on `statusFilter`. Gated behind view_inactive_packages
+          like the Status pill (status filtering is a no-op without it). */}
+      {canViewInactive && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+            Quick filters
+          </span>
+          <PresetChip
+            label="Active"
+            active={presetActive}
+            onToggle={togglePresetActive}
+            tone="emerald"
+            title="Only active bundles"
+          />
+          <PresetChip
+            label="Inactive"
+            active={presetInactive}
+            onToggle={togglePresetInactive}
+            tone="slate"
+            title="Only inactive bundles"
+          />
+        </div>
+      )}
 
       <Card className="overflow-hidden">
         <div className="hidden md:block">
@@ -362,7 +409,7 @@ export default function BundlesPage() {
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
                           label={row.active ? 'Deactivate' : 'Activate'}
-                          onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                          onClick={() => setStatusTarget(row)}
                         />
                       )}
                       {perms.edit !== false && (
@@ -433,7 +480,7 @@ export default function BundlesPage() {
                     <RowIconAction
                       icon={row.active ? PowerOff : Power}
                       label={row.active ? 'Deactivate' : 'Activate'}
-                      onClick={() => toggleStatus.mutate({ id: row.id, active: row.active ? 0 : 1 })}
+                      onClick={() => setStatusTarget(row)}
                     />
                   )}
                   {perms.edit !== false && (
@@ -530,6 +577,64 @@ export default function BundlesPage() {
             >
               {deleteRow.isPending && <Spinner />}
               Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Activate / deactivate confirmation. Same modal handles both
+          directions — copy + tone flip on the target's current state.
+          Mirrors the Services screen. */}
+      <Dialog
+        open={statusTarget !== null}
+        onOpenChange={(o) => {
+          if (o || toggleStatus.isPending) return;
+          toggleStatus.reset();
+          setStatusTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md p-0 overflow-hidden">
+          <DialogHero
+            icon={statusTarget?.active ? PowerOff : Power}
+            tone={statusTarget?.active ? 'warning' : 'brand'}
+            title={statusTarget?.active ? 'Deactivate bundle?' : 'Activate bundle?'}
+            description={statusTarget
+              ? statusTarget.active
+                ? <>This will deactivate <span className="font-medium text-fg">{statusTarget.name}</span>. It will stop appearing for new bookings, plans, and pricing until reactivated.</>
+                : <>This will reactivate <span className="font-medium text-fg">{statusTarget.name}</span> and make it available for bookings, plans, and pricing again.</>
+              : undefined}
+          />
+          {toggleStatus.error && (
+            <ErrorBox className="mx-5 mt-3">
+              {(toggleStatus.error as Error).message}
+            </ErrorBox>
+          )}
+          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                toggleStatus.reset();
+                setStatusTarget(null);
+              }}
+              disabled={toggleStatus.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={statusTarget?.active ? 'danger' : 'primary'}
+              size="sm"
+              onClick={() =>
+                statusTarget &&
+                toggleStatus.mutate({
+                  id: statusTarget.id,
+                  active: statusTarget.active ? 0 : 1,
+                })
+              }
+              disabled={toggleStatus.isPending}
+            >
+              {toggleStatus.isPending && <Spinner />}
+              {statusTarget?.active ? 'Deactivate' : 'Activate'}
             </Button>
           </DialogFooter>
         </DialogContent>
