@@ -21,7 +21,9 @@ import { formatTableDate, initials } from '@/lib/format';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
+import { PresetChip } from '@/components/ui/preset-chip';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { todayISO, toLocalISO } from '@/lib/date';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,7 +44,6 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import {
-  invoicePdfUrl,
   useDeleteOrder,
   useOrdersDatatable,
   type OrderRow,
@@ -138,6 +139,58 @@ export default function OrdersPage() {
     setProductFilter('');
     setCreatedFrom('');
     setCreatedTo('');
+  };
+
+  /* ───────── Quick-filter presets ─────────
+     Each chip is pure derived state — toggling it flips the underlying
+     `created_at` range. If the operator picks a different date manually
+     via the date filter pill, the chip auto-deactivates because the
+     range no longer matches what the chip would have set.
+     Mirrors the pattern used on treatments + plans. */
+  const today = useMemo(() => todayISO(), []);
+  const weekStart = useMemo(() => {
+    const d = new Date();
+    // ISO-week-ish: roll back to Monday in the user's local tz.
+    const offset = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - offset);
+    return toLocalISO(d);
+  }, []);
+  const monthStart = useMemo(() => {
+    const d = new Date();
+    d.setDate(1);
+    return toLocalISO(d);
+  }, []);
+
+  const presetToday = createdFrom === today && createdTo === today;
+  const presetThisWeek = createdFrom === weekStart && createdTo === today;
+  const presetThisMonth = createdFrom === monthStart && createdTo === today;
+
+  const togglePresetToday = () => {
+    if (presetToday) {
+      setCreatedFrom('');
+      setCreatedTo('');
+    } else {
+      setCreatedFrom(today);
+      setCreatedTo(today);
+    }
+  };
+  const togglePresetThisWeek = () => {
+    if (presetThisWeek) {
+      setCreatedFrom('');
+      setCreatedTo('');
+    } else {
+      setCreatedFrom(weekStart);
+      setCreatedTo(today);
+    }
+  };
+  const togglePresetThisMonth = () => {
+    if (presetThisMonth) {
+      setCreatedFrom('');
+      setCreatedTo('');
+    } else {
+      setCreatedFrom(monthStart);
+      setCreatedTo(today);
+    }
   };
 
   const onConfirmDelete = async () => {
@@ -248,6 +301,35 @@ export default function OrdersPage() {
         )}
       </div>
 
+      {/* Quick-filter preset chips — common date scans operators would
+          otherwise rebuild manually. Pure derived state on `created_at`. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        <PresetChip
+          label="Today"
+          active={presetToday}
+          onToggle={togglePresetToday}
+          tone="slate"
+          title="Orders created today"
+        />
+        <PresetChip
+          label="This week"
+          active={presetThisWeek}
+          onToggle={togglePresetThisWeek}
+          tone="emerald"
+          title="Orders created since Monday"
+        />
+        <PresetChip
+          label="This month"
+          active={presetThisMonth}
+          onToggle={togglePresetThisMonth}
+          tone="amber"
+          title="Orders created this calendar month"
+        />
+      </div>
+
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
@@ -305,7 +387,20 @@ export default function OrdersPage() {
                       <AvatarFallback>{initials(row.patient_name ?? '')}</AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      {row.patient_id ? (
+                      {/* Employee sales don't have a patient profile to
+                          link to — render plain text + an "Employee" tag
+                          so the row visually distinguishes the two
+                          buyer types. */}
+                      {row.buyer_type === 'employee' ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[13px] font-medium text-fg">
+                            {row.patient_name || (row.employee_id ? `#${row.employee_id}` : '—')}
+                          </span>
+                          <Badge variant="neutral" className="shrink-0 text-[10px]">
+                            Employee
+                          </Badge>
+                        </div>
+                      ) : row.patient_id ? (
                         <Link
                           to={`/patients/${row.patient_id}`}
                           className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
@@ -358,8 +453,21 @@ export default function OrdersPage() {
                   <div className="flex items-center justify-end gap-0.5">
                     <RowIconAction
                       icon={Download}
-                      label="Download invoice PDF"
-                      onClick={() => window.open(invoicePdfUrl(row.id, true), '_blank', 'noopener')}
+                      label="Print / save invoice as PDF"
+                      // Open the SPA's printable invoice route — same one
+                      // the create-order flow auto-opens — so a download
+                      // from the table and a fresh print from create
+                      // produce visually identical receipts. The
+                      // browser's print dialog handles Save-as-PDF;
+                      // `?auto=1` fires window.print() once the data +
+                      // logo settle and closes the tab on `afterprint`.
+                      onClick={() =>
+                        window.open(
+                          `${import.meta.env.BASE_URL}orders/${row.id}/invoice/print?auto=1`,
+                          '_blank',
+                          'noopener',
+                        )
+                      }
                     />
                     {perms.delete !== false && (
                       <RowIconAction

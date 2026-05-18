@@ -349,6 +349,36 @@ export function useProductInventoryDetail(id: number | null) {
   });
 }
 
+/* ────── FIFO batches ────── */
+
+export interface ProductBatchRow {
+  batch_id: number;
+  location_id: number | null;
+  location_name: string | null;
+  warehouse_id: number | null;
+  warehouse_name: string | null;
+  received_quantity: number;
+  remaining_quantity: number;
+  sale_price: number;
+  received_at: string | null;
+}
+
+/**
+ * FIFO batches for a product. Each row is a `stocks` IN entry with
+ * `remaining_quantity > 0`, ordered oldest-first within each location —
+ * the same order the order-create FIFO consumer will draw from. Useful
+ * for showing operators which batch a future sale will deplete and at
+ * what price.
+ */
+export function useProductBatches(id: number | null) {
+  return useQuery({
+    queryKey: ['products', 'batches', id],
+    queryFn: () =>
+      api.get<{ data: ProductBatchRow[] }>(`/api/products/${id}/batches`, { raw: true }),
+    enabled: !!id,
+  });
+}
+
 /* ────── Allocation ────── */
 
 export interface LocationTreeChild {

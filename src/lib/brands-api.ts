@@ -55,17 +55,26 @@ export interface BrandDatatableQuery {
   page: number;
   perpage: number;
   search?: string;
+  /** 1 = active, 0 = inactive, undefined = all (no filter). */
+  status?: 0 | 1;
 }
 
 export function useBrandsDatatable(q: BrandDatatableQuery) {
   return useQuery({
-    queryKey: ['brands', 'datatable', q.page, q.perpage, q.search ?? ''],
+    queryKey: ['brands', 'datatable', q.page, q.perpage, q.search ?? '', q.status ?? ''],
     queryFn: () =>
       api.post<BrandDatatableResponse>(
         '/api/brands/datatable',
         {
           pagination: { page: q.page, perpage: q.perpage },
-          query: { search: { name: q.search || undefined } },
+          query: {
+            search: {
+              name: q.search || undefined,
+              // 0 is a valid filter value — guard explicitly so it's
+              // not collapsed to `undefined` by a falsy check.
+              status: q.status === 0 || q.status === 1 ? q.status : undefined,
+            },
+          },
         },
         { raw: true },
       ),

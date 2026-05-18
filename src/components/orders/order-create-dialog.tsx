@@ -129,13 +129,15 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     enabled: open,
     staleTime: 5 * 60_000,
   });
-  // Strip "Settle Payment" from the dropdown — that mode is reserved for
-  // the patient-ledger settle flow and isn't a valid payment method on a
-  // newly-created order. Match by case-insensitive name so renames or
-  // slug variants don't reintroduce it.
+  // Strip the "Settle …" mode from the dropdown — that mode is reserved
+  // for the patient-ledger settle flow and isn't a valid payment method
+  // on a newly-created order. The label has drifted ("Settle Payment"
+  // → "Settle Amount" depending on the tenant), so match any name that
+  // starts with "settle " case-insensitively rather than pinning exact
+  // strings.
   const paymentOptions = (paymentModes.data?.data ?? []).filter((m) => {
     const name = (m.name ?? '').trim().toLowerCase();
-    return name !== 'settle payment' && name !== 'settle_payment';
+    return !name.startsWith('settle');
   });
 
   // Debounce patient search.
@@ -281,9 +283,27 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     }
 
     try {
-      await storeMut.mutateAsync(payload as Parameters<typeof storeMut.mutateAsync>[0]);
+      const orderId = await storeMut.mutateAsync(
+        payload as Parameters<typeof storeMut.mutateAsync>[0],
+      );
       toast.success('Order created.');
       onOpenChange(false);
+
+      // Auto-open the printable invoice in a new tab — same pattern as
+      // the consultation invoice flow (see consultation-invoice-dialog.tsx).
+      // `?auto=1` fires window.print() once the data + logo settle and
+      // closes the tab on `afterprint`. BASE_URL handles the production
+      // `/admin-v2/` basename.
+      if (typeof orderId === 'number' && Number.isFinite(orderId)) {
+        const popup = window.open(
+          `${import.meta.env.BASE_URL}orders/${orderId}/invoice/print?auto=1`,
+          '_blank',
+          'noopener',
+        );
+        if (!popup) {
+          toast.error('Popup blocked. Allow popups for this site to print.');
+        }
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : (err as Error).message);
     }
@@ -293,7 +313,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !busy && onOpenChange(false)}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+      <DialogContent className="max-w-4xl p-0 overflow-hidden">
         <DialogHero
           icon={ShoppingBag}
           title="New order"
@@ -502,15 +522,23 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       />
                     </div>
                     <div>
-                      <Label className="text-[11px]" htmlFor={`price-${line.key}`}>Unit price</Label>
+                      <Label className="text-[11px]" htmlFor={`price-${line.key}`}>FIFO price</Label>
+                      {/* Read-only — the server re-derives the unit
+                          price from the oldest available batch at the
+                          chosen centre (FIFO). The value shown here is
+                          the product's current global price as a
+                          preview; if the actual batch price differs,
+                          the order line will reflect the batch price. */}
                       <Input
                         id={`price-${line.key}`}
                         type="number"
                         step="0.01"
                         min="0"
                         value={line.unit_price}
-                        onChange={(e) => updateLine(line.key, { unit_price: e.target.value })}
-                        className="h-9 nums-tabular"
+                        readOnly
+                        disabled
+                        title="Set by the oldest available batch (FIFO) at this centre."
+                        className="h-9 nums-tabular bg-surface/50"
                       />
                     </div>
                     <div className="flex h-9 items-center justify-end text-[12.5px] nums-tabular text-fg">
@@ -564,10 +592,12 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
             )}
           </div>
 
-          {/* Totals strip */}
+          {/* Totals strip — estimate only. Server re-derives the
+              authoritative total from the FIFO batch prices and any
+              auto-applied discount, then returns the final invoice. */}
           <div className="space-y-1 rounded-lg bg-surface/50 px-3 py-2 text-[12.5px]">
             <div className="flex items-center justify-between">
-              <span className="text-fg-muted">Subtotal</span>
+              <span className="text-fg-muted">Subtotal (est.)</span>
               <span className="font-medium text-fg nums-tabular">{totals.subtotal.toLocaleString()}</span>
             </div>
             {totals.discountAmount > 0 && (
@@ -577,9 +607,12 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               </div>
             )}
             <div className="flex items-center justify-between border-t border-hairline pt-1">
-              <span className="font-medium text-fg">Grand total</span>
+              <span className="font-medium text-fg">Grand total (est.)</span>
               <span className="text-[13px] font-semibold text-fg nums-tabular">{totals.grand.toLocaleString()}</span>
             </div>
+            <p className="pt-1 text-[10.5px] text-fg-subtle">
+              Final total is computed server-side from the actual FIFO batch prices at the chosen centre.
+            </p>
           </div>
 
           {error && (
