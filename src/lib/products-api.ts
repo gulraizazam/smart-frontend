@@ -277,6 +277,10 @@ export function useAddProductStock(id: number) {
       qc.invalidateQueries({ queryKey: ['products', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['products', 'stock-detail', id] });
       qc.invalidateQueries({ queryKey: ['products', 'inventory-detail', id] });
+      // A new FIFO batch (or a refreshed centre sale price) changes the
+      // price the order-create dialog previews for this product. Forget
+      // the cached order-products list so it re-derives the live price.
+      qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });
 }
@@ -424,6 +428,9 @@ export function useSaveProductAllocation() {
       qc.invalidateQueries({ queryKey: ['products', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['products', 'allocation', variables.product_id] });
       qc.invalidateQueries({ queryKey: ['products', 'inventory-detail', variables.product_id] });
+      // Allocating stock to a centre adds a FIFO batch there — the
+      // order-create price preview for that product changes.
+      qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });
 }
@@ -475,6 +482,9 @@ export function useTransferProduct() {
       qc.invalidateQueries({ queryKey: ['products', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['products', 'inventory-detail'] });
       qc.invalidateQueries({ queryKey: ['products', 'stock-detail'] });
+      // Transferring stock moves FIFO batches between centres, changing
+      // the order-create price/availability at both ends.
+      qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });
 }

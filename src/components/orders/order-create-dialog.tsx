@@ -522,13 +522,13 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       />
                     </div>
                     <div>
-                      <Label className="text-[11px]" htmlFor={`price-${line.key}`}>FIFO price</Label>
+                      <Label className="text-[11px]" htmlFor={`price-${line.key}`}>Price</Label>
                       {/* Read-only — the server re-derives the unit
                           price from the oldest available batch at the
                           chosen centre (FIFO). The value shown here is
-                          the product's current global price as a
-                          preview; if the actual batch price differs,
-                          the order line will reflect the batch price. */}
+                          that next-to-be-consumed batch price as a
+                          preview; the final order line uses whatever
+                          batch price is authoritative at write time. */}
                       <Input
                         id={`price-${line.key}`}
                         type="number"
@@ -537,7 +537,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                         value={line.unit_price}
                         readOnly
                         disabled
-                        title="Set by the oldest available batch (FIFO) at this centre."
+                        title="Set by the oldest available stock batch at this centre."
                         className="h-9 nums-tabular bg-surface/50"
                       />
                     </div>
@@ -611,7 +611,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               <span className="text-[13px] font-semibold text-fg nums-tabular">{totals.grand.toLocaleString()}</span>
             </div>
             <p className="pt-1 text-[10.5px] text-fg-subtle">
-              Final total is computed server-side from the actual FIFO batch prices at the chosen centre.
+              Final total is computed server-side from the actual stock batch prices at the chosen centre.
             </p>
           </div>
 

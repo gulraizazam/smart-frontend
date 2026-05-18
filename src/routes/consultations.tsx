@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   Activity as ActivityIcon,
@@ -134,6 +135,28 @@ export default function ConsultationsPage() {
   const canView = canManage || has('appointments_view');
   const canExport = has('appointments_export');
 
+  // Launch intent from the patient card's "New consultation" button:
+  //   /consultancies?view=calendar&location_id=49&patient_phone=03001234567
+  // Captured once on mount; the params are then stripped from the URL so
+  // a manual tab/location switch (or a refresh) doesn't keep re-applying
+  // them. The captured values live on in component state.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [launch] = useState(() => ({
+    view: searchParams.get('view'),
+    locationId: Number(searchParams.get('location_id')) || undefined,
+    phone: searchParams.get('patient_phone') ?? '',
+  }));
+  useEffect(() => {
+    if (!launch.view && !launch.locationId && !launch.phone) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('view');
+    next.delete('location_id');
+    next.delete('patient_phone');
+    setSearchParams(next, { replace: true });
+    // Capture-once: intentionally empty deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -170,7 +193,9 @@ export default function ConsultationsPage() {
    * Null when no copy is pending. */
   const [copyingId, setCopyingId] = useState<number | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
-  const [tab, setTab] = useState<'list' | 'calendar'>('list');
+  const [tab, setTab] = useState<'list' | 'calendar'>(
+    launch.view === 'calendar' ? 'calendar' : 'list',
+  );
 
   /**
    * Tab switch that refreshes the destination view's data. Without this,
@@ -196,7 +221,12 @@ export default function ConsultationsPage() {
     doctor_id: number;
     scheduled_date: string;
     scheduled_time: string;
+    /** Carried from the patient card's "New consultation" launch so a
+     *  slot click opens the form with the patient already resolved
+     *  (the form's phone lead-lookup fills name/id from this). */
+    phone?: string;
   } | undefined>(undefined);
+
 
   // Reset page whenever filters or sort change.
   useEffect(() => {
@@ -504,6 +534,7 @@ export default function ConsultationsPage() {
 
       {tab === 'calendar' && (
         <ConsultationResourceCalendar
+          initialLocationId={launch.locationId}
           onOpenEvent={(id) => setDetailId(id)}
           // Without `appointments_consultancy` (or `appointments_manage`)
           // the user can't create from a slot — swallow the click so the
@@ -516,6 +547,9 @@ export default function ConsultationsPage() {
                     doctor_id: doctorId,
                     scheduled_date: date,
                     scheduled_time: time,
+                    // Carried from a patient-card launch so the form
+                    // resolves that patient via its phone lead-lookup.
+                    phone: launch.phone || undefined,
                   });
                   setAddOpen(true);
                 }

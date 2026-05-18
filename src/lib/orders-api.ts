@@ -311,7 +311,14 @@ export function useStoreOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: OrderStorePayload) => api.post<number>('/api/orders', body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['orders', 'datatable'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['orders', 'datatable'] });
+      // A sale consumes FIFO batches, so the next-batch price and the
+      // available quantity surfaced by the order-create product list
+      // both shift. Forget every location's cached list — the next
+      // open re-derives the live FIFO price instead of the stale one.
+      qc.invalidateQueries({ queryKey: ['orders', 'products'] });
+    },
   });
 }
 
@@ -323,6 +330,9 @@ export function useUpdateOrder(id: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['orders', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['orders', 'edit', id] });
+      // Editing an order re-runs FIFO consumption/restore, moving the
+      // next-batch price and availability — drop the cached list.
+      qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });
 }
@@ -331,7 +341,12 @@ export function useDeleteOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => api.delete(`/api/orders/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['orders', 'datatable'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['orders', 'datatable'] });
+      // Deleting an order restores its consumed FIFO batches, so the
+      // next-batch price/availability roll back — drop the cached list.
+      qc.invalidateQueries({ queryKey: ['orders', 'products'] });
+    },
   });
 }
 
@@ -392,6 +407,9 @@ export function useIssueRefund(orderId: number) {
       qc.invalidateQueries({ queryKey: ['orders', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['refunds', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['orders', 'refund-detail', orderId] });
+      // A refund restores the consumed FIFO batches, shifting the
+      // next-batch price/availability — drop the cached list.
+      qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });
 }

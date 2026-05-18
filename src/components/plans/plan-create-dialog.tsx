@@ -821,7 +821,20 @@ export function PlanCreateDialog({
       }
       return resp;
     },
-    onSuccess: () => {
+    onSuccess: (resp) => {
+      // Confirm the write — every sibling create/edit dialog
+      // (consultation, treatment, membership) toasts on success; this
+      // dialog never did, so plan/bundle creation silently closed with
+      // no feedback (most noticeable from the patient card). Prefer the
+      // backend message, fall back to a mode/subtype-specific string.
+      toast.success(
+        resp?.message ??
+          (isEdit
+            ? 'Plan updated.'
+            : subtype === 'bundle'
+              ? 'Bundle created.'
+              : 'Plan created.'),
+      );
       qc.invalidateQueries({ queryKey: ['plans'] });
       qc.invalidateQueries({ queryKey: ['plans-global'] });
       // Cross-entity refresh — first plan payment may flip the lead

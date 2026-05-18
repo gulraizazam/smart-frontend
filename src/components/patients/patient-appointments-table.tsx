@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { api } from '@/lib/api';
+import { AlertTriangle, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ApiError, api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -60,12 +60,50 @@ export function PatientAppointmentsTable({
   const total = data.data?.meta?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  if (data.isLoading) {
+  // `isPending` (not `isLoading`) is the genuine first-load gate here:
+  // with `keepPreviousData` the query stays non-pending across page
+  // changes, so we don't flash skeletons while paginating.
+  if (data.isPending) {
     return (
       <div className="space-y-2">
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-12 w-full" />
         ))}
+      </div>
+    );
+  }
+
+  // A failed fetch must NOT masquerade as "no records" — that's the
+  // bug behind "treatments aren't loading": the request errored, the
+  // component fell through to the empty state, and the operator had no
+  // signal and no way to retry. Surface the error explicitly with a
+  // retry, and only show the empty hint on a genuine 0-row success.
+  if (data.isError) {
+    const err = data.error;
+    const msg =
+      err instanceof ApiError
+        ? err.message
+        : err instanceof Error
+          ? err.message
+          : 'Something went wrong loading this list.';
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-danger/30 bg-danger-soft/40 px-4 py-10 text-center">
+        <AlertTriangle className="size-5 text-danger" aria-hidden />
+        <div className="space-y-0.5">
+          <p className="text-[13px] font-medium text-fg">Couldn’t load this list.</p>
+          <p className="text-[12px] text-fg-muted">{msg}</p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => data.refetch()}
+          disabled={data.isFetching}
+        >
+          {data.isFetching ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : null}
+          Retry
+        </Button>
       </div>
     );
   }
