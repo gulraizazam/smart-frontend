@@ -20,6 +20,8 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { PresetChip } from '@/components/ui/preset-chip';
+import { todayISO, toLocalISO } from '@/lib/date';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { Badge } from '@/components/ui/badge';
@@ -132,6 +134,50 @@ export default function ProductsPage() {
     setCreatedTo('');
   };
 
+  /* ───────── Quick-filter presets ─────────
+     Each chip is pure derived state — toggling flips the underlying
+     filter, and a manual change auto-deactivates the chip because the
+     state no longer matches what the chip would have set. Same pattern
+     as orders / treatments / plans. */
+  const today = useMemo(() => todayISO(), []);
+  const weekStart = useMemo(() => {
+    const d = new Date();
+    const offset = (d.getDay() + 6) % 7; // ISO-week-ish: roll back to Monday in local tz
+    d.setDate(d.getDate() - offset);
+    return toLocalISO(d);
+  }, []);
+  const monthStart = useMemo(() => {
+    const d = new Date();
+    d.setDate(1);
+    return toLocalISO(d);
+  }, []);
+
+  const presetActive = statusFilter === '1';
+  const presetInactive = statusFilter === '0';
+  const presetThisWeek = createdFrom === weekStart && createdTo === today;
+  const presetThisMonth = createdFrom === monthStart && createdTo === today;
+
+  const togglePresetActive = () => setStatusFilter(presetActive ? '' : '1');
+  const togglePresetInactive = () => setStatusFilter(presetInactive ? '' : '0');
+  const togglePresetThisWeek = () => {
+    if (presetThisWeek) {
+      setCreatedFrom('');
+      setCreatedTo('');
+    } else {
+      setCreatedFrom(weekStart);
+      setCreatedTo(today);
+    }
+  };
+  const togglePresetThisMonth = () => {
+    if (presetThisMonth) {
+      setCreatedFrom('');
+      setCreatedTo('');
+    } else {
+      setCreatedFrom(monthStart);
+      setCreatedTo(today);
+    }
+  };
+
   const onConfirmStatus = async () => {
     if (!statusTarget) return;
     const next: 0 | 1 = isActive(statusTarget) ? 0 : 1;
@@ -236,6 +282,43 @@ export default function ProductsPage() {
             <X className="size-3.5" /> Clear
           </button>
         )}
+      </div>
+
+      {/* Quick-filter preset chips — common scans operators would
+          otherwise rebuild manually. Pure derived state on the existing
+          status + created_at filters. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        <PresetChip
+          label="Active"
+          active={presetActive}
+          onToggle={togglePresetActive}
+          tone="emerald"
+          title="Only active products"
+        />
+        <PresetChip
+          label="Inactive"
+          active={presetInactive}
+          onToggle={togglePresetInactive}
+          tone="rose"
+          title="Only inactive products"
+        />
+        <PresetChip
+          label="Added this week"
+          active={presetThisWeek}
+          onToggle={togglePresetThisWeek}
+          tone="slate"
+          title="Products created since Monday"
+        />
+        <PresetChip
+          label="Added this month"
+          active={presetThisMonth}
+          onToggle={togglePresetThisMonth}
+          tone="amber"
+          title="Products created this calendar month"
+        />
       </div>
 
       <Card className="overflow-hidden">
