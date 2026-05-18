@@ -205,9 +205,17 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             className="min-w-0 flex-1 bg-transparent text-[14px] text-fg placeholder:text-fg-subtle focus:outline-none"
             aria-label="Search pages"
           />
-          <kbd className="hidden shrink-0 rounded border border-hairline bg-surface px-1.5 py-px font-mono text-[10px] text-fg-subtle sm:inline-block">
+          {/* Interactive, not a decorative <kbd>: clicking it dismisses
+              the palette exactly like pressing Esc (Radix already closes
+              on the physical key). Users reach for the visible chip. */}
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            aria-label="Close (Esc)"
+            className="hidden shrink-0 cursor-pointer rounded border border-hairline bg-surface px-1.5 py-px font-mono text-[10px] text-fg-subtle transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 sm:inline-block"
+          >
             esc
-          </kbd>
+          </button>
         </div>
 
         <div ref={listRef} className="max-h-[360px] overflow-y-auto p-1">
@@ -255,14 +263,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             <span className="inline-flex items-center gap-1">
               <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[9.5px]">↑</kbd>
               <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[9.5px]">↓</kbd>
-              navigate
+              to navigate
             </span>
             <span className="inline-flex items-center gap-1">
               <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[9.5px]">↵</kbd>
-              open
+              to open
             </span>
           </div>
-          <span className="hidden sm:inline">Sprint 2 will add patient/lead search.</span>
         </div>
       </DialogContent>
     </Dialog>

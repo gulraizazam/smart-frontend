@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,6 +8,7 @@ import {
   AlertTriangle,
   Calculator,
   CheckCircle2,
+  ChevronRight,
   CreditCard,
   History,
   Inbox,
@@ -17,12 +19,10 @@ import {
   Search,
   Settings,
   Tags,
-  Trash2,
   TriangleAlert,
   Unlock,
   UserCheck,
   Wallet,
-  ToggleLeft,
   X,
   XCircle,
 } from 'lucide-react';
@@ -40,7 +40,6 @@ import {
   type VendorRequest,
   approveCategorySuggestion,
   approveVendorRequest,
-  deleteCashFlowPool,
   dismissCategorySuggestion,
   dismissVendorRequest,
   fetchCashFlowSettings,
@@ -56,6 +55,7 @@ import {
   toggleCashFlowCategory,
   toggleStaffEligibility,
   unlockPeriod,
+  updateCashFlowPool,
 } from '@/lib/cashflow-api';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
@@ -64,6 +64,8 @@ import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DateTimeCell } from '@/components/ui/date-time-cell';
+import { ListPageHeader } from '@/components/ui/list-page-header';
 import {
   Dialog,
   DialogContent,
@@ -76,6 +78,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { StatusToggle } from '@/components/ui/status-toggle';
 import {
   Table,
   TableBody,
@@ -94,11 +97,26 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+// Left-nav sections. `key` is the `?section=` deep-link token; `general`
+// is the implicit default and is omitted from the URL. Order = nav order.
+const SECTIONS = [
+  { key: 'general', label: 'General', icon: Settings },
+  { key: 'pools', label: 'Pools', icon: Wallet },
+  { key: 'categories', label: 'Categories', icon: Tags },
+  { key: 'payment-mapping', label: 'Payment mapping', icon: CreditCard },
+  { key: 'eligible-staff', label: 'Eligible staff', icon: UserCheck },
+  { key: 'period-locks', label: 'Period locks', icon: Lock },
+  { key: 'requests', label: 'Pending requests', icon: Inbox },
+  { key: 'audit', label: 'Audit log', icon: History },
+  { key: 'danger', label: 'Danger zone', icon: TriangleAlert },
+] as const;
+
+type SectionKey = (typeof SECTIONS)[number]['key'];
+
 type DialogState =
   | { kind: 'closed' }
   | { kind: 'pool-create' }
   | { kind: 'pool-edit'; pool: CashFlowPoolDetailed }
-  | { kind: 'pool-delete'; pool: CashFlowPoolDetailed }
   | { kind: 'category-create' }
   | { kind: 'category-edit'; category: CashFlowCategory }
   | { kind: 'reset' }
@@ -117,6 +135,22 @@ export default function CashFlowSettingsPage() {
 
   const [dialog, setDialog] = useState<DialogState>({ kind: 'closed' });
 
+  // The URL is the source of truth for the active section so the page is
+  // deep-linkable / reload-stable. `general` is the implicit default and
+  // is kept out of the URL; anything unknown falls back to it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawSection = searchParams.get('section');
+  const activeSection: SectionKey =
+    SECTIONS.find((s) => s.key === rawSection)?.key ?? 'general';
+  const selectSection = (key: SectionKey) => {
+    const next = new URLSearchParams(searchParams);
+    if (key === 'general') next.delete('section');
+    else next.set('section', key);
+    // replace: section nav clicks shouldn't stack browser history — one
+    // Back press should leave Settings, not walk back through tabs.
+    setSearchParams(next, { replace: true });
+  };
+
   if (!canManage) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -131,69 +165,89 @@ export default function CashFlowSettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight">Cash Flow Settings</h1>
-          {settings.data?.has_period_locks && (
-            <Badge variant="warning">
-              Period locked
-            </Badge>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {!settings.data?.has_period_locks && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-danger hover:text-danger"
-              onClick={() => setDialog({ kind: 'reset' })}
-            >
-              <TriangleAlert className="size-3.5" /> Reset module
-            </Button>
-          )}
-        </div>
-      </div>
+    <div className="mx-auto flex h-[calc(100vh-3.5rem)] max-w-[1500px] flex-col space-y-3 overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
+      <ListPageHeader
+        title="Cash Flow Settings"
+        actions={
+          settings.data?.has_period_locks ? (
+            <Badge variant="warning">Period locked</Badge>
+          ) : undefined
+        }
+      />
 
       {settings.error && (
         <ErrorBox>Couldn't load settings: {(settings.error as Error).message}</ErrorBox>
       )}
 
-      <GeneralSettingsCard data={settings.data} loading={settings.isLoading} />
+      {/* Master–detail settings console: a left section-nav over a single
+          contextual pane. Same fixed-height workspace shell as Cash
+          Movements / Vendors (3.5rem = the sticky h-14 Topbar); nav + pane
+          each own their scroll. SQUARE shared <Card> surface, one hairline
+          split. The destructive Reset action is isolated in its own
+          bottom "Danger zone" section, off the page header. */}
+      <Card className="flex min-h-0 flex-1 flex-col rounded-none lg:flex-row">
+        <nav
+          aria-label="Settings sections"
+          className="flex shrink-0 gap-1 overflow-x-auto border-b border-hairline p-2 lg:w-[240px] lg:flex-col lg:gap-0.5 lg:overflow-x-visible lg:overflow-y-auto lg:border-b-0 lg:border-r"
+        >
+          {SECTIONS.map((s) => (
+            <SectionNavRow
+              key={s.key}
+              icon={s.icon}
+              label={s.label}
+              isSelected={activeSection === s.key}
+              danger={s.key === 'danger'}
+              onClick={() => selectSection(s.key)}
+            />
+          ))}
+        </nav>
 
-      <PoolsCard
-        pools={settings.data?.pools ?? []}
-        loading={settings.isLoading}
-        hasLocks={settings.data?.has_period_locks ?? false}
-        onAdd={() => setDialog({ kind: 'pool-create' })}
-        onEdit={(p) => setDialog({ kind: 'pool-edit', pool: p })}
-        onDelete={(p) => setDialog({ kind: 'pool-delete', pool: p })}
-      />
-
-      <CategoriesCard
-        categories={settings.data?.categories ?? []}
-        loading={settings.isLoading}
-        onAdd={() => setDialog({ kind: 'category-create' })}
-        onEdit={(c) => setDialog({ kind: 'category-edit', category: c })}
-      />
-
-      <PaymentMethodMappingCard
-        paymentModes={settings.data?.payment_modes ?? []}
-        pools={settings.data?.pools ?? []}
-        currentSettings={settings.data?.settings ?? {}}
-        loading={settings.isLoading}
-      />
-
-      <EligibleStaffCard />
-
-      <PeriodLockManagerCard
-        onLock={() => setDialog({ kind: 'period-lock-create' })}
-        onUnlock={(lock) => setDialog({ kind: 'period-lock-unlock', lock })}
-      />
-
-      <PendingRequestsCard />
-
-      <AuditLogViewerCard />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {activeSection === 'general' && (
+            <GeneralSettingsCard data={settings.data} loading={settings.isLoading} />
+          )}
+          {activeSection === 'pools' && (
+            <PoolsCard
+              pools={settings.data?.pools ?? []}
+              loading={settings.isLoading}
+              hasLocks={settings.data?.has_period_locks ?? false}
+              onAdd={() => setDialog({ kind: 'pool-create' })}
+              onEdit={(p) => setDialog({ kind: 'pool-edit', pool: p })}
+            />
+          )}
+          {activeSection === 'categories' && (
+            <CategoriesCard
+              categories={settings.data?.categories ?? []}
+              loading={settings.isLoading}
+              onAdd={() => setDialog({ kind: 'category-create' })}
+              onEdit={(c) => setDialog({ kind: 'category-edit', category: c })}
+            />
+          )}
+          {activeSection === 'payment-mapping' && (
+            <PaymentMethodMappingCard
+              paymentModes={settings.data?.payment_modes ?? []}
+              pools={settings.data?.pools ?? []}
+              currentSettings={settings.data?.settings ?? {}}
+              loading={settings.isLoading}
+            />
+          )}
+          {activeSection === 'eligible-staff' && <EligibleStaffCard />}
+          {activeSection === 'period-locks' && (
+            <PeriodLockManagerCard
+              onLock={() => setDialog({ kind: 'period-lock-create' })}
+              onUnlock={(lock) => setDialog({ kind: 'period-lock-unlock', lock })}
+            />
+          )}
+          {activeSection === 'requests' && <PendingRequestsCard />}
+          {activeSection === 'audit' && <AuditLogViewerCard />}
+          {activeSection === 'danger' && (
+            <DangerZoneSection
+              hasLocks={settings.data?.has_period_locks ?? false}
+              onReset={() => setDialog({ kind: 'reset' })}
+            />
+          )}
+        </div>
+      </Card>
 
       <PeriodLockFormDialog
         open={dialog.kind === 'period-lock-create'}
@@ -235,11 +289,6 @@ export default function CashFlowSettingsPage() {
           onOpenChange={(o) => !o && setDialog({ kind: 'closed' })}
         />
       )}
-      <DeletePoolDialog
-        pool={dialog.kind === 'pool-delete' ? dialog.pool : null}
-        onClose={() => setDialog({ kind: 'closed' })}
-      />
-
       <CategoryFormDialog
         mode="create"
         open={dialog.kind === 'category-create'}
@@ -259,6 +308,129 @@ export default function CashFlowSettingsPage() {
         onClose={() => setDialog({ kind: 'closed' })}
       />
     </div>
+  );
+}
+
+// One nav entry. Mirrors the Cash Movements / Vendors rail selection
+// language (flat left accent + tint + accent icon + firmer label + the
+// trailing master-detail chevron that nudges toward the pane on select)
+// adapted for a settings nav: no figure, responsive (horizontal chips
+// below `lg`, vertical rail at `lg` — the chevron only reads in the rail
+// so it's `lg:`-only), with a `danger` variant for Danger zone.
+function SectionNavRow({
+  icon: Icon,
+  label,
+  isSelected,
+  danger = false,
+  onClick,
+}: {
+  icon: typeof Settings;
+  label: string;
+  isSelected: boolean;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={isSelected ? 'page' : undefined}
+      data-state={isSelected ? 'selected' : undefined}
+      className={cn(
+        'group flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-[12.5px] transition-colors',
+        'lg:w-full lg:justify-between lg:rounded-none lg:border-l-2',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-cyan/40',
+        isSelected
+          ? danger
+            ? 'bg-danger/10 font-semibold text-danger lg:border-danger'
+            : 'bg-accent-cyan/10 font-semibold text-fg lg:border-accent-cyan'
+          : cn(
+              'font-medium lg:border-transparent hover:bg-surface',
+              danger ? 'text-danger/80 hover:text-danger' : 'text-fg-muted hover:text-fg',
+            ),
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <Icon
+          className={cn(
+            'size-3.5 shrink-0',
+            isSelected
+              ? danger
+                ? 'text-danger'
+                : 'text-accent-cyan'
+              : danger
+                ? 'text-danger/70'
+                : 'text-fg-subtle',
+          )}
+        />
+        <span className="truncate">{label}</span>
+      </span>
+      {/* Master-detail affordance — only the `lg` rail layout reads as a
+          rail, so the chevron is `lg:`-only (a chip strip doesn't need
+          it). Mirrors the Movements/Vendors RailRow caret. */}
+      <ChevronRight
+        aria-hidden
+        className={cn(
+          'hidden size-4 shrink-0 transition-all lg:block',
+          isSelected
+            ? danger
+              ? 'translate-x-0.5 text-danger'
+              : 'translate-x-0.5 text-accent-cyan'
+            : danger
+              ? 'text-danger/30 group-hover:text-danger/60'
+              : 'text-fg-subtle/40 group-hover:text-fg-subtle',
+        )}
+      />
+    </button>
+  );
+}
+
+// Isolated destructive surface. The Reset action lived in the page
+// header before; it now sits here, one nav-click away, so it can't be
+// fired by accident. Same flat section shape as every other pane so it
+// reads as "just another section, but red". Period locks block a reset
+// (mirrors the old `!has_period_locks` header gate) — we say why instead
+// of silently hiding the control.
+function DangerZoneSection({
+  hasLocks,
+  onReset,
+}: {
+  hasLocks: boolean;
+  onReset: () => void;
+}) {
+  return (
+    <section className="overflow-hidden">
+      <header className="flex items-center justify-between border-b border-hairline px-5 py-3">
+        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <TriangleAlert className="size-4 text-danger" /> Danger zone
+        </h2>
+      </header>
+      <div className="px-5 py-4">
+        <div className="flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger/5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-fg">Reset cash-flow module</p>
+            <p className="mt-0.5 text-[12.5px] text-fg-muted">
+              Wipes pools, categories, mappings, and ledger configuration back
+              to defaults. This cannot be undone.
+            </p>
+          </div>
+          {hasLocks ? (
+            <span className="shrink-0 rounded-md border border-hairline bg-surface px-3 py-1.5 text-[12px] text-fg-muted">
+              Unlock all periods before resetting
+            </span>
+          ) : (
+            <Button
+              variant="danger"
+              size="sm"
+              className="shrink-0"
+              onClick={onReset}
+            >
+              <TriangleAlert className="size-3.5" /> Reset module
+            </Button>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -347,7 +519,7 @@ function GeneralSettingsCard({
   });
 
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex items-center justify-between border-b border-hairline px-5 py-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
           <Settings className="size-4 text-fg-muted" /> General settings
@@ -432,12 +604,15 @@ function GeneralSettingsCard({
           </>
         )}
       </form>
-    </Card>
+    </section>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Pools card — list + admin actions (initialize, recalculate, edit, delete).
+// Pools card — list + admin actions (initialize, recalculate, edit,
+// activate/deactivate). Pools are NOT hard-deletable: they're referenced
+// by ledger history, so they're retired via the status toggle instead
+// (same model as Categories).
 // ---------------------------------------------------------------------------
 
 function PoolsCard({
@@ -446,16 +621,28 @@ function PoolsCard({
   hasLocks,
   onAdd,
   onEdit,
-  onDelete,
 }: {
   pools: CashFlowPoolDetailed[];
   loading: boolean;
   hasLocks: boolean;
   onAdd: () => void;
   onEdit: (p: CashFlowPoolDetailed) => void;
-  onDelete: (p: CashFlowPoolDetailed) => void;
 }) {
   const qc = useQueryClient();
+
+  // Activate/deactivate reuses the tested `/pools/{id}/update` endpoint
+  // (is_active is the only field sent). No dedicated toggle endpoint and
+  // no hard delete — deactivation keeps the pool's history intact.
+  const toggle = useMutation({
+    mutationFn: (p: CashFlowPoolDetailed) =>
+      updateCashFlowPool(p.id, { is_active: p.is_active ? 0 : 1 }),
+    onSuccess: () => {
+      toast.success('Pool status updated.');
+      qc.invalidateQueries({ queryKey: ['cashflow', 'settings'] });
+    },
+    onError: (err) =>
+      toast.error((err as ApiError).message || 'Could not update pool status'),
+  });
 
   const init = useMutation({
     mutationFn: () => initializeBranchPools(),
@@ -482,7 +669,7 @@ function PoolsCard({
   });
 
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
           <Wallet className="size-4 text-fg-muted" /> Cash pools
@@ -547,6 +734,7 @@ function PoolsCard({
           {!loading &&
             pools.map((p) => {
               const active = !!p.is_active;
+              const togglingThis = toggle.isPending && toggle.variables?.id === p.id;
               const balanceFrozen = hasLocks || Boolean(p.opening_balance_frozen);
               const isBranch = p.type === 'branch_cash';
               return (
@@ -588,27 +776,21 @@ function PoolsCard({
                     {formatCurrency(Number(p.cached_balance ?? 0))}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={active ? 'success' : 'neutral'} dot>
-                      {active ? 'Active' : 'Inactive'}
-                    </Badge>
+                    <StatusToggle
+                      active={active}
+                      pending={togglingThis}
+                      onToggle={() => toggle.mutate(p)}
+                    />
                   </TableCell>
                   <TableCell className="pr-4 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      <RowIcon icon={Pencil} label="Edit" onClick={() => onEdit(p)} />
-                      <RowIcon
-                        icon={Trash2}
-                        label="Delete"
-                        destructive
-                        onClick={() => onDelete(p)}
-                      />
-                    </div>
+                    <RowIcon icon={Pencil} label="Edit" onClick={() => onEdit(p)} />
                   </TableCell>
                 </TableRow>
               );
             })}
         </TableBody>
       </Table>
-    </Card>
+    </section>
   );
 }
 
@@ -640,7 +822,7 @@ function CategoriesCard({
   });
 
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
           <Tags className="size-4 text-fg-muted" /> Payment categories
@@ -710,18 +892,11 @@ function CategoriesCard({
                     {c.vendor_emphasis ? 'Yes' : '—'}
                   </TableCell>
                   <TableCell>
-                    <button
-                      type="button"
-                      onClick={() => toggle.mutate(c.id)}
-                      disabled={togglingThis}
-                      className="inline-flex items-center gap-1 rounded-full transition-opacity disabled:opacity-60"
-                      title={active ? 'Click to deactivate' : 'Click to activate'}
-                    >
-                      <Badge variant={active ? 'success' : 'neutral'} dot>
-                        {active ? 'Active' : 'Inactive'}
-                      </Badge>
-                      {togglingThis && <Spinner className="size-3" />}
-                    </button>
+                    <StatusToggle
+                      active={active}
+                      pending={togglingThis}
+                      onToggle={() => toggle.mutate(c.id)}
+                    />
                   </TableCell>
                   <TableCell className="pr-4 text-end">
                     <RowIcon icon={Pencil} label="Edit" onClick={() => onEdit(c)} />
@@ -731,7 +906,7 @@ function CategoriesCard({
             })}
         </TableBody>
       </Table>
-    </Card>
+    </section>
   );
 }
 
@@ -797,7 +972,7 @@ function PaymentMethodMappingCard({
   });
 
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <div>
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
@@ -852,7 +1027,7 @@ function PaymentMethodMappingCard({
           </div>
         )}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -916,7 +1091,7 @@ function EligibleStaffCard() {
   const eligibleCount = useMemo(() => rows.filter((r) => !!r.is_advance_eligible).length, [rows]);
 
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <div>
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
@@ -994,27 +1169,12 @@ function EligibleStaffCard() {
                     {s.email || '—'}
                   </TableCell>
                   <TableCell className="pr-4 text-end">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={eligible}
-                      aria-label={`Toggle eligibility for ${s.name}`}
-                      disabled={pending}
-                      onClick={() => mutate.mutate({ id: s.id, eligible: !eligible })}
-                      className={cn(
-                        'relative inline-flex h-[22px] w-[40px] shrink-0 items-center rounded-full p-0.5 transition-colors',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent-cyan',
-                        'disabled:cursor-not-allowed disabled:opacity-50',
-                        eligible ? 'bg-success' : 'bg-hairline-strong',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'inline-block size-[18px] rounded-full bg-white shadow-[0_1px_2px_rgb(15_23_42/0.15)] transition-transform',
-                          eligible ? 'translate-x-[18px]' : 'translate-x-0',
-                        )}
-                      />
-                    </button>
+                    <StatusToggle
+                      active={eligible}
+                      pending={pending}
+                      onToggle={() => mutate.mutate({ id: s.id, eligible: !eligible })}
+                      label={`Toggle eligibility for ${s.name}`}
+                    />
                   </TableCell>
                 </TableRow>
               );
@@ -1026,7 +1186,7 @@ function EligibleStaffCard() {
           Couldn't load staff: {(query.error as Error).message}
         </ErrorBox>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -1045,65 +1205,6 @@ function initialsOf(name: string | null | undefined): string {
 // ---------------------------------------------------------------------------
 // Confirmation dialogs.
 // ---------------------------------------------------------------------------
-
-function DeletePoolDialog({
-  pool,
-  onClose,
-}: {
-  pool: CashFlowPoolDetailed | null;
-  onClose: () => void;
-}) {
-  const qc = useQueryClient();
-  const mut = useMutation({
-    mutationFn: (id: number) => deleteCashFlowPool(id),
-    onSuccess: () => {
-      toast.success('Pool deleted.');
-      onClose();
-      qc.invalidateQueries({ queryKey: ['cashflow', 'settings'] });
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not delete pool'),
-  });
-
-  return (
-    <Dialog open={!!pool} onOpenChange={(o) => !o && !mut.isPending && onClose()}>
-      <DialogContent className="max-w-md p-0 overflow-hidden">
-        {pool && (
-          <>
-            <DialogHero
-              icon={Trash2}
-              tone="danger"
-              title="Delete cash pool?"
-              description={
-                <>
-                  <span className="font-medium text-fg">{pool.name}</span> will be removed. If any
-                  payment or transfer references this pool, the deletion will be blocked.
-                </>
-              }
-            />
-            {mut.error && (
-              <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
-                {(mut.error as ApiError).message}
-              </div>
-            )}
-            <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-              <Button variant="secondary" size="sm" onClick={onClose} disabled={mut.isPending}>
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => mut.mutate(pool.id)}
-                disabled={mut.isPending}
-              >
-                {mut.isPending && <Spinner />} Delete
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function ResetModuleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
@@ -1171,12 +1272,10 @@ function RowIcon({
   icon: Icon,
   label,
   onClick,
-  destructive,
 }: {
-  icon: typeof Pencil | typeof Trash2 | typeof ToggleLeft;
+  icon: typeof Pencil;
   label: string;
   onClick: () => void;
-  destructive?: boolean;
 }) {
   return (
     <button
@@ -1186,8 +1285,7 @@ function RowIcon({
       onClick={onClick}
       className={cn(
         'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
+        'hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
       )}
     >
       <Icon className="size-3.5" />
@@ -1243,7 +1341,7 @@ function PeriodLockManagerCard({
   const historyLocks = rows.filter((l) => !!l.unlocked_at);
 
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
           <Lock className="size-4 text-fg-muted" /> Period locks
@@ -1308,7 +1406,7 @@ function PeriodLockManagerCard({
                     {lock.lockedByUser?.name ?? '—'}
                   </TableCell>
                   <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
-                    {lock.created_at?.slice(0, 10) ?? '—'}
+                    <DateTimeCell value={lock.created_at} dateOnly />
                   </TableCell>
                   <TableCell className="pr-5 text-end">
                     {isActive ? (
@@ -1332,7 +1430,7 @@ function PeriodLockManagerCard({
           </TableBody>
         </Table>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -1342,31 +1440,129 @@ function PeriodLockManagerCard({
 // single-row history; this card is the cross-entity admin view.
 // ---------------------------------------------------------------------------
 
+// Mirror the backend's full vocabulary, not a subset — the viewer must be
+// able to filter to the rows the cashflow module actually writes. Source
+// of truth: app/Models/CashFlow/CashflowAuditLog.php (ENTITY_* / ACTION_*
+// consts) plus the ad-hoc entity_type='user' written by the eligibility
+// toggle (CashFlowSettingsController::toggleStaffEligibility). The server
+// applies whatever value is passed with no whitelist, so an omitted option
+// here is the *only* thing that hides those entries. Keep in lockstep.
 const AUDIT_ENTITY_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '', label: 'All entities' },
   { value: 'expense', label: 'Expense' },
   { value: 'transfer', label: 'Transfer' },
   { value: 'vendor', label: 'Vendor' },
   { value: 'vendor_transaction', label: 'Vendor transaction' },
+  { value: 'vendor_request', label: 'Vendor request' },
+  { value: 'category', label: 'Category' },
+  { value: 'category_request', label: 'Category request' },
   { value: 'staff_advance', label: 'Staff advance' },
   { value: 'staff_return', label: 'Staff return' },
+  { value: 'staff_transfer', label: 'Staff transfer' },
   { value: 'period_lock', label: 'Period lock' },
+  { value: 'cash_pool', label: 'Cash pool' },
+  { value: 'setting', label: 'Setting' },
+  { value: 'user', label: 'Staff eligibility' },
+  { value: 'module', label: 'Module' },
 ];
 
 const AUDIT_ACTION_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '', label: 'All actions' },
   { value: 'created', label: 'Created' },
+  { value: 'auto_created', label: 'Auto-created' },
   { value: 'updated', label: 'Updated' },
   { value: 'approved', label: 'Approved' },
   { value: 'rejected', label: 'Rejected' },
   { value: 'voided', label: 'Voided' },
+  { value: 'deleted', label: 'Deleted' },
+  { value: 'deactivated', label: 'Deactivated' },
   { value: 'resubmitted', label: 'Resubmitted' },
   { value: 'unflagged', label: 'Unflagged' },
   { value: 'locked', label: 'Locked' },
   { value: 'unlocked', label: 'Unlocked' },
+  { value: 'reset', label: 'Reset' },
 ];
 
 const AUDIT_PAGE_SIZE = 25;
+
+// Reuse the filter option lists as the value→label source so the table and
+// the dropdowns can never drift apart. Unknown values fall back to a
+// humanised form ("staff_transfer" → "Staff transfer").
+const AUDIT_ENTITY_LABELS: Record<string, string> = Object.fromEntries(
+  AUDIT_ENTITY_OPTIONS.filter((o) => o.value).map((o) => [o.value, o.label]),
+);
+const AUDIT_ACTION_LABELS: Record<string, string> = Object.fromEntries(
+  AUDIT_ACTION_OPTIONS.filter((o) => o.value).map((o) => [o.value, o.label]),
+);
+
+function titleCase(s: string): string {
+  return s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function auditEntityLabel(type: string): string {
+  return AUDIT_ENTITY_LABELS[type] ?? titleCase(type);
+}
+
+// Map every backend action to a semantic tone so the timeline reads at a
+// glance: additions/approvals green, removals/rejections red, state
+// transitions amber, plain edits neutral.
+const AUDIT_ACTION_VARIANT: Record<
+  string,
+  'success' | 'danger' | 'warning' | 'neutral'
+> = {
+  created: 'success',
+  auto_created: 'success',
+  approved: 'success',
+  unlocked: 'success',
+  unflagged: 'success',
+  deleted: 'danger',
+  deactivated: 'danger',
+  voided: 'danger',
+  rejected: 'danger',
+  reset: 'danger',
+  locked: 'warning',
+  resubmitted: 'warning',
+  updated: 'neutral',
+};
+
+function isAuditRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+// Render any captured value compactly without ever throwing on odd JSON.
+function formatAuditValue(v: unknown): string {
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (typeof v === 'number' || typeof v === 'string') {
+    const s = String(v);
+    return s.length > 80 ? `${s.slice(0, 80)}…` : s;
+  }
+  try {
+    const s = JSON.stringify(v);
+    return s.length > 80 ? `${s.slice(0, 80)}…` : s;
+  } catch {
+    return String(v);
+  }
+}
+
+type AuditChange = { field: string; from: string; to: string };
+
+// Diff old→new. Both may be null (create/delete), scalars, or full
+// snapshots — only surface keys that actually changed.
+function auditChanges(oldValues: unknown, newValues: unknown): AuditChange[] {
+  const oldRec = isAuditRecord(oldValues) ? oldValues : {};
+  const newRec = isAuditRecord(newValues) ? newValues : {};
+  const keys = Array.from(
+    new Set([...Object.keys(oldRec), ...Object.keys(newRec)]),
+  );
+  const changes: AuditChange[] = [];
+  for (const k of keys) {
+    const from = formatAuditValue(oldRec[k]);
+    const to = formatAuditValue(newRec[k]);
+    if (from !== to) changes.push({ field: k, from, to });
+  }
+  return changes;
+}
 
 function AuditLogViewerCard() {
   const [entityType, setEntityType] = useState('');
@@ -1394,7 +1590,7 @@ function AuditLogViewerCard() {
   const meta = logs.data?.meta;
 
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
           <History className="size-4 text-fg-muted" /> Audit log
@@ -1493,30 +1689,92 @@ function AuditLogViewerCard() {
           )}
         </>
       )}
-    </Card>
+    </section>
   );
 }
 
 function AuditLogRow({ entry }: { entry: CashflowAuditEntry }) {
+  const [open, setOpen] = useState(false);
+  const changes = useMemo(
+    () => auditChanges(entry.old_values, entry.new_values),
+    [entry.old_values, entry.new_values],
+  );
+  const expandable = changes.length > 0;
+  // entity_id 0 is the sentinel for module-wide rows (settings update,
+  // module reset) — there's no record to point at, so don't show "#0".
+  const hasId = entry.entity_id !== 0;
+
   return (
-    <TableRow>
-      <TableCell className="pl-5 text-[12.5px] text-fg-muted nums-tabular whitespace-nowrap">
-        {entry.created_at.slice(0, 16).replace('T', ' ')}
-      </TableCell>
-      <TableCell>
-        <Badge variant="neutral">{entry.action}</Badge>
-      </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
-        <span>{entry.entity_type}</span>
-        <span className="ml-1 text-fg-subtle">#{entry.entity_id}</span>
-      </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
-        {entry.user?.name ?? 'system'}
-      </TableCell>
-      <TableCell className="pr-5 text-[12px] text-fg-muted">
-        {entry.reason || <span className="text-fg-subtle">—</span>}
-      </TableCell>
-    </TableRow>
+    <>
+      <TableRow
+        className={cn(expandable && 'cursor-pointer')}
+        onClick={expandable ? () => setOpen((o) => !o) : undefined}
+      >
+        <TableCell className="pl-5 text-[12.5px] text-fg-muted whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5">
+            {expandable ? (
+              <button
+                type="button"
+                aria-label={open ? 'Hide changes' : 'Show changes'}
+                aria-expanded={open}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen((o) => !o);
+                }}
+                className="text-fg-subtle hover:text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-cyan/40"
+              >
+                <ChevronRight
+                  className={cn('size-3.5 transition-transform', open && 'rotate-90')}
+                />
+              </button>
+            ) : (
+              <span className="inline-block size-3.5 shrink-0" aria-hidden />
+            )}
+            <DateTimeCell value={entry.created_at} inline />
+          </span>
+        </TableCell>
+        <TableCell>
+          <Badge variant={AUDIT_ACTION_VARIANT[entry.action] ?? 'neutral'}>
+            {AUDIT_ACTION_LABELS[entry.action] ?? titleCase(entry.action)}
+          </Badge>
+        </TableCell>
+        <TableCell className="text-[12.5px] text-fg-muted">
+          <span>{auditEntityLabel(entry.entity_type)}</span>
+          {hasId && (
+            <span className="ml-1 text-fg-subtle">#{entry.entity_id}</span>
+          )}
+        </TableCell>
+        <TableCell className="text-[12.5px] text-fg-muted">
+          {entry.user?.name ?? 'system'}
+        </TableCell>
+        <TableCell className="pr-5 text-[12px] text-fg-muted">
+          {entry.reason || <span className="text-fg-subtle">—</span>}
+        </TableCell>
+      </TableRow>
+      {open && expandable && (
+        <TableRow className="bg-surface/40">
+          <TableCell colSpan={5} className="px-5 py-3 pl-[2.9rem]">
+            <dl className="grid gap-1.5 text-[12px]">
+              {changes.map((c) => (
+                <div
+                  key={c.field}
+                  className="flex flex-wrap items-baseline gap-x-2"
+                >
+                  <dt className="min-w-[9rem] font-medium text-fg">
+                    {titleCase(c.field)}
+                  </dt>
+                  <dd className="text-fg-muted">
+                    <span className="text-fg-subtle line-through">{c.from}</span>
+                    <span className="mx-1.5 text-fg-subtle">→</span>
+                    <span className="text-fg">{c.to}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </TableCell>
+        </TableRow>
+      )}
+    </>
   );
 }
 
@@ -1553,6 +1811,16 @@ function PendingRequestsCard() {
   const categoryRows = categorySuggestions.data?.data ?? [];
   const pendingTotal = vendorRows.length + categoryRows.length;
 
+  // Dismissal goes through ReasonPromptDialog so the admin's reason lands
+  // in `admin_notes` + the audit log (legacy parity — the old Blade
+  // prompt()'d for it; the SPA had been sending null). Same required-reason
+  // convention as Reject/Void/period-unlock elsewhere in the module.
+  const [dismissTarget, setDismissTarget] = useState<
+    | { kind: 'vendor'; id: number; name: string }
+    | { kind: 'category'; id: number; name: string }
+    | null
+  >(null);
+
   const approveVendor = useMutation({
     mutationFn: (id: number) => approveVendorRequest(id),
     onSuccess: () => {
@@ -1568,15 +1836,6 @@ function PendingRequestsCard() {
     onError: (err) => toast.error((err as ApiError).message || 'Could not approve vendor'),
   });
 
-  const dismissVendor = useMutation({
-    mutationFn: (id: number) => dismissVendorRequest(id),
-    onSuccess: () => {
-      toast.success('Vendor request dismissed.');
-      qc.invalidateQueries({ queryKey: ['cashflow', 'vendor-requests'] });
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not dismiss vendor request'),
-  });
-
   const approveCategory = useMutation({
     mutationFn: (id: number) => approveCategorySuggestion(id),
     onSuccess: () => {
@@ -1589,17 +1848,8 @@ function PendingRequestsCard() {
     onError: (err) => toast.error((err as ApiError).message || 'Could not approve category'),
   });
 
-  const dismissCategory = useMutation({
-    mutationFn: (id: number) => dismissCategorySuggestion(id),
-    onSuccess: () => {
-      toast.success('Category suggestion dismissed.');
-      qc.invalidateQueries({ queryKey: ['cashflow', 'category-requests'] });
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Could not dismiss category request'),
-  });
-
   return (
-    <Card className="overflow-hidden">
+    <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
           <Inbox className="size-4 text-fg-muted" /> Pending requests
@@ -1654,9 +1904,11 @@ function PendingRequestsCard() {
                       key={req.id}
                       request={req}
                       canManage={canManageVendors}
-                      busy={approveVendor.isPending || dismissVendor.isPending}
+                      busy={approveVendor.isPending}
                       onApprove={() => approveVendor.mutate(req.id)}
-                      onDismiss={() => dismissVendor.mutate(req.id)}
+                      onDismiss={() =>
+                        setDismissTarget({ kind: 'vendor', id: req.id, name: req.name })
+                      }
                     />
                   ))}
                 </TableBody>
@@ -1673,6 +1925,7 @@ function PendingRequestsCard() {
                   <TableRow className="border-b border-hairline">
                     <TableHead className="pl-5">Name</TableHead>
                     <TableHead>Description</TableHead>
+                    <TableHead>Submitted by</TableHead>
                     <TableHead className="pr-5 text-end">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1682,9 +1935,15 @@ function PendingRequestsCard() {
                       key={suggestion.id}
                       suggestion={suggestion}
                       canManage={canManageCategories}
-                      busy={approveCategory.isPending || dismissCategory.isPending}
+                      busy={approveCategory.isPending}
                       onApprove={() => approveCategory.mutate(suggestion.id)}
-                      onDismiss={() => dismissCategory.mutate(suggestion.id)}
+                      onDismiss={() =>
+                        setDismissTarget({
+                          kind: 'category',
+                          id: suggestion.id,
+                          name: suggestion.name,
+                        })
+                      }
                     />
                   ))}
                 </TableBody>
@@ -1693,7 +1952,40 @@ function PendingRequestsCard() {
           )}
         </div>
       )}
-    </Card>
+
+      {dismissTarget && (
+        <ReasonPromptDialog
+          open
+          onClose={() => setDismissTarget(null)}
+          icon={XCircle}
+          title={`Dismiss "${dismissTarget.name}"?`}
+          description={
+            dismissTarget.kind === 'vendor'
+              ? 'The vendor request is rejected and no vendor is created. The reason is saved to the request and the audit log.'
+              : 'The category suggestion is rejected and no category is created. The reason is saved to the request and the audit log.'
+          }
+          mutate={(reason) =>
+            dismissTarget.kind === 'vendor'
+              ? dismissVendorRequest(dismissTarget.id, reason)
+              : dismissCategorySuggestion(dismissTarget.id, reason)
+          }
+          successMessage={
+            dismissTarget.kind === 'vendor'
+              ? 'Vendor request dismissed.'
+              : 'Category suggestion dismissed.'
+          }
+          invalidateKey={
+            dismissTarget.kind === 'vendor'
+              ? [['cashflow', 'vendor-requests']]
+              : [['cashflow', 'category-requests']]
+          }
+          submitLabel="Dismiss"
+          submitVariant="danger"
+          reasonLabel="Reason for dismissal"
+          reasonPlaceholder="e.g. Duplicate of an existing entry; not a legitimate request."
+        />
+      )}
+    </section>
   );
 }
 
@@ -1718,7 +2010,7 @@ function PendingVendorRow({
         {request.phone && <div className="text-fg-subtle">{request.phone}</div>}
       </TableCell>
       <TableCell className="text-[12.5px] text-fg-muted">
-        {request.creator?.name ?? '—'}
+        {request.requester?.name ?? '—'}
       </TableCell>
       <TableCell className="pr-5 text-end">
         {canManage ? (
@@ -1772,6 +2064,9 @@ function PendingCategoryRow({
       <TableCell className="pl-5 text-[13px] font-medium text-fg">{suggestion.name}</TableCell>
       <TableCell className="text-[12.5px] text-fg-muted">
         {suggestion.description || <span className="text-fg-subtle">—</span>}
+      </TableCell>
+      <TableCell className="text-[12.5px] text-fg-muted">
+        {suggestion.requester?.name ?? '—'}
       </TableCell>
       <TableCell className="pr-5 text-end">
         {canManage ? (

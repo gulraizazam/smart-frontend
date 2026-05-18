@@ -16,7 +16,15 @@ import { Input } from '@/components/ui/input';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(255),
-  description: z.string().trim().max(1000).optional().or(z.literal('')),
+  // 500 mirrors the backend rule (CashFlowCategoriesController store/update
+  // + StoreCategorySuggestionRequest, all `description ... max:500`). Keep
+  // in lockstep — a looser client cap just yields a 422 on submit.
+  description: z
+    .string()
+    .trim()
+    .max(500, 'Description must be 500 characters or less')
+    .optional()
+    .or(z.literal('')),
   vendor_emphasis: z.boolean(),
 });
 

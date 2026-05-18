@@ -225,16 +225,11 @@ export function VendorFormDialog({ mode, vendor, open, onOpenChange, onSaved }: 
                 >
                   <Input type="number" min="0" step="1" {...register('opening_balance')} />
                 </FormField>
-                {(isEdit || isRequest) && (
-                  <FormField
-                    label="Status"
-                    error={errors.is_active?.message}
-                    description={
-                      isRequest
-                        ? 'Suggested status — an admin will confirm on approval.'
-                        : undefined
-                    }
-                  >
+                {/* Status only in edit mode — the request payload omits
+                    is_active, so showing it on `request` was a no-op
+                    control. */}
+                {isEdit && (
+                  <FormField label="Status" error={errors.is_active?.message}>
                     <Switch {...register('is_active')} />
                   </FormField>
                 )}

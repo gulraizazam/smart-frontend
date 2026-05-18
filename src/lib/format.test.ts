@@ -3,6 +3,7 @@ import {
   formatNumber,
   formatCompact,
   formatCurrency,
+  formatCurrencyParts,
   formatPercent,
   formatRelativeTime,
   formatTableDate,
@@ -43,6 +44,30 @@ describe('formatCurrency', () => {
   });
   it('returns dash for null', () => {
     expect(formatCurrency(null)).toBe('—');
+  });
+});
+
+describe('formatCurrencyParts', () => {
+  it('splits the symbol from the grouped number', () => {
+    const { symbol, value } = formatCurrencyParts(1234567);
+    expect(symbol).toBe('Rs');
+    expect(value).toBe('1,234,567');
+  });
+  it('keeps the minus sign on the value, not the symbol, and drops the inner space', () => {
+    const { symbol, value } = formatCurrencyParts(-500);
+    expect(symbol).toBe('Rs');
+    expect(value).toBe('-500');
+  });
+  it('rejoins to the same string formatCurrency produces', () => {
+    const { symbol, value } = formatCurrencyParts(145000);
+    // formatCurrency joins symbol and number with a non-breaking space;
+    // the parts split drops that literal (the rail spaces them via
+    // layout instead). Compare with whitespace normalised.
+    expect(`${symbol} ${value}`).toBe(formatCurrency(145000).replace(/\s/g, ' '));
+  });
+  it('null/NaN → empty symbol so only the em dash renders', () => {
+    expect(formatCurrencyParts(null)).toEqual({ symbol: '', value: '—' });
+    expect(formatCurrencyParts(Number.NaN)).toEqual({ symbol: '', value: '—' });
   });
 });
 
@@ -107,6 +132,25 @@ describe('formatTableDate', () => {
   it('returns dash for null/undefined', () => {
     expect(formatTableDate(null)).toEqual({ date: '—', time: '' });
     expect(formatTableDate(undefined)).toEqual({ date: '—', time: '' });
+  });
+
+  it('treats a bare YYYY-MM-DD as a timezone-safe date-only value (no time, no off-by-one)', () => {
+    // Must NOT shift to the prior day regardless of host timezone, and
+    // must carry no time component (it is a pure date column).
+    const d = formatTableDate('2026-05-13');
+    expect(d).toEqual({ date: 'May 13, 26', time: '' });
+  });
+
+  it('normalises the "<date> at <time>" server shape instead of mangling it', () => {
+    const d = formatTableDate('Apr 30, 2026 at 10:00 PM');
+    expect(d.date).toBe('Apr 30, 26');
+    expect(d.time).toMatch(/10:00\s?PM/);
+  });
+
+  it('parses "YYYY-MM-DD HH:MM:SS" (space, not T) to date + time', () => {
+    const d = formatTableDate('2026-04-06 18:26:23');
+    expect(d.date).toBe('Apr 6, 26');
+    expect(d.time).toMatch(/6:26\s?PM/);
   });
 });
 

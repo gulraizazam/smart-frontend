@@ -212,20 +212,71 @@ describe('ExpenseFormDialog — duplicate-as-new prefill', () => {
     expect(screen.queryByRole('button', { name: /Category not listed\?/i })).toBeNull();
   });
 
-  it('hides the "Vendor not listed?" link when the user lacks cashflow_vendor_request', async () => {
+  it('no longer renders the "Vendor not listed?" suggest link (feature removed)', async () => {
+    // The inline suggest-a-vendor link + its request dialog were removed
+    // 2026-05-18. Even with full permissions and the Vendor field shown
+    // (VOIDED_SOURCE.category_id = 1 made vendor-emphasis), the link and
+    // the request dialog must not appear.
     fetchExpenseFormDataMock.mockResolvedValue({
       ...FORM_DATA_BASE,
-      // Vendor-emphasis category so the Vendor field actually renders.
       categories: [{ id: 1, name: 'Supplies', vendor_emphasis: true, is_active: true }],
       has_period_locks: false,
     });
-    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow_vendor_request');
+    // permissionsHasMock defaults to all-true (afterEach) — previously
+    // that would have shown the link.
 
-    render(wrap(<ExpenseFormDialog mode="create" open onOpenChange={() => {}} />));
+    render(
+      wrap(
+        <ExpenseFormDialog
+          mode="create"
+          prefillFrom={VOIDED_SOURCE}
+          open
+          onOpenChange={() => {}}
+        />,
+      ),
+    );
 
-    // Form fields rendered.
-    await screen.findByText(/Today or up to 7 days ago\./i);
+    await screen.findByText('New payment (from voided)');
+    await screen.findByText('Vendor', { selector: 'label' });
     expect(screen.queryByRole('button', { name: /Vendor not listed\?/i })).toBeNull();
+    expect(screen.queryByText(/Suggest one/i)).toBeNull();
+    expect(screen.queryByTestId('vendor-form-dialog-request')).toBeNull();
+  });
+
+  it('highlights the vendor-driven Vendor field with a soft background, not a hard border', async () => {
+    // A vendor-emphasis category should draw the eye to the Vendor
+    // select with a gentle amber wash — NOT a ring/border, which read
+    // as an out-of-place "black box" against the borderless form.
+    // VOIDED_SOURCE.category_id = 1, so making category 1 vendor-emphasis
+    // renders the Vendor field on mount (no custom-Select interaction).
+    fetchExpenseFormDataMock.mockResolvedValue({
+      ...FORM_DATA_BASE,
+      categories: [{ id: 1, name: 'Supplies', vendor_emphasis: true, is_active: true }],
+      has_period_locks: false,
+    });
+
+    render(
+      wrap(
+        <ExpenseFormDialog
+          mode="create"
+          prefillFrom={VOIDED_SOURCE}
+          open
+          onOpenChange={() => {}}
+        />,
+      ),
+    );
+
+    await screen.findByText('New payment (from voided)');
+    const wrapper = (
+      await screen.findByText('Vendor', { selector: 'label' })
+    ).parentElement;
+    expect(wrapper).not.toBeNull();
+    // Soft brand-cyan wash carries the emphasis (the app's standard
+    // highlight tint). `accent-amber` is not a theme token.
+    expect(wrapper).toHaveClass('bg-accent-cyan/10');
+    // The "black border" the user objected to: ensure it's gone.
+    expect(wrapper).not.toHaveClass('ring-1');
+    expect(wrapper).not.toHaveClass('ring-inset');
   });
 
   it('renders the "Paid for" branch select (restored 2026-05-13)', async () => {

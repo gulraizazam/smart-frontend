@@ -1,42 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileText, Image as ImageIcon, UploadCloud, X } from 'lucide-react';
-import {
-  type ExpenseAttachment,
-  type UploadAttachmentResponse,
-  deleteExpenseAttachment,
-  uploadExpenseAttachment,
-} from '@/lib/cashflow-api';
 import { cn } from '@/lib/cn';
 import { maybeCompressImage } from '@/lib/image-compress';
 import { toast } from '@/lib/toast';
 
 /**
- * Multi-file invoice / receipt drop-zone for the Payments form. Each
- * file uploads to R2 immediately via the attachments endpoint; the
- * form keeps the returned IDs and submits them alongside the expense
- * payload when the user saves.
+ * Multi-file drop-zone for the cash-flow forms (Payments + Transfers).
+ * Each file uploads to R2 immediately via whichever endpoint the caller
+ * wires in (`upload` prop); the form keeps the returned IDs and submits
+ * them alongside the entity payload when the user saves.
  *
  * Caps enforced client-side AND server-side (the SPA cap is a UX
  * shortcut; the backend FormRequest is the source of truth):
  *   - 10 MB per file
- *   - 10 files per expense
  *   - PDF / JPG / PNG / HEIC / WEBP only
  *
- * The component is controlled — `value` is the current list of bound
- * attachments, `onChange` fires when an upload succeeds or a remove
- * goes through. The parent owns the array; this component owns the
- * per-file upload/delete state.
+ * Domain-agnostic by design — the component knows nothing about
+ * payments vs transfers vs anything else; the parent passes the
+ * domain-specific `upload` + `remove` handlers. Same dedup-by-SHA,
+ * same compression, same drag/preview behaviour for both call sites.
  */
 
-export type AttachmentDropZoneItem = ExpenseAttachment & {
-  /** A 15-min signed URL the server bakes in at upload time. Used for previews; refetch via getExpenseAttachmentSignedUrl() once it expires. */
+export type AttachmentDropZoneItem = {
+  id: number;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  sha256: string;
+  uploaded_at?: string;
+  /** A 15-min signed URL the server bakes in at upload time. Used for
+   *  previews; refetch via the domain's signed-url endpoint once it
+   *  expires. */
   signed_url?: string;
 };
 
 type Props = {
   value: AttachmentDropZoneItem[];
   onChange: (next: AttachmentDropZoneItem[]) => void;
-  expenseId?: number;
+  /** Upload a single file. Caller wires this to the domain endpoint
+   *  (e.g. `uploadExpenseAttachment(file, expenseId)` or
+   *  `uploadMovementAttachment(file)`). The returned item is appended
+   *  to `value` on success. */
+  upload: (file: File) => Promise<AttachmentDropZoneItem>;
+  /** Soft-delete an attachment by id. Caller wires the domain endpoint. */
+  remove: (id: number) => Promise<void>;
   disabled?: boolean;
   maxFiles?: number;
 };
@@ -91,7 +98,8 @@ async function sha256Hex(file: File): Promise<string> {
 export function AttachmentDropZone({
   value,
   onChange,
-  expenseId,
+  upload,
+  remove,
   disabled,
   maxFiles = DEFAULT_MAX_FILES,
 }: Props) {
@@ -169,7 +177,7 @@ export function AttachmentDropZone({
       const tempId = `${toUpload.name}:${toUpload.size}:${Math.random()}`;
       setUploading((curr) => [...curr, { tempId, name: toUpload.name, size: toUpload.size }]);
       try {
-        const resp: UploadAttachmentResponse = await uploadExpenseAttachment(toUpload, expenseId);
+        const resp = await upload(toUpload);
         // Append the new attachment to the controlled list.
         nextValue = [...nextValue, { ...resp }];
         onChange(nextValue);
@@ -196,7 +204,7 @@ export function AttachmentDropZone({
     const removed = value.find((a) => a.id === id);
     onChange(value.filter((a) => a.id !== id));
     try {
-      await deleteExpenseAttachment(id);
+      await remove(id);
     } catch (err) {
       if (removed) onChange([...value]);
       const msg = err instanceof Error ? err.message : 'Could not remove';
