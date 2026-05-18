@@ -1,54 +1,53 @@
+import { formatTableDate } from '@/lib/format';
+
 /**
- * Compact date/time cell — renders a stacked two-line cell (date on
- * top, time muted below) by default, or a single-line "date · time"
- * when `inline` is set. Matches the typography of the plans
- * `LastActivityCell` so the Scheduled / Created / Last activity columns
- * across listings read as one family: small date (`text-[11.5px]`),
- * 2-digit year, even smaller muted second line (`text-[10.5px]`).
+ * THE standard date cell for every data table. One look everywhere:
+ * compact "Apr 5, 26" via the single `formatTableDate` (one parsing +
+ * timezone policy for the whole app — don't hand-roll date formatting
+ * in a table again).
  *
- * Handles both API formats:
- *   - Pre-formatted "Apr 30, 2026 at 10:00 PM"
- *   - Raw ISO "2026-04-06 18:26:23"
+ *   - default      → stacked: date on top, muted time below
+ *   - `inline`     → single line "date · time"
+ *   - `dateOnly`   → just the date, no time (use for pure date columns
+ *                    like a movement/expense date where there is no
+ *                    meaningful time component)
  *
- * Falls back to the literal value if a raw timestamp doesn't parse,
- * so a weird shape never renders as "Invalid Date".
+ * Accepts ISO, "2026-04-06 18:26:23", "Apr 30, 2026 at 10:00 PM",
+ * "April 5,2026 06:36 PM", and bare "2026-05-13" — all normalised by
+ * `formatTableDate`. Null/garbage renders an em dash, never throws.
  */
 export function DateTimeCell({
   value,
   inline = false,
+  dateOnly = false,
 }: {
   value: string | null | undefined;
   inline?: boolean;
+  dateOnly?: boolean;
 }) {
-  if (!value) return <span className="text-[11.5px] text-fg-subtle/60">—</span>;
+  const { date, time } = formatTableDate(value);
 
-  // Normalise both formats to a single parseable shape:
-  //   - "Apr 30, 2026 at 10:00 PM" → "Apr 30, 2026 10:00 PM" (JS engines parse)
-  //   - "2026-04-06 18:26:23"      → "2026-04-06T18:26:23"   (ISO local)
-  const candidate = value.includes(' at ')
-    ? value.replace(' at ', ' ')
-    : value.replace(' ', 'T');
-  const parsed = new Date(candidate);
-  if (Number.isNaN(parsed.getTime())) {
-    return <span className="text-[11.5px] text-fg-muted">{value}</span>;
+  if (date === '—') {
+    return <span className="text-[11.5px] text-fg-subtle/60">—</span>;
   }
-  const date = parsed.toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: '2-digit',
-  });
-  const time = parsed.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-  if (inline) {
+
+  const showTime = !dateOnly && !!time;
+
+  if (inline || !showTime) {
     return (
       <span className="whitespace-nowrap text-[11.5px] tabular-nums">
-        {date} <span className="text-fg-subtle/60">·</span> <span className="text-[10.5px]">{time}</span>
+        {date}
+        {showTime && (
+          <>
+            {' '}
+            <span className="text-fg-subtle/60">·</span>{' '}
+            <span className="text-[10.5px]">{time}</span>
+          </>
+        )}
       </span>
     );
   }
+
   return (
     <div className="text-[11.5px] tabular-nums">
       <div>{date}</div>

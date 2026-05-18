@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,10 +8,17 @@ import {
   type CashFlowVendor,
   type VendorPurchaseInput,
   type VendorTransaction,
+  deleteVendorTransactionAttachment,
   fetchExpenseFormData,
+  fetchVendors,
   recordVendorPurchase,
   updateVendorTransaction,
+  uploadVendorTransactionAttachment,
 } from '@/lib/cashflow-api';
+import {
+  AttachmentDropZone,
+  type AttachmentDropZoneItem,
+} from '@/components/cashflow/attachment-drop-zone';
 import { minDateISO, todayISO } from '@/lib/dates';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Dialog, DialogContent, DialogHero } from '@/components/ui/dialog';
@@ -26,20 +33,25 @@ interface Props {
   /** Minimal vendor handle — id is used for the API path, name for the title.
    *  Accepting `Pick<CashFlowVendor, 'id' | 'name'>` lets callers open this
    *  dialog from contexts (overview, ledger, vendor list) where they may
-   *  only have a partial vendor record. */
-  vendor: Pick<CashFlowVendor, 'id' | 'name'>;
+   *  only have a partial vendor record. Omit it for a global "New order"
+   *  — the form then shows a vendor picker. Edit mode always passes one. */
+  vendor?: Pick<CashFlowVendor, 'id' | 'name'>;
   transaction?: VendorTransaction;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 const baseSchema = z.object({
+  // Only used by the global "New order" entry (no fixed vendor); the
+  // in-component resolver makes it required in that case.
+  vendor_id: z.string().trim().optional().default(''),
   description: z.string().trim().min(3, 'Description must be at least 3 characters').max(100),
+  // attachment_url retired — receipts are uploaded via AttachmentDropZone
+  // and bound by `attachment_ids` (mirror of Payments).
   amount: z.coerce.number().int('Whole numbers only').min(1).max(99_999_999),
   transaction_date: z.string().min(1, 'Date is required'),
   reference_no: z.string().trim().max(100).optional().default(''),
   branch_target: z.string().min(1, 'Pick a branch or General/Company-wide'),
-  attachment_url: z.string().trim().max(500).optional().default(''),
   status: z.enum(['ordered', 'delivered']),
 });
 
@@ -53,6 +65,8 @@ const editSchema = baseSchema.extend({
 type Values = z.infer<typeof editSchema>;
 
 export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenChange }: Props) {
+  const hasFixedVendor = vendor != null;
+
   const formData = useQuery({
     queryKey: ['cashflow', 'expense-form-data'],
     queryFn: ({ signal }) => fetchExpenseFormData(signal),
@@ -60,30 +74,56 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
     staleTime: 60_000,
   });
 
+  // Only the global "New order" needs the picker; a fixed vendor skips it.
+  const vendorsList = useQuery({
+    queryKey: ['cashflow', 'vendors', 'picker'] as const,
+    queryFn: ({ signal }) => fetchVendors({ is_active: '1', sort: 'name' }, 1, 500, signal),
+    enabled: open && !hasFixedVendor,
+    staleTime: 60_000,
+  });
+
+  const resolverSchema = useMemo(() => {
+    const base = mode === 'edit' ? editSchema : createSchema;
+    if (hasFixedVendor) return base;
+    return base.superRefine((val, ctx) => {
+      if (!val.vendor_id) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['vendor_id'], message: 'Pick a vendor' });
+      }
+    });
+  }, [mode, hasFixedVendor]);
+
   const {
     control,
     register,
     handleSubmit,
     reset,
     setError,
-    watch,
     formState: { errors, isDirty },
   } = useForm<Values>({
-    resolver: zodResolver(mode === 'edit' ? editSchema : createSchema),
+    resolver: zodResolver(resolverSchema),
     defaultValues: txToValues(transaction),
   });
 
-  useEffect(() => {
-    if (open) reset(txToValues(transaction));
-  }, [open, transaction, reset]);
+  // Receipts/invoices — uploaded to R2 (mirror of Payments), bound to the
+  // transaction via `attachment_ids` on submit. Edit mode pre-loads any
+  // already-bound files so they show in the zone.
+  const [attachments, setAttachments] = useState<AttachmentDropZoneItem[]>([]);
 
-  // New purchases are always recorded as `ordered`; the `delivered` status
-  // is reached later via the Mark Delivered flow which forces an attachment.
-  // For edits we keep whatever status the row already has (txToValues
-  // populates it). Attachment requirement only kicks in for delivered rows
-  // — i.e. when admin-editing an already-delivered purchase.
-  const watchedStatus = watch('status');
-  const attachmentRequired = watchedStatus === 'delivered';
+  useEffect(() => {
+    if (open) {
+      reset(txToValues(transaction));
+      setAttachments(
+        (transaction?.attachments ?? []).map((a) => ({
+          id: a.id,
+          file_name: a.file_name,
+          mime_type: a.mime_type,
+          file_size: a.file_size,
+          sha256: a.sha256,
+          uploaded_at: a.uploaded_at,
+        })),
+      );
+    }
+  }, [open, transaction, reset]);
 
   const mutation = useFormDialogMutation<VendorTransaction, Values, Values>({
     mutationFn: (v) => {
@@ -92,35 +132,35 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
         amount: Number(v.amount),
         description: v.description,
         reference_no: v.reference_no || null,
-        attachment_url: v.attachment_url || null,
         transaction_date: v.transaction_date,
         is_for_general: isGeneral,
         for_branch_id: isGeneral ? null : Number(v.branch_target),
         status: v.status,
+        // Fresh + already-bound ids; the server's bindAttachments only
+        // claims still-orphan rows so re-sending bound ones is a no-op.
+        attachment_ids: attachments.map((a) => a.id),
         // Edit-only — the schema gates this field's presence at validation
         // time, so on `create` it's undefined and the API ignores it.
         edit_reason: 'edit_reason' in v ? v.edit_reason : undefined,
       };
-      // Server enforces attachment_url required when status is delivered.
-      if (payload.status === 'delivered' && !payload.attachment_url) {
-        throw new Error('Attachment is required when status is delivered.');
-      }
+      const targetVendorId = vendor?.id ?? Number(v.vendor_id);
       return mode === 'create'
-        ? recordVendorPurchase(vendor.id, payload)
-        : updateVendorTransaction(vendor.id, transaction!.id, payload);
+        ? recordVendorPurchase(targetVendorId, payload)
+        : updateVendorTransaction(targetVendorId, transaction!.id, payload);
     },
     invalidateKeys: [
       ['cashflow', 'vendors'],
+      ['cashflow', 'vendor-transactions'],
       ['cashflow', 'vendors-overview'],
-      ['cashflow', 'vendor-ledger', vendor.id] as const,
       // Vendor `cached_balance` changes on amount edits / delivered toggles;
       // the Settings page surfaces those balances, so refresh that cache too.
       ['cashflow', 'settings'],
+      ...(vendor ? [['cashflow', 'vendor-ledger', vendor.id] as const] : []),
     ],
-    successMessage: mode === 'create' ? 'Purchase recorded.' : 'Purchase updated.',
-    errorFallback: 'Could not save purchase',
+    successMessage: mode === 'create' ? 'Order recorded.' : 'Order updated.',
+    errorFallback: 'Could not save order',
     setError: setError as never,
-    fields: ['description', 'amount', 'transaction_date', 'reference_no', 'attachment_url', 'status'] as const,
+    fields: ['description', 'amount', 'transaction_date', 'reference_no', 'status'] as const,
     onClose: () => onOpenChange(false),
   });
 
@@ -129,11 +169,17 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
       <DialogContent className="max-w-2xl p-0 overflow-hidden">
         <DialogHero
           icon={ShoppingCart}
-          title={mode === 'create' ? `Record purchase — ${vendor.name}` : `Edit purchase — ${vendor.name}`}
+          title={
+            mode === 'create'
+              ? vendor
+                ? `New order — ${vendor.name}`
+                : 'New order'
+              : `Edit order — ${vendor?.name ?? ''}`
+          }
           description={
             mode === 'create'
-              ? 'New purchases default to Ordered. Use Mark Delivered later to attach the invoice.'
-              : 'Update the purchase entry. If you change the status to Delivered, an attachment is required.'
+              ? 'New orders default to Awaiting delivery. Use Mark delivered later to attach the invoice.'
+              : 'Update the order. If you change the status to Delivered, an attachment is required.'
           }
         />
         <form
@@ -144,6 +190,34 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
             <FormSkeleton />
           ) : (
             <>
+              {!hasFixedVendor && (
+                <FormField
+                  label="Vendor"
+                  error={(errors as Record<string, { message?: string } | undefined>).vendor_id?.message}
+                  required
+                  className="mb-3"
+                >
+                  <Controller
+                    control={control}
+                    name="vendor_id"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value ?? ''}
+                        onChange={(e) => field.onChange(e.target.value)}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                      >
+                        <option value="">Select a vendor…</option>
+                        {(vendorsList.data?.data ?? []).map((vd) => (
+                          <option key={vd.id} value={vd.id}>
+                            {vd.name}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  />
+                </FormField>
+              )}
               <FormField label="Description" error={errors.description?.message} required>
                 <Input {...register('description')} placeholder="e.g. Medical consumables — syringes, gloves" maxLength={100} />
               </FormField>
@@ -151,7 +225,16 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
                 <FormField label="Amount (PKR)" error={errors.amount?.message} required>
                   <Input type="number" min="1" step="1" {...register('amount')} />
                 </FormField>
-                <FormField label="Date" error={errors.transaction_date?.message} required description="Up to 7 days back.">
+                <FormField
+                  label="Date"
+                  error={errors.transaction_date?.message}
+                  required
+                  description={
+                    formData.data?.has_period_locks
+                      ? 'Up to 7 days back. A date in a locked month will be rejected.'
+                      : 'Up to 7 days back.'
+                  }
+                >
                   <Input type="date" min={minDateISO()} max={todayISO()} {...register('transaction_date')} />
                 </FormField>
               </div>
@@ -187,12 +270,17 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
               </div>
               <div className="mt-3">
                 <FormField
-                  label={attachmentRequired ? 'Attachment URL (required for delivered)' : 'Attachment URL'}
-                  error={errors.attachment_url?.message}
-                  required={attachmentRequired}
-                  description="Google Drive share link to the receipt or invoice."
+                  label="Invoice / receipt"
+                  description="PDF or image, up to 10 MB each. Optional now — required when you mark the order delivered."
                 >
-                  <Input type="url" {...register('attachment_url')} placeholder="https://drive.google.com/..." maxLength={500} />
+                  <AttachmentDropZone
+                    value={attachments}
+                    onChange={setAttachments}
+                    upload={uploadVendorTransactionAttachment}
+                    remove={deleteVendorTransactionAttachment}
+                    disabled={mutation.isPending}
+                    maxFiles={5}
+                  />
                 </FormField>
               </div>
               {mode === 'edit' && (
@@ -215,7 +303,7 @@ export function VendorPurchaseDialog({ mode, vendor, transaction, open, onOpenCh
         </form>
         <FormDialogFooter
           mode={mode}
-          submitLabel={mode === 'create' ? 'Record purchase' : 'Save changes'}
+          submitLabel={mode === 'create' ? 'New order' : 'Save changes'}
           isSubmitting={mutation.isPending}
           isDirty={isDirty}
           submitDisabled={formData.isLoading}
@@ -242,12 +330,12 @@ function FormSkeleton() {
 
 function txToValues(t?: VendorTransaction): Values {
   return {
+    vendor_id: t?.vendor_id ? String(t.vendor_id) : '',
     description: t?.description ?? '',
     amount: Number(t?.amount ?? 0),
     transaction_date: t?.transaction_date ? t.transaction_date.slice(0, 10) : todayISO(),
     reference_no: t?.reference_no ?? '',
     branch_target: t ? (t.is_for_general ? 'general' : t.for_branch_id ? String(t.for_branch_id) : '') : '',
-    attachment_url: t?.attachment_url ?? '',
     status: (t?.status as 'ordered' | 'delivered') ?? 'ordered',
     // `edit_reason` lives on the edit-mode schema only; harmless to seed
     // empty on create (the create resolver ignores it).

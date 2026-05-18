@@ -75,7 +75,6 @@ const CashFlowSettingsPage = lazy(() => import('@/routes/cashflow-settings'));
 const CashFlowExpensesPage = lazy(() => import('@/routes/cashflow-expenses'));
 const CashFlowMovementsPage = lazy(() => import('@/routes/cashflow-movements'));
 const CashFlowVendorsPage = lazy(() => import('@/routes/cashflow-vendors'));
-const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
 const DoctorRatingsReportPage = lazy(() => import('@/routes/reports-doctor-ratings'));
 const GeneralSalesReportPage = lazy(() => import('@/routes/reports-general-sales'));
 const MembershipReportPage = lazy(() => import('@/routes/reports-memberships'));
@@ -234,7 +233,6 @@ const router = createBrowserRouter([
       { path: 'cashflow/transfers', element: <Navigate to="/cashflow/movements" replace /> },
       { path: 'cashflow/vendors', element: <CashFlowVendorsPage /> },
       { path: 'cashflow/staff', element: <Navigate to="/cashflow/movements" replace /> },
-      { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
       { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
       { path: 'reports/feedbacks/:doctorId', element: <DoctorFeedbackDetailPage /> },
       { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },

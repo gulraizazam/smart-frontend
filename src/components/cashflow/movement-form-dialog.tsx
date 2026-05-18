@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,7 +10,11 @@ import {
   type MovementFormData,
   type MovementWalletType,
   createMovement,
+  deleteMovementAttachment,
+  deleteStaffMovementAttachment,
   fetchMovementsFormData,
+  uploadMovementAttachment,
+  uploadStaffMovementAttachment,
 } from '@/lib/cashflow-api';
 import { minDateISO, todayISO } from '@/lib/dates';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
@@ -20,6 +24,17 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AttachmentDropZone,
+  type AttachmentDropZoneItem,
+} from './attachment-drop-zone';
+
+// Method / reference number were dropped 2026-05-15 — staff never used
+// reference_no (0/6 cash_transfers ever set it) and method was technical
+// noise the operator didn't care about. Attachment moved to the drop-zone
+// (cash_transfer_attachments table); the legacy `attachment_url` Google
+// Drive link still renders on pre-cutover rows but new transfers no
+// longer accept one.
 
 /**
  * Unified create dialog for the Cash Movements page.
@@ -52,9 +67,6 @@ const baseShape = {
   description: z.string().trim().max(500).optional().default(''),
   // pool→pool only — kept optional in the unified schema, refined at submit time.
   transfer_date: z.string().optional().default(''),
-  method: z.enum(['physical_cash', 'bank_deposit']).optional(),
-  reference_no: z.string().trim().max(100).optional().default(''),
-  attachment_url: z.string().trim().max(500).optional().default(''),
 };
 
 const schema = z
@@ -70,16 +82,14 @@ const schema = z
       });
     }
 
-    if (combo === 'pool_pool') {
-      if (!v.transfer_date) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['transfer_date'], message: 'Date is required.' });
-      }
-      if (!v.method) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['method'], message: 'Pick a method.' });
-      }
-      if (!v.attachment_url || v.attachment_url.length < 1) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachment_url'], message: 'Attachment is required for transfers.' });
-      }
+    // Date is required for EVERY combo (since 2026-05-15) — each staff
+    // table now has its own date column and the SPA defaults today.
+    if (combo !== 'invalid' && !v.transfer_date) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['transfer_date'],
+        message: 'Date is required.',
+      });
     }
 
     if (combo === 'staff_staff' && v.source === v.dest) {
@@ -114,9 +124,18 @@ export function MovementFormDialog({ open, onOpenChange, initialSource }: Props)
     defaultValues: emptyValues(initialSource),
   });
 
+  // Drop-zone attachments live outside the form schema — the upload
+  // endpoint returns IDs as soon as files land, and we ship those IDs
+  // alongside the form payload via `attachment_ids`.
+  const [attachments, setAttachments] = useState<AttachmentDropZoneItem[]>([]);
+
   useEffect(() => {
-    if (!open) reset(emptyValues());
-    else if (initialSource) reset(emptyValues(initialSource));
+    if (!open) {
+      reset(emptyValues());
+      setAttachments([]);
+    } else if (initialSource) {
+      reset(emptyValues(initialSource));
+    }
   }, [open, initialSource, reset]);
 
   const sourceVal = watch('source');
@@ -124,7 +143,8 @@ export function MovementFormDialog({ open, onOpenChange, initialSource }: Props)
   const combo: Combo = comboFromWallets(sourceVal, destVal);
 
   const mutation = useFormDialogMutation<Movement, Values, Values>({
-    mutationFn: (v) => createMovement(toApiPayload(v)),
+    mutationFn: (v) =>
+      createMovement(toApiPayload(v, attachments.map((a) => a.id))),
     // Refresh both the unified list AND the legacy keys so shadow-run keeps
     // both screens consistent.
     invalidateKeys: [
@@ -137,14 +157,14 @@ export function MovementFormDialog({ open, onOpenChange, initialSource }: Props)
     successMessage: 'Movement recorded.',
     errorFallback: 'Could not record movement',
     setError: setError as never,
-    fields: ['source', 'dest', 'amount', 'description', 'transfer_date', 'method', 'reference_no', 'attachment_url'] as const,
+    fields: ['source', 'dest', 'amount', 'description', 'transfer_date'] as const,
     onClose: () => onOpenChange(false),
   });
 
   const heroDescription = useMemo(() => {
     switch (combo) {
       case 'pool_pool':
-        return 'Move money between two pools. Attachment is mandatory; date can be up to 7 days back.';
+        return 'Move money between two pools. Attachments are optional; date can be up to 7 days back.';
       case 'pool_staff':
         return 'Cash fronted from a pool to a staff member. See the rules below.';
       case 'staff_pool':
@@ -177,6 +197,8 @@ export function MovementFormDialog({ open, onOpenChange, initialSource }: Props)
               errors={errors as Record<string, { message?: string } | undefined>}
               formData={formData.data}
               combo={combo}
+              attachments={attachments}
+              onAttachmentsChange={setAttachments}
             />
           )}
         </form>
@@ -216,12 +238,16 @@ function Body({
   errors,
   formData,
   combo,
+  attachments,
+  onAttachmentsChange,
 }: {
   control: LooseControl;
   register: LooseRegister;
   errors: Record<string, { message?: string } | undefined>;
   formData: MovementFormData;
   combo: Combo;
+  attachments: AttachmentDropZoneItem[];
+  onAttachmentsChange: (next: AttachmentDropZoneItem[]) => void;
 }) {
   return (
     <>
@@ -267,7 +293,11 @@ function Body({
           <Input type="number" min="1" step="1" {...register('amount')} />
         </FormField>
 
-        {combo === 'pool_pool' && (
+        {/* Date field is rendered for every combo since 2026-05-15 —
+            staff_advances/staff_returns/staff_transfers all carry their
+            own date column now, and MovementService routes the form's
+            `transfer_date` into the appropriate column. */}
+        {combo !== 'invalid' && (
           <FormField
             label="Date"
             error={errors.transfer_date?.message}
@@ -277,64 +307,55 @@ function Body({
             <Input type="date" min={minDateISO()} max={todayISO()} {...register('transfer_date')} />
           </FormField>
         )}
-
-        {(combo === 'pool_staff' || combo === 'staff_pool') && (
-          <div className="rounded-md border border-hairline bg-elevated/40 px-3 py-2 text-[12px] text-fg-muted">
-            <span className="font-medium text-fg">Today only.</span>{' '}
-            {combo === 'pool_staff'
-              ? 'Subject to the cumulative advance threshold from Settings.'
-              : 'Capped at the staff member\'s outstanding balance.'}
-          </div>
-        )}
-
-        {combo === 'staff_staff' && (
-          <div className="rounded-md border border-hairline bg-elevated/40 px-3 py-2 text-[12px] text-fg-muted">
-            <span className="font-medium text-fg">Today only.</span>{' '}
-            Pool balances unchanged. Capped at the source's outstanding.
-          </div>
-        )}
       </div>
 
-      {combo === 'pool_pool' && (
-        <>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Method" error={errors.method?.message} required>
-              <Controller
-                control={control}
-                name="method"
-                render={({ field }) => (
-                  <Select
-                    value={field.value == null ? '' : String(field.value)}
-                    onChange={(e) => field.onChange(e.target.value || undefined)}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                  >
-                    <option value="">Select method…</option>
-                    <option value="physical_cash">Physical cash</option>
-                    <option value="bank_deposit">Bank deposit</option>
-                  </Select>
-                )}
-              />
-            </FormField>
-            <FormField
-              label="Reference no."
-              error={errors.reference_no?.message}
-              description="Optional — deposit slip / wire-transfer ref."
-            >
-              <Input {...register('reference_no')} maxLength={100} placeholder="e.g. DEP-2026-00123" />
-            </FormField>
-          </div>
-          <div className="mt-3">
-            <FormField
-              label="Attachment URL"
-              error={errors.attachment_url?.message}
-              required
-              description="Google Drive share link for the deposit slip / transfer receipt."
-            >
-              <Input type="url" {...register('attachment_url')} placeholder="https://drive.google.com/..." />
-            </FormField>
-          </div>
-        </>
+      {/* Combo-specific rule reminders — no longer pinned to "today
+          only" since the form supports backdating across the board. */}
+      {(combo === 'pool_staff' || combo === 'staff_pool' || combo === 'staff_staff') && (
+        <div className="mt-3 rounded-md border border-hairline bg-elevated/40 px-3 py-2 text-[12px] text-fg-muted">
+          {combo === 'pool_staff' && (
+            <>Subject to the cumulative advance threshold from Settings.</>
+          )}
+          {combo === 'staff_pool' && (
+            <>Capped at the staff member's outstanding balance.</>
+          )}
+          {combo === 'staff_staff' && (
+            <>Pool balances unchanged. Capped at the source's outstanding balance.</>
+          )}
+        </div>
+      )}
+
+      {combo !== 'invalid' && (
+        <div className="mt-3">
+          <FormField
+            label="Attachments"
+            description={
+              combo === 'pool_pool'
+                ? 'Optional — drop a deposit slip / transfer receipt photo or PDF. Up to 5 files.'
+                : 'Optional — drop a signed slip / receipt photo or PDF. Up to 5 files.'
+            }
+          >
+            {/* Pool→pool attachments live in `cash_transfer_attachments`;
+                the three staff combos live in `movement_attachments`. The
+                drop-zone is identical UI — only the upload/remove
+                handlers differ. */}
+            <AttachmentDropZone
+              value={attachments}
+              onChange={onAttachmentsChange}
+              upload={
+                combo === 'pool_pool'
+                  ? uploadMovementAttachment
+                  : uploadStaffMovementAttachment
+              }
+              remove={
+                combo === 'pool_pool'
+                  ? deleteMovementAttachment
+                  : deleteStaffMovementAttachment
+              }
+              maxFiles={5}
+            />
+          </FormField>
+        </div>
       )}
 
       <div className="mt-3">
@@ -418,21 +439,19 @@ function emptyValues(initialSource?: string): Values {
     dest: '',
     amount: 0,
     description: '',
-    transfer_date: '',
-    method: undefined,
-    reference_no: '',
-    attachment_url: '',
+    // Default to today — the typical transfer is "the one I'm recording
+    // right now." Users can still backdate up to 7 days for late entries.
+    transfer_date: todayISO(),
   };
 }
 
-function toApiPayload(v: Values): MovementCreateInput {
+function toApiPayload(v: Values, attachmentIds: number[]): MovementCreateInput {
   const source = parseWallet(v.source);
   const dest = parseWallet(v.dest);
   if (!source || !dest) {
     // Caught upstream by Zod; this branch is defensive only.
     throw new Error('Source and destination are required.');
   }
-  const combo = comboFromWallets(v.source, v.dest);
   return {
     source_type: source.type,
     source_id: source.id,
@@ -440,9 +459,14 @@ function toApiPayload(v: Values): MovementCreateInput {
     dest_id: dest.id,
     amount: Number(v.amount),
     description: v.description || null,
-    transfer_date: combo === 'pool_pool' ? v.transfer_date : undefined,
-    method: combo === 'pool_pool' ? v.method : undefined,
-    attachment_url: combo === 'pool_pool' ? v.attachment_url : undefined,
-    reference_no: combo === 'pool_pool' ? (v.reference_no || null) : undefined,
+    // Every combo now ships a date — MovementService routes it to the
+    // appropriate per-table column (transfer_date / advance_date /
+    // return_date / transfer_date on staff_transfers).
+    transfer_date: v.transfer_date || undefined,
+    // attachment_ids ships for every combo. The backend routes the IDs
+    // to the appropriate table — `cash_transfer_attachments` for pool→
+    // pool, `movement_attachments` for the three staff kinds — based on
+    // (source_type, dest_type). Different ID spaces, so no collision.
+    attachment_ids: attachmentIds.length > 0 ? attachmentIds : undefined,
   };
 }

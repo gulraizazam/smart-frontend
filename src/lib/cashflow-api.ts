@@ -391,6 +391,153 @@ export async function deleteExpenseAttachment(id: number): Promise<void> {
   await api.delete<unknown>(`/api/cashflow/expenses/attachments/${id}`);
 }
 
+// ─── Cash-transfer attachments (pool→pool movements, post 2026-05-15) ───
+// Direct mirror of the expense attachment endpoints. Same R2 bucket;
+// the controller dedups across both sides via SHA. New transfers bind
+// uploaded IDs in the create payload's `attachment_ids[]`; legacy rows
+// keep rendering `attachment_url` (drive link) alongside.
+
+export type MovementAttachment = {
+  id: number;
+  cash_transfer_id: number | null;
+  file_name: string;
+  file_size: number;
+  mime_type: string;
+  sha256: string;
+  uploaded_at?: string;
+};
+
+export type UploadMovementAttachmentResponse = MovementAttachment & {
+  signed_url: string;
+  signed_url_expires_at: string;
+};
+
+export async function uploadMovementAttachment(
+  file: File,
+  signal?: AbortSignal,
+): Promise<UploadMovementAttachmentResponse> {
+  const fd = new FormData();
+  fd.append('file', file);
+  return api.post<UploadMovementAttachmentResponse>(
+    '/api/cashflow/movements/attachments',
+    fd,
+    { signal },
+  );
+}
+
+export async function getMovementAttachmentSignedUrl(
+  id: number,
+  signal?: AbortSignal,
+): Promise<SignedUrlResponse> {
+  return api.get<SignedUrlResponse>(
+    `/api/cashflow/movements/attachments/${id}/signed-url`,
+    { signal },
+  );
+}
+
+export async function deleteMovementAttachment(id: number): Promise<void> {
+  await api.delete<unknown>(`/api/cashflow/movements/attachments/${id}`);
+}
+
+// ─── Vendor transaction attachments (purchases / payments, 2026-05-17) ───
+// Exact mirror of the expense / cash-transfer attachment endpoints. Same
+// private `invoices` R2 bucket, same content-addressed dedup. Purchases
+// bind uploaded IDs via the create/update payload's `attachment_ids[]`;
+// deliver binds them too. Legacy rows keep rendering `attachment_url`.
+
+export type VendorTransactionAttachment = {
+  id: number;
+  vendor_transaction_id: number | null;
+  file_name: string;
+  file_size: number;
+  mime_type: string;
+  sha256: string;
+  uploaded_at?: string;
+};
+
+export type UploadVendorTransactionAttachmentResponse = VendorTransactionAttachment & {
+  signed_url: string;
+  signed_url_expires_at: string;
+};
+
+export async function uploadVendorTransactionAttachment(
+  file: File,
+  vendorTransactionId?: number,
+  signal?: AbortSignal,
+): Promise<UploadVendorTransactionAttachmentResponse> {
+  const fd = new FormData();
+  fd.append('file', file);
+  if (vendorTransactionId) fd.append('vendor_transaction_id', String(vendorTransactionId));
+  return api.post<UploadVendorTransactionAttachmentResponse>(
+    '/api/cashflow/vendors/attachments',
+    fd,
+    { signal },
+  );
+}
+
+export async function getVendorTransactionAttachmentSignedUrl(
+  id: number,
+  signal?: AbortSignal,
+): Promise<SignedUrlResponse> {
+  return api.get<SignedUrlResponse>(
+    `/api/cashflow/vendors/attachments/${id}/signed-url`,
+    { signal },
+  );
+}
+
+export async function deleteVendorTransactionAttachment(id: number): Promise<void> {
+  await api.delete<unknown>(`/api/cashflow/vendors/attachments/${id}`);
+}
+
+// ─── Staff-side movement attachments (advance / return / handover) ───
+// Separate from cash-transfer attachments above — different table,
+// polymorphic across the three staff kinds. Same R2 bucket, same
+// content-addressed dedup. The kind is set at bind time (server-side)
+// based on the source/dest combo of the form being submitted.
+
+export type StaffMovementAttachment = {
+  id: number;
+  movement_kind: 'staff_advance' | 'staff_return' | 'staff_transfer' | null;
+  movement_id: number | null;
+  file_name: string;
+  file_size: number;
+  mime_type: string;
+  sha256: string;
+  uploaded_at?: string;
+};
+
+export type UploadStaffMovementAttachmentResponse = StaffMovementAttachment & {
+  signed_url: string;
+  signed_url_expires_at: string;
+};
+
+export async function uploadStaffMovementAttachment(
+  file: File,
+  signal?: AbortSignal,
+): Promise<UploadStaffMovementAttachmentResponse> {
+  const fd = new FormData();
+  fd.append('file', file);
+  return api.post<UploadStaffMovementAttachmentResponse>(
+    '/api/cashflow/movements/staff-attachments',
+    fd,
+    { signal },
+  );
+}
+
+export async function getStaffMovementAttachmentSignedUrl(
+  id: number,
+  signal?: AbortSignal,
+): Promise<SignedUrlResponse> {
+  return api.get<SignedUrlResponse>(
+    `/api/cashflow/movements/staff-attachments/${id}/signed-url`,
+    { signal },
+  );
+}
+
+export async function deleteStaffMovementAttachment(id: number): Promise<void> {
+  await api.delete<unknown>(`/api/cashflow/movements/staff-attachments/${id}`);
+}
+
 export type ExpenseStatusCounts = {
   pending: number;
   approved: number;
@@ -698,6 +845,14 @@ export type Movement = {
   reference_no?: string | null;
   method?: TransferMethod | null;
   attachment_url?: string | null;
+  /** Drop-zone attachments (transfers only). Lightweight summary — fetch
+   *  a fresh signed URL via `getMovementAttachmentSignedUrl()` to open. */
+  attachments?: Array<{
+    id: number;
+    file_name: string;
+    mime_type: string;
+    file_size: number;
+  }>;
   status: 'active' | 'voided';
   voided_at: string | null;
   void_reason: string | null;
@@ -774,9 +929,13 @@ export type MovementCreateInput = {
   description?: string | null;
   /** Required for pool→pool only. */
   transfer_date?: string;
-  method?: TransferMethod;
-  attachment_url?: string;
-  reference_no?: string | null;
+  /** Legacy single-URL attachment (pre 2026-05-15). New SPA does not
+   *  send this; kept on the type for legacy callers. */
+  attachment_url?: string | null;
+  /** New drop-zone uploads (pool→pool only). IDs of orphan attachment
+   *  rows returned by the upload endpoint; the backend binds them to
+   *  the freshly-created transfer on save. */
+  attachment_ids?: number[];
 };
 
 export async function createMovement(input: MovementCreateInput): Promise<Movement> {
@@ -893,6 +1052,10 @@ export type VendorTransaction = {
   for_branch?: { id: number; name: string } | null;
   forBranch?: { id: number; name: string } | null;
   expense?: { id: number; description: string; expense_date: string; attachment_url: string | null } | null;
+  /** R2-backed uploads (eager-loaded by the ledger). Legacy rows have an
+   *  empty list and render `attachment_url` instead. Fetch a fresh signed
+   *  URL via `getVendorTransactionAttachmentSignedUrl()` to open one. */
+  attachments?: VendorTransactionAttachment[];
   /** Attached server-side by `VendorService::getVendorLedger`. Null for
    *  ordered (not-yet-delivered) purchases since they don't affect balance. */
   running_balance?: number | null;
@@ -941,15 +1104,21 @@ export type VendorLedgerLine = VendorTransaction & {
   running_balance?: number;
 };
 
+export type VendorLedgerPeriodStats = {
+  total_purchases: number;
+  total_payments: number;
+  net: number;
+  count: number;
+};
+
 export type VendorLedgerResponse = {
-  vendor: CashFlowVendor;
+  /** Null for the unified "all vendors" view. */
+  vendor: CashFlowVendor | null;
   opening_balance: number;
   closing_balance: number;
-  period_purchases: number;
-  period_payments: number;
-  period_count: number;
   date_from: string;
   date_to: string;
+  period_stats: VendorLedgerPeriodStats;
   transactions: {
     data: VendorLedgerLine[];
     current_page: number;
@@ -970,6 +1139,31 @@ export async function fetchVendorLedger(
     sp.set(k, String(v));
   }
   return api.get<VendorLedgerResponse>(`/api/cashflow/vendors/${vendorId}/ledger?${sp.toString()}`, { signal });
+}
+
+/**
+ * Unified vendor-transactions stream across every vendor (or one, via
+ * `vendor_id`). Same shape as the per-vendor ledger — backend reuses
+ * `getVendorLedger`. Powers the "All vendors" panel.
+ */
+export async function fetchAllVendorTransactions(
+  filters: {
+    vendor_id?: number;
+    type?: VendorTransactionType;
+    status?: VendorTransactionStatus;
+    date_from?: string;
+    date_to?: string;
+    per_page?: number;
+    page?: number;
+  },
+  signal?: AbortSignal,
+): Promise<VendorLedgerResponse> {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) {
+    if (v == null || v === '') continue;
+    sp.set(k, String(v));
+  }
+  return api.get<VendorLedgerResponse>(`/api/cashflow/vendors/transactions?${sp.toString()}`, { signal });
 }
 
 export type VendorUpsertInput = {
@@ -1006,6 +1200,8 @@ export type VendorPurchaseInput = {
   is_for_general?: boolean;
   for_branch_id?: number | null;
   status: VendorTransactionStatus;
+  /** R2-backed uploads — fresh attachment ids to bind to this row. */
+  attachment_ids?: number[];
   /** Edit-only — required by backend on PATCH; ignored on create. */
   edit_reason?: string;
 };
@@ -1025,10 +1221,10 @@ export async function updateVendorTransaction(
 export async function deliverVendorTransaction(
   vendorId: number,
   txId: number,
-  attachmentUrl: string,
+  attachmentIds: number[],
 ): Promise<VendorTransaction> {
   return api.post<VendorTransaction>(`/api/cashflow/vendors/${vendorId}/transactions/${txId}/deliver`, {
-    attachment_url: attachmentUrl,
+    attachment_ids: attachmentIds,
   });
 }
 
@@ -1056,12 +1252,19 @@ export type VendorRequest = {
   contact_person: string | null;
   phone: string | null;
   email: string | null;
-  reason: string | null;
+  payment_terms: VendorPaymentTerms | null;
+  category_id: number | null;
+  opening_balance: number | string | null;
+  address: string | null;
+  /** Requester's submitted note (backend column is `note`, not `reason`). */
+  note: string | null;
   status: 'pending' | 'approved' | 'dismissed';
   admin_notes: string | null;
-  created_by: number | null;
+  requested_by: number | null;
+  /** Set once approved → the created vendor. */
+  vendor_id: number | null;
   created_at: string;
-  creator?: { id: number; name: string } | null;
+  requester?: { id: number; name: string } | null;
 };
 
 export async function fetchVendorRequests(
@@ -1117,8 +1320,16 @@ export type CategorySuggestion = {
   account_id: number;
   name: string;
   description: string | null;
-  status: 'pending' | 'approved' | 'rejected';
+  // Backend enum is App\Enums\RequestStatus: pending|approved|dismissed
+  // (NOT 'rejected' — the dismiss action stores 'dismissed').
+  status: 'pending' | 'approved' | 'dismissed';
+  admin_notes: string | null;
+  requested_by: number | null;
+  /** Set once approved → the created category. */
+  category_id: number | null;
   created_at: string;
+  /** Eager-loaded by `CategoryService::getCategoryRequests` (requester:id,name). */
+  requester?: { id: number; name: string } | null;
 };
 
 export async function createCategorySuggestion(
@@ -1129,7 +1340,7 @@ export async function createCategorySuggestion(
 
 /** Paginated category-suggestion fetch — admin review surface. */
 export async function fetchCategorySuggestions(
-  status: 'pending' | 'approved' | 'rejected' | '' = '',
+  status: 'pending' | 'approved' | 'dismissed' | '' = '',
   signal?: AbortSignal,
 ): Promise<{
   data: CategorySuggestion[];
@@ -1234,6 +1445,9 @@ export type StaffAdvanceItem = {
   voided_by: number | null;
   void_reason: string | null;
   edit_reason: string | null;
+  /** Persisted movement date (since 2026-05-15); null on pre-cutover
+   *  stragglers — callers fall back to created_at. */
+  advance_date: string | null;
   created_at: string;
   pool?: { id: number; name: string } | null;
   creator?: { id: number; name: string } | null;
@@ -1249,6 +1463,9 @@ export type StaffReturnItem = {
   voided_at: string | null;
   voided_by: number | null;
   void_reason: string | null;
+  /** Persisted movement date (since 2026-05-15); null on pre-cutover
+   *  stragglers — callers fall back to created_at. */
+  return_date: string | null;
   created_at: string;
   pool?: { id: number; name: string } | null;
   creator?: { id: number; name: string } | null;
@@ -1281,6 +1498,9 @@ export type StaffTransferItem = {
   voided_at: string | null;
   voided_by: number | null;
   void_reason: string | null;
+  /** Persisted movement date (since 2026-05-15); null on pre-cutover
+   *  stragglers — callers fall back to created_at. */
+  transfer_date: string | null;
   created_at: string;
   fromUser?: { id: number; name: string } | null;
   toUser?: { id: number; name: string } | null;
@@ -1377,14 +1597,21 @@ export async function fetchStaffReturnAudit(id: number, signal?: AbortSignal): P
 // so the client side stays consistent with other form-data shapes.
 export type VendorFormData = {
   categories: Array<{ id: number; name: string }>;
+  /** True if any period is locked — lets purchase/deliver pre-empt a
+   *  locked-period server rejection. */
+  has_period_locks: boolean;
 };
 
 export async function fetchVendorFormData(signal?: AbortSignal): Promise<VendorFormData> {
-  const raw = await api.get<{ vendor_categories?: Array<{ id: number; name: string }>; categories?: Array<{ id: number; name: string }> }>(
-    '/api/cashflow/vendors/form-data',
-    { signal },
-  );
-  return { categories: raw.vendor_categories ?? raw.categories ?? [] };
+  const raw = await api.get<{
+    vendor_categories?: Array<{ id: number; name: string }>;
+    categories?: Array<{ id: number; name: string }>;
+    has_period_locks?: boolean;
+  }>('/api/cashflow/vendors/form-data', { signal });
+  return {
+    categories: raw.vendor_categories ?? raw.categories ?? [],
+    has_period_locks: raw.has_period_locks ?? false,
+  };
 }
 
 export type CashFlowSummary = {

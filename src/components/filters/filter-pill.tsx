@@ -21,6 +21,7 @@ export function FilterPill({
   icon: Icon,
   label,
   value,
+  resolvedValue,
   onClear,
   popover,
   removable,
@@ -30,6 +31,13 @@ export function FilterPill({
   icon: LucideIcon;
   label: string;
   value: string | undefined;
+  /** A backend-resolved default to surface while no explicit filter is
+   *  set (e.g. an API that silently defaults the period to month-to-date).
+   *  Shown muted, with the chevron, and *without* a Clear affordance —
+   *  it isn't a user filter, so there's nothing to clear. Ignored when
+   *  `value` is set. Keeps the active/inactive distinction honest while
+   *  still telling the operator which window the figures cover. */
+  resolvedValue?: string;
   onClear: () => void;
   popover: React.ReactNode;
   removable?: boolean;
@@ -38,6 +46,8 @@ export function FilterPill({
 }) {
   const [open, setOpen] = useState(false);
   const active = !!value;
+  // Third state: no user filter, but a resolved default to display.
+  const showResolved = !active && !!resolvedValue;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <div
@@ -59,12 +69,23 @@ export function FilterPill({
               exposed to screen readers regardless of the active state. */}
           <button
             type="button"
-            aria-label={active ? `${label}: ${value}` : label}
+            aria-label={
+              active
+                ? `${label}: ${value}`
+                : showResolved
+                  ? `${label}: ${resolvedValue}`
+                  : label
+            }
             className="flex items-center gap-1.5 px-2.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:bg-surface"
           >
             <Icon className={cn('size-3.5', active ? 'text-accent-cyan-hover' : 'text-fg-subtle')} />
             {active ? (
               <span className="max-w-[160px] truncate text-fg">{value}</span>
+            ) : showResolved ? (
+              <>
+                <span className="max-w-[160px] truncate text-fg-muted">{resolvedValue}</span>
+                <ChevronDown className="size-3 text-fg-subtle" />
+              </>
             ) : (
               <>
                 <span>{label}</span>
