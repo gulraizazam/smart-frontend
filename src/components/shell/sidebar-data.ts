@@ -139,8 +139,6 @@ export const NAV: NavItem[] = [
         // bookmarks land here.
         { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow_transfer_view', 'cashflow_staff_advance_view', 'cashflow_staff_advance', 'cashflow_manage'] },
         { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow_vendor_view', 'cashflow_manage'] },
-        { label: 'FDM View', to: '/cashflow/fdm', implemented: true, permission: ['cashflow_fdm_view', 'cashflow_manage'] },
-        { label: 'Reports', to: '/cashflow/reports', permission: ['cashflow_reports', 'cashflow_manage'] },
         { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow_settings', 'cashflow_manage'] },
       ],
     },

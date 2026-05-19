@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Check,
   Copy,
-  Download,
   Flag,
   History,
   Paperclip,
@@ -20,10 +19,11 @@ import {
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { ExportCsvButton } from '@/components/ui/export-csv-button';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { PresetChip, type PresetChipTone } from '@/components/ui/preset-chip';
-import { ApiError, downloadBlob } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import {
   type ExpenseListItem,
   type ExpenseStatusFilter,
@@ -295,19 +295,16 @@ export default function CashFlowExpensesPage() {
     onError: (err) => toast.error((err as ApiError).message || 'Could not unflag'),
   });
 
-  const exportMut = useMutation({
-    mutationFn: () => {
-      const params = new URLSearchParams();
-      if (statusFilter) params.set('status', statusFilter);
-      if (debouncedSearch) params.set('search', debouncedSearch);
-      if (pool) params.set('pool_id', pool);
-      if (category) params.set('category_id', category);
-      if (dateFrom) params.set('date_from', dateFrom);
-      if (dateTo) params.set('date_to', dateTo);
-      return downloadBlob('GET', `/api/cashflow/expenses/export?${params.toString()}`);
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Export failed'),
-  });
+  const expensesExportUrl = (() => {
+    const params = new URLSearchParams();
+    if (statusFilter) params.set('status', statusFilter);
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    if (pool) params.set('pool_id', pool);
+    if (category) params.set('category_id', category);
+    if (dateFrom) params.set('date_from', dateFrom);
+    if (dateTo) params.set('date_to', dateTo);
+    return `/api/cashflow/expenses/export?${params.toString()}`;
+  })();
 
   const clearAll = () => {
     setSearch('');
@@ -357,16 +354,7 @@ export default function CashFlowExpensesPage() {
         total={total}
         actions={
           <>
-            {canExport && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => exportMut.mutate()}
-                disabled={exportMut.isPending}
-              >
-                {exportMut.isPending ? <Spinner /> : <Download className="size-3.5" />} Export CSV
-              </Button>
-            )}
+            {canExport && <ExportCsvButton url={expensesExportUrl} />}
             {canCreate && (
               <Button size="sm" onClick={() => setDialog({ kind: 'create' })}>
                 <Plus className="size-3.5" /> New payment
@@ -891,7 +879,7 @@ function ExpenseRow({
           {/* View action retired 2026-05-13 — click the description text
               in the row instead. */}
           {!voided && flagged && permissions.unflag && (
-            <RowAction icon={AlertTriangle} label="Unflag" busy={isBusy} onClick={onUnflag} />
+            <RowAction icon={AlertTriangle} label="Unflag" tone="warning" busy={isBusy} onClick={onUnflag} />
           )}
           {/* Edit action moved into the View dialog footer 2026-05-13.
               The row's description button opens View; the dialog then
@@ -953,7 +941,7 @@ function RowAction({
 }: {
   icon: typeof Ban;
   label: string;
-  tone?: 'success' | 'danger';
+  tone?: 'success' | 'danger' | 'warning';
   busy?: boolean;
   disabled?: boolean;
   title?: string;
@@ -972,6 +960,11 @@ function RowAction({
         'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         tone === 'success' && 'hover:text-success',
         tone === 'danger' && 'hover:text-danger',
+        // `warning` tints the icon amber/orange on hover — matches the
+        // flag-row badge colour used elsewhere on the page (text-warning).
+        // Used for the Unflag action so the icon visibly relates to
+        // the "flagged-row" state it's about to clear.
+        tone === 'warning' && 'hover:text-warning',
         !tone && 'hover:text-fg',
         isDisabled && 'cursor-not-allowed opacity-50 hover:bg-transparent',
         busy && 'opacity-60',

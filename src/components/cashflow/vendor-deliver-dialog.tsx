@@ -2,91 +2,111 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
-import { type VendorTransaction, deliverVendorTransaction } from '@/lib/cashflow-api';
+import {
+  type VendorTransaction,
+  deleteVendorTransactionAttachment,
+  deliverVendorTransaction,
+  uploadVendorTransactionAttachment,
+} from '@/lib/cashflow-api';
 import { toast } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHero } from '@/components/ui/dialog';
+import { CurrencyFigure } from '@/components/ui/currency-figure';
+import { Dialog, DialogContent, DialogHero } from '@/components/ui/dialog';
+import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
 import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
+import {
+  AttachmentDropZone,
+  type AttachmentDropZoneItem,
+} from '@/components/cashflow/attachment-drop-zone';
 
-interface Props {
+/**
+ * Mark an order delivered. The invoice / receipt is now an
+ * uploaded R2 attachment (mirror of the Payments drop-zone) — the legacy
+ * single Google Drive link has been retired. At least one file is
+ * required; delivery moves the amount into the vendor balance.
+ */
+export function VendorDeliverDialog({
+  open,
+  onOpenChange,
+  vendorId,
+  transaction,
+}: {
   open: boolean;
-  onClose: () => void;
+  onOpenChange: (open: boolean) => void;
   vendorId: number;
   transaction: VendorTransaction | null;
-}
-
-export function VendorDeliverDialog({ open, onClose, vendorId, transaction }: Props) {
+}) {
   const qc = useQueryClient();
-  const [url, setUrl] = useState('');
+  const [attachments, setAttachments] = useState<AttachmentDropZoneItem[]>([]);
+  const [touched, setTouched] = useState(false);
 
-  // Seed from the row's existing attachment_url when opening — purchases are
-  // sometimes recorded with a Drive link upfront, and re-typing it here is
-  // friction. Reset on close so the next open starts clean.
   useEffect(() => {
     if (open) {
-      setUrl(transaction?.attachment_url ?? '');
-    } else {
-      setUrl('');
+      setAttachments([]);
+      setTouched(false);
     }
-  }, [open, transaction]);
+  }, [open]);
 
-  const mut = useMutation({
-    mutationFn: () => deliverVendorTransaction(vendorId, transaction!.id, url.trim()),
+  const mutation = useMutation({
+    mutationFn: () =>
+      deliverVendorTransaction(vendorId, transaction!.id, attachments.map((a) => a.id)),
     onSuccess: () => {
-      toast.success('Purchase marked as delivered.');
-      qc.invalidateQueries({ queryKey: ['cashflow', 'vendor-ledger', vendorId] });
-      qc.invalidateQueries({ queryKey: ['cashflow', 'vendors-overview'] });
+      toast.success('Order marked as delivered.');
+      qc.invalidateQueries({ queryKey: ['cashflow', 'vendor-transactions'] });
       qc.invalidateQueries({ queryKey: ['cashflow', 'vendors'] });
-      onClose();
+      qc.invalidateQueries({ queryKey: ['cashflow', 'settings'] });
+      onOpenChange(false);
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not mark as delivered'),
   });
 
-  const valid = url.trim().length > 0;
+  const noFiles = attachments.length === 0;
+  const submit = () => {
+    setTouched(true);
+    if (noFiles) return;
+    mutation.mutate();
+  };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !mut.isPending && onClose()}>
-      <DialogContent className="max-w-md p-0 overflow-hidden">
+    <Dialog open={open} onOpenChange={(o) => !mutation.isPending && onOpenChange(o)}>
+      <DialogContent className="max-w-md overflow-hidden p-0">
         <DialogHero
           icon={CheckCircle2}
           title="Mark as delivered"
           description={
-            <>
-              Attach the invoice / receipt for{' '}
-              <span className="font-medium text-fg">{transaction?.description}</span>. The vendor balance will reflect the delivery date.
-            </>
+            transaction ? (
+              <>
+                Attach the invoice / receipt for{' '}
+                <span className="font-medium text-fg">{transaction.description}</span> (
+                {<CurrencyFigure amount={Number(transaction.amount)} />}). Delivery moves this
+                into the vendor balance.
+              </>
+            ) : null
           }
         />
         <div className="px-5 py-4">
           <FormField
-            label="Google Drive link"
+            label="Invoice / receipt"
             required
-            description="Paste the shareable link to the invoice or receipt."
+            error={touched && noFiles ? 'Attach at least one file to mark delivered.' : undefined}
+            description="PDF or image, up to 10 MB each."
           >
-            <Input
-              autoFocus
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://drive.google.com/..."
-              maxLength={500}
+            <AttachmentDropZone
+              value={attachments}
+              onChange={setAttachments}
+              upload={uploadVendorTransactionAttachment}
+              remove={deleteVendorTransactionAttachment}
+              disabled={mutation.isPending}
+              maxFiles={5}
             />
           </FormField>
         </div>
-        <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-          <Button variant="secondary" size="sm" onClick={onClose} disabled={mut.isPending}>
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => mut.mutate()}
-            disabled={!valid || mut.isPending}
-          >
-            {mut.isPending && <Spinner />} Confirm delivery
-          </Button>
-        </DialogFooter>
+        <FormDialogFooter
+          onCancel={() => onOpenChange(false)}
+          onSubmit={submit}
+          isSubmitting={mutation.isPending}
+          submitLabel="Confirm delivery"
+          submitDisabled={noFiles}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -16,13 +16,54 @@ export function formatCompact(n: number | null | undefined): string {
   return compactFmt.format(n);
 }
 
+// One formatter per currency, built lazily and reused — `formatCurrency`
+// and `formatCurrencyParts` must stay in lockstep on locale/rounding, so
+// they share this. (Also drops the per-call Intl allocation the old
+// inline construction paid on every render.)
+const currencyFmtCache = new Map<string, Intl.NumberFormat>();
+function currencyFmt(currency: string): Intl.NumberFormat {
+  let fmt = currencyFmtCache.get(currency);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('en-PK', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    });
+    currencyFmtCache.set(currency, fmt);
+  }
+  return fmt;
+}
+
 export function formatCurrency(n: number | null | undefined, currency = 'PKR'): string {
   if (n == null || Number.isNaN(n)) return '—';
-  return new Intl.NumberFormat('en-PK', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(n);
+  return currencyFmt(currency).format(n);
+}
+
+/**
+ * Split a currency value into its symbol ("Rs") and the numeric text
+ * ("1,234", "-500") so a caller can style them independently — e.g. a
+ * small muted symbol next to a bold tabular figure. Same locale and
+ * rounding as {@link formatCurrency}. Null/NaN yields an empty symbol so
+ * only the em-dash placeholder renders.
+ */
+export function formatCurrencyParts(
+  n: number | null | undefined,
+  currency = 'PKR',
+): { symbol: string; value: string } {
+  if (n == null || Number.isNaN(n)) return { symbol: '', value: '—' };
+  const parts = currencyFmt(currency).formatToParts(n);
+  const symbol = parts.find((p) => p.type === 'currency')?.value ?? '';
+  // Everything that isn't the symbol, minus the whitespace literal that
+  // sat between symbol and number (we lay them out ourselves now).
+  const value = parts
+    .filter(
+      (p) =>
+        p.type !== 'currency' &&
+        !(p.type === 'literal' && /^\s+$/.test(p.value)),
+    )
+    .map((p) => p.value)
+    .join('');
+  return { symbol, value };
 }
 
 export function formatPercent(n: number | null | undefined, fractionDigits = 1): string {
@@ -92,7 +133,40 @@ export function formatRelativeTime(input: string | Date | null | undefined): str
  */
 export function formatTableDate(input: string | Date | null | undefined): { date: string; time: string } {
   if (!input) return { date: '—', time: '' };
-  const date = input instanceof Date ? input : new Date(input);
+
+  if (typeof input === 'string') {
+    // Bare date-only string (YYYY-MM-DD) — a date column with no time
+    // (movement/expense date, etc.). `new Date("2026-05-13")` parses as
+    // UTC midnight and renders the PRIOR day in negative-offset
+    // timezones; construct a LOCAL-midnight date instead (same fix
+    // formatDateOnly uses). Returns no time.
+    const dateOnly = input.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnly) {
+      const [, y, mo, d] = dateOnly;
+      const local = new Date(Number(y), Number(mo) - 1, Number(d));
+      if (!Number.isNaN(local.getTime())) {
+        const month = local.toLocaleString('en-US', { month: 'short' });
+        return {
+          date: `${month} ${local.getDate()}, ${String(local.getFullYear()).slice(2)}`,
+          time: '',
+        };
+      }
+    }
+  }
+
+  // Some APIs hand back "Apr 30, 2026 at 10:00 PM" or
+  // "2026-04-06 18:26:23" — normalise both into something every JS
+  // engine parses (" at " → " ", date/time space → "T").
+  const normalised =
+    typeof input === 'string'
+      ? input.includes(' at ')
+        ? input.replace(' at ', ' ')
+        : /^\d{4}-\d{2}-\d{2} \d{2}:/.test(input)
+          ? input.replace(' ', 'T')
+          : input
+      : input;
+
+  const date = input instanceof Date ? input : new Date(normalised);
   if (Number.isNaN(date.getTime())) {
     // Server "April 5,2026 06:36 PM" — already pre-formatted; split it
     // into "April 5,2026" + "06:36 PM" and squash to "Apr 5, 26 / time".

@@ -20,9 +20,17 @@ import type { ReactNode } from 'react';
 const {
   fetchMovementsFormDataMock,
   createMovementMock,
+  uploadStaffMovementAttachmentMock,
+  deleteStaffMovementAttachmentMock,
+  uploadMovementAttachmentMock,
+  deleteMovementAttachmentMock,
 } = vi.hoisted(() => ({
   fetchMovementsFormDataMock: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
   createMovementMock: vi.fn<(...a: unknown[]) => Promise<unknown>>(() => Promise.resolve({})),
+  uploadStaffMovementAttachmentMock: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
+  deleteStaffMovementAttachmentMock: vi.fn<(...a: unknown[]) => Promise<unknown>>(() => Promise.resolve()),
+  uploadMovementAttachmentMock: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
+  deleteMovementAttachmentMock: vi.fn<(...a: unknown[]) => Promise<unknown>>(() => Promise.resolve()),
 }));
 
 vi.mock('@/lib/cashflow-api', async () => {
@@ -33,6 +41,10 @@ vi.mock('@/lib/cashflow-api', async () => {
     ...actual,
     fetchMovementsFormData: fetchMovementsFormDataMock,
     createMovement: createMovementMock,
+    uploadStaffMovementAttachment: uploadStaffMovementAttachmentMock,
+    deleteStaffMovementAttachment: deleteStaffMovementAttachmentMock,
+    uploadMovementAttachment: uploadMovementAttachmentMock,
+    deleteMovementAttachment: deleteMovementAttachmentMock,
   };
 });
 
@@ -64,6 +76,12 @@ afterEach(() => {
   fetchMovementsFormDataMock.mockReset();
   createMovementMock.mockReset();
   createMovementMock.mockImplementation(() => Promise.resolve({}));
+  uploadStaffMovementAttachmentMock.mockReset();
+  deleteStaffMovementAttachmentMock.mockReset();
+  deleteStaffMovementAttachmentMock.mockImplementation(() => Promise.resolve());
+  uploadMovementAttachmentMock.mockReset();
+  deleteMovementAttachmentMock.mockReset();
+  deleteMovementAttachmentMock.mockImplementation(() => Promise.resolve());
 });
 
 async function openDialogAndWait(): Promise<void> {
@@ -108,61 +126,60 @@ async function selectWallets(user: ReturnType<typeof userEvent.setup>, sourceVal
   await user.selectOptions(destSelect, destVal);
 }
 
-async function selectMethod(user: ReturnType<typeof userEvent.setup>, methodVal: string): Promise<void> {
-  // Source (0), Dest (1), Method (2) — Method only renders for pool→pool.
-  const selects = allSelects();
-  const method = selects[2];
-  if (!method) throw new Error('Method select not in DOM — combo not pool→pool?');
-  await user.selectOptions(method, methodVal);
-}
-
 describe('MovementFormDialog — conditional field matrix', () => {
-  it('pool → pool shows date, method, attachment (required) + amount + notes', async () => {
+  it('pool → pool shows date, optional attachment, amount, notes (method + reference no. removed 2026-05-15)', async () => {
     const user = userEvent.setup();
     await openDialogAndWait();
     await selectWallets(user, 'pool:1', 'pool:2');
 
     expect(screen.getByText(/^Date/)).toBeInTheDocument();
-    expect(screen.getByText(/^Method/)).toBeInTheDocument();
-    expect(screen.getByText(/^Attachment URL/)).toBeInTheDocument();
-    expect(screen.getByText(/^Reference no/)).toBeInTheDocument();
+    // 2026-05-15: Attachment is now a drop-zone (was a URL input).
+    expect(screen.getByText(/^Attachments/)).toBeInTheDocument();
+    expect(screen.getByText(/Drop files here, or click to browse/i)).toBeInTheDocument();
     expect(screen.getByText(/^Amount/)).toBeInTheDocument();
     expect(screen.getByText(/^Notes/)).toBeInTheDocument();
+    // Dropped 2026-05-15 — method was noise, reference_no had 0% usage,
+    // and the legacy URL input was replaced by the drop-zone.
+    expect(screen.queryByText(/^Method/)).toBeNull();
+    expect(screen.queryByText(/^Reference no/)).toBeNull();
+    expect(screen.queryByText(/^Attachment URL/)).toBeNull();
   });
 
-  it('pool → staff hides date/method/attachment and shows the today-only notice', async () => {
+  it('pool → staff renders date + attachments (both opened up 2026-05-15) and the threshold rule note', async () => {
     const user = userEvent.setup();
     await openDialogAndWait();
     await selectWallets(user, 'pool:1', 'staff:19');
 
-    expect(screen.queryByText(/^Date/)).toBeNull();
+    expect(screen.getByText(/^Date/)).toBeInTheDocument();
+    // Attachments drop-zone now available on every combo (separate
+    // backend table for the staff kinds, identical UX).
+    expect(screen.getByText(/^Attachments/)).toBeInTheDocument();
     expect(screen.queryByText(/^Method/)).toBeNull();
-    expect(screen.queryByText(/^Attachment URL/)).toBeNull();
     expect(screen.queryByText(/^Reference no/)).toBeNull();
     expect(screen.getByText(/^Amount/)).toBeInTheDocument();
-    expect(screen.getByText(/Today only\./i)).toBeInTheDocument();
+    // "Today only" notice was retired; threshold rule still flagged.
+    expect(screen.queryByText(/Today only\./i)).toBeNull();
     expect(screen.getByText(/cumulative advance threshold/i)).toBeInTheDocument();
   });
 
-  it('staff → pool shows the outstanding-cap notice instead of the threshold note', async () => {
+  it('staff → pool renders the date field and the outstanding-cap rule note', async () => {
     const user = userEvent.setup();
     await openDialogAndWait();
     await selectWallets(user, 'staff:19', 'pool:1');
 
-    expect(screen.queryByText(/^Date/)).toBeNull();
+    expect(screen.getByText(/^Date/)).toBeInTheDocument();
     expect(screen.queryByText(/^Method/)).toBeNull();
     expect(screen.getByText(/^Amount/)).toBeInTheDocument();
     expect(screen.getByText(/Capped at the staff member's outstanding balance\./i)).toBeInTheDocument();
   });
 
-  it('staff → staff enables the form and ships a staff_transfer payload on submit', async () => {
+  it('staff → staff enables the form and ships a staff_transfer payload with transfer_date on submit', async () => {
     const user = userEvent.setup();
     await openDialogAndWait();
     await selectWallets(user, 'staff:19', 'staff:23');
 
-    // Hero copy now explains the peer-handover semantics.
+    // Hero copy explains the peer-handover semantics.
     expect(screen.getByText(/Peer handover between two staff members/i)).toBeInTheDocument();
-    // Submit is enabled (Phase B).
     const submit = screen.getByRole('button', { name: /Submit movement/i });
     expect(submit).not.toBeDisabled();
 
@@ -181,13 +198,15 @@ describe('MovementFormDialog — conditional field matrix', () => {
       dest_id: 23,
       amount: 300,
     });
-    // No transfer/pool-only fields for a peer handover.
-    expect(payload.transfer_date).toBeUndefined();
+    // Date now ships for every combo — backend routes it to the right
+    // per-table column. Defaults to today.
+    expect(payload.transfer_date).toBe(new Date().toISOString().slice(0, 10));
+    // Pool-only fields stay out of a staff-leg payload.
     expect(payload.method).toBeUndefined();
     expect(payload.attachment_url).toBeUndefined();
   });
 
-  it('submitting a valid pool→staff payload calls createMovement with the right shape', async () => {
+  it('submitting a valid pool→staff payload calls createMovement with the right shape (date defaults to today)', async () => {
     const user = userEvent.setup();
     await openDialogAndWait();
     await selectWallets(user, 'pool:1', 'staff:19');
@@ -211,13 +230,39 @@ describe('MovementFormDialog — conditional field matrix', () => {
       amount: 750,
       description: 'Travel advance',
     });
-    // Transfer-only fields must NOT ship for staff legs.
+    // Date now ships for staff legs too.
+    expect(payload.transfer_date).toBe(new Date().toISOString().slice(0, 10));
+    // Other transfer-only fields must NOT ship for staff legs.
     expect(payload.method).toBeUndefined();
     expect(payload.attachment_url).toBeUndefined();
-    expect(payload.transfer_date).toBeUndefined();
   });
 
-  it('submitting a pool→pool ships date + method + attachment in the payload', async () => {
+  it('backdating: a pool→staff advance can be submitted with a date 3 days ago', async () => {
+    const user = userEvent.setup();
+    await openDialogAndWait();
+    await selectWallets(user, 'pool:1', 'staff:19');
+
+    const amount = inputByLabelText(/^Amount/);
+    await user.clear(amount);
+    await user.type(amount, '500');
+    const date = inputByLabelText(/^Date/);
+    await user.clear(date);
+    const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+    await user.type(date, threeDaysAgo);
+
+    await user.click(screen.getByRole('button', { name: /Submit movement/i }));
+
+    await waitFor(() => {
+      expect(createMovementMock).toHaveBeenCalledTimes(1);
+    });
+    expect(createMovementMock.mock.calls[0][0]).toMatchObject({
+      source_type: 'pool',
+      dest_type: 'staff',
+      transfer_date: threeDaysAgo,
+    });
+  });
+
+  it('submitting a pool→pool ships date in the payload; method / reference_no / legacy attachment_url are not sent', async () => {
     const user = userEvent.setup();
     await openDialogAndWait();
     await selectWallets(user, 'pool:1', 'pool:2');
@@ -225,9 +270,10 @@ describe('MovementFormDialog — conditional field matrix', () => {
     const amount = inputByLabelText(/^Amount/);
     await user.clear(amount);
     await user.type(amount, '5000');
-    await user.type(inputByLabelText(/^Date/), '2026-05-13');
-    await selectMethod(user, 'physical_cash');
-    await user.type(inputByLabelText(/^Attachment URL/), 'https://drive.google.com/file/d/abc/view');
+    // Date defaults to today; overwrite to assert a specific value.
+    const date = inputByLabelText(/^Date/);
+    await user.clear(date);
+    await user.type(date, '2026-05-13');
 
     await user.click(screen.getByRole('button', { name: /Submit movement/i }));
 
@@ -242,8 +288,111 @@ describe('MovementFormDialog — conditional field matrix', () => {
       dest_id: 2,
       amount: 5000,
       transfer_date: '2026-05-13',
-      method: 'physical_cash',
-      attachment_url: 'https://drive.google.com/file/d/abc/view',
     });
+    // Retired 2026-05-15 — none of these should appear in a new payload.
+    expect(payload.method).toBeUndefined();
+    expect(payload.reference_no).toBeUndefined();
+    expect(payload.attachment_url).toBeUndefined();
+    // No drop-zone files uploaded in this test → attachment_ids stays undefined.
+    expect(payload.attachment_ids).toBeUndefined();
+  });
+
+  it('a pool→pool with no attached files submits successfully (attachments are optional)', async () => {
+    const user = userEvent.setup();
+    await openDialogAndWait();
+    await selectWallets(user, 'pool:1', 'pool:2');
+
+    const amount = inputByLabelText(/^Amount/);
+    await user.clear(amount);
+    await user.type(amount, '5000');
+    // Don't touch Date (already defaulted to today) or Attachments.
+    await user.click(screen.getByRole('button', { name: /Submit movement/i }));
+
+    await waitFor(() => {
+      expect(createMovementMock).toHaveBeenCalledTimes(1);
+    });
+    const payload = createMovementMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.attachment_ids).toBeUndefined();
+  });
+
+  it('pool→pool date field defaults to today', async () => {
+    const user = userEvent.setup();
+    await openDialogAndWait();
+    await selectWallets(user, 'pool:1', 'pool:2');
+
+    const date = inputByLabelText(/^Date/) as HTMLInputElement;
+    // ISO date "YYYY-MM-DD" — should match today's local date.
+    const today = new Date().toISOString().slice(0, 10);
+    expect(date.value).toBe(today);
+  });
+
+  it('pool→staff advance: uploading a file routes to the staff-attachment endpoint and ships its ID', async () => {
+    uploadStaffMovementAttachmentMock.mockResolvedValue({
+      id: 999,
+      movement_kind: null,
+      movement_id: null,
+      file_name: 'slip.pdf',
+      mime_type: 'application/pdf',
+      file_size: 1234,
+      sha256: 'a'.repeat(64),
+      signed_url: 'https://r2.example/slip.pdf',
+      signed_url_expires_at: new Date(Date.now() + 600_000).toISOString(),
+    });
+
+    const user = userEvent.setup();
+    await openDialogAndWait();
+    await selectWallets(user, 'pool:1', 'staff:19');
+
+    // Drop a file via the hidden file input (the Attachments drop-zone).
+    const fileInput = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    expect(fileInput).not.toBeNull();
+    const file = new File(['fake-pdf-bytes'], 'slip.pdf', { type: 'application/pdf' });
+    await user.upload(fileInput, file);
+
+    // Routed to the staff endpoint, not the cash-transfer one.
+    await waitFor(() => {
+      expect(uploadStaffMovementAttachmentMock).toHaveBeenCalledTimes(1);
+    });
+    expect(uploadMovementAttachmentMock).not.toHaveBeenCalled();
+
+    await user.clear(inputByLabelText(/^Amount/));
+    await user.type(inputByLabelText(/^Amount/), '500');
+    await user.click(screen.getByRole('button', { name: /Submit movement/i }));
+
+    await waitFor(() => {
+      expect(createMovementMock).toHaveBeenCalledTimes(1);
+    });
+    const payload = createMovementMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.attachment_ids).toEqual([999]);
+  });
+
+  it('pool→pool transfer: uploading a file routes to the cash-transfer endpoint, not the staff one', async () => {
+    uploadMovementAttachmentMock.mockResolvedValue({
+      id: 555,
+      cash_transfer_id: null,
+      file_name: 'slip.pdf',
+      mime_type: 'application/pdf',
+      file_size: 1234,
+      sha256: 'b'.repeat(64),
+      signed_url: 'https://r2.example/slip.pdf',
+      signed_url_expires_at: new Date(Date.now() + 600_000).toISOString(),
+    });
+
+    const user = userEvent.setup();
+    await openDialogAndWait();
+    await selectWallets(user, 'pool:1', 'pool:2');
+
+    const fileInput = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const file = new File(['fake-pdf-bytes'], 'slip.pdf', { type: 'application/pdf' });
+    await user.upload(fileInput, file);
+
+    await waitFor(() => {
+      expect(uploadMovementAttachmentMock).toHaveBeenCalledTimes(1);
+    });
+    expect(uploadStaffMovementAttachmentMock).not.toHaveBeenCalled();
   });
 });

@@ -194,11 +194,17 @@ export function DialogSheet({
       <DialogPrimitive.Content
         data-side={side}
         aria-describedby={undefined}
-        // Match DialogContent: outside-click does not dismiss the sheet;
-        // only the X / ESC / Cancel paths close it. See DialogContent for
-        // the rationale.
-        onPointerDownOutside={onPointerDownOutside ?? ((e) => e.preventDefault())}
-        onInteractOutside={onInteractOutside ?? ((e) => e.preventDefault())}
+        // Drawers close on outside-click by DEFAULT (clicking the page
+        // behind the sheet dismisses it — the expected behavior for a
+        // detail / navigation drawer). We pass the caller's handler
+        // straight through; when omitted, Radix's default (close on
+        // outside) applies. A drawer that is genuinely a data-entry form
+        // and must guard against accidental dismissal opts out
+        // explicitly: `onInteractOutside={(e) => e.preventDefault()}`.
+        // (Centered form modals keep the opposite default — see
+        // DialogContent.)
+        onPointerDownOutside={onPointerDownOutside}
+        onInteractOutside={onInteractOutside}
         className={cn(
           'fixed top-0 z-50 flex h-full w-full max-w-md flex-col bg-elevated shadow-lg ring-1 ring-inset ring-hairline',
           side === 'right' ? 'right-0' : 'left-0',

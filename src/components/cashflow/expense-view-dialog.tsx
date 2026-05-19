@@ -79,7 +79,17 @@ export function ExpenseViewDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogSheet aria-describedby={undefined} className="max-w-md p-0">
+      {/* This is a READ-ONLY details panel — outside-click and Escape
+          must dismiss it (standard side-drawer UX). The project-wide
+          Dialog default blocks outside-click to protect form dialogs
+          from accidental data-loss; we override those handlers here
+          to opt back into the default Radix close behaviour. */}
+      <DialogSheet
+        aria-describedby={undefined}
+        className="max-w-md p-0"
+        onPointerDownOutside={() => undefined}
+        onInteractOutside={() => undefined}
+      >
         {/* Radix requires a DialogTitle inside any DialogContent for
             screen-reader users. The visible h2 in the header just below
             is plain text; this sr-only DialogTitle satisfies the a11y

@@ -10,11 +10,12 @@ import {
   type ExpenseListItem,
   adminEditExpense,
   createExpense,
+  deleteExpenseAttachment,
   fetchExpenseFormData,
+  uploadExpenseAttachment,
 } from '@/lib/cashflow-api';
 import { cn } from '@/lib/cn';
 import { minDateISO, todayISO } from '@/lib/dates';
-import { usePermissions } from '@/lib/permissions';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import { Dialog, DialogContent, DialogHero } from '@/components/ui/dialog';
 import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
@@ -24,7 +25,6 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency } from '@/lib/format';
 import { AttachmentDropZone, type AttachmentDropZoneItem } from './attachment-drop-zone';
-import { VendorFormDialog } from './vendor-form-dialog';
 
 interface Props {
   /**
@@ -337,7 +337,7 @@ function CreateExpenseDialog({
           {formDataLoading || !formData ? (
             <FormSkeleton />
           ) : (
-            <ExpenseFormFieldsWithSuggestions
+            <ExpenseFormFields
               control={control as unknown as LooseControl}
               register={register as unknown as LooseRegister}
               errors={errors as Record<string, { message?: string } | undefined>}
@@ -491,7 +491,7 @@ function EditExpenseDialog({
           {formDataLoading || !formData ? (
             <FormSkeleton />
           ) : (
-            <ExpenseFormFieldsWithSuggestions
+            <ExpenseFormFields
               control={control as unknown as LooseControl}
               register={register as unknown as LooseRegister}
               errors={errors as Record<string, { message?: string } | undefined>}
@@ -560,7 +560,6 @@ function ExpenseFormFields({
   isCashPm,
   willNeedApproval,
   showEditReason,
-  onSuggestVendor,
   attachments,
   onAttachmentsChange,
   expenseId,
@@ -577,9 +576,6 @@ function ExpenseFormFields({
   isCashPm: boolean;
   willNeedApproval: boolean;
   showEditReason: boolean;
-  /** Inline "Vendor not listed? Suggest one →" handler — caller decides when
-   *  the user has the `cashflow_vendor_request` permission. */
-  onSuggestVendor?: () => void;
   /** Drop-zone state — owned by the parent dialog. */
   attachments: AttachmentDropZoneItem[];
   onAttachmentsChange: (next: AttachmentDropZoneItem[]) => void;
@@ -774,8 +770,13 @@ function ExpenseFormFields({
           <FormField
             label="Vendor"
             error={errors.vendor_id?.message}
-            description="This category is tagged as vendor-driven — pick the supplier this payment was paid to."
-            className="rounded-lg bg-accent-amber/10 ring-1 ring-inset ring-accent-amber/20 p-2"
+            description="This category requires a vendor — pick the supplier this payment was paid to."
+            // Vendor-driven categories highlight this field with a soft
+            // brand-cyan wash — no ring/border (a hard outline read as a
+            // "black box"). Cyan is the app's standard emphasis tint
+            // (matches this dialog's own cyan chrome); warning-amber read
+            // as an alarm. NB: `accent-amber` is NOT a theme token.
+            className="rounded-lg bg-accent-cyan/10 p-3"
           >
             <Controller
               control={control}
@@ -796,15 +797,6 @@ function ExpenseFormFields({
                 </Select>
               )}
             />
-            {onSuggestVendor && (
-              <button
-                type="button"
-                onClick={onSuggestVendor}
-                className="mt-1 text-[11.5px] text-accent-cyan hover:underline"
-              >
-                Vendor not listed? Suggest one →
-              </button>
-            )}
           </FormField>
         )}
       </div>
@@ -852,7 +844,8 @@ function ExpenseFormFields({
           <AttachmentDropZone
             value={attachments}
             onChange={onAttachmentsChange}
-            expenseId={expenseId}
+            upload={(file) => uploadExpenseAttachment(file, expenseId)}
+            remove={deleteExpenseAttachment}
           />
         </FormField>
       </div>
@@ -873,35 +866,6 @@ function ExpenseFormFields({
           </FormField>
         </div>
       )}
-    </>
-  );
-}
-
-/**
- * Thin wrapper around `ExpenseFormFields` that owns the local state for the
- * "Suggest a vendor / category" inline dialogs. Lifting the state here keeps
- * both the Create and Edit/Resubmit dialog bodies clean — they just render
- * the wrapper and the suggestion-modal scaffolding rides along.
- */
-function ExpenseFormFieldsWithSuggestions(props: Omit<
-  React.ComponentProps<typeof ExpenseFormFields>,
-  'onSuggestVendor'
->) {
-  const { has } = usePermissions();
-  const canSuggestVendor = has('cashflow_vendor_request');
-  const [showVendorRequest, setShowVendorRequest] = useState(false);
-
-  return (
-    <>
-      <ExpenseFormFields
-        {...props}
-        onSuggestVendor={canSuggestVendor ? () => setShowVendorRequest(true) : undefined}
-      />
-      <VendorFormDialog
-        mode="request"
-        open={showVendorRequest}
-        onOpenChange={setShowVendorRequest}
-      />
     </>
   );
 }
