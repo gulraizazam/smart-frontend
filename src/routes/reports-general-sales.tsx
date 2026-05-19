@@ -1,3 +1,5 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -6,7 +8,6 @@ import {
   ChevronRight,
   FileSpreadsheet,
   FileText,
-  Filter,
   ListChecks,
   ReceiptText,
   Stethoscope,
@@ -15,21 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import {
-  type DoctorWiseSummaryRow,
-  type GenderWiseRevenueRow,
-  type GeneralSalesFilters,
-  type GeneralSalesReportType,
-  type GeneralSalesResponse,
-  type SalesDetailRow,
-  type SalesSummaryRow,
-  type ServicesSoldRow,
-  buildDateRange,
-  buildGeneralSalesExportBody,
-  fetchDoctorsForCentres,
-  fetchGeneralSalesFilters,
-  fetchGeneralSalesReport,
-} from '@/lib/reports/general-sales-api';
+import { type DoctorWiseSummaryRow, type GenderWiseRevenueRow, type GeneralSalesReportType, type GeneralSalesResponse, type SalesDetailRow, type SalesSummaryRow, type ServicesSoldRow, buildDateRange, buildGeneralSalesExportBody, fetchDoctorsForCentres, fetchGeneralSalesFilters, fetchGeneralSalesReport } from '@/lib/reports/general-sales-api';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
@@ -50,14 +37,7 @@ import {
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
 type TabKey = GeneralSalesReportType;
-
 const TABS: ReadonlyArray<{ key: TabKey; label: string; icon: typeof TrendingUp; gate?: string }> = [
   { key: 'general_revenue_report_summary', label: 'Sales Summary', icon: TrendingUp, gate: 'finance_general_revenue_reports_general_revenue__summary_report' },
   { key: 'general_revenue_report_detail', label: 'Sales Detail', icon: ReceiptText, gate: 'finance_general_revenue_reports_general_revenue__detail_report' },
@@ -65,7 +45,6 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string; icon: typeof TrendingUp;
   { key: 'gender_wise_revenue', label: 'Gender-wise', icon: UserSquare },
   { key: 'services_sold', label: 'Services Sold', icon: ListChecks },
 ];
-
 /**
  * Last 30 days INCLUDING today. The earlier "ending yesterday" default
  * silently hid payments taken on the day the user was viewing the
@@ -84,27 +63,22 @@ function defaultDateRange(): { from: string; to: string } {
     to: fmt(today),
   };
 }
-
 export default function GeneralSalesReportPage() {
   const { has } = usePermissions();
   const canView = has('finance_general_revenue_reports_manage');
-
   const [activeTab, setActiveTab] = useState<TabKey>('general_revenue_report_summary');
-
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [serviceId, setServiceId] = useState<string>('');
   const [doctorId, setDoctorId] = useState<string>('');
   const [genderId, setGenderId] = useState<string>('');
-
   const filters = useQuery({
     queryKey: ['reports', 'general-sales', 'filters'] as const,
     queryFn: ({ signal }) => fetchGeneralSalesFilters(signal),
     enabled: canView,
   });
-
   // Centre-narrowed doctor list — only fires when at least one centre is
   // picked. The Doctor-wise tab uses this; other tabs ignore it. Same
   // standard pattern as the Doctor Ratings report.
@@ -114,12 +88,10 @@ export default function GeneralSalesReportPage() {
     enabled: canView && centreIds.length > 0,
     placeholderData: keepPreviousData,
   });
-
   const doctorOptions = useMemo(() => {
     if (centreIds.length > 0) return doctorsForCentres.data ?? [];
     return filters.data?.doctors ?? [];
   }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
-
   // Drop the selected doctor when it disappears from the narrowed list so
   // we never submit a doctor_id that's no longer valid for the picked
   // centres.
@@ -132,7 +104,6 @@ export default function GeneralSalesReportPage() {
     const stillPresent = doctorOptions.some((d) => String(d.id) === doctorId);
     if (!stillPresent && doctorOptions.length > 0) setDoctorId('');
   }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
-
   type ReportOverride = {
     report_type: TabKey;
     date_range: string;
@@ -142,7 +113,6 @@ export default function GeneralSalesReportPage() {
     doctor_id?: number | null;
     gender_id?: string | null;
   };
-
   const buildPayload = (overrides?: Partial<ReportOverride>): ReportOverride => {
     const base: ReportOverride = {
       report_type: activeTab,
@@ -161,13 +131,11 @@ export default function GeneralSalesReportPage() {
     }
     return { ...base, ...(overrides ?? {}) };
   };
-
   const report = useMutation({
     mutationFn: (overrides?: Partial<ReportOverride>) =>
       fetchGeneralSalesReport(buildPayload(overrides)),
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
   });
-
   // Re-run automatically when the active tab changes so users see results
   // for the new sub-report immediately. Filters stay sticky across tabs.
   useEffect(() => {
@@ -175,7 +143,6 @@ export default function GeneralSalesReportPage() {
     report.mutate(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
-
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -186,7 +153,6 @@ export default function GeneralSalesReportPage() {
       </div>
     );
   }
-
   const clearFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
@@ -202,7 +168,6 @@ export default function GeneralSalesReportPage() {
       gender_id: null,
     });
   };
-
   const hasFilters =
     centreIds.length > 0 ||
     serviceId !== '' ||
@@ -210,7 +175,6 @@ export default function GeneralSalesReportPage() {
     genderId !== '' ||
     dateFrom !== initial.from ||
     dateTo !== initial.to;
-
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -219,7 +183,6 @@ export default function GeneralSalesReportPage() {
           Five views of revenue: summary, per-patient detail, doctor-wise, gender-wise, and services sold.
         </p>
       </div>
-
       {/* Tabs */}
       <div className="flex flex-wrap items-center gap-1 border-b border-hairline">
         {TABS.map((t) => {
@@ -243,7 +206,6 @@ export default function GeneralSalesReportPage() {
           );
         })}
       </div>
-
       {/* Filters */}
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -252,6 +214,7 @@ export default function GeneralSalesReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           {activeTab === 'services_sold' && (
             <FilterSelect
@@ -361,21 +324,17 @@ export default function GeneralSalesReportPage() {
           </div>
         </div>
       </Card>
-
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
-
       {/* Result */}
       <ReportResult tab={activeTab} response={report.data} isPending={report.isPending} />
     </div>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Result switch — picks the right table based on tab.
 // ---------------------------------------------------------------------------
-
 function ReportResult({
   tab,
   response,
@@ -400,7 +359,6 @@ function ReportResult({
       </Card>
     );
   }
-
   switch (tab) {
     case 'general_revenue_report_summary':
       return <SummaryTable response={response as GeneralSalesResponse<SalesSummaryRow>} />;
@@ -414,7 +372,6 @@ function ReportResult({
       return <ServicesSoldTable response={response as GeneralSalesResponse<ServicesSoldRow>} />;
   }
 }
-
 // ---------------------------------------------------------------------------
 // Totals breakdown panel — Cash / Card / Bank → Gross → Refund (with split)
 // → Net Sales. Renders below the Summary and Detail tables. The per-mode
@@ -423,7 +380,6 @@ function ReportResult({
 // total is shown as a bucketed catch-all on Cash. This matches the legacy
 // Blade view's behaviour (refund split column never populated there either).
 // ---------------------------------------------------------------------------
-
 function TotalsBreakdownPanel({
   totals,
 }: {
@@ -443,7 +399,6 @@ function TotalsBreakdownPanel({
   // Prefer the server-supplied net (which includes any platform-specific
   // adjustments) but fall back to gross − refund if the field is missing.
   const net = totals.total_revenue !== undefined ? Number(totals.total_revenue) : gross - refund;
-
   return (
     <div className="border-t border-hairline">
       <dl className="divide-y divide-hairline">
@@ -467,7 +422,6 @@ function TotalsBreakdownPanel({
     </div>
   );
 }
-
 function BreakdownRow({
   label,
   value,
@@ -486,7 +440,6 @@ function BreakdownRow({
     </div>
   );
 }
-
 function RefundBucket({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center justify-between border-b border-hairline px-3 py-1.5 last:border-b-0">
@@ -495,11 +448,9 @@ function RefundBucket({ label, value }: { label: string; value: number }) {
     </div>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Sales Summary — flat table with totals row.
 // ---------------------------------------------------------------------------
-
 function SummaryTable({ response }: { response: GeneralSalesResponse<SalesSummaryRow> }) {
   const rows = response.rows;
   const t = response.totals;
@@ -559,14 +510,11 @@ function SummaryTable({ response }: { response: GeneralSalesResponse<SalesSummar
     </Card>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Sales Detail — nested per-centre with expandable patient rows.
 // ---------------------------------------------------------------------------
-
 function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailRow> }) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-
   const toggle = (id: number) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -574,7 +522,6 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
       else next.add(id);
       return next;
     });
-
   const rows = response.rows;
   return (
     <Card className="overflow-hidden">
@@ -658,11 +605,9 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
     </Card>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Doctor-wise — grouped by doctor; each row expands to show service-wise breakdown.
 // ---------------------------------------------------------------------------
-
 function DoctorWiseTable({ response }: { response: GeneralSalesResponse<DoctorWiseSummaryRow> }) {
   const rows = response.rows;
   return (
@@ -717,15 +662,12 @@ function DoctorWiseTable({ response }: { response: GeneralSalesResponse<DoctorWi
     </Card>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Gender-wise — hero summary card + per-centre/service grid. Replaces the
 // older flat table with a richer breakdown matching the legacy print view.
 // ---------------------------------------------------------------------------
-
 function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWiseRevenueRow> }) {
   const rows = response.rows;
-
   // Roll the row collection into a single grand-total row so the hero card
   // can render Total Male, Total Female, and Grand Total without asking the
   // backend for an extra aggregation.
@@ -750,7 +692,6 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
     }
     return { male, female, unknown, maleCount, femaleCount, unknownCount, total, totalCount };
   }, [rows]);
-
   if (rows.length === 0) {
     return (
       <Card className="overflow-hidden">
@@ -761,11 +702,9 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
       </Card>
     );
   }
-
   return (
     <div className="space-y-4">
       <ResultHeader response={response} title="Gender-wise revenue" standalone />
-
       {/* Overall summary hero */}
       <div className="overflow-hidden rounded-xl bg-gradient-to-br from-brand-blue via-accent-cyan/80 to-accent-cyan p-1 shadow-sm">
         <div className="rounded-[10px] bg-gradient-to-br from-brand-blue to-accent-cyan px-6 py-5">
@@ -791,7 +730,6 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
           </div>
         </div>
       </div>
-
       {/* Per-row cards */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((r) => (
@@ -801,7 +739,6 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
     </div>
   );
 }
-
 function SummaryTile({ label, amount, count }: { label: string; amount: number; count: number }) {
   return (
     <div className="rounded-lg bg-white/10 px-4 py-3 text-center text-white ring-1 ring-inset ring-white/10">
@@ -813,7 +750,6 @@ function SummaryTile({ label, amount, count }: { label: string; amount: number; 
     </div>
   );
 }
-
 function GenderRowCard({ row }: { row: GenderWiseRevenueRow }) {
   const male = Number(row.male_revenue ?? 0);
   const female = Number(row.female_revenue ?? 0);
@@ -857,7 +793,6 @@ function GenderRowCard({ row }: { row: GenderWiseRevenueRow }) {
     </Card>
   );
 }
-
 function GenderStat({
   tone,
   label,
@@ -897,17 +832,14 @@ function GenderStat({
     </div>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Services Sold — header + most/least cards + searchable table with names,
 // centre, sold count, and service price.
 // ---------------------------------------------------------------------------
-
 function ServicesSoldTable({ response }: { response: GeneralSalesResponse<ServicesSoldRow> }) {
   const rows = response.rows;
   const totals = response.totals;
   const [search, setSearch] = useState('');
-
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
@@ -917,14 +849,12 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
         (r.centre_name ?? '').toLowerCase().includes(q),
     );
   }, [rows, search]);
-
   return (
     <div className="space-y-4">
       {/* Title band */}
       <div className="rounded-t-lg bg-fg px-5 py-3 text-white">
         <h2 className="text-[15px] font-semibold">Services Sales Count Report</h2>
       </div>
-
       {/* Most / Least sold */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <RankCard
@@ -938,7 +868,6 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
           tone="muted"
         />
       </div>
-
       {/* Duration & search */}
       <Card className="px-5 py-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -966,7 +895,6 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
           </label>
         </div>
       </Card>
-
       {/* Table */}
       <Card className="overflow-hidden">
         <Table>
@@ -1008,7 +936,6 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
     </div>
   );
 }
-
 function RankCard({
   label,
   ranking,
@@ -1034,11 +961,9 @@ function RankCard({
     </Card>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Helpers.
 // ---------------------------------------------------------------------------
-
 function ResultHeader({
   response,
   title,
@@ -1072,7 +997,6 @@ function ResultHeader({
     </header>
   );
 }
-
 function Money({
   value,
   negative,
@@ -1097,7 +1021,6 @@ function Money({
     </TableCell>
   );
 }
-
 function FilterSelect({
   icon: Icon,
   label,
@@ -1135,87 +1058,3 @@ function FilterSelect({
     </label>
   );
 }
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: GeneralSalesFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const allSelected = value.length === 0;
-  const triggerLabel =
-    allSelected
-      ? 'All centres'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-        : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="p-0 w-[260px]">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-

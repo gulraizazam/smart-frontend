@@ -1,18 +1,9 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import {
-  CalendarDays,
-  ChevronDown,
-  ChevronRight,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Filter,
-  Stethoscope,
-  Star,
-  X,
-} from 'lucide-react';
+import { CalendarDays, ChevronRight, Download, FileSpreadsheet, FileText, Stethoscope, Star, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
 import {
   type DoctorRatingsRow,
@@ -40,14 +31,7 @@ import {
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
 const DEFAULT_DATE_RANGE_DAYS = 30;
-
 function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
   to.setDate(to.getDate() - 1); // exclude today (matches backend clamp)
@@ -58,24 +42,20 @@ function defaultDateRange(): { from: string; to: string } {
     to: to.toISOString().slice(0, 10),
   };
 }
-
 export default function DoctorRatingsReportPage() {
   const { has } = usePermissions();
   const canView = has('feedbacks_manage');
-
   const initialRange = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initialRange.from);
   const [dateTo, setDateTo] = useState(initialRange.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [doctorId, setDoctorId] = useState<string>('');
   const [serviceId, setServiceId] = useState<string>('');
-
   const filters = useQuery({
     queryKey: ['reports', 'doctor-ratings', 'filters'] as const,
     queryFn: ({ signal }) => fetchDoctorRatingsFilters(signal),
     enabled: canView,
   });
-
   // Doctor list re-fetches whenever the centre selection changes — only
   // doctors allocated to those centres remain selectable. When no centre
   // is picked we fall back to the global list returned by `filters`.
@@ -85,14 +65,12 @@ export default function DoctorRatingsReportPage() {
     enabled: canView && centreIds.length > 0,
     placeholderData: keepPreviousData,
   });
-
   // Use centre-narrowed list when centres are picked; otherwise the global
   // list from `filters`. Both fall back to [] until loaded.
   const doctorOptions = useMemo(() => {
     if (centreIds.length > 0) return doctorsForCentres.data ?? [];
     return filters.data?.doctors ?? [];
   }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
-
   // If the currently-selected doctor disappears from the narrowed list,
   // clear the selection so the form doesn't submit a stale id.
   useEffect(() => {
@@ -104,7 +82,6 @@ export default function DoctorRatingsReportPage() {
     const stillPresent = doctorOptions.some((d) => String(d.id) === doctorId);
     if (!stillPresent && doctorOptions.length > 0) setDoctorId('');
   }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
-
   // The report is run on demand (legacy "Load report" button). The
   // mutation accepts an optional override payload so callers (e.g. Reset)
   // can submit values that aren't yet in React state.
@@ -128,7 +105,6 @@ export default function DoctorRatingsReportPage() {
       ),
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
   });
-
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -139,15 +115,12 @@ export default function DoctorRatingsReportPage() {
       </div>
     );
   }
-
   const summary = filters.data?.summary ?? [];
   const result = report.data;
   const rows = result?.rows ?? [];
   const groupBy = result?.group_by ?? 'doctor';
   const showResult = !!result;
   const summaryRows: DoctorRatingsRow[] = showResult ? rows : summary;
-
-
   const clearFilters = () => {
     const def = defaultDateRange();
     setCentreIds([]);
@@ -166,14 +139,12 @@ export default function DoctorRatingsReportPage() {
       date_to: def.to,
     });
   };
-
   const hasFilters =
     centreIds.length > 0 ||
     doctorId !== '' ||
     serviceId !== '' ||
     dateFrom !== initialRange.from ||
     dateTo !== initialRange.to;
-
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -182,7 +153,6 @@ export default function DoctorRatingsReportPage() {
           Average rating (out of 10) and total feedback count, grouped by doctor by default.
         </p>
       </div>
-
       {/* Filter row */}
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -191,6 +161,7 @@ export default function DoctorRatingsReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           <FilterSelect
             icon={Stethoscope}
@@ -274,11 +245,9 @@ export default function DoctorRatingsReportPage() {
           </div>
         </div>
       </Card>
-
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
-
       {/* Result */}
       <Card className="overflow-hidden">
         <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
@@ -330,7 +299,6 @@ export default function DoctorRatingsReportPage() {
                 ))}
               </>
             )}
-
             {!filters.isLoading && !report.isPending && summaryRows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={4} className="py-12 text-center text-[13px] text-fg-muted">
@@ -338,7 +306,6 @@ export default function DoctorRatingsReportPage() {
                 </TableCell>
               </TableRow>
             )}
-
             {summaryRows.map((row, i) => (
               <RatingRow
                 key={`${row.doctor_id ?? 'd'}-${row.service_id ?? 's'}-${i}`}
@@ -352,9 +319,7 @@ export default function DoctorRatingsReportPage() {
     </div>
   );
 }
-
 // ---------------------------------------------------------------------------
-
 function RatingRow({
   row,
   groupBy,
@@ -412,11 +377,9 @@ function RatingRow({
     </TableRow>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Filter UI components.
 // ---------------------------------------------------------------------------
-
 function FilterSelect({
   icon: Icon,
   label,
@@ -454,93 +417,6 @@ function FilterSelect({
     </label>
   );
 }
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: Array<{ id: number; name: string }>;
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-
-  const allSelected = value.length === 0;
-  const triggerLabel =
-    allSelected
-      ? 'All centres'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-        : `${value.length} centres`;
-
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="p-0 w-[260px]">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 /**
  * Pair of "PDF" + "Excel" buttons. Both fire `onClick(format)` and the
  * caller is responsible for actually triggering the download (so the URL
@@ -580,10 +456,7 @@ function ExportButtons({
     </>
   );
 }
-
 // Suppress unused-import warning for an icon kept for symmetry with the
 // download-arrow style used elsewhere — handy if someone wants a single
 // "Export ▾" trigger later.
 Download;
-
-

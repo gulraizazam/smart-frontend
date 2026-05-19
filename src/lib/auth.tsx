@@ -30,6 +30,14 @@ export type AuthUser = {
   email: string;
   role?: string;
   permissions?: string[];
+  /**
+   * Authoritative ACL-scoped centre assignment (User::toAuthPayload).
+   *   null      → company-wide (all centres)
+   *   [id]      → exactly one centre — every centre filter auto-selects + locks to it
+   *   [a,b,...] → a regional subset
+   * Absent on legacy/cached payloads predating the backend change.
+   */
+  assigned_centre_ids?: number[] | null;
   /** server returns the full user object — keep extras accessible without re-typing each field */
   [key: string]: unknown;
 };

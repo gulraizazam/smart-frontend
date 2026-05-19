@@ -1,42 +1,10 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Box,
-  CalendarDays,
-  ChevronDown,
-  FileSpreadsheet,
-  FileText,
-  Filter,
-  Search,
-  Stethoscope,
-  Tag,
-  X,
-} from 'lucide-react';
+import { Box, CalendarDays, FileSpreadsheet, FileText, Search, Stethoscope, Tag, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import {
-  type AdditionRequest,
-  type AdditionResponse,
-  type DoctorSalesRequest,
-  type DoctorSalesResponse,
-  type InventoryFilters,
-  type InventoryReportType,
-  type SalesRequest,
-  type SalesResponse,
-  type StockRequest,
-  type StockResponse,
-  buildAdditionExportBody,
-  buildDateRange,
-  buildDoctorSalesExportBody,
-  buildSalesExportBody,
-  buildStockExportBody,
-  fetchAdditionReport,
-  fetchDoctorSalesReport,
-  fetchDoctorsForCentres,
-  fetchInventoryFilters,
-  fetchSalesReport,
-  fetchStockReport,
-  paymentModeLabel,
-} from '@/lib/reports/inventory-api';
+import { type AdditionRequest, type AdditionResponse, type DoctorSalesRequest, type DoctorSalesResponse, type InventoryReportType, type SalesRequest, type SalesResponse, type StockRequest, type StockResponse, buildAdditionExportBody, buildDateRange, buildDoctorSalesExportBody, buildSalesExportBody, buildStockExportBody, fetchAdditionReport, fetchDoctorSalesReport, fetchDoctorsForCentres, fetchInventoryFilters, fetchSalesReport, fetchStockReport, paymentModeLabel } from '@/lib/reports/inventory-api';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
@@ -55,20 +23,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
-import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 const REPORT_TABS: Array<{ key: InventoryReportType; label: string }> = [
   { key: 'stock', label: 'Stock' },
   { key: 'sales', label: 'Sales' },
   { key: 'doctor-sales', label: 'Doctor Sales' },
   { key: 'addition', label: 'Stock Addition' },
-];
-
+];
 function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
   const from = new Date(to);
@@ -77,39 +38,33 @@ function defaultDateRange(): { from: string; to: string } {
     from: from.toISOString().slice(0, 10),
     to: to.toISOString().slice(0, 10),
   };
-}
-
+}
 export default function InventoryReportPage() {
   const { has } = usePermissions();
-  const canView = has('inventory_report_manage');
-
+  const canView = has('inventory_report_manage');
   const [reportType, setReportType] = useState<InventoryReportType>('stock');
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [brandId, setBrandId] = useState<string>('');
   const [doctorId, setDoctorId] = useState<string>('');
-  const [search, setSearch] = useState('');
-
+  const [search, setSearch] = useState('');
   const filters = useQuery({
     queryKey: ['reports', 'inventory', 'filters'] as const,
     queryFn: ({ signal }) => fetchInventoryFilters(signal),
     enabled: canView,
-  });
-
+  });
   const doctorsForCentres = useQuery({
     queryKey: ['reports', 'inventory', 'doctors', centreIds] as const,
     queryFn: ({ signal }) => fetchDoctorsForCentres(centreIds, signal),
     enabled: canView && reportType === 'doctor-sales' && centreIds.length > 0,
     placeholderData: keepPreviousData,
-  });
-
+  });
   const doctorOptions = useMemo(() => {
     if (centreIds.length > 0) return doctorsForCentres.data ?? [];
     return filters.data?.doctors ?? [];
-  }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
-
+  }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
   // Drop the chosen doctor when it falls out of the narrowed list.
   useEffect(() => {
     if (!doctorId) return;
@@ -119,13 +74,11 @@ export default function InventoryReportPage() {
     }
     const stillPresent = doctorOptions.some((d) => String(d.id) === doctorId);
     if (!stillPresent && doctorOptions.length > 0) setDoctorId('');
-  }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
-
+  }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
   const baseReq = () => ({
     centre_id: centreIds,
     date_range: buildDateRange(dateFrom, dateTo),
-  });
-
+  });
   const stockReq = (): StockRequest => ({
     ...baseReq(),
     brand_id: brandId ? Number(brandId) : null,
@@ -138,8 +91,7 @@ export default function InventoryReportPage() {
   const additionReq = (): AdditionRequest => ({
     ...baseReq(),
     brand_id: brandId ? Number(brandId) : null,
-  });
-
+  });
   const stockMut = useMutation({
     mutationFn: () => fetchStockReport(stockReq()),
     onError: (e) => toast.error((e as ApiError).message || 'Could not load stock report'),
@@ -155,8 +107,7 @@ export default function InventoryReportPage() {
   const additionMut = useMutation({
     mutationFn: () => fetchAdditionReport(additionReq()),
     onError: (e) => toast.error((e as ApiError).message || 'Could not load addition report'),
-  });
-
+  });
   const activeMut =
     reportType === 'stock'
       ? stockMut
@@ -164,16 +115,14 @@ export default function InventoryReportPage() {
         ? salesMut
         : reportType === 'doctor-sales'
           ? doctorSalesMut
-          : additionMut;
-
+          : additionMut;
   // Auto-load when the report type changes.
   useEffect(() => {
     if (!canView || !dateFrom || !dateTo) return;
     activeMut.mutate();
     setSearch('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reportType, canView]);
-
+  }, [reportType, canView]);
   const clearFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
@@ -182,29 +131,24 @@ export default function InventoryReportPage() {
     setBrandId('');
     setDoctorId('');
     setSearch('');
-  };
-
+  };
   const hasFilters =
     centreIds.length > 0 ||
     brandId !== '' ||
     doctorId !== '' ||
     search.trim() !== '' ||
     dateFrom !== initial.from ||
-    dateTo !== initial.to;
-
+    dateTo !== initial.to;
   const showBrand = reportType === 'stock' || reportType === 'addition';
-  const showDoctor = reportType === 'doctor-sales';
-
+  const showDoctor = reportType === 'doctor-sales';
   const exportBody = (format: 'pdf' | 'excel') => {
     if (reportType === 'stock') return buildStockExportBody(stockReq(), format);
     if (reportType === 'sales') return buildSalesExportBody(salesReq(), format);
     if (reportType === 'doctor-sales')
       return buildDoctorSalesExportBody(doctorSalesReq(), format);
     return buildAdditionExportBody(additionReq(), format);
-  };
-
-  const exportUrl = `/api/reports/inventory/${reportType}/export`;
-
+  };
+  const exportUrl = `/api/reports/inventory/${reportType}/export`;
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -216,8 +160,7 @@ export default function InventoryReportPage() {
         </Card>
       </div>
     );
-  }
-
+  }
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -225,8 +168,7 @@ export default function InventoryReportPage() {
         <p className="text-[12.5px] text-fg-subtle">
           Stock movement, sales, doctor-attributed sales, and stock additions across centres.
         </p>
-      </div>
-
+      </div>
       <Card className="px-2 py-1.5">
         <div className="flex flex-wrap gap-1">
           {REPORT_TABS.map((t) => (
@@ -245,8 +187,7 @@ export default function InventoryReportPage() {
             </button>
           ))}
         </div>
-      </Card>
-
+      </Card>
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <CentresPill
@@ -254,6 +195,7 @@ export default function InventoryReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           {showBrand && (
             <FilterSelect
@@ -346,12 +288,10 @@ export default function InventoryReportPage() {
             </Button>
           </div>
         </div>
-      </Card>
-
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
-      )}
-
+      )}
       {reportType === 'stock' && (
         <StockResult data={stockMut.data} isPending={stockMut.isPending} search={search} setSearch={setSearch} />
       )}
@@ -366,12 +306,10 @@ export default function InventoryReportPage() {
       )}
     </div>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Stock Report — opening / additions / sold / remaining per product
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function StockResult({
   data,
   isPending,
@@ -388,8 +326,7 @@ function StockResult({
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) => r.product_name.toLowerCase().includes(q));
-  }, [rows, search]);
-
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -433,12 +370,10 @@ function StockResult({
       </ResultCard>
     </>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Sales Report — orders + payment mode totals
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function SalesResult({
   data,
   isPending,
@@ -461,8 +396,7 @@ function SalesResult({
         r.location_name.toLowerCase().includes(q) ||
         String(r.order_id).includes(q),
     );
-  }, [rows, search]);
-
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -512,12 +446,10 @@ function SalesResult({
       </ResultCard>
     </>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Doctor Sales Report — sales grouped by doctor
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function DoctorSalesResult({
   data,
   isPending,
@@ -534,8 +466,7 @@ function DoctorSalesResult({
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) => r.doctor_name.toLowerCase().includes(q));
-  }, [rows, search]);
-
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -569,8 +500,7 @@ function DoctorSalesResult({
       </ResultCard>
     </>
   );
-}
-
+}
 function DoctorSalesGroup({ doctor }: { doctor: DoctorSalesResponse['rows'][number] }) {
   const products = doctor.product_sales;
   if (products.length === 0) {
@@ -607,12 +537,10 @@ function DoctorSalesGroup({ doctor }: { doctor: DoctorSalesResponse['rows'][numb
       </TableRow>
     </>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Addition Report — stock-IN events
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function AdditionResult({
   data,
   isPending,
@@ -631,8 +559,7 @@ function AdditionResult({
     return rows.filter(
       (r) => r.product_name.toLowerCase().includes(q) || r.location_name.toLowerCase().includes(q),
     );
-  }, [rows, search]);
-
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -672,12 +599,10 @@ function AdditionResult({
       </ResultCard>
     </>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Shared bits
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function ResultCard({
   title,
   icon: Icon,
@@ -716,8 +641,7 @@ function ResultCard({
       {children}
     </Card>
   );
-}
-
+}
 function SkeletonRows({ columns }: { columns: number }) {
   return (
     <>
@@ -732,8 +656,7 @@ function SkeletonRows({ columns }: { columns: number }) {
       ))}
     </>
   );
-}
-
+}
 function EmptyRow({ columns, search, fallback }: { columns: number; search: string; fallback: string }) {
   return (
     <TableRow>
@@ -742,8 +665,7 @@ function EmptyRow({ columns, search, fallback }: { columns: number; search: stri
       </TableCell>
     </TableRow>
   );
-}
-
+}
 function FilterSelect({
   icon: Icon,
   label,
@@ -780,86 +702,4 @@ function FilterSelect({
       </select>
     </label>
   );
-}
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: InventoryFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const allSelected = value.length === 0;
-  const triggerLabel = allSelected
-    ? 'All centres'
-    : value.length === 1
-      ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-      : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+}

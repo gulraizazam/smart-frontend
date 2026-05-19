@@ -1,27 +1,10 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  CalendarDays,
-  ChevronDown,
-  FileSpreadsheet,
-  FileText,
-  Filter,
-  Search,
-  Stethoscope,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, CalendarDays, FileSpreadsheet, FileText, Search, Stethoscope, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import {
-  type DoctorRevenueFilters,
-  type DoctorRevenueRow,
-  type DoctorRevenueDetailResponse,
-  buildDateRange,
-  buildDoctorRevenueExportBody,
-  fetchDoctorRevenueDetail,
-  fetchDoctorRevenueFilters,
-  fetchDoctorRevenueReport,
-} from '@/lib/reports/doctor-revenue-api';
+import { type DoctorRevenueRow, type DoctorRevenueDetailResponse, buildDateRange, buildDoctorRevenueExportBody, fetchDoctorRevenueDetail, fetchDoctorRevenueFilters, fetchDoctorRevenueReport } from '@/lib/reports/doctor-revenue-api';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
@@ -41,13 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
-import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
   to.setDate(to.getDate() - 1);
@@ -57,35 +34,29 @@ function defaultDateRange(): { from: string; to: string } {
     from: from.toISOString().slice(0, 10),
     to: to.toISOString().slice(0, 10),
   };
-}
-
+}
 export default function DoctorRevenueReportPage() {
   const { has } = usePermissions();
-  const canView = has('doctor_revenue_manage') || has('finance_doctor_revenue_manage');
-
+  const canView = has('doctor_revenue_manage') || has('finance_doctor_revenue_manage');
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [search, setSearch] = useState('');
-  const [drilldown, setDrilldown] = useState<{ id: number; name: string } | null>(null);
-
+  const [drilldown, setDrilldown] = useState<{ id: number; name: string } | null>(null);
   const filters = useQuery({
     queryKey: ['reports', 'doctor-revenue', 'filters'] as const,
     queryFn: ({ signal }) => fetchDoctorRevenueFilters(signal),
     enabled: canView,
-  });
-
+  });
   type ReportOverride = {
     date_range: string;
     centre_id: number[];
-  };
-
+  };
   const buildPayload = (overrides?: Partial<ReportOverride>): ReportOverride => ({
     date_range: overrides?.date_range ?? buildDateRange(dateFrom, dateTo),
     centre_id: overrides?.centre_id ?? centreIds,
-  });
-
+  });
   const report = useMutation({
     mutationFn: (overrides?: Partial<ReportOverride>) => {
       const p = buildPayload(overrides);
@@ -95,8 +66,7 @@ export default function DoctorRevenueReportPage() {
       });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
-  });
-
+  });
   const detail = useMutation({
     mutationFn: (doctorId: number) => {
       const p = buildPayload();
@@ -107,29 +77,25 @@ export default function DoctorRevenueReportPage() {
       });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not load detail'),
-  });
-
+  });
   const rows = report.data?.rows ?? [];
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) => r.doctor_name.toLowerCase().includes(q));
-  }, [rows, search]);
-
+  }, [rows, search]);
   const clearFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
     setDateTo(def.to);
     setCentreIds([]);
     setSearch('');
-  };
-
+  };
   const hasFilters =
     centreIds.length > 0 ||
     search.trim() !== '' ||
     dateFrom !== initial.from ||
-    dateTo !== initial.to;
-
+    dateTo !== initial.to;
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -139,20 +105,17 @@ export default function DoctorRevenueReportPage() {
         </Card>
       </div>
     );
-  }
-
+  }
   const exportPayload = (format: 'pdf' | 'excel') =>
     buildDoctorRevenueExportBody({
       date_range: buildDateRange(dateFrom, dateTo),
       centre_id: centreIds.length > 0 ? centreIds : undefined,
       format,
-    });
-
+    });
   const openDoctor = (row: DoctorRevenueRow) => {
     setDrilldown({ id: row.doctor_id, name: row.doctor_name });
     detail.mutate(row.doctor_id);
-  };
-
+  };
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -160,8 +123,7 @@ export default function DoctorRevenueReportPage() {
         <p className="text-[12.5px] text-fg-subtle">
           Package payments attributed to each doctor, with refunds netted out.
         </p>
-      </div>
-
+      </div>
       {/* Filters */}
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -170,6 +132,7 @@ export default function DoctorRevenueReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           <FilterPill
             icon={CalendarDays}
@@ -238,18 +201,15 @@ export default function DoctorRevenueReportPage() {
             </Button>
           </div>
         </div>
-      </Card>
-
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
-      )}
-
+      )}
       {report.data?.meta.message && rows.length === 0 && (
         <div className="rounded-lg border border-accent-amber/30 bg-accent-amber/10 px-3 py-2 text-[12.5px] text-accent-amber">
           {report.data.meta.message}
         </div>
-      )}
-
+      )}
       {/* KPI tiles */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KpiTile
@@ -271,8 +231,7 @@ export default function DoctorRevenueReportPage() {
               : `${dateFrom} → ${dateTo}`
           }
         />
-      </div>
-
+      </div>
       {/* Table */}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
@@ -346,8 +305,7 @@ export default function DoctorRevenueReportPage() {
             ))}
           </TableBody>
         </Table>
-      </Card>
-
+      </Card>
       {drilldown && (
         <DetailDrawer
           doctorName={drilldown.name}
@@ -358,10 +316,8 @@ export default function DoctorRevenueReportPage() {
       )}
     </div>
   );
-}
-
-// ---------------------------------------------------------------------------
-
+}
+// ---------------------------------------------------------------------------
 function DetailDrawer({
   doctorName,
   response,
@@ -374,8 +330,7 @@ function DetailDrawer({
   onClose: () => void;
 }) {
   const totals = response?.totals;
-  const tx = response?.transactions ?? [];
-
+  const tx = response?.transactions ?? [];
   return (
     <Card className="overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-3">
@@ -388,8 +343,7 @@ function DetailDrawer({
         </button>
         <h2 className="text-[14px] font-semibold text-fg">{doctorName}</h2>
         {isPending && <Spinner />}
-      </header>
-
+      </header>
       {totals && (
         <div className="grid grid-cols-2 gap-3 border-b border-hairline px-4 py-3 sm:grid-cols-4">
           <DetailKpi label="Net revenue" value={formatCurrency(totals.total_revenue)} accent="success" />
@@ -397,8 +351,7 @@ function DetailDrawer({
           <DetailKpi label="Refunds" value={formatCurrency(totals.total_refunds)} accent="danger" />
           <DetailKpi label="Unique packages" value={totals.unique_packages.toLocaleString()} accent="info" />
         </div>
-      )}
-
+      )}
       <Table>
         <TableHeader>
           <TableRow className="border-b border-hairline">
@@ -461,10 +414,8 @@ function DetailDrawer({
       </Table>
     </Card>
   );
-}
-
-// ---------------------------------------------------------------------------
-
+}
+// ---------------------------------------------------------------------------
 function KpiTile({
   tone,
   label,
@@ -488,8 +439,7 @@ function KpiTile({
       <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
-}
-
+}
 function DetailKpi({
   label,
   value,
@@ -511,87 +461,4 @@ function DetailKpi({
       <div className={cn('mt-0.5 text-[16px] font-semibold tabular-nums', tone)}>{value}</div>
     </div>
   );
-}
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: DoctorRevenueFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const allSelected = value.length === 0;
-  const triggerLabel =
-    allSelected
-      ? 'All centres'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-        : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+}

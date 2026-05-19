@@ -1,3 +1,4 @@
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -92,7 +93,7 @@ export default function ActivityLogsReportPage() {
   const initial = useMemo(() => rangeForPreset(DEFAULT_PRESET), []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds } = useCentreFilterState();
   const [actorId, setActorId] = useState<string>('');
   const [eventTag, setEventTag] = useState<string>('');
   const [search, setSearch] = useState('');

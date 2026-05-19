@@ -1,23 +1,10 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  CalendarClock,
-  ChevronDown,
-  FileSpreadsheet,
-  FileText,
-  Filter,
-  ListChecks,
-  Search,
-  X,
-} from 'lucide-react';
+import { CalendarClock, FileSpreadsheet, FileText, ListChecks, Search, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import {
-  type FutureTreatmentsFilters,
-  buildFutureTreatmentsExportBody,
-  fetchFutureTreatmentsFilters,
-  fetchFutureTreatmentsReport,
-} from '@/lib/reports/future-treatments-api';
-import { cn } from '@/lib/cn';
+import { buildFutureTreatmentsExportBody, fetchFutureTreatmentsFilters, fetchFutureTreatmentsReport } from '@/lib/reports/future-treatments-api';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
@@ -33,37 +20,26 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
+} from '@/components/ui/table';
 export default function FutureTreatmentsReportPage() {
   const { has } = usePermissions();
-  const canView = has('followuppatient_manage');
-
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const canView = has('followuppatient_manage');
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [serviceId, setServiceId] = useState<string>('');
-  const [search, setSearch] = useState('');
-
+  const [search, setSearch] = useState('');
   const filters = useQuery({
     queryKey: ['reports', 'future-treatments', 'filters'] as const,
     queryFn: ({ signal }) => fetchFutureTreatmentsFilters(signal),
     enabled: canView,
-  });
-
+  });
   type ReportOverride = {
     location_id: number[];
     service_id: string;
-  };
-
+  };
   const buildPayload = (overrides?: Partial<ReportOverride>) => ({
     location_id: overrides?.location_id !== undefined ? overrides.location_id : centreIds,
     service_id: overrides?.service_id !== undefined ? overrides.service_id : serviceId,
-  });
-
+  });
   const report = useMutation({
     mutationFn: (overrides?: Partial<ReportOverride>) =>
       fetchFutureTreatmentsReport({
@@ -71,13 +47,11 @@ export default function FutureTreatmentsReportPage() {
         service_id: buildPayload(overrides).service_id || null,
       }),
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
-  });
-
+  });
   useEffect(() => {
     if (canView) report.mutate(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView]);
-
+  }, [canView]);
   const rows = report.data?.rows ?? [];
   const meta = report.data?.meta;
   const filteredRows = useMemo(() => {
@@ -89,17 +63,14 @@ export default function FutureTreatmentsReportPage() {
         r.service_name.toLowerCase().includes(q) ||
         r.appointment_status.toLowerCase().includes(q),
     );
-  }, [rows, search]);
-
+  }, [rows, search]);
   const clearFilters = () => {
     setCentreIds([]);
     setServiceId('');
     setSearch('');
     report.mutate({ location_id: [], service_id: '' });
-  };
-
-  const hasFilters = centreIds.length > 0 || serviceId !== '' || search.trim() !== '';
-
+  };
+  const hasFilters = centreIds.length > 0 || serviceId !== '' || search.trim() !== '';
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -109,8 +80,7 @@ export default function FutureTreatmentsReportPage() {
         </Card>
       </div>
     );
-  }
-
+  }
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -123,8 +93,7 @@ export default function FutureTreatmentsReportPage() {
             </span>
           )}
         </p>
-      </div>
-
+      </div>
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <CentresPill
@@ -132,6 +101,7 @@ export default function FutureTreatmentsReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           <FilterSelect
             icon={ListChecks}
@@ -193,12 +163,10 @@ export default function FutureTreatmentsReportPage() {
             </Button>
           </div>
         </div>
-      </Card>
-
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
-      )}
-
+      )}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
@@ -267,8 +235,7 @@ export default function FutureTreatmentsReportPage() {
       </Card>
     </div>
   );
-}
-
+}
 function formatDateTime(s: string): string {
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return s;
@@ -279,8 +246,7 @@ function formatDateTime(s: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
+}
 function FilterSelect({
   icon: Icon,
   label,
@@ -317,87 +283,4 @@ function FilterSelect({
       </select>
     </label>
   );
-}
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: FutureTreatmentsFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const allSelected = value.length === 0;
-  const triggerLabel =
-    allSelected
-      ? 'All centres'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-        : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+}
