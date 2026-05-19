@@ -47,6 +47,16 @@ export function FdmCashPanel({
     retry: false,
   });
 
+  // All hooks must run before any conditional return — the error branch
+  // below previously sat *above* this useMemo, so an errored query rendered
+  // one fewer hook than a successful one and tripped React #300 ("Rendered
+  // fewer hooks than expected"), crashing the whole dashboard.
+  const data = q.data;
+  const subtitle = useMemo(() => {
+    if (!data) return undefined;
+    return `${data.branch_name} · Week of ${formatRange(data.records_period_start, data.records_period_end)}`;
+  }, [data]);
+
   if (q.isError) {
     const status = q.error instanceof ApiError ? q.error.status : null;
     const msg =
@@ -64,12 +74,6 @@ export function FdmCashPanel({
       </MdPanel>
     );
   }
-
-  const data = q.data;
-  const subtitle = useMemo(() => {
-    if (!data) return undefined;
-    return `${data.branch_name} · Week of ${formatRange(data.records_period_start, data.records_period_end)}`;
-  }, [data]);
 
   if (compact) {
     return (
