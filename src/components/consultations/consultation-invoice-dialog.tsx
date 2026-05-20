@@ -108,11 +108,12 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
   const [arrivedNow, setArrivedNow] = useState(false);
   const [printingInvoice, setPrintingInvoice] = useState(false);
 
-  // First-print saves the invoice (write-side) and needs `appointments_manage`.
-  // A re-print (alreadyInvoiced) only opens the print page (read-side) and is
-  // allowed for users with `appointments_view`.
+  // First-print saves the invoice (write-side) and needs
+  // `consultations.invoice.create`. A re-print just opens the existing
+  // record, which only needs `consultations.invoice.view` — gated by the
+  // parent's button that opens this dialog.
   const { has } = usePermissions();
-  const canSaveInvoice = has('appointments_manage');
+  const canSaveInvoice = has('consultations.invoice.create');
 
   // The dialog stays mounted in the parent tree (open is driven by
   // `consultancyId !== null`), so component state survives close/reopen.

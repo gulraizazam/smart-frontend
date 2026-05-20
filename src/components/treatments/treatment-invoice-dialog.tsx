@@ -12,6 +12,7 @@ import {
 } from '@/lib/treatments-api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
+import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -133,6 +134,12 @@ function checkConsumptionLock(args: {
 export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
   const open = treatmentId !== null;
   const qc = useQueryClient();
+  const { has } = usePermissions();
+  // First-print writes the invoice (write side) → needs
+  // `treatments.invoice.create`. A reprint (alreadyPaid) only opens
+  // the print page (read side) and is gated by the parent's button
+  // visibility (which checks invoice.view OR invoice.create).
+  const canSaveInvoice = has('treatments.invoice.create');
 
   const invoiceQuery = useQuery({
     queryKey: ['treatments', 'invoice', treatmentId],
@@ -519,7 +526,8 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
                     alreadyPaid
                       ? false
                       : (
-                        saving
+                        !canSaveInvoice
+                        || saving
                         || savedInvoiceId !== null
                         || blockedByPlan
                         || !selectedPlanId
@@ -532,13 +540,15 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
                   title={
                     alreadyPaid
                       ? 'Reprint the saved invoice.'
-                      : blockedByPlan
-                        ? 'Service is not part of the patient\'s plan.'
-                        : !selectedPlanId
-                          ? 'Pick a plan to consume from.'
-                          : !selectedServiceId
-                            ? 'Pick a service from the bundle table.'
-                            : lockReason ?? (liveOutstanding > 0 ? 'Outstanding amount unresolved.' : undefined)
+                      : !canSaveInvoice
+                        ? 'You do not have permission to create treatment invoices.'
+                        : blockedByPlan
+                          ? 'Service is not part of the patient\'s plan.'
+                          : !selectedPlanId
+                            ? 'Pick a plan to consume from.'
+                            : !selectedServiceId
+                              ? 'Pick a service from the bundle table.'
+                              : lockReason ?? (liveOutstanding > 0 ? 'Outstanding amount unresolved.' : undefined)
                   }
                 >
                   {saving ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}

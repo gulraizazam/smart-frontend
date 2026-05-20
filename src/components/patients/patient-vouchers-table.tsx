@@ -23,6 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { api } from '@/lib/api';
+import { usePermissions } from '@/lib/permissions';
 import {
   useDeleteUserVoucher,
   type UserVoucherDatatableResponse,
@@ -48,6 +49,10 @@ interface Props {
 const PAGE_SIZE = 25;
 
 export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
+  const { has } = usePermissions();
+  // Per-row history dialog is gated on the patient-module perm; the table
+  // itself is already gated on patients.vouchers.view at the tab level.
+  const canViewHistory = has('patients.vouchers.view_history');
   const [page, setPage] = useState(1);
   const [assignOpen, setAssignOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
@@ -157,16 +162,18 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
                       <div className="inline-flex items-center gap-1">
-                        <RowIconAction
-                          icon={History}
-                          label="View history"
-                          onClick={() =>
-                            setHistoryFor({
-                              userVoucherId: row.id,
-                              label: row.voucher_type || `#${row.id}`,
-                            })
-                          }
-                        />
+                        {canViewHistory && (
+                          <RowIconAction
+                            icon={History}
+                            label="View history"
+                            onClick={() =>
+                              setHistoryFor({
+                                userVoucherId: row.id,
+                                label: row.voucher_type || `#${row.id}`,
+                              })
+                            }
+                          />
+                        )}
                         {row.can_edit && perms.edit !== false && (
                           <RowIconAction
                             icon={Pencil}

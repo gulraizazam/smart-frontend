@@ -89,9 +89,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const trimmed = query.trim().toLowerCase();
 
   // Per-user palette catalogue — gated entries (e.g. Scheduling Shifts
-  // for non-`resourcerotas_manage` roles) are dropped before any frecency
-  // / search ranking so users can't ⌘K-jump to pages they'd just bounce
-  // off of.
+  // for roles without `scheduling_shifts.list.view`) are dropped before
+  // any frecency / search ranking so users can't ⌘K-jump to pages
+  // they'd just bounce off of.
   const allResults = useMemo<Result[]>(
     () => buildResults(filterNavByPermissions(NAV, has)),
     [has],

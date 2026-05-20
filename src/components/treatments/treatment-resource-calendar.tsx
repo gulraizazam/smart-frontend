@@ -101,12 +101,18 @@ type ScheduledAppointmentsResp = {
 
 interface Props {
   onOpenEvent: (id: number) => void;
-  onCreateInSlot: (ctx: {
+  /** Omit (or pass `undefined`) to disable the slot-create affordance —
+   *  use this when the user lacks permission to create treatments.
+   *  Drag-drop reschedule is gated separately via `canReschedule`. */
+  onCreateInSlot?: (ctx: {
     locationId: number;
     doctorId: number;
     date: string;        // YYYY-MM-DD
     time: string;        // HH:mm
   }) => void;
+  /** When false, drag-drop reschedule is disabled even though events
+   *  remain visible + clickable. Defaults to true (back-compat). */
+  canReschedule?: boolean;
   /** Centre to open the calendar on. Used when the calendar is launched
    *  from elsewhere (e.g. the patient card's "New treatment" button,
    *  which targets the patient's last treatment centre). Seeds the
@@ -114,7 +120,12 @@ interface Props {
   initialLocationId?: number;
 }
 
-export function TreatmentResourceCalendar({ onOpenEvent, onCreateInSlot, initialLocationId }: Props) {
+export function TreatmentResourceCalendar({
+  onOpenEvent,
+  onCreateInSlot,
+  canReschedule = true,
+  initialLocationId,
+}: Props) {
   const [date, setDate] = useState(() => todayYmd());
 
   const locations = useLocations();
@@ -468,6 +479,7 @@ export function TreatmentResourceCalendar({ onOpenEvent, onCreateInSlot, initial
                   events={merged.eventsByDoctor.get(d.id) ?? []}
                   onOpenEvent={onOpenEvent}
                   onCreateInSlot={onCreateInSlot}
+                  canReschedule={canReschedule}
                   onDropEvent={handleDrop}
                 />
               ))}
@@ -511,6 +523,7 @@ interface LaneProps {
   events: CalendarEvent[];
   onOpenEvent: (id: number) => void;
   onCreateInSlot: Props['onCreateInSlot'];
+  canReschedule: boolean;
   onDropEvent: (payload: {
     eventId: number;
     durationMin: number;
@@ -520,7 +533,7 @@ interface LaneProps {
 }
 
 function DoctorLane(props: LaneProps) {
-  const { doctor, date, locationId, startMin, endMin, totalSlots, availability, timeOffs, events, onOpenEvent, onCreateInSlot, onDropEvent } = props;
+  const { doctor, date, locationId, startMin, endMin, totalSlots, availability, timeOffs, events, onOpenEvent, onCreateInSlot, canReschedule, onDropEvent } = props;
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
 
   // A slot is "available" if the slot's start minute falls inside any rota segment.
@@ -552,18 +565,18 @@ function DoctorLane(props: LaneProps) {
               <button
                 key={i}
                 type="button"
-                disabled={!available}
-                onClick={() =>
-                  available &&
+                disabled={!available || !onCreateInSlot}
+                onClick={() => {
+                  if (!available || !onCreateInSlot) return;
                   onCreateInSlot({
                     locationId,
                     doctorId: doctor.id,
                     date,
                     time: minutesToHm(m),
-                  })
-                }
+                  });
+                }}
                 onDragOver={(e) => {
-                  if (!available) return;
+                  if (!available || !canReschedule) return;
                   // preventDefault on dragOver is required to fire a drop.
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
@@ -575,7 +588,7 @@ function DoctorLane(props: LaneProps) {
                 onDrop={(e) => {
                   e.preventDefault();
                   setDragOverSlot(null);
-                  if (!available) return;
+                  if (!available || !canReschedule) return;
                   const raw = e.dataTransfer.getData('application/x-treatment');
                   if (!raw) return;
                   try {
@@ -595,13 +608,15 @@ function DoctorLane(props: LaneProps) {
                 }}
                 className={cn(
                   'block w-full border-t border-hairline transition-colors',
-                  available
+                  available && onCreateInSlot
                     ? 'bg-[#e5fdec] hover:bg-[#c6f5d5] cursor-pointer'
-                    : 'bg-surface/60 cursor-not-allowed',
-                  isDragOver && available && 'bg-accent-cyan/20 ring-2 ring-inset ring-accent-cyan',
+                    : available
+                      ? 'bg-[#e5fdec] cursor-default'
+                      : 'bg-surface/60 cursor-not-allowed',
+                  isDragOver && available && canReschedule && 'bg-accent-cyan/20 ring-2 ring-inset ring-accent-cyan',
                 )}
                 style={{ height: SLOT_HEIGHT_PX }}
-                aria-label={available ? `Create treatment at ${minutesToLabel(m)}` : undefined}
+                aria-label={available && onCreateInSlot ? `Create treatment at ${minutesToLabel(m)}` : undefined}
               />
             );
           })
@@ -661,8 +676,9 @@ function DoctorLane(props: LaneProps) {
           <button
             key={ev.id}
             type="button"
-            draggable
+            draggable={canReschedule}
             onDragStart={(dragEvt) => {
+              if (!canReschedule) return;
               // Put the payload on dataTransfer so drop targets can read
               // it without needing module-level state. Custom mime type
               // avoids collisions with the browser's URL/text defaults.
@@ -673,7 +689,10 @@ function DoctorLane(props: LaneProps) {
               );
             }}
             onClick={() => onOpenEvent(Number(ev.id))}
-            className="group absolute left-1 right-1 cursor-grab overflow-hidden rounded-md text-left text-white shadow-sm ring-1 ring-inset ring-black/10 transition-all hover:-translate-y-px hover:shadow-md hover:brightness-[1.02] active:cursor-grabbing"
+            className={cn(
+              'group absolute left-1 right-1 overflow-hidden rounded-md text-left text-white shadow-sm ring-1 ring-inset ring-black/10 transition-all hover:-translate-y-px hover:shadow-md hover:brightness-[1.02]',
+              canReschedule ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+            )}
             style={{
               top,
               height,

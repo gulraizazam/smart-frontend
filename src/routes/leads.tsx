@@ -360,6 +360,11 @@ export default function LeadsPage() {
   const canUpdateStatus = perms.update_status === true;
   const canImport = perms.import === true;
   const canExport = perms.export === true;
+  const canViewJunk = perms.view_junk === true;
+  // Detail-drawer affordances surfaced from the same response so all the
+  // gates flow through one path. `canComment` powers the comment
+  // composer in the drawer; convert is shown next to the status row.
+  const canComment = perms.comment === true;
   const meta = leads.data?.meta;
   const total = meta?.total ?? 0;
   const totalPages = meta?.pages
@@ -391,7 +396,9 @@ export default function LeadsPage() {
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'active' | 'junk')}>
           <TabsList className="h-8">
             <TabsTrigger value="active" className="px-3 py-0.5 text-[12.5px]">Active</TabsTrigger>
-            <TabsTrigger value="junk" className="px-3 py-0.5 text-[12.5px]">Junk</TabsTrigger>
+            {canViewJunk && (
+              <TabsTrigger value="junk" className="px-3 py-0.5 text-[12.5px]">Junk</TabsTrigger>
+            )}
           </TabsList>
         </Tabs>
         <div className="ml-auto flex items-center gap-1.5">
@@ -735,6 +742,7 @@ export default function LeadsPage() {
               canEdit={canEdit}
               canUpdateStatus={canUpdateStatus}
               canDelete={canDelete}
+              canComment={canComment}
             />
           )}
         </DialogSheet>
@@ -943,6 +951,7 @@ function LeadDrawer({
   canEdit,
   canUpdateStatus,
   canDelete,
+  canComment,
 }: {
   id: number | string;
   onClose: () => void;
@@ -953,6 +962,7 @@ function LeadDrawer({
   canEdit: boolean;
   canUpdateStatus: boolean;
   canDelete: boolean;
+  canComment: boolean;
 }) {
   const qc = useQueryClient();
   const [commentDraft, setCommentDraft] = useState('');
@@ -1350,37 +1360,44 @@ function LeadDrawer({
               )}
 
               {/* Add comment composer — sits flush below the timeline so
-                  it reads as the next entry, not a separate panel. */}
-              <form
-                className="mt-3 flex items-end gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const v = commentDraft.trim();
-                  if (v) addComment.mutate(v);
-                }}
-              >
-                <textarea
-                  value={commentDraft}
-                  onChange={(e) => setCommentDraft(e.target.value)}
-                  placeholder="Add a comment…"
-                  rows={2}
-                  disabled={addComment.isPending}
-                  className="flex-1 rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
-                />
-                <Button
-                  type="submit"
-                  size="icon"
-                  variant="accent"
-                  disabled={!commentDraft.trim() || addComment.isPending}
-                  aria-label="Post comment"
-                >
-                  {addComment.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                </Button>
-              </form>
-              {addComment.error && (
-                <p role="alert" className="mt-1 text-[12px] text-danger">
-                  {(addComment.error as Error).message}
-                </p>
+                  it reads as the next entry, not a separate panel. Hidden
+                  for roles without `leads.comment.create`; the server
+                  enforces the same gate on storeComment so a malicious
+                  user can't post via direct API hit either. */}
+              {canComment && (
+                <>
+                  <form
+                    className="mt-3 flex items-end gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const v = commentDraft.trim();
+                      if (v) addComment.mutate(v);
+                    }}
+                  >
+                    <textarea
+                      value={commentDraft}
+                      onChange={(e) => setCommentDraft(e.target.value)}
+                      placeholder="Add a comment…"
+                      rows={2}
+                      disabled={addComment.isPending}
+                      className="flex-1 rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
+                    />
+                    <Button
+                      type="submit"
+                      size="icon"
+                      variant="accent"
+                      disabled={!commentDraft.trim() || addComment.isPending}
+                      aria-label="Post comment"
+                    >
+                      {addComment.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    </Button>
+                  </form>
+                  {addComment.error && (
+                    <p role="alert" className="mt-1 text-[12px] text-danger">
+                      {(addComment.error as Error).message}
+                    </p>
+                  )}
+                </>
               )}
             </section>
           </>

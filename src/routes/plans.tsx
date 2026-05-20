@@ -173,6 +173,9 @@ export default function PlansPage() {
   // gate. Derived once per render and passed down to the row renderers.
   const { has: hasPermission } = usePermissions();
   const canSeePhone = hasPermission('contact');
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // turns the API 403 into a clean no-permission card.
+  const canView = hasPermission('plans.list.view');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [typeFilter, setTypeFilter] = useState<string>('');
@@ -284,6 +287,19 @@ export default function PlansPage() {
 
   const typeTone = (t: PlanRow['plan_type']) =>
     t === 'membership' ? 'brand' : t === 'bundle' ? 'warning' : 'neutral';
+
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Plans</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view plans.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">

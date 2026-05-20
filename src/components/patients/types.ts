@@ -79,13 +79,17 @@ export type PatientDetailPermissions = {
   manage?: boolean;
   contact?: boolean;          // Gates phone visibility
   add_referrals?: boolean;
-  // Document sub-module — mirrored from legacy `patients_document_*` gates.
-  // Usually sourced from user.permissions (see lib/permissions.ts) rather
-  // than from this response; kept optional so future responses can inline.
-  document_manage?: boolean;
-  document_create?: boolean;
-  document_edit?: boolean;
-  document_destroy?: boolean;
+  // Inline action gates surfaced by PatientService::getPermissions —
+  // mirrors the patients.<area>.<action> backend perms. Buttons hide
+  // when the flag is `false`; absent flag defaults to allow for
+  // back-compat with older API responses.
+  assign_membership?: boolean;
+  assign_voucher?: boolean;
+  view_voucher_history?: boolean;
+  notes_view?: boolean;
+  notes_create?: boolean;
+  notes_pin?: boolean;
+  notes_manage?: boolean;
 };
 
 export type PatientDetailResponse = {

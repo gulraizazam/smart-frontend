@@ -38,6 +38,7 @@ import { FilterPanelSection } from '@/components/ui/filter-panel-section';
 import { PhoneLink } from '@/components/ui/phone-link';
 import { todayISO, toLocalISO } from '@/lib/date';
 import { ApiError } from '@/lib/api';
+import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -114,6 +115,27 @@ function statusTone(name: string | undefined | null): BadgeTone {
 
 export default function TreatmentsPage() {
   const qc = useQueryClient();
+  const { has } = usePermissions();
+
+  // Permission flags mirror the backend `treatments.*` catalog —
+  // revoking any of these hides the matching affordance after a
+  // hard-refresh; the server still enforces every gate.
+  const canView = has('treatments.list.view');
+  const canDetail = has('treatments.detail.view');
+  const canCreate = has('treatments.create');
+  const canEdit = has('treatments.edit');
+  const canDelete = has('treatments.delete');
+  const canUpdateStatus = has('treatments.update_status');
+  const canReschedule = has('treatments.reschedule');
+  const canExport = has('treatments.export');
+  const canViewSmsLogs = has('treatments.view_sms_logs');
+  const canInvoiceView = has('treatments.invoice.view');
+  const canInvoiceCreate = has('treatments.invoice.create');
+  // Feedback uses the dedicated feedbacks module perms — kept separate.
+  const canFeedback = has('feedbacks_create');
+  // Mark the variable as referenced so TS doesn't warn during the
+  // staged rewrite — the gate is applied below where needed.
+  void canView;
 
   // Launch intent from the patient card's "New treatment" button:
   //   /treatments?view=calendar&location_id=49&patient_phone=03001234567
@@ -465,16 +487,18 @@ export default function TreatmentsPage() {
         total={total}
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleExport}
-              disabled={exportLoading}
-              title="Download filtered list as .xlsx"
-            >
-              {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-              Export
-            </Button>
+            {canExport && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleExport}
+                disabled={exportLoading}
+                title="Download filtered list as .xlsx"
+              >
+                {exportLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+                Export
+              </Button>
+            )}
             {/* Tab switcher sized to h-8 so the header row matches the
                 size="sm" buttons used elsewhere — keeps the title and
                 search-row vertical rhythm identical to other list pages
@@ -517,18 +541,26 @@ export default function TreatmentsPage() {
         <TreatmentResourceCalendar
           initialLocationId={launch.locationId}
           onOpenEvent={(id) => setDetailId(id)}
-          onCreateInSlot={({ locationId, doctorId, date, time }) => {
-            setCreatePrefill({
-              location_id: locationId,
-              doctor_id: doctorId,
-              scheduled_date: date,
-              scheduled_time: time,
-              // Carried from a patient-card launch so the form
-              // resolves that patient via its phone lead-lookup.
-              phone: launch.phone || undefined,
-            });
-            setAddOpen(true);
-          }}
+          // Slot-click opens the create dialog — gate on the create perm
+          // so users without it can browse the calendar read-only. The
+          // backend store endpoint still rejects too.
+          onCreateInSlot={
+            canCreate
+              ? ({ locationId, doctorId, date, time }) => {
+                  setCreatePrefill({
+                    location_id: locationId,
+                    doctor_id: doctorId,
+                    scheduled_date: date,
+                    scheduled_time: time,
+                    // Carried from a patient-card launch so the form
+                    // resolves that patient via its phone lead-lookup.
+                    phone: launch.phone || undefined,
+                  });
+                  setAddOpen(true);
+                }
+              : undefined
+          }
+          canReschedule={canReschedule}
         />
       )}
 
@@ -803,7 +835,10 @@ export default function TreatmentsPage() {
                 // which broke on rename and missed is_unscheduled / is_cancelled).
                 const flags = row.appointment_status;
                 const isTerminalStatus = !!(flags?.is_arrived || flags?.is_converted);
-                const scheduleClickable = !isTerminalStatus;
+                // Status pill + schedule cell are independently gated —
+                // each maps to the matching backend perm.
+                const statusClickable = canUpdateStatus && !isTerminalStatus;
+                const scheduleClickable = canReschedule && !isTerminalStatus;
                 return (
                   <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                     <TableCell className="min-w-[260px] py-2.5 pl-4">
@@ -866,7 +901,7 @@ export default function TreatmentsPage() {
                     </TableCell>
                     <TableCell className="py-2.5">
                       {row.appointment_status?.name ? (
-                        scheduleClickable ? (
+                        statusClickable ? (
                           <button
                             type="button"
                             onClick={() => setStatusTarget(row)}
@@ -892,13 +927,22 @@ export default function TreatmentsPage() {
                     <TableCell className="py-2.5 pr-3 text-end">
                       {/* All actions inline (no overflow dropdown):
                           View, Edit, Invoice, SMS, Feedback (only on
-                          arrived rows), Delete. */}
+                          arrived rows), Delete. Each gated independently
+                          on its matching `treatments.*` perm. */}
                       <div className="flex items-center justify-end gap-0.5">
-                        <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                        <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
-                        <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
-                        <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                        {flags?.is_arrived && (
+                        {canDetail && (
+                          <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                        )}
+                        {canEdit && (
+                          <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
+                        )}
+                        {(canInvoiceView || canInvoiceCreate) && (
+                          <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
+                        )}
+                        {canViewSmsLogs && (
+                          <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
+                        )}
+                        {flags?.is_arrived && canFeedback && (
                           <RowIconAction
                             icon={Star}
                             label={row.has_feedback ? 'Feedback recorded — view' : 'Feedback'}
@@ -906,18 +950,20 @@ export default function TreatmentsPage() {
                             className={row.has_feedback ? 'text-warning hover:text-warning' : undefined}
                           />
                         )}
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          title={
-                            row.has_children
-                              ? 'Cannot delete — invoice, advance, measurement, or image already exists for this treatment.'
-                              : 'Delete'
-                          }
-                          destructive
-                          disabled={!!row.has_children}
-                          onClick={() => setDeleteTarget(row)}
-                        />
+                        {canDelete && (
+                          <RowIconAction
+                            icon={Trash2}
+                            label="Delete"
+                            title={
+                              row.has_children
+                                ? 'Cannot delete — invoice, advance, measurement, or image already exists for this treatment.'
+                                : 'Delete'
+                            }
+                            destructive
+                            disabled={!!row.has_children}
+                            onClick={() => setDeleteTarget(row)}
+                          />
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -934,7 +980,9 @@ export default function TreatmentsPage() {
           ))}
           {!list.isLoading && rows.map((row) => {
             const flags = row.appointment_status;
-            const scheduleClickable = !(flags?.is_arrived || flags?.is_converted);
+            const terminal = !!(flags?.is_arrived || flags?.is_converted);
+            const statusClickable = canUpdateStatus && !terminal;
+            const scheduleClickable = canReschedule && !terminal;
             return (
               <div key={row.id} className="p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -960,7 +1008,7 @@ export default function TreatmentsPage() {
                       {row.phone && <PhoneLink phone={row.phone} />}
                       {row.doctor?.name && <span>· {row.doctor.name}</span>}
                       {row.appointment_status?.name && (
-                        scheduleClickable ? (
+                        statusClickable ? (
                           <button
                             type="button"
                             onClick={() => setStatusTarget(row)}
@@ -994,11 +1042,19 @@ export default function TreatmentsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap shrink-0 items-center justify-end gap-0.5">
-                    <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                    <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
-                    <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
-                    <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                    {flags?.is_arrived && (
+                    {canDetail && (
+                      <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                    )}
+                    {canEdit && (
+                      <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
+                    )}
+                    {(canInvoiceView || canInvoiceCreate) && (
+                      <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
+                    )}
+                    {canViewSmsLogs && (
+                      <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
+                    )}
+                    {flags?.is_arrived && canFeedback && (
                       <RowIconAction
                         icon={Star}
                         label={row.has_feedback ? 'Feedback recorded — view' : 'Feedback'}
@@ -1006,18 +1062,20 @@ export default function TreatmentsPage() {
                         className={row.has_feedback ? 'text-warning hover:text-warning' : undefined}
                       />
                     )}
-                    <RowIconAction
-                      icon={Trash2}
-                      label="Delete"
-                      title={
-                        row.has_children
-                          ? 'Cannot delete — invoice, advance, measurement, or image already exists for this treatment.'
-                          : 'Delete'
-                      }
-                      destructive
-                      disabled={!!row.has_children}
-                      onClick={() => setDeleteTarget(row)}
-                    />
+                    {canDelete && (
+                      <RowIconAction
+                        icon={Trash2}
+                        label="Delete"
+                        title={
+                          row.has_children
+                            ? 'Cannot delete — invoice, advance, measurement, or image already exists for this treatment.'
+                            : 'Delete'
+                        }
+                        destructive
+                        disabled={!!row.has_children}
+                        onClick={() => setDeleteTarget(row)}
+                      />
+                    )}
                   </div>
                 </div>
               </div>

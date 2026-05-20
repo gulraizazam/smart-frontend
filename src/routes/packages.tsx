@@ -18,6 +18,7 @@ import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { useDataTable } from '@/lib/use-data-table';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -80,6 +81,11 @@ type PackagePermissions = {
 
 export default function PackagesPage() {
   const qc = useQueryClient();
+  const { has } = usePermissions();
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // just gives users without `packages.list.view` a clean no-permission
+  // card instead of an API 403 banner.
+  const canView = has('packages.list.view');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -134,6 +140,19 @@ export default function PackagesPage() {
     setValidTill('');
   };
 
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Packages</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view packages.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -146,10 +165,10 @@ export default function PackagesPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Gated on `packages_sort` and `packages_create` (both seeded
-              by PermissionSeeder under parent_id=195). Backend re-checks
-              each gate (sortOrderSave + store controller), so hiding the
-              buttons here just trims the UI to match the role. */}
+          {/* Gated on `packages.sort` and `packages.create` from the
+              dotted catalog. Backend re-checks each gate (sortOrderSave +
+              store controller), so hiding the buttons here just trims the
+              UI to match the role. */}
           {perms.sort && (
             <>
               <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">

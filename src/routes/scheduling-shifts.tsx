@@ -85,10 +85,10 @@ const DAY_NAME_FROM_JS_DOW: Record<number, string> = {
 export default function SchedulingShiftsPage() {
   const navigate = useNavigate();
   const { has } = usePermissions();
-  const canManage = has('resourcerotas_manage');
-  const canCreate = has('resourcerotas_create');
-  const canEdit   = has('resourcerotas_edit');
-  const canDelete = has('resourcerotas_destroy');
+  const canManage = has('scheduling_shifts.list.view');
+  const canCreate = has('scheduling_shifts.create');
+  const canEdit   = has('scheduling_shifts.edit');
+  const canDelete = has('scheduling_shifts.delete');
 
   const { startDate, endDate, days, label, goPrev, goNext, goToday } = useScheduleWeek();
 
@@ -245,7 +245,7 @@ export default function SchedulingShiftsPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[200px]">
-              {/* Create items — gated on resourcerotas_create. */}
+              {/* Create items — gated on scheduling_shifts.create. */}
               {canCreate && (
                 <>
                   <DropdownMenuItem
@@ -261,7 +261,7 @@ export default function SchedulingShiftsPage() {
               {/* Bulk-delete is destructive and was previously nested in
                   the canCreate-only dropdown, so view-only + delete roles
                   (and view-only-no-delete FDMs) hit the wrong gate. Gate
-                  it on resourcerotas_destroy independently. */}
+                  it on scheduling_shifts.delete independently. */}
               {canCreate && canDelete && <DropdownMenuSeparator />}
               {canDelete && (
                 <DropdownMenuItem destructive onSelect={() => setDialog({ kind: 'bulk-delete' })}>

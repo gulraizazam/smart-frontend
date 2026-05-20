@@ -111,8 +111,8 @@ export default function SchedulingShiftsRepeatingPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { has } = usePermissions();
-  const canManage = has('resourcerotas_manage');
-  const canCreate = has('resourcerotas_create');
+  const canManage = has('scheduling_shifts.list.view');
+  const canCreate = has('scheduling_shifts.create');
 
   const resourceId = Number(params.get('resource_id') ?? 0);
   const resourceName = params.get('resource_name') ?? '';

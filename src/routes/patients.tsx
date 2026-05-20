@@ -149,8 +149,8 @@ export default function PatientsPage() {
   const canViewContact = patients.data?.permissions?.contact !== false;
   const canEdit = patients.data?.permissions?.edit !== false;
   const canDelete = patients.data?.permissions?.delete !== false;
-  const canActivate = patients.data?.permissions?.active !== false && has('patients_active');
-  const canInactivate = patients.data?.permissions?.inactive !== false && has('patients_inactive');
+  const canActivate = patients.data?.permissions?.active !== false && has('patients.activate');
+  const canInactivate = patients.data?.permissions?.inactive !== false && has('patients.deactivate');
 
   const clearFilters = () => {
     setSearchInput('');

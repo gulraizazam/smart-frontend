@@ -69,11 +69,11 @@ describe('isSubsection type guard', () => {
 describe('filterNavByPermissions', () => {
   /**
    * Pins the gate on Scheduling Shifts. FDM and other roles without
-   * `resourcerotas_manage` reported the entry was visible despite the
-   * underlying page returning the "you don't have permission" panel —
+   * `scheduling_shifts.list.view` reported the entry was visible despite
+   * the underlying page returning the "you don't have permission" panel —
    * the menu must hide it up-front.
    */
-  it('hides Scheduling Shifts when resourcerotas_manage is missing', () => {
+  it('hides Scheduling Shifts when scheduling_shifts.list.view is missing', () => {
     const filtered = filterNavByPermissions(NAV, () => false);
     const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
     expect(clinic).toBeTruthy();
@@ -87,10 +87,10 @@ describe('filterNavByPermissions', () => {
     }
   });
 
-  it('keeps Scheduling Shifts when resourcerotas_manage is granted', () => {
+  it('keeps Scheduling Shifts when scheduling_shifts.list.view is granted', () => {
     const filtered = filterNavByPermissions(
       NAV,
-      (g) => g === 'resourcerotas_manage',
+      (g) => g === 'scheduling_shifts.list.view',
     );
     const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
     if (clinic?.type === 'group') {
@@ -140,7 +140,7 @@ describe('filterNavByPermissions', () => {
   });
 
   it('prunes the entire Reports group when the user has no report gates', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients_manage');
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients.card.view');
     expect(
       filtered.find((n) => n.type === 'group' && n.group.key === 'reports'),
     ).toBeUndefined();

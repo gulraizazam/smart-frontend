@@ -51,19 +51,24 @@ import {
 import type { PatientDetailResponse } from '@/components/patients/types';
 import { PatientPlansInner } from '@/components/plans/patient-plans-inner';
 
-// Tab permission map mirrors PatientsController::cardV2 — each section
-// is guarded by its own gate on the backend, so we hide tabs the user
-// can't enter. Keep keys in sync with the legacy admin.
+// Tab permission map — every tab in the patient card gates on a
+// patient-module perm. Each one is the local "can this user see this
+// tab inside the patient card" toggle and is independent of the owning
+// module's broader manage perm (consultations_manage / treatments_manage
+// / plans_manage / invoices_manage / refunds_manage / vouchers_manage),
+// which still gate the standalone modules. Revoking e.g.
+// `patients.consultations.view` hides the tab here without affecting the
+// user's access to the global Consultations page.
 const TABS = [
-  { id: 'profile',       label: 'Profile',       icon: User,           gate: 'patients_manage' },
-  { id: 'consultations', label: 'Consultations', icon: Stethoscope,    gate: 'consultations_manage' },
-  { id: 'treatments',    label: 'Treatments',    icon: Syringe,        gate: 'treatments_manage' },
-  { id: 'plans',         label: 'Plans',         icon: ClipboardList,  gate: 'plans_manage' },
-  { id: 'vouchers',      label: 'Vouchers',      icon: Ticket,         gate: 'patients_manage' },
-  { id: 'invoices',      label: 'Invoices',      icon: Receipt,        gate: 'invoices_manage' },
-  { id: 'refunds',       label: 'Refunds',       icon: CreditCard,     gate: 'refunds_manage' },
-  { id: 'documents',     label: 'Documents',     icon: FileText,       gate: 'patients_document_manage' },
-  { id: 'activity',      label: 'Activity',      icon: History,        gate: 'patients_manage' },
+  { id: 'profile',       label: 'Profile',       icon: User,           gate: 'patients.profile.view' },
+  { id: 'consultations', label: 'Consultations', icon: Stethoscope,    gate: 'patients.consultations.view' },
+  { id: 'treatments',    label: 'Treatments',    icon: Syringe,        gate: 'patients.treatments.view' },
+  { id: 'plans',         label: 'Plans',         icon: ClipboardList,  gate: 'patients.plans.view' },
+  { id: 'vouchers',      label: 'Vouchers',      icon: Ticket,         gate: 'patients.vouchers.view' },
+  { id: 'invoices',      label: 'Invoices',      icon: Receipt,        gate: 'patients.invoices.view' },
+  { id: 'refunds',       label: 'Refunds',       icon: CreditCard,     gate: 'patients.refunds.view' },
+  { id: 'documents',     label: 'Documents',     icon: FileText,       gate: 'patients.documents.view' },
+  { id: 'activity',      label: 'Activity',      icon: History,        gate: 'patients.activity.view' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -113,9 +118,11 @@ export default function PatientDetailPage() {
   // consultation (backend falls back to their latest consultation; 404
   // when they have no consultation history → open with no centre). The
   // patient's phone rides along so a slot click resolves them in the
-  // form via its existing phone lead-lookup. Mirrors the create gate the
-  // consultations page enforces (appointments_consultancy/_manage).
-  const canCreateConsultation = has('appointments_consultancy') || has('appointments_manage');
+  // form via its existing phone lead-lookup. Gated on the patient-module
+  // perm only — the standalone consultations module's own create gate
+  // (appointments_consultancy / appointments_manage) controls the global
+  // booking flow, which is a separate concern.
+  const canCreateConsultation = has('patients.consultations.create');
 
   const handleNewConsultation = async () => {
     if (!patient || launchingConsultation) return;
@@ -144,12 +151,10 @@ export default function PatientDetailPage() {
     }
   };
 
-  // "New treatment" twin of the above: jump to the treatments booking
-  // calendar pre-set to the centre of this patient's last arrived
-  // treatment (backend falls back to their latest treatment; 404 when
-  // they have no treatment history → open with no centre). Mirrors the
-  // create gate the treatment store endpoint enforces (treatments_services).
-  const canCreateTreatment = has('treatments_services') || has('treatments_manage');
+  // "New treatment" twin of the above. Same gating philosophy — the
+  // patient-module create perm is the sole authority for the button in
+  // the patient card.
+  const canCreateTreatment = has('patients.treatments.create');
 
   const handleNewTreatment = async () => {
     if (!patient || launchingTreatment) return;
@@ -367,7 +372,7 @@ export default function PatientDetailPage() {
           <PatientPlansInner patientId={Number(id)} patientName={patient?.name} />
         )}
         {tab === 'vouchers' && (
-          <PatientVouchersTable patientId={patient.id} canAssign={perms.edit !== false} />
+          <PatientVouchersTable patientId={patient.id} canAssign={perms.assign_voucher !== false} />
         )}
         {tab === 'invoices' && id && (
           <PatientInvoicesTable patientId={Number(id)} />
@@ -479,7 +484,7 @@ function ProfileTab({
           ) : (
             <>
               <div className="mt-3 text-[13px] text-white/70">No active membership.</div>
-              {permissions.edit !== false && (
+              {permissions.assign_membership !== false && (
                 <Button
                   variant="accent"
                   size="sm"
@@ -493,7 +498,7 @@ function ProfileTab({
           )}
         </Card>
 
-        <PatientVouchersSummaryCard patientId={patient.id} onAssignVoucher={onAssignVoucher} canAssign={permissions.edit !== false} />
+        <PatientVouchersSummaryCard patientId={patient.id} onAssignVoucher={onAssignVoucher} canAssign={permissions.assign_voucher !== false} />
       </aside>
     </div>
   );
