@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   CalendarDays,
+  CalendarPlus,
   ClipboardList,
   CreditCard,
   Crown,
@@ -26,6 +27,7 @@ import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatDateOnly, formatPhone, formatTableDate, initials } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
+import { toast } from '@/lib/toast';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { PhoneLink } from '@/components/ui/phone-link';
 import { Badge } from '@/components/ui/badge';
@@ -84,6 +86,8 @@ export default function PatientDetailPage() {
   const [membershipOpen, setMembershipOpen] = useState(false);
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [referralOpen, setReferralOpen] = useState(false);
+  const [launchingConsultation, setLaunchingConsultation] = useState(false);
+  const [launchingTreatment, setLaunchingTreatment] = useState(false);
 
   const detail = useQuery({
     queryKey: ['patients', 'detail', id],
@@ -103,6 +107,76 @@ export default function PatientDetailPage() {
   const patient = detail.data?.patient;
   const membership = detail.data?.membership;
   const perms = detail.data?.permissions ?? {};
+
+  // "New consultation" from the Consultations tab: jump to the booking
+  // calendar pre-set to the centre of this patient's last arrived
+  // consultation (backend falls back to their latest consultation; 404
+  // when they have no consultation history → open with no centre). The
+  // patient's phone rides along so a slot click resolves them in the
+  // form via its existing phone lead-lookup. Mirrors the create gate the
+  // consultations page enforces (appointments_consultancy/_manage).
+  const canCreateConsultation = has('appointments_consultancy') || has('appointments_manage');
+
+  const handleNewConsultation = async () => {
+    if (!patient || launchingConsultation) return;
+    setLaunchingConsultation(true);
+    const params = new URLSearchParams({ view: 'calendar' });
+    if (patient.phone) params.set('patient_phone', String(patient.phone));
+    try {
+      const loc = await api.get<{ location_id: number; location_name?: string | null }>(
+        `/api/patients/${patient.id}/consultation-launch-location`,
+      );
+      if (loc?.location_id) params.set('location_id', String(loc.location_id));
+    } catch (err) {
+      // 404 = no consultation history; open the calendar centre-unset.
+      // Other failures get the same graceful fallback but are surfaced
+      // so the operator knows why no centre was pre-selected.
+      if (!(err instanceof ApiError && err.status === 404)) {
+        toast.error(
+          err instanceof ApiError
+            ? err.message
+            : 'Could not determine the centre — pick one on the calendar.',
+        );
+      }
+    } finally {
+      setLaunchingConsultation(false);
+      navigate(`/consultancies?${params.toString()}`);
+    }
+  };
+
+  // "New treatment" twin of the above: jump to the treatments booking
+  // calendar pre-set to the centre of this patient's last arrived
+  // treatment (backend falls back to their latest treatment; 404 when
+  // they have no treatment history → open with no centre). Mirrors the
+  // create gate the treatment store endpoint enforces (treatments_services).
+  const canCreateTreatment = has('treatments_services') || has('treatments_manage');
+
+  const handleNewTreatment = async () => {
+    if (!patient || launchingTreatment) return;
+    setLaunchingTreatment(true);
+    const params = new URLSearchParams({ view: 'calendar' });
+    if (patient.phone) params.set('patient_phone', String(patient.phone));
+    try {
+      const loc = await api.get<{ location_id: number; location_name?: string | null }>(
+        `/api/patients/${patient.id}/treatment-launch-location`,
+      );
+      if (loc?.location_id) params.set('location_id', String(loc.location_id));
+    } catch (err) {
+      // 404 = no treatment history; open the calendar centre-unset.
+      // Other failures get the same graceful fallback but are surfaced
+      // so the operator knows why no centre was pre-selected.
+      if (!(err instanceof ApiError && err.status === 404)) {
+        toast.error(
+          err instanceof ApiError
+            ? err.message
+            : 'Could not determine the centre — pick one on the calendar.',
+        );
+      }
+    } finally {
+      setLaunchingTreatment(false);
+      navigate(`/treatments?${params.toString()}`);
+    }
+  };
 
   const created = useMemo(
     () => (patient?.created_at ? formatTableDate(patient.created_at) : null),
@@ -240,18 +314,54 @@ export default function PatientDetailPage() {
           />
         )}
         {tab === 'consultations' && (
-          <PatientAppointmentsTable
-            patientId={patient.id}
-            endpoint="consultations-datatable"
-            emptyHint="No consultations recorded for this patient."
-          />
+          <div className="space-y-3">
+            {canCreateConsultation && (
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  onClick={handleNewConsultation}
+                  disabled={launchingConsultation}
+                >
+                  {launchingConsultation ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <CalendarPlus className="size-3.5" />
+                  )}
+                  New Consultation
+                </Button>
+              </div>
+            )}
+            <PatientAppointmentsTable
+              patientId={patient.id}
+              endpoint="consultations-datatable"
+              emptyHint="No consultations recorded for this patient."
+            />
+          </div>
         )}
         {tab === 'treatments' && (
-          <PatientAppointmentsTable
-            patientId={patient.id}
-            endpoint="treatments-datatable"
-            emptyHint="No treatments recorded for this patient."
-          />
+          <div className="space-y-3">
+            {canCreateTreatment && (
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  onClick={handleNewTreatment}
+                  disabled={launchingTreatment}
+                >
+                  {launchingTreatment ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <CalendarPlus className="size-3.5" />
+                  )}
+                  New Treatment
+                </Button>
+              </div>
+            )}
+            <PatientAppointmentsTable
+              patientId={patient.id}
+              endpoint="treatments-datatable"
+              emptyHint="No treatments recorded for this patient."
+            />
+          </div>
         )}
         {tab === 'plans' && id && (
           <PatientPlansInner patientId={Number(id)} patientName={patient?.name} />

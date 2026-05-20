@@ -121,6 +121,32 @@ describe('filterNavByPermissions', () => {
   });
 
   /**
+   * Reports are gated per-page; the menu must mirror that. Regression:
+   * an FDM user saw every report entry even though the pages return the
+   * "no permission" panel. Each Reports item now carries the same gate
+   * its route enforces.
+   */
+  it('shows only the reports the user is permitted for (FDM-style)', () => {
+    // FDM-style: holds exactly one report gate.
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'conversion_report_manage');
+    const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
+    expect(reports).toBeTruthy();
+    if (reports?.type === 'group') {
+      const labels = reports.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).toEqual(['Conversion Report']);
+    }
+  });
+
+  it('prunes the entire Reports group when the user has no report gates', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients_manage');
+    expect(
+      filtered.find((n) => n.type === 'group' && n.group.key === 'reports'),
+    ).toBeUndefined();
+  });
+
+  /**
    * Cash Movements is the unified surface for Transfers + Staff Advances +
    * Staff Returns + Staff-to-Staff handovers. The legacy menu items were
    * retired 2026-05-13. Their routes remain registered (main.tsx) so direct

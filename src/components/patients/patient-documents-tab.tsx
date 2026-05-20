@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Loader2, Pencil, Trash2, Upload, UploadCloud, X } from 'lucide-react';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { maybeCompressImage } from '@/lib/image-compress';
-import { safeHref } from '@/lib/url';
+import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import {
@@ -71,6 +71,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [editingDoc, setEditingDoc] = useState<DocItem | null>(null);
+  const [openingId, setOpeningId] = useState<number | null>(null);
 
   const docs = useQuery({
     queryKey: ['patients', 'documents', patientId],
@@ -98,6 +99,29 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
     mutationFn: (id: number) => api.delete(`/api/patients/${patientId}/documents/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['patients', 'documents', patientId] }),
   });
+
+  // The streaming route (`/api/files/patient-image/...`) is behind the
+  // dual-guard API auth, so a plain `<a href target=_blank>` 401s — the
+  // browser navigation carries no bearer/passport token. Fetch the file
+  // through the api client (which forwards the token / Sanctum cookie +
+  // CSRF), then open the resulting blob. Same pattern as the HR
+  // recruitment CV preview.
+  const openDoc = async (d: DocItem) => {
+    if (!d.url || openingId === d.id) return;
+    setOpeningId(d.id);
+    try {
+      const res = await apiFetch('GET', d.url);
+      if (!res.ok) throw new Error(`Could not open document (HTTP ${res.status}).`);
+      const href = URL.createObjectURL(await res.blob());
+      window.open(href, '_blank', 'noopener,noreferrer');
+      // Revoke after a delay so the new tab has time to load it.
+      setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not open document.');
+    } finally {
+      setOpeningId(null);
+    }
+  };
 
   const resetForm = () => {
     setFile(null);
@@ -314,15 +338,18 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
                   )}
                 </div>
               </div>
-              {safeHref(d.url) && (
-                <a
-                  href={safeHref(d.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[12px] font-medium text-brand-blue hover:underline"
+              {d.url && (
+                <button
+                  type="button"
+                  onClick={() => openDoc(d)}
+                  disabled={openingId === d.id}
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-blue hover:underline disabled:opacity-60"
                 >
+                  {openingId === d.id && (
+                    <Loader2 className="size-3 animate-spin" aria-hidden />
+                  )}
                   Open
-                </a>
+                </button>
               )}
               {canEditDoc && (
                 <button

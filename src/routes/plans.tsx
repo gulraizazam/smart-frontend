@@ -18,6 +18,7 @@ import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { PhoneLink } from '@/components/ui/phone-link';
 import { CopyableId } from '@/components/ui/copyable-id';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { SortHeader } from '@/components/ui/sort-header';
 import { PresetChip } from '@/components/ui/preset-chip';
 import { api } from '@/lib/api';
@@ -144,6 +145,7 @@ type DatatableResponse = {
     log?: boolean;
     sms_log?: boolean;
     plans_cash_edit?: boolean;
+    plans_cash_delete?: boolean;
     plans_cash_edit_payment_mode?: boolean;
     plans_cash_edit_amount?: boolean;
     plans_cash_edit_date?: boolean;
@@ -738,6 +740,16 @@ export default function PlansPage() {
             open
             onOpenChange={(o) => !o && setEditMembershipId(null)}
             canEditCash={perms.plans_cash_edit !== false}
+            // Editing/deleting an already-recorded payment needs the
+            // dedicated field/delete perms — default-deny unless explicitly
+            // granted, so a role like FDM can add a payment but not alter
+            // or remove recorded ones.
+            canEditExistingCash={
+              perms.plans_cash_edit_amount === true ||
+              perms.plans_cash_edit_date === true ||
+              perms.plans_cash_edit_payment_mode === true
+            }
+            canDeleteCash={perms.plans_cash_delete === true}
           />
         )}
         {detailId !== null && (
@@ -860,7 +872,9 @@ function PatientCell({
       : patientId;
 
   return (
-    <div className="min-w-0">
+    <div className="flex items-center gap-3">
+      <UserAvatar className="size-8 shrink-0" name={name} />
+      <div className="min-w-0">
       <div
         className="truncate text-[13px] font-medium text-fg"
         title={canSeePhone && phone ? `${name} · ${phone}` : name}
@@ -888,6 +902,7 @@ function PatientCell({
           <MembershipBadge membership={membership} />
         </div>
       )}
+      </div>
     </div>
   );
 }

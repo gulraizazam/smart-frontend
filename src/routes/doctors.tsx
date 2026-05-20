@@ -42,6 +42,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { RowIconAction } from '@/components/ui/row-icon-action';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
+import { PresetChip } from '@/components/ui/preset-chip';
 import {
   Table,
   TableBody,
@@ -354,6 +355,37 @@ export default function DoctorsPage() {
           onAdd={(k) => dispatch(revealSecondary(k))}
         />
       </DataTableToolbar>
+
+      {/* Quick-filter preset chips — one-click status scans operators
+          would otherwise reach for via the Status pill. Pure derived
+          state on the Redux `status` filter, so toggling a chip (or the
+          pill) keeps them in sync and Clear resets them. Mirrors the
+          PresetChip row on Users / Bundles / Discounts. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        {([
+          { id: '1', label: 'Active', tone: 'emerald' },
+          { id: '0', label: 'Inactive', tone: 'slate' },
+        ] as const).map((p) => (
+          <PresetChip
+            key={p.id}
+            label={p.label}
+            active={filters.status === p.id}
+            onToggle={() =>
+              dispatch(
+                setFilter({
+                  key: 'status',
+                  value: filters.status === p.id ? '' : p.id,
+                }),
+              )
+            }
+            tone={p.tone}
+            title={`Only ${p.label.toLowerCase()} doctors`}
+          />
+        ))}
+      </div>
 
       <Card className="overflow-hidden">
         <div className="hidden md:block">

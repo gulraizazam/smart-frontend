@@ -1,11 +1,11 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
-  ChevronDown,
   FileSpreadsheet,
   FileText,
-  Filter,
   Phone,
   Search,
   Stethoscope,
@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
 import {
-  type NonConvertedFilters,
   type NonConvertedRow,
   buildDateRange,
   buildNonConvertedExportBody,
@@ -41,11 +40,6 @@ import {
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 
 function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
@@ -64,7 +58,7 @@ export default function NonConvertedReportPage() {
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [doctorId, setDoctorId] = useState<string>('');
   const [serviceId, setServiceId] = useState<string>('');
   const [search, setSearch] = useState('');
@@ -214,6 +208,7 @@ export default function NonConvertedReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           <FilterSelect
             icon={Stethoscope}
@@ -529,85 +524,4 @@ function FilterSelect({
   );
 }
 
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: NonConvertedFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const allSelected = value.length === 0;
-  const triggerLabel =
-    allSelected
-      ? 'All centres'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-        : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+

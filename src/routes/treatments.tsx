@@ -36,7 +36,7 @@ import { PatientCell } from '@/components/ui/patient-cell';
 import { DateTimeCell } from '@/components/ui/date-time-cell';
 import { FilterPanelSection } from '@/components/ui/filter-panel-section';
 import { PhoneLink } from '@/components/ui/phone-link';
-import { todayISO } from '@/lib/date';
+import { todayISO, toLocalISO } from '@/lib/date';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
@@ -82,7 +82,7 @@ import { TreatmentInvoiceDialog } from '@/components/treatments/treatment-invoic
 import { TreatmentResourceCalendar } from '@/components/treatments/treatment-resource-calendar';
 import { TreatmentFormDialog } from '@/components/treatments/treatment-form-dialog';
 import { TreatmentFeedbackDialog } from '@/components/treatments/treatment-feedback-dialog';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 /**
  * Treatments listing — feature parity with the legacy `/admin/treatment`
@@ -114,6 +114,29 @@ function statusTone(name: string | undefined | null): BadgeTone {
 
 export default function TreatmentsPage() {
   const qc = useQueryClient();
+
+  // Launch intent from the patient card's "New treatment" button:
+  //   /treatments?view=calendar&location_id=49&patient_phone=03001234567
+  // Captured once on mount; the params are then stripped from the URL so
+  // a manual tab/location switch (or a refresh) doesn't keep re-applying
+  // them. The captured values live on in component state. Mirrors the
+  // identical flow on the Consultations page.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [launch] = useState(() => ({
+    view: searchParams.get('view'),
+    locationId: Number(searchParams.get('location_id')) || undefined,
+    phone: searchParams.get('patient_phone') ?? '',
+  }));
+  useEffect(() => {
+    if (!launch.view && !launch.locationId && !launch.phone) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('view');
+    next.delete('location_id');
+    next.delete('patient_phone');
+    setSearchParams(next, { replace: true });
+    // Capture-once: intentionally empty deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
@@ -152,6 +175,10 @@ export default function TreatmentsPage() {
     doctor_id: number;
     scheduled_date: string;
     scheduled_time: string;
+    /** Carried from the patient card's "New treatment" launch so a
+     *  slot click opens the form with the patient already resolved
+     *  (the form's phone lead-lookup fills name/id from this). */
+    phone?: string;
   } | undefined>(undefined);
   const [invoiceId, setInvoiceId] = useState<number | null>(null);
   /** Holds the row whose feedback dialog is open. Only ever set for
@@ -159,7 +186,9 @@ export default function TreatmentsPage() {
    * otherwise. */
   const [feedbackTarget, setFeedbackTarget] = useState<Treatment | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
-  const [tab, setTab] = useState<'list' | 'calendar'>('list');
+  const [tab, setTab] = useState<'list' | 'calendar'>(
+    launch.view === 'calendar' ? 'calendar' : 'list',
+  );
 
   /**
    * Tab switch that refreshes the destination view's data. Without this,
@@ -387,37 +416,27 @@ export default function TreatmentsPage() {
   }, [locationFilter, doctorFilter, createdFrom, createdTo, createdByFilter, updatedByFilter, rescheduledByFilter]);
 
   /* ───────── Quick-filter presets ─────────
-     Presets are pure derived state — toggling "Today" simply sets the
-     scheduled date range to today; if the operator picks a different
-     date afterwards the chip auto-deactivates. Status presets resolve
-     by name match against the loaded status options so a renamed status
-     in the backend doesn't silently break the chip. */
+     Presets are pure derived state — toggling "Today" / "This month"
+     simply sets the scheduled date range; if the operator picks a
+     different date afterwards the chip auto-deactivates. "Cancelled"
+     resolves by name match against the loaded status catalog so a
+     renamed status in the backend doesn't silently break the chip. */
   const today = useMemo(() => todayISO(), []);
+  const monthStart = useMemo(() => {
+    const d = new Date();
+    d.setDate(1);
+    return toLocalISO(d);
+  }, []);
   const presetToday = dateFrom === today && dateTo === today;
+  const presetThisMonth = dateFrom === monthStart && dateTo === today;
 
-  const statusIdByName = (needle: string): string => {
+  const cancelledId = useMemo(() => {
     const found = (statusOptions.data ?? []).find((s) =>
-      s.name.toLowerCase().includes(needle),
+      s.name.toLowerCase().includes('cancel'),
     );
     return found ? String(found.id) : '';
-  };
-  const arrivedId = useMemo(() => statusIdByName('arriv'), [statusOptions.data]);
-  const cancelledId = useMemo(() => statusIdByName('cancel'), [statusOptions.data]);
-  /** No-show / didn't-show-up status — the canonical row in this
-   * tenant is "Didn't show up" (id 3, smart-quote apostrophe), but
-   * older tenants use "No-show" / "No show". Match any of them. */
-  const noShowId = useMemo(() => {
-    const found = (statusOptions.data ?? []).find((s) => {
-      const n = s.name.toLowerCase();
-      return n.includes('no-show')
-        || n.includes('no show')
-        || (n.includes('show') && (n.includes('didn') || n.includes('did not')));
-    });
-    return found ? String(found.id) : '';
   }, [statusOptions.data]);
-  const presetArrived = !!arrivedId && statusFilter === arrivedId;
   const presetCancelled = !!cancelledId && statusFilter === cancelledId;
-  const presetNoShow = !!noShowId && statusFilter === noShowId;
 
   const togglePresetToday = () => {
     if (presetToday) {
@@ -428,9 +447,16 @@ export default function TreatmentsPage() {
       setDateTo(today);
     }
   };
-  const togglePresetArrived = () => setStatusFilter(presetArrived ? '' : arrivedId);
+  const togglePresetThisMonth = () => {
+    if (presetThisMonth) {
+      setDateFrom('');
+      setDateTo('');
+    } else {
+      setDateFrom(monthStart);
+      setDateTo(today);
+    }
+  };
   const togglePresetCancelled = () => setStatusFilter(presetCancelled ? '' : cancelledId);
-  const togglePresetNoShow = () => setStatusFilter(presetNoShow ? '' : noShowId);
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
@@ -489,6 +515,7 @@ export default function TreatmentsPage() {
 
       {tab === 'calendar' && (
         <TreatmentResourceCalendar
+          initialLocationId={launch.locationId}
           onOpenEvent={(id) => setDetailId(id)}
           onCreateInSlot={({ locationId, doctorId, date, time }) => {
             setCreatePrefill({
@@ -496,6 +523,9 @@ export default function TreatmentsPage() {
               doctor_id: doctorId,
               scheduled_date: date,
               scheduled_time: time,
+              // Carried from a patient-card launch so the form
+              // resolves that patient via its phone lead-lookup.
+              phone: launch.phone || undefined,
             });
             setAddOpen(true);
           }}
@@ -710,15 +740,13 @@ export default function TreatmentsPage() {
           tone="slate"
           title="Treatments scheduled for today"
         />
-        {arrivedId && (
-          <PresetChip
-            label="Arrived"
-            active={presetArrived}
-            onToggle={togglePresetArrived}
-            tone="emerald"
-            title="Patient checked in — ready for feedback follow-up"
-          />
-        )}
+        <PresetChip
+          label="This month"
+          active={presetThisMonth}
+          onToggle={togglePresetThisMonth}
+          tone="amber"
+          title="Treatments scheduled this calendar month"
+        />
         {cancelledId && (
           <PresetChip
             label="Cancelled"
@@ -726,15 +754,6 @@ export default function TreatmentsPage() {
             onToggle={togglePresetCancelled}
             tone="rose"
             title="Treatments the patient or staff cancelled"
-          />
-        )}
-        {noShowId && (
-          <PresetChip
-            label="Didn't show"
-            active={presetNoShow}
-            onToggle={togglePresetNoShow}
-            tone="amber"
-            title="Patient didn't arrive for the booking"
           />
         )}
       </div>

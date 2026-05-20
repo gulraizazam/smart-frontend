@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
+import { PresetChip } from '@/components/ui/preset-chip';
+import { todayISO, toLocalISO } from '@/lib/date';
 import {
   DateRangePicker,
   formatDateRangeLabel,
@@ -91,6 +93,10 @@ export default function InvoicesPage() {
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
   const [invoiceStatusId, setInvoiceStatusId] = useState('');
+  // Quick-filter status slug (e.g. 'cancelled'). Kept separate from the
+  // id-based Status pill: slug is the stable cross-tenant key the API
+  // resolves server-side, so the preset never depends on harvested ids.
+  const [statusSlug, setStatusSlug] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [detailId, setDetailId] = useState<number | null>(null);
   // The row-level Cancel action goes to a standalone confirm dialog —
@@ -136,6 +142,7 @@ export default function InvoicesPage() {
       location_id: locationId || undefined,
       appointment_type_id: appointmentTypeId || undefined,
       invoice_status_id: invoiceStatusId || undefined,
+      invoice_status_slug: statusSlug || undefined,
       service_id: serviceId || undefined,
       created_from: createdFrom || undefined,
       created_to: createdTo || undefined,
@@ -145,6 +152,7 @@ export default function InvoicesPage() {
       locationId,
       appointmentTypeId,
       invoiceStatusId,
+      statusSlug,
       serviceId,
       createdFrom,
       createdTo,
@@ -192,11 +200,47 @@ export default function InvoicesPage() {
   const locationLabel = centreOptions.find((o) => o.id === locationId)?.name;
   const typeLabel = APPOINTMENT_TYPE_OPTIONS.find((o) => o.id === appointmentTypeId)?.name;
 
+  // Quick-filter date scans — derived state over the `created` range so
+  // changing the range manually auto-deactivates the chip. Mirrors the
+  // pattern on Orders / Treatments / Consultations.
+  const today = useMemo(() => todayISO(), []);
+  const monthStart = useMemo(() => {
+    const d = new Date();
+    d.setDate(1);
+    return toLocalISO(d);
+  }, []);
+
+  const presetToday = createdFrom === today && createdTo === today;
+  const presetThisMonth = createdFrom === monthStart && createdTo === today;
+  const presetCancelled = statusSlug === 'cancelled';
+
+  const togglePresetToday = () => {
+    if (presetToday) {
+      setCreatedFrom('');
+      setCreatedTo('');
+    } else {
+      setCreatedFrom(today);
+      setCreatedTo(today);
+    }
+  };
+  const togglePresetThisMonth = () => {
+    if (presetThisMonth) {
+      setCreatedFrom('');
+      setCreatedTo('');
+    } else {
+      setCreatedFrom(monthStart);
+      setCreatedTo(today);
+    }
+  };
+  const togglePresetCancelled = () =>
+    setStatusSlug((s) => (s === 'cancelled' ? '' : 'cancelled'));
+
   const hasFilters =
     !!patient ||
     !!locationId ||
     !!appointmentTypeId ||
     !!invoiceStatusId ||
+    !!statusSlug ||
     !!serviceId ||
     !!createdFrom ||
     !!createdTo;
@@ -206,6 +250,7 @@ export default function InvoicesPage() {
     setLocationId('');
     setAppointmentTypeId('');
     setInvoiceStatusId('');
+    setStatusSlug('');
     setServiceId('');
     setCreatedFrom('');
     setCreatedTo('');
@@ -358,6 +403,36 @@ export default function InvoicesPage() {
             <X className="size-3.5" /> Clear
           </button>
         )}
+      </div>
+
+      {/* Quick-filter preset chips — common scans operators would
+          otherwise rebuild manually. Date presets are derived state on
+          `created_at`; Cancelled targets the status slug server-side. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          Quick filters
+        </span>
+        <PresetChip
+          label="Today"
+          active={presetToday}
+          onToggle={togglePresetToday}
+          tone="slate"
+          title="Invoices created today"
+        />
+        <PresetChip
+          label="This month"
+          active={presetThisMonth}
+          onToggle={togglePresetThisMonth}
+          tone="amber"
+          title="Invoices created this calendar month"
+        />
+        <PresetChip
+          label="Cancelled"
+          active={presetCancelled}
+          onToggle={togglePresetCancelled}
+          tone="rose"
+          title="Cancelled invoices only"
+        />
       </div>
 
       <Card className="overflow-hidden">

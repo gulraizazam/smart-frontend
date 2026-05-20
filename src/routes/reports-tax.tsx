@@ -1,19 +1,19 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   Download,
   FileSpreadsheet,
-  Filter,
   Receipt,
   Sigma,
   X,
 } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import { fetchGeneralSalesFilters, type GeneralSalesFilters } from '@/lib/reports/general-sales-api';
+import { fetchGeneralSalesFilters } from '@/lib/reports/general-sales-api';
 import {
   buildLegacyDateRange,
   calculateTaxAmounts,
@@ -40,15 +40,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
-import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
-const PERMISSION_GATE = 'operations_reports_operations_tax_calculation_report';
-
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+const PERMISSION_GATE = 'operations_reports_operations_tax_calculation_report';
 // Defaults mirror the legacy Blade form so an operator who is used to the
 // old report sees identical seed values.
 const DEFAULTS = {
@@ -57,8 +50,7 @@ const DEFAULTS = {
   consultationAmount: 1500 as const,
   taxPercent: 13,
   maxInvoicesPerDay: 2,
-};
-
+};
 function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
   to.setDate(1);
@@ -70,28 +62,24 @@ function defaultDateRange(): { from: string; to: string } {
     from: from.toISOString().slice(0, 10),
     to: to.toISOString().slice(0, 10),
   };
-}
-
+}
 export default function TaxCalculationReportPage() {
   const { has } = usePermissions();
-  const canView = has(PERMISSION_GATE);
-
+  const canView = has(PERMISSION_GATE);
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [bankTaxable, setBankTaxable] = useState(DEFAULTS.bankTaxable);
   const [cashPercent, setCashPercent] = useState(DEFAULTS.cashPercent);
   const [consultationAmount, setConsultationAmount] = useState<1500 | 2000>(DEFAULTS.consultationAmount);
   const [taxPercent, setTaxPercent] = useState(DEFAULTS.taxPercent);
-  const [maxInvoicesPerDay, setMaxInvoicesPerDay] = useState(DEFAULTS.maxInvoicesPerDay);
-
+  const [maxInvoicesPerDay, setMaxInvoicesPerDay] = useState(DEFAULTS.maxInvoicesPerDay);
   const filters = useQuery({
     queryKey: ['reports', 'general-sales', 'filters'] as const,
     queryFn: ({ signal }) => fetchGeneralSalesFilters(signal),
     enabled: canView,
-  });
-
+  });
   const params: TaxCalculationParams = useMemo(
     () => ({
       date_range: buildLegacyDateRange(dateFrom, dateTo),
@@ -103,20 +91,17 @@ export default function TaxCalculationReportPage() {
       max_invoices_per_day: maxInvoicesPerDay,
     }),
     [dateFrom, dateTo, centreIds, bankTaxable, cashPercent, consultationAmount, taxPercent, maxInvoicesPerDay],
-  );
-
+  );
   const calc = useMutation({
     mutationFn: () => calculateTaxAmounts(params),
     onError: (err) => toast.error((err as ApiError).message || 'Could not calculate amounts'),
-  });
-
+  });
   // Reset previous results whenever inputs change so the operator never sees
   // stale numbers next to fresh filter values.
   useEffect(() => {
     calc.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateFrom, dateTo, centreIds, bankTaxable, cashPercent, consultationAmount, taxPercent, maxInvoicesPerDay]);
-
+  }, [dateFrom, dateTo, centreIds, bankTaxable, cashPercent, consultationAmount, taxPercent, maxInvoicesPerDay]);
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -126,8 +111,7 @@ export default function TaxCalculationReportPage() {
         </Card>
       </div>
     );
-  }
-
+  }
   const canSubmit =
     centreIds.length > 0 &&
     !!dateFrom &&
@@ -136,22 +120,19 @@ export default function TaxCalculationReportPage() {
     Number.isFinite(cashPercent) &&
     Number.isFinite(taxPercent) &&
     maxInvoicesPerDay >= 1 &&
-    maxInvoicesPerDay <= 10;
-
+    maxInvoicesPerDay <= 10;
   const downloadExcel = () => {
     if (!canSubmit) return;
     downloadBlob('POST', '/api/invoices/export-exempt', toBody(params)).catch((e) =>
       toast.error((e as ApiError).message || 'Could not export Excel'),
     );
-  };
-
+  };
   const downloadZip = () => {
     if (!canSubmit) return;
     downloadBlob('POST', '/api/invoices/download-invoices-zip', toBody(params)).catch((e) =>
       toast.error((e as ApiError).message || 'Could not generate invoice ZIP'),
     );
-  };
-
+  };
   const resetFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
@@ -162,8 +143,7 @@ export default function TaxCalculationReportPage() {
     setConsultationAmount(DEFAULTS.consultationAmount);
     setTaxPercent(DEFAULTS.taxPercent);
     setMaxInvoicesPerDay(DEFAULTS.maxInvoicesPerDay);
-  };
-
+  };
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -171,8 +151,7 @@ export default function TaxCalculationReportPage() {
         <p className="text-[12.5px] text-fg-subtle">
           Project exempt vs taxable invoice splits across the selected centres and date range.
         </p>
-      </div>
-
+      </div>
       {/* Filters */}
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-2">
@@ -181,6 +160,7 @@ export default function TaxCalculationReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           <FilterPill
             icon={CalendarDays}
@@ -291,22 +271,18 @@ export default function TaxCalculationReportPage() {
             Pick at least one centre to enable calculation.
           </p>
         )}
-      </Card>
-
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load centre list: {(filters.error as Error).message}</ErrorBox>
-      )}
-
+      )}
       {/* Result */}
       <ResultPanel result={calc.data} isPending={calc.isPending} />
     </div>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Result panel — orchestrates all sub-cards from the calculation response.
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function ResultPanel({
   result,
   isPending,
@@ -340,12 +316,10 @@ function ResultPanel({
       <PatientDistributionTable distribution={result.patient_distribution} />
     </div>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Hero — headline numbers from the final summary, plus achievability badge.
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function SummaryHero({ result }: { result: TaxCalculationResult }) {
   const { summary, feasibility, parameters, pool } = result;
   return (
@@ -383,8 +357,7 @@ function SummaryHero({ result }: { result: TaxCalculationResult }) {
       </div>
     </div>
   );
-}
-
+}
 function HeroTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/10">
@@ -393,8 +366,7 @@ function HeroTile({ label, value, sub }: { label: string; value: string; sub?: s
       {sub && <div className="mt-0.5 text-[11px] text-white/75">{sub}</div>}
     </div>
   );
-}
-
+}
 function FeasibilityBadge({ feasibility }: { feasibility: TaxCalculationResult['feasibility'] }) {
   if (feasibility.is_achievable) {
     return (
@@ -410,12 +382,10 @@ function FeasibilityBadge({ feasibility }: { feasibility: TaxCalculationResult['
       Short by {formatCurrency(feasibility.shortfall)} · max {feasibility.max_possible_percent}%
     </span>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Payment totals — Bank / Card / Cash with refunds and grand total.
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function PaymentTotalsCard({ totals }: { totals: TaxCalculationResult['totals'] }) {
   return (
     <Card className="overflow-hidden">
@@ -443,8 +413,7 @@ function PaymentTotalsCard({ totals }: { totals: TaxCalculationResult['totals'] 
       </dl>
     </Card>
   );
-}
-
+}
 function PaymentRow({
   label,
   amount,
@@ -483,12 +452,10 @@ function PaymentRow({
       </div>
     </div>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Pool calculation + feasibility detail.
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function PoolCard({
   pool,
   feasibility,
@@ -529,8 +496,7 @@ function PoolCard({
       </dl>
     </Card>
   );
-}
-
+}
 function KvRow({
   label,
   value,
@@ -553,12 +519,10 @@ function KvRow({
       </div>
     </div>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Capacity card — working days + per-patient caps.
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function CapacityCard({
   capacity,
   parameters,
@@ -595,8 +559,7 @@ function CapacityCard({
       </div>
     </Card>
   );
-}
-
+}
 function CapacityCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md bg-surface/50 px-3 py-2 ring-1 ring-inset ring-hairline">
@@ -606,25 +569,21 @@ function CapacityCell({ label, value }: { label: string; value: string }) {
       <div className="mt-0.5 text-[13px] font-semibold tabular-nums text-fg">{value}</div>
     </div>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Patient distribution — sortable-ish table with category badges.
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function PatientDistributionTable({
   distribution,
 }: {
   distribution: TaxCalculationResult['patient_distribution'];
 }) {
-  const [search, setSearch] = useState('');
-
+  const [search, setSearch] = useState('');
   const filtered = useMemo(() => {
     const q = search.trim();
     if (!q) return distribution;
     return distribution.filter((p) => String(p.patient_id).includes(q));
-  }, [distribution, search]);
-
+  }, [distribution, search]);
   const totals = useMemo(() => {
     let pool = 0;
     let exempt = 0;
@@ -635,8 +594,7 @@ function PatientDistributionTable({
       taxable += p.taxable_amount;
     }
     return { pool, exempt, taxable };
-  }, [filtered]);
-
+  }, [filtered]);
   return (
     <Card className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
@@ -720,8 +678,7 @@ function PatientDistributionTable({
       </Table>
     </Card>
   );
-}
-
+}
 function CategoryBadge({ category }: { category: 'capped' | 'medium' | 'small' }) {
   const tone =
     category === 'capped'
@@ -737,13 +694,11 @@ function CategoryBadge({ category }: { category: 'capped' | 'medium' | 'small' }
       {category}
     </Badge>
   );
-}
-
+}
 // ---------------------------------------------------------------------------
 // Filter primitives — local because the parameter style (small numeric
 // inputs and a selector) is unique to this report.
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
 function NumberField({
   label,
   value,
@@ -781,8 +736,7 @@ function NumberField({
       />
     </label>
   );
-}
-
+}
 function SelectField({
   label,
   value,
@@ -810,87 +764,4 @@ function SelectField({
       </select>
     </label>
   );
-}
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: GeneralSalesFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const triggerLabel =
-    value.length === 0
-      ? 'Pick centres…'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? '1 centre'
-        : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  const allIds = options.map((o) => o.id);
-  const allSelected = value.length > 0 && value.length === allIds.length;
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            value.length > 0
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="text-[11px] font-medium text-fg-subtle">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange(allSelected ? [] : allIds)}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            <span className={cn(allSelected && 'font-medium text-accent-cyan')}>
-              {allSelected ? 'Clear all' : 'Select all'}
-            </span>
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+}

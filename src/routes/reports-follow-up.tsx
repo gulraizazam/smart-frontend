@@ -1,24 +1,10 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  CalendarDays,
-  ChevronDown,
-  FileSpreadsheet,
-  FileText,
-  Filter,
-  PhoneCall,
-  Search,
-  X,
-} from 'lucide-react';
+import { CalendarDays, FileSpreadsheet, FileText, PhoneCall, Search, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import {
-  type FollowUpFilters,
-  type FollowUpReportType,
-  buildDateRange,
-  buildFollowUpExportBody,
-  fetchFollowUpFilters,
-  fetchFollowUpReport,
-} from '@/lib/reports/follow-up-api';
+import { type FollowUpReportType, buildDateRange, buildFollowUpExportBody, fetchFollowUpFilters, fetchFollowUpReport } from '@/lib/reports/follow-up-api';
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { cn } from '@/lib/cn';
@@ -37,41 +23,30 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
+} from '@/components/ui/table';
 const TABS: ReadonlyArray<{ key: FollowUpReportType; label: string; sub: string }> = [
   { key: 'default', label: 'Consultancy Follow-up', sub: 'Consulted >7 days ago, no treatment, balance > 100' },
   { key: 'monthly', label: 'Treatment Follow-up', sub: 'Last treatment 31+ days ago, no future visit' },
-];
-
+];
 export default function FollowUpReportPage() {
   const { has } = usePermissions();
-  const canView = has('follow_up_manage');
-
+  const canView = has('follow_up_manage');
   const [reportType, setReportType] = useState<FollowUpReportType>('default');
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-
+  const [dateTo, setDateTo] = useState('');
   const filters = useQuery({
     queryKey: ['reports', 'follow-up', 'filters'] as const,
     queryFn: ({ signal }) => fetchFollowUpFilters(signal),
     enabled: canView,
-  });
-
+  });
   type ReportOverride = {
     report_type: FollowUpReportType;
     location_id: number[];
     search: string;
     date_range: string;
-  };
-
+  };
   const buildPayload = (overrides?: Partial<ReportOverride>) => ({
     report_type: overrides?.report_type !== undefined ? overrides.report_type : reportType,
     location_id: overrides?.location_id !== undefined ? overrides.location_id : centreIds,
@@ -82,8 +57,7 @@ export default function FollowUpReportPage() {
         : dateFrom && dateTo
           ? buildDateRange(dateFrom, dateTo)
           : '',
-  });
-
+  });
   const report = useMutation({
     mutationFn: (overrides?: Partial<ReportOverride>) => {
       const p = buildPayload(overrides);
@@ -95,15 +69,12 @@ export default function FollowUpReportPage() {
       });
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
-  });
-
+  });
   useEffect(() => {
     if (canView) report.mutate(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView, reportType]);
-
-  const rows = report.data?.rows ?? [];
-
+  }, [canView, reportType]);
+  const rows = report.data?.rows ?? [];
   const totals = useMemo(() => {
     let cashIn = 0;
     let cashOut = 0;
@@ -112,8 +83,7 @@ export default function FollowUpReportPage() {
       cashOut += Number(r.settle_amount_with_tax ?? 0);
     }
     return { count: rows.length, cashIn, cashOut, balance: cashIn - cashOut };
-  }, [rows]);
-
+  }, [rows]);
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -123,10 +93,8 @@ export default function FollowUpReportPage() {
         </Card>
       </div>
     );
-  }
-
-  const isMonthly = reportType === 'monthly';
-
+  }
+  const isMonthly = reportType === 'monthly';
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -134,8 +102,7 @@ export default function FollowUpReportPage() {
         <p className="text-[12.5px] text-fg-subtle">
           Patients who paid but went silent — bring them back before the balance ages out.
         </p>
-      </div>
-
+      </div>
       <div className="flex flex-wrap items-center gap-1 border-b border-hairline">
         {TABS.map((t) => {
           const active = reportType === t.key;
@@ -154,8 +121,7 @@ export default function FollowUpReportPage() {
             </button>
           );
         })}
-      </div>
-
+      </div>
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <label className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline focus-within:ring-accent-cyan/40">
@@ -177,6 +143,7 @@ export default function FollowUpReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           <FilterPill
             icon={CalendarDays}
@@ -248,19 +215,16 @@ export default function FollowUpReportPage() {
             </Button>
           </div>
         </div>
-      </Card>
-
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
-      )}
-
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <KpiTile tone="info" label="Patients to follow up" value={totals.count.toLocaleString()} />
         <KpiTile tone="success" label="Cash received" value={formatCurrency(totals.cashIn)} />
         <KpiTile tone="warning" label="Settled" value={formatCurrency(totals.cashOut)} />
         <KpiTile tone="danger" label="Outstanding balance" value={formatCurrency(totals.balance)} />
-      </div>
-
+      </div>
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
@@ -332,10 +296,8 @@ export default function FollowUpReportPage() {
       </Card>
     </div>
   );
-}
-
-// ---------------------------------------------------------------------------
-
+}
+// ---------------------------------------------------------------------------
 function KpiTile({
   tone,
   label,
@@ -359,87 +321,4 @@ function KpiTile({
       <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
-}
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: FollowUpFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const allSelected = value.length === 0;
-  const triggerLabel =
-    allSelected
-      ? 'All centres'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-        : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+}

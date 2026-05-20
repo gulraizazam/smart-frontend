@@ -49,6 +49,17 @@ async function confirmDelete(page: Page) {
   await page.getByRole('dialog').getByRole('button', { name: /^Delete$/ }).click();
 }
 
+/**
+ * Activate/deactivate now goes through a confirm modal (parity with
+ * delete + the Services/Bundles screens). The row icon action and the
+ * modal's confirm button share the label, so scope to role=dialog.
+ */
+function confirmStatusButton(page: Page, label: 'Activate' | 'Deactivate') {
+  return page
+    .getByRole('dialog')
+    .getByRole('button', { name: new RegExp(`^${label}$`) });
+}
+
 test('Discounts — list loads with type + validity columns', async ({ page }) => {
   await seedAuth(page);
   const dataReady = page.waitForResponse((r) => r.url().includes('/api/discounts/datatable'));
@@ -211,9 +222,15 @@ test('Discounts — status toggle fires the mutation', async ({ page }) => {
   const row = rowByName(page, name);
   await expect(row.getByText('Active', { exact: true })).toBeVisible();
 
+  // Row Deactivate action → confirm modal opens; confirm it, then
+  // assert the /status POST succeeded.
+  await row.getByRole('button', { name: /Deactivate/i }).click();
+  await expect(
+    page.getByRole('heading', { name: /Deactivate discount\?/i }),
+  ).toBeVisible();
   const [res] = await Promise.all([
     page.waitForResponse((r) => r.url().includes('/api/discounts/status') && r.request().method() === 'POST'),
-    row.getByRole('button', { name: /Deactivate/i }).click(),
+    confirmStatusButton(page, 'Deactivate').click(),
   ]);
   expect(res.ok()).toBe(true);
 

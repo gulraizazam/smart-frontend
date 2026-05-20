@@ -72,10 +72,19 @@ interface Props {
   packageId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Cash-edit + payment-delete + cash-add gates (matches the plan
-   *  dialog's permission props). When `false`, the relevant affordances
-   *  are hidden / disabled. */
+  /** Gate for *adding* a payment to a plan with an outstanding balance
+   *  (maps to `plans_cash_edit`). When `false`, the add-payment section
+   *  is hidden and the "ask an operator" notice shows. */
   canEditCash?: boolean;
+  /** Gate for *editing an existing* payment (the pencil → PlanCashEditDialog;
+   *  maps to the `plans_cash_edit_amount|date|payment_mode` field perms).
+   *  Defaults to `canEditCash` for backward compatibility. Separated so a
+   *  role can be allowed to add payments but not alter recorded ones
+   *  (e.g. FDM). */
+  canEditExistingCash?: boolean;
+  /** Gate for *deleting* an existing payment (the trash; maps to
+   *  `plans_cash_delete`). Defaults to `canEditCash`. */
+  canDeleteCash?: boolean;
 }
 
 export function PlanMembershipEditDialog({
@@ -83,6 +92,8 @@ export function PlanMembershipEditDialog({
   open,
   onOpenChange,
   canEditCash = true,
+  canEditExistingCash = canEditCash,
+  canDeleteCash = canEditCash,
 }: Props) {
   const qc = useQueryClient();
 
@@ -309,9 +320,8 @@ export function PlanMembershipEditDialog({
       if (cashNumber > 0 && !paymentMode) {
         throw new Error('Payment mode is required when a cash amount is entered.');
       }
-      if (cashNumber > outstanding && outstanding > 0) {
-        throw new Error('Payment cannot exceed the outstanding balance.');
-      }
+      // Overpayment is allowed by product rule (advance / credit — the
+      // outstanding balance may go negative). No cap here or server-side.
       // Enforce the activation gate at the dialog layer too — backend
       // already does this, but the operator sees the failure pre-submit.
       if (
@@ -639,9 +649,9 @@ export function PlanMembershipEditDialog({
                   </div>
                   <PaymentHistoryList
                     advances={advances}
-                    onEdit={canEditCash ? (id) => setCashEditId(id) : undefined}
+                    onEdit={canEditExistingCash ? (id) => setCashEditId(id) : undefined}
                     onDelete={
-                      canEditCash
+                      canDeleteCash
                         ? (id) => {
                             if (window.confirm('Delete this payment? The plan total will be recomputed.')) {
                               deletePayment.mutate(id);
@@ -682,7 +692,6 @@ export function PlanMembershipEditDialog({
                         type="number"
                         inputMode="decimal"
                         min="0"
-                        max={outstanding}
                         step="0.01"
                         value={cashAmount}
                         onChange={(e) => setCashAmount(e.target.value)}
@@ -705,11 +714,6 @@ export function PlanMembershipEditDialog({
                       </div>
                     </div>
                   </div>
-                  {balanceAfter < 0 && (
-                    <p className="mt-2 text-[12px] text-danger">
-                      Amount exceeds outstanding ({fmt(outstanding)}).
-                    </p>
-                  )}
                 </section>
               )}
 
@@ -735,8 +739,8 @@ export function PlanMembershipEditDialog({
             <Button
               size="sm"
               onClick={() => save.mutate()}
-              disabled={save.isPending || !pkg || !bundle || !hasChanges || balanceAfter < 0}
-              title={!hasChanges ? 'No changes to save' : balanceAfter < 0 ? 'Payment exceeds outstanding' : undefined}
+              disabled={save.isPending || !pkg || !bundle || !hasChanges}
+              title={!hasChanges ? 'No changes to save' : undefined}
             >
               {save.isPending && <Loader2 className="size-4 animate-spin" />}
               Update plan

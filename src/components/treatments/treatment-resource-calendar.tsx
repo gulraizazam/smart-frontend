@@ -107,22 +107,33 @@ interface Props {
     date: string;        // YYYY-MM-DD
     time: string;        // HH:mm
   }) => void;
+  /** Centre to open the calendar on. Used when the calendar is launched
+   *  from elsewhere (e.g. the patient card's "New treatment" button,
+   *  which targets the patient's last treatment centre). Seeds the
+   *  location once on mount; the user can still switch centres after. */
+  initialLocationId?: number;
 }
 
-export function TreatmentResourceCalendar({ onOpenEvent, onCreateInSlot }: Props) {
+export function TreatmentResourceCalendar({ onOpenEvent, onCreateInSlot, initialLocationId }: Props) {
   const [date, setDate] = useState(() => todayYmd());
 
   const locations = useLocations();
-  const [locationId, setLocationId] = useState<number | undefined>(undefined);
+  const [locationId, setLocationId] = useState<number | undefined>(
+    () => initialLocationId,
+  );
 
   // Auto-pick the only location for single-centre users, otherwise
   // leave it unset so the user has to choose (the dropdown is visible
   // only when there's more than one).
   useEffect(() => {
     if (!locations.data) return;
-    if (locations.data.length === 1) {
-      setLocationId(locations.data[0].id);
-    }
+    // Don't clobber an explicit seed (initialLocationId) or a choice the
+    // user already made.
+    setLocationId((cur) =>
+      cur === undefined && locations.data!.length === 1
+        ? locations.data![0].id
+        : cur,
+    );
   }, [locations.data]);
 
   const doctors = useDoctors(locationId, { enabled: !!locationId });

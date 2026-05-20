@@ -1,27 +1,10 @@
+import { CentresPill } from '@/components/filters/centres-pill';
+import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  CalendarClock,
-  CalendarDays,
-  ChevronDown,
-  Clock,
-  FileSpreadsheet,
-  FileText,
-  Filter,
-  Search,
-  UserCog,
-  X,
-} from 'lucide-react';
+import { CalendarClock, CalendarDays, Clock, FileSpreadsheet, FileText, Search, UserCog, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import {
-  type AppointmentsFilters,
-  type AppointmentsReportRow,
-  type TimeInterval,
-  buildAppointmentsExportBody,
-  buildDateRange,
-  fetchAppointmentsFilters,
-  fetchAppointmentsReport,
-} from '@/lib/reports/appointments-api';
+import { type AppointmentsReportRow, type TimeInterval, buildAppointmentsExportBody, buildDateRange, fetchAppointmentsFilters, fetchAppointmentsReport } from '@/lib/reports/appointments-api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
@@ -40,18 +23,11 @@ import {
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-
 const TIME_OPTIONS: ReadonlyArray<{ value: TimeInterval; label: string }> = [
   { value: 10, label: '10 minutes' },
   { value: 20, label: '20 minutes' },
   { value: 30, label: '30 minutes' },
 ];
-
 function defaultDateRange(): { from: string; to: string } {
   // Short default — the underlying SQL uses TIMESTAMPDIFF in HAVING which
   // can't be indexed, so wide date ranges scan a lot. Users can widen it.
@@ -64,32 +40,27 @@ function defaultDateRange(): { from: string; to: string } {
     to: to.toISOString().slice(0, 10),
   };
 }
-
 export default function AppointmentsReportPage() {
   const { has } = usePermissions();
   const canView = has('appointments_reports_manage') || has('reports_appointments_manage');
-
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
-  const [centreIds, setCentreIds] = useState<number[]>([]);
+  const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [time, setTime] = useState<TimeInterval>(10);
   const [createdBy, setCreatedBy] = useState<string>('');
   const [search, setSearch] = useState('');
-
   const filters = useQuery({
     queryKey: ['reports', 'appointments', 'filters'] as const,
     queryFn: ({ signal }) => fetchAppointmentsFilters(signal),
     enabled: canView,
   });
-
   type ReportOverride = {
     date_range: string;
     time: TimeInterval;
     centre_id: number[];
     created_by: number | null;
   };
-
   const buildPayload = (overrides?: Partial<ReportOverride>): ReportOverride => ({
     date_range: overrides?.date_range ?? buildDateRange(dateFrom, dateTo),
     time: overrides?.time ?? time,
@@ -101,7 +72,6 @@ export default function AppointmentsReportPage() {
           ? Number(createdBy)
           : null,
   });
-
   const report = useMutation({
     mutationFn: (overrides?: Partial<ReportOverride>) => {
       const p = buildPayload(overrides);
@@ -114,14 +84,11 @@ export default function AppointmentsReportPage() {
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
   });
-
   // No auto-load — the report's underlying query is expensive (HAVING with
   // TIMESTAMPDIFF can't use indexes), so we wait for the user to click
   // "Load report" with their chosen filters rather than firing the heaviest
   // possible default on page open.
-
   const rows = report.data?.rows ?? [];
-
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
@@ -133,7 +100,6 @@ export default function AppointmentsReportPage() {
         String(r.patient_id ?? '').includes(q),
     );
   }, [rows, search]);
-
   const clearFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
@@ -149,7 +115,6 @@ export default function AppointmentsReportPage() {
       created_by: null,
     });
   };
-
   const hasFilters =
     centreIds.length > 0 ||
     createdBy !== '' ||
@@ -157,7 +122,6 @@ export default function AppointmentsReportPage() {
     dateFrom !== initial.from ||
     dateTo !== initial.to ||
     search.trim() !== '';
-
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -168,7 +132,6 @@ export default function AppointmentsReportPage() {
       </div>
     );
   }
-
   const exportPayload = (format: 'pdf' | 'excel') =>
     buildAppointmentsExportBody({
       date_range: buildDateRange(dateFrom, dateTo),
@@ -177,7 +140,6 @@ export default function AppointmentsReportPage() {
       created_by: createdBy ? Number(createdBy) : null,
       format,
     });
-
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -186,7 +148,6 @@ export default function AppointmentsReportPage() {
           Consultations whose first invoice was raised within the chosen window of the appointment being created.
         </p>
       </div>
-
       {/* Filters */}
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -195,6 +156,7 @@ export default function AppointmentsReportPage() {
             value={centreIds}
             onChange={setCentreIds}
             loading={filters.isLoading}
+            locked={centresLocked}
           />
           <FilterSelect
             icon={Clock}
@@ -281,11 +243,9 @@ export default function AppointmentsReportPage() {
           </div>
         </div>
       </Card>
-
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
-
       {/* KPI tiles */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KpiTile
@@ -309,7 +269,6 @@ export default function AppointmentsReportPage() {
           }
         />
       </div>
-
       {/* Table */}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
@@ -360,7 +319,6 @@ export default function AppointmentsReportPage() {
                 ))}
               </>
             )}
-
             {!report.isPending && filteredRows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="py-12 text-center text-[13px] text-fg-muted">
@@ -368,7 +326,6 @@ export default function AppointmentsReportPage() {
                 </TableCell>
               </TableRow>
             )}
-
             {filteredRows.map((r, i) => (
               <Row key={`${r.patient_id ?? 'p'}-${i}`} row={r} />
             ))}
@@ -378,9 +335,7 @@ export default function AppointmentsReportPage() {
     </div>
   );
 }
-
 // ---------------------------------------------------------------------------
-
 function Row({ row }: { row: AppointmentsReportRow }) {
   return (
     <TableRow className="group">
@@ -407,11 +362,9 @@ function Row({ row }: { row: AppointmentsReportRow }) {
     </TableRow>
   );
 }
-
 // ---------------------------------------------------------------------------
 // Filter UI components — same shape as other reports pages.
 // ---------------------------------------------------------------------------
-
 function KpiTile({
   tone,
   label,
@@ -439,7 +392,6 @@ function KpiTile({
     </Card>
   );
 }
-
 function FilterSelect({
   icon: Icon,
   label,
@@ -475,88 +427,5 @@ function FilterSelect({
         ))}
       </select>
     </label>
-  );
-}
-
-function CentresPill({
-  options,
-  value,
-  onChange,
-  loading,
-}: {
-  options: AppointmentsFilters['locations'];
-  value: number[];
-  onChange: (next: number[]) => void;
-  loading: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const allSelected = value.length === 0;
-  const triggerLabel =
-    allSelected
-      ? 'All centres'
-      : value.length === 1
-        ? options.find((o) => o.id === value[0])?.name ?? `${value.length} centre`
-        : `${value.length} centres`;
-  const toggle = (id: number) => {
-    if (value.includes(id)) onChange(value.filter((v) => v !== id));
-    else onChange([...value, id]);
-  };
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={loading}
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-            !allSelected
-              ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
-              : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
-            'disabled:opacity-50',
-          )}
-        >
-          <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
-          <span className="text-fg">{triggerLabel}</span>
-          <ChevronDown className="size-3 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent inline className="p-0 w-[260px]">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-          Centres
-        </div>
-        <div className="max-h-[280px] overflow-y-auto py-1">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
-              allSelected && 'font-medium text-accent-cyan',
-            )}
-          >
-            <input type="checkbox" readOnly checked={allSelected} className="size-3.5" />
-            All centres
-          </button>
-          {options.map((o) => {
-            const checked = value.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
-              >
-                <input type="checkbox" readOnly checked={checked} className="size-3.5" />
-                <span className="truncate text-fg">{o.name}</span>
-              </button>
-            );
-          })}
-          {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
   );
 }

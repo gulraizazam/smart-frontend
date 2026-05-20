@@ -77,6 +77,20 @@ async function confirmDelete(page: import('@playwright/test').Page) {
     .click();
 }
 
+/**
+ * Activate/deactivate now goes through a confirm modal (parity with
+ * delete). The row icon action and the modal's confirm button share the
+ * label ("Deactivate"/"Activate"), so scope the confirm to role=dialog.
+ */
+function confirmStatusButton(
+  page: import('@playwright/test').Page,
+  label: 'Activate' | 'Deactivate',
+) {
+  return page
+    .getByRole('dialog')
+    .getByRole('button', { name: new RegExp(`^${label}$`) });
+}
+
 async function serviceIdByName(
   request: import('@playwright/test').APIRequestContext,
   name: string,
@@ -377,16 +391,20 @@ test.describe('Services — status toggle', () => {
     // (view_inactive_services gate), so we can't resolve the id later.
     const serviceId = await serviceIdByName(request, parentName);
 
-    // Click Deactivate; assert the /status POST returned 200. Then
-    // wait for the datatable refetch and confirm the row has
-    // disappeared from the default (active-only) list. This matches
-    // the production behaviour for admins who lack the
-    // `view_inactive_services` gate — inactive rows are hidden
-    // regardless of the UI filter. The dataset changing is the
-    // canonical signal that the toggle took effect.
+    // Click the row's Deactivate action → confirm modal opens. Confirm
+    // it, assert the /status POST returned 200, then wait for the
+    // datatable refetch and confirm the row has disappeared from the
+    // default (active-only) list. This matches the production behaviour
+    // for admins who lack the `view_inactive_services` gate — inactive
+    // rows are hidden regardless of the UI filter. The dataset changing
+    // is the canonical signal that the toggle took effect.
+    await row.getByRole('button', { name: /Deactivate/i }).click();
+    await expect(
+      page.getByRole('heading', { name: /Deactivate service\?/i }),
+    ).toBeVisible();
     const [deactivateRes] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/services/status') && r.request().method() === 'POST'),
-      row.getByRole('button', { name: /Deactivate/i }).click(),
+      confirmStatusButton(page, 'Deactivate').click(),
     ]);
     expect(deactivateRes.ok()).toBe(true);
     await page.waitForResponse((r) => r.url().includes('/api/services/datatable') && r.request().method() === 'POST');
