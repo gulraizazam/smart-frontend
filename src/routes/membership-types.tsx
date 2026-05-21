@@ -15,6 +15,7 @@ import {
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { usePermissions } from '@/lib/permissions';
 import { formatCurrency } from '@/lib/format';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
@@ -57,6 +58,10 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
  * rows under it) when the type is in use, otherwise hard-deletes.
  */
 export default function MembershipTypesPage() {
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // turns the API 403 into a clean no-permission card.
+  const { has: hasPermission } = usePermissions();
+  const canView = hasPermission('membership_types.list.view');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -120,6 +125,19 @@ export default function MembershipTypesPage() {
       toast.error(err instanceof ApiError ? err.message : (err as Error).message);
     }
   };
+
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Membership Types</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view membership types.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">

@@ -62,7 +62,7 @@ vi.mock('@/lib/permissions', () => ({
   usePermissions: () => ({
     has: (slug: string) => permissionsHasMock(slug),
     hasAny: () => true,
-    list: ['cashflow_manage'],
+    list: ['cashflow.manage'],
   }),
 }));
 
@@ -457,7 +457,7 @@ describe('CashFlowMovementsPage — movements table', () => {
     fetchCashFlowPoolsMock.mockResolvedValue(POOLS);
     fetchStaffSummaryMock.mockResolvedValue(STAFF_SUMMARY);
     // Grant view/create/void but NOT audit.
-    permissionsHasMock.mockImplementation((slug: string) => slug !== 'cashflow_audit_view');
+    permissionsHasMock.mockImplementation((slug: string) => slug !== 'cashflow.audit.view');
 
     render(wrap(<CashFlowMovementsPage />));
     await user.click(await findMovementRow(TRANSFER_ROW));

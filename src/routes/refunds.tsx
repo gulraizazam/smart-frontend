@@ -33,8 +33,10 @@ import { RefundHistoryDialog } from '@/components/refunds/refund-history-dialog'
 
 export default function RefundsPage() {
   const { has } = usePermissions();
-  const canManage = has('refunds_manage');
-  const canCreate = has('refunds_create');
+  // Page-entry gate uses the new dotted catalog; the API enforces
+  // the same gate server-side and turns a missing perm into a 403.
+  const canManage = has('refunds.list.view');
+  const canCreate = has('refunds.create');
 
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);

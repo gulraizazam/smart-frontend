@@ -101,15 +101,23 @@ type ScheduledAppointmentsResp = {
 
 interface Props {
   onOpenEvent: (id: number) => void;
-  /** Omit (or pass `undefined`) to disable the slot-create affordance —
-   *  use this when the user lacks permission to create consultations.
-   *  Drag-drop reschedule is gated separately via `canReschedule`. */
+  /** Fires when a slot is clicked. Always wired by the consultations
+   *  route so it can surface a clear toast on unauthorized click; the
+   *  parent gates internally via `canCreate`. Drag-drop reschedule is
+   *  gated separately via `canReschedule`. */
   onCreateInSlot?: (ctx: {
     locationId: number;
     doctorId: number;
     date: string;        // YYYY-MM-DD
     time: string;        // HH:mm
   }) => void;
+  /** Whether the current user is permitted to create consultations.
+   *  Drives the slot visual cue (cursor, hover). The click itself
+   *  always fires `onCreateInSlot` — the parent toasts when denied
+   *  so the user gets explicit feedback instead of a silent disabled
+   *  affordance. Defaults to true for back-compat with callers that
+   *  haven't migrated to the new contract. */
+  canCreate?: boolean;
   /** When false, drag-drop reschedule is disabled even though events
    *  remain visible + clickable. Defaults to true (back-compat). */
   canReschedule?: boolean;
@@ -123,6 +131,7 @@ interface Props {
 export function ConsultationResourceCalendar({
   onOpenEvent,
   onCreateInSlot,
+  canCreate = true,
   canReschedule = true,
   initialLocationId,
 }: Props) {
@@ -469,6 +478,7 @@ export function ConsultationResourceCalendar({
                   events={merged.eventsByDoctor.get(d.id) ?? []}
                   onOpenEvent={onOpenEvent}
                   onCreateInSlot={onCreateInSlot}
+                  canCreate={canCreate}
                   canReschedule={canReschedule}
                   onDropEvent={handleDrop}
                 />
@@ -513,6 +523,9 @@ interface LaneProps {
   events: CalendarEvent[];
   onOpenEvent: (id: number) => void;
   onCreateInSlot: Props['onCreateInSlot'];
+  /** Visual cue only — the click still fires `onCreateInSlot` so the
+   *  parent can toast a clear "unauthorized" message. */
+  canCreate: boolean;
   /** Forwarded from the page-level Props — when false the slot's
    *  drag-and-drop reschedule handlers are inert. */
   canReschedule: boolean;
@@ -525,7 +538,7 @@ interface LaneProps {
 }
 
 function DoctorLane(props: LaneProps) {
-  const { doctor, date, locationId, startMin, endMin, totalSlots, availability, timeOffs, events, onOpenEvent, onCreateInSlot, canReschedule, onDropEvent } = props;
+  const { doctor, date, locationId, startMin, endMin, totalSlots, availability, timeOffs, events, onOpenEvent, onCreateInSlot, canCreate, canReschedule, onDropEvent } = props;
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
 
   // A slot is "available" if the slot's start minute falls inside any rota segment.
@@ -557,9 +570,11 @@ function DoctorLane(props: LaneProps) {
               <button
                 key={i}
                 type="button"
-                // Slot is interactive only when the user has the
-                // create-consultation permission (parent passes
-                // `onCreateInSlot` only in that case).
+                // Click is always wired so the parent can surface a
+                // clear "unauthorized" toast when `canCreate` is false
+                // (instead of silently swallowing the click and only
+                // 403'ing on submit). The disabled state still kicks
+                // in on non-rota slots.
                 disabled={!available || !onCreateInSlot}
                 onClick={() => {
                   if (!available || !onCreateInSlot) return;
@@ -603,15 +618,21 @@ function DoctorLane(props: LaneProps) {
                 }}
                 className={cn(
                   'block w-full border-t border-hairline transition-colors',
-                  available && onCreateInSlot
+                  available && canCreate
                     ? 'bg-[#e5fdec] hover:bg-[#c6f5d5] cursor-pointer'
                     : available
-                      ? 'bg-[#e5fdec] cursor-default'
+                      ? 'bg-[#e5fdec] cursor-not-allowed'
                       : 'bg-surface/60 cursor-not-allowed',
                   isDragOver && available && canReschedule && 'bg-accent-cyan/20 ring-2 ring-inset ring-accent-cyan',
                 )}
                 style={{ height: SLOT_HEIGHT_PX }}
-                aria-label={available && onCreateInSlot ? `Create consultation at ${minutesToLabel(m)}` : undefined}
+                aria-label={
+                  available
+                    ? canCreate
+                      ? `Create consultation at ${minutesToLabel(m)}`
+                      : `Create consultation at ${minutesToLabel(m)} (no permission)`
+                    : undefined
+                }
               />
             );
           })

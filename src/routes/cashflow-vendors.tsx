@@ -118,18 +118,18 @@ function txDescription(tx: VendorTransaction): string | null {
 
 export default function CashFlowVendorsPage() {
   const { has } = usePermissions();
-  const canView = has('cashflow_vendor_view') || has('cashflow_vendor_manage') || has('cashflow_manage');
-  const canCreate = has('cashflow_vendor_create');
-  const canEdit = has('cashflow_vendor_edit');
-  const canToggle = has('cashflow_vendor_toggle');
-  const canTransaction = has('cashflow_vendor_transaction');
-  const canDeliver = has('cashflow_vendor_deliver');
-  const canTransactionEdit = has('cashflow_vendor_transaction_edit');
-  const canTransactionDelete = has('cashflow_vendor_transaction_delete');
-  const canManage = has('cashflow_vendor_manage');
-  const canRequest = has('cashflow_vendor_request');
-  const canAudit = has('cashflow_audit_view');
-  const canExport = has('cashflow_vendor_ledger_export');
+  const canView = has('cashflow.vendor.view') || has('cashflow.vendor.manage') || has('cashflow.manage');
+  const canCreate = has('cashflow.vendor.create');
+  const canEdit = has('cashflow.vendor.edit');
+  const canToggle = has('cashflow.vendor.toggle');
+  const canTransaction = has('cashflow.vendor.transaction.create');
+  const canDeliver = has('cashflow.vendor.deliver');
+  const canTransactionEdit = has('cashflow.vendor.transaction.edit');
+  const canTransactionDelete = has('cashflow.vendor.transaction.delete');
+  const canManage = has('cashflow.vendor.manage');
+  const canRequest = has('cashflow.vendor.request');
+  const canAudit = has('cashflow.audit.view');
+  const canExport = has('cashflow.vendor.ledger.export');
 
   const [searchParams, setSearchParams] = useSearchParams();
   const vendorParam = searchParams.get('vendor');

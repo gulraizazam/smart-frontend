@@ -86,7 +86,7 @@ vi.mock('@/lib/permissions', () => ({
   usePermissions: () => ({
     has: (slug: string) => permissionsHasMock(slug),
     hasAny: () => true,
-    list: ['cashflow_settings'],
+    list: ['cashflow.settings.manage'],
   }),
 }));
 
@@ -262,7 +262,7 @@ describe('PendingRequestsCard — permission gating', () => {
 
   it('hides vendor approve/dismiss when the user lacks cashflow_vendor_manage', async () => {
     seedDefaultMocks();
-    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow_vendor_manage');
+    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow.vendor.manage');
     fetchVendorRequestsMock.mockResolvedValue({
       data: [VENDOR_ROW],
       meta: { current_page: 1, last_page: 1, per_page: 25, total: 1 },
@@ -282,7 +282,7 @@ describe('PendingRequestsCard — permission gating', () => {
 
   it('hides category approve/dismiss when the user lacks cashflow_category_manage', async () => {
     seedDefaultMocks();
-    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow_category_manage');
+    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow.category.manage');
     fetchVendorRequestsMock.mockResolvedValue({
       data: [],
       meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 },

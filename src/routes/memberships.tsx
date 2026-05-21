@@ -21,6 +21,7 @@ import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/format';
 import { toast } from '@/lib/toast';
+import { usePermissions } from '@/lib/permissions';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
@@ -76,6 +77,10 @@ const ASSIGNED_OPTIONS = [
  * the patient profile.
  */
 export default function MembershipsPage() {
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // turns the API 403 into a clean no-permission card.
+  const { has: hasPermission } = usePermissions();
+  const canView = hasPermission('memberships.list.view');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
@@ -156,6 +161,19 @@ export default function MembershipsPage() {
       toast.error(err instanceof ApiError ? err.message : (err as Error).message);
     }
   };
+
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Memberships</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view memberships.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">

@@ -6,25 +6,25 @@ export type CashflowChild = {
 };
 
 export const CASHFLOW_CHILDREN: readonly CashflowChild[] = [
-  { to: '/cashflow/payments', gates: ['cashflow_expense_view', 'cashflow_manage'] },
+  { to: '/cashflow/payments', gates: ['cashflow.expense.view', 'cashflow.manage'] },
   // Cash Movements is the unified home for Transfers + Staff Advances +
   // Staff Returns + Staff-to-Staff handovers. Any of those view slugs
   // admits the user.
   {
     to: '/cashflow/movements',
     gates: [
-      'cashflow_transfer_view',
-      'cashflow_staff_advance_view',
-      'cashflow_staff_advance',
-      'cashflow_manage',
+      'cashflow.transfer.view',
+      'cashflow.staff_advance.view',
+      'cashflow.staff_advance.view',
+      'cashflow.manage',
     ],
   },
   {
     to: '/cashflow/vendors',
-    gates: ['cashflow_vendor_view', 'cashflow_vendor_manage', 'cashflow_manage'],
+    gates: ['cashflow.vendor.view', 'cashflow.vendor.manage', 'cashflow.manage'],
   },
-  { to: '/cashflow/fdm', gates: ['cashflow_fdm_view', 'cashflow_manage'] },
-  { to: '/cashflow/settings', gates: ['cashflow_settings'] },
+  { to: '/cashflow/fdm', gates: ['cashflow.fdm.view', 'cashflow.manage'] },
+  { to: '/cashflow/settings', gates: ['cashflow.settings.manage'] },
 ];
 
 export function firstAllowedCashflowChild(

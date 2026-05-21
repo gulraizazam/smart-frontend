@@ -19,7 +19,7 @@ import { useDocumentTitle } from '@/lib/use-document-title';
  * `?auto=1` fires `window.print()` once the data + logo settle, then
  * closes the tab on `afterprint`. Without it the page just renders.
  *
- * Auth is enforced by the API (`invoices_manage`). On 401 we bounce to
+ * Auth is enforced by the API (`invoices.detail.view`). On 401 we bounce to
  * /login — same fallback used by the sibling print routes.
  */
 

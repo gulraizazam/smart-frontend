@@ -158,9 +158,9 @@ export default function CashFlowExpensesPage() {
   // Permissions are intentionally permissive on the read side — the server
   // will block writes if the user lacks the corresponding gate. We still
   // hide buttons we know they can't use to keep the UI calm.
-  const canView = has('cashflow_expense_view') || has('cashflow_manage');
-  const canCreate = has('cashflow_expense_create');
-  const canEdit = has('cashflow_expense_edit');
+  const canView = has('cashflow.expense.view') || has('cashflow.manage');
+  const canCreate = has('cashflow.expense.create');
+  const canEdit = has('cashflow.expense.edit');
   const { user } = useAuth();
   const currentUserId = typeof user?.id === 'number' ? user.id : null;
   // Creator escape hatch (2026-05-14): the row's creator can edit
@@ -174,10 +174,10 @@ export default function CashFlowExpensesPage() {
     if (e.status !== 'rejected' && e.status !== 'pending') return false;
     return currentUserId !== null && e.creator?.id === currentUserId;
   };
-  const canVoid = has('cashflow_expense_void');
-  const canUnflag = has('cashflow_expense_unflag');
-  const canReject = has('cashflow_expense_reject');
-  const canApprove = has('cashflow_expense_approve');
+  const canVoid = has('cashflow.expense.void');
+  const canUnflag = has('cashflow.expense.unflag');
+  const canReject = has('cashflow.expense.reject');
+  const canApprove = has('cashflow.expense.approve');
 
   // Approve action — fires immediately, no reason prompt. Keep optimistic
   // simple: invalidate the list query so the row re-renders with the
@@ -194,9 +194,9 @@ export default function CashFlowExpensesPage() {
       toast.error(msg);
     },
   });
-  const canExport = has('cashflow_expense_export');
-  const canViewAudit = has('cashflow_audit_view');
-  const canDuplicate = has('cashflow_expense_duplicate');
+  const canExport = has('cashflow.expense.export');
+  const canViewAudit = has('cashflow.audit.view');
+  const canDuplicate = has('cashflow.expense.duplicate');
 
   const [statusFilter, setStatusFilter] = useState<ExpenseStatusFilter>('');
   const [search, setSearch] = useState('');

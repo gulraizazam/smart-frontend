@@ -16,6 +16,7 @@ import {
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { usePermissions } from '@/lib/permissions';
 import { formatCurrency, initials } from '@/lib/format';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { ListSearchInput } from '@/components/ui/list-search-input';
@@ -58,6 +59,10 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
  * column headers, hover-highlight rows, phone search + voucher type filter.
  */
 export default function VouchersPage() {
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // turns the API 403 into a clean no-permission card.
+  const { has: hasPermission } = usePermissions();
+  const canView = hasPermission('vouchers.list.view');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchInput, setSearchInput] = useState('');
@@ -124,6 +129,19 @@ export default function VouchersPage() {
       toast.error(err instanceof ApiError ? err.message : (err as Error).message);
     }
   };
+
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Vouchers</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view vouchers.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">

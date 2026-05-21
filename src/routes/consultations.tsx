@@ -138,7 +138,6 @@ export default function ConsultationsPage() {
   const canCopyWhatsapp = has('consultations.copy_whatsapp');
   const canViewSmsLogs = has('consultations.view_sms_logs');
   const canViewActivity = has('consultations.view_activity');
-  const canInvoiceView = has('consultations.invoice.view');
   const canInvoiceCreate = has('consultations.invoice.create');
   // Back-compat aliases so the rest of the file keeps reading the
   // pre-audit names. canManage now means "can edit / change status /
@@ -546,25 +545,27 @@ export default function ConsultationsPage() {
         <ConsultationResourceCalendar
           initialLocationId={launch.locationId}
           onOpenEvent={(id) => setDetailId(id)}
-          // Without `appointments_consultancy` (or `appointments_manage`)
-          // the user can't create from a slot — swallow the click so the
-          // form dialog doesn't open and immediately 403 on submit.
-          onCreateInSlot={
-            canCreate
-              ? ({ locationId, doctorId, date, time }) => {
-                  setCreatePrefill({
-                    location_id: locationId,
-                    doctor_id: doctorId,
-                    scheduled_date: date,
-                    scheduled_time: time,
-                    // Carried from a patient-card launch so the form
-                    // resolves that patient via its phone lead-lookup.
-                    phone: launch.phone || undefined,
-                  });
-                  setAddOpen(true);
-                }
-              : undefined
-          }
+          // Slot click is always wired so we can surface a clear
+          // "unauthorized" toast on click instead of silently no-op'ing
+          // (the dialog used to open and only 403 on submit, which
+          // looked like a generic save failure to the user).
+          onCreateInSlot={({ locationId, doctorId, date, time }) => {
+            if (!canCreate) {
+              toast.error("You don't have permission to create consultations.");
+              return;
+            }
+            setCreatePrefill({
+              location_id: locationId,
+              doctor_id: doctorId,
+              scheduled_date: date,
+              scheduled_time: time,
+              // Carried from a patient-card launch so the form
+              // resolves that patient via its phone lead-lookup.
+              phone: launch.phone || undefined,
+            });
+            setAddOpen(true);
+          }}
+          canCreate={canCreate}
           canReschedule={canReschedule}
         />
       )}
@@ -971,7 +972,7 @@ export default function ConsultationsPage() {
                             onClick={() => handleCopyWhatsappMessage(row.id)}
                           />
                         )}
-                        {(canInvoiceView || canInvoiceCreate) && (
+                        {canInvoiceCreate && (
                           <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                         )}
                         {canViewSmsLogs && (
@@ -1080,7 +1081,7 @@ export default function ConsultationsPage() {
                     {canEdit && (
                       <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                     )}
-                    {(canInvoiceView || canInvoiceCreate) && (
+                    {canInvoiceCreate && (
                       <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                     )}
                     {canViewSmsLogs && (

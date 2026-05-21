@@ -22,12 +22,12 @@ describe('hasPermission', () => {
   });
 
   it('returns true when the gate is in the list', () => {
-    expect(hasPermission(['cashflow_manage'], 'cashflow_manage')).toBe(true);
+    expect(hasPermission(['cashflow.manage'], 'cashflow.manage')).toBe(true);
   });
 
   it('returns false when the gate is missing from a defined list', () => {
-    expect(hasPermission(['foo'], 'cashflow_manage')).toBe(false);
-    expect(hasPermission([], 'cashflow_manage')).toBe(false);
+    expect(hasPermission(['foo'], 'cashflow.manage')).toBe(false);
+    expect(hasPermission([], 'cashflow.manage')).toBe(false);
   });
 });
 
@@ -80,9 +80,9 @@ describe('usePermissions', () => {
     });
     const { result } = renderHook(() => usePermissions());
     expect(result.current.isSuperAdmin).toBe(true);
-    expect(result.current.has('cashflow_expense_view')).toBe(true);
+    expect(result.current.has('cashflow.expense.view')).toBe(true);
     expect(result.current.has('any_gate_at_all')).toBe(true);
-    expect(result.current.hasAny(['cashflow_manage', 'cashflow_expense_view'])).toBe(true);
+    expect(result.current.hasAny(['cashflow.manage', 'cashflow.expense.view'])).toBe(true);
   });
 
   it('respects the permissions list for non-super-admin users', () => {
@@ -92,14 +92,14 @@ describe('usePermissions', () => {
         name: 'Manager',
         email: 'm@x',
         role: 'Branch Manager',
-        permissions: ['cashflow_manage'],
+        permissions: ['cashflow.manage'],
       } as AuthUser,
     });
     const { result } = renderHook(() => usePermissions());
     expect(result.current.isSuperAdmin).toBe(false);
-    expect(result.current.has('cashflow_manage')).toBe(true);
-    expect(result.current.has('cashflow_expense_view')).toBe(false);
-    expect(result.current.list).toEqual(['cashflow_manage']);
+    expect(result.current.has('cashflow.manage')).toBe(true);
+    expect(result.current.has('cashflow.expense.view')).toBe(false);
+    expect(result.current.list).toEqual(['cashflow.manage']);
   });
 
   it('falls open when permissions list is missing (legacy)', () => {

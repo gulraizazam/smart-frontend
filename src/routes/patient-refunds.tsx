@@ -28,7 +28,10 @@ export default function PatientRefundsPage() {
   const params = useParams();
   const patientId = Number(params.id);
   const { has } = usePermissions();
-  const canManage = has('patients_refund_manage') || has('refunds_manage');
+  // Patient-card scope keeps `patients_refund_manage` (Patients audit
+  // owns that token). For the global module fallback, use the new
+  // dotted catalog.
+  const canManage = has('patients_refund_manage') || has('refunds.list.view');
 
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);

@@ -96,11 +96,11 @@ export const NAV: NavItem[] = [
         { label: 'Bundles', to: '/bundles', implemented: true, permission: 'bundles.list.view' },
         { label: 'Packages', to: '/packages', implemented: true, permission: 'packages.list.view' },
         { label: 'Plans', to: '/plans', implemented: true, permission: 'plans.list.view' },
-        { label: 'Discounts', to: '/discounts', implemented: true },
-        { label: 'Voucher Types', to: '/voucher-types', implemented: true, permission: 'voucher_types_manage' },
-        { label: 'Vouchers', to: '/vouchers', implemented: true },
-        { label: 'Membership Types', to: '/membership-types', implemented: true },
-        { label: 'Memberships', to: '/memberships', implemented: true },
+        { label: 'Discounts', to: '/discounts', implemented: true, permission: 'discounts.list.view' },
+        { label: 'Voucher Types', to: '/voucher-types', implemented: true, permission: 'voucher_types.list.view' },
+        { label: 'Vouchers', to: '/vouchers', implemented: true, permission: 'vouchers.list.view' },
+        { label: 'Membership Types', to: '/membership-types', implemented: true, permission: 'membership_types.list.view' },
+        { label: 'Memberships', to: '/memberships', implemented: true, permission: 'memberships.list.view' },
       ],
     },
   },
@@ -111,9 +111,9 @@ export const NAV: NavItem[] = [
       label: 'Finance',
       icon: Wallet,
       items: [
-        { label: 'Invoices', to: '/invoices', implemented: true, permission: 'invoices_manage' },
-        { label: 'Refunds', to: '/refunds', implemented: true },
-        { label: 'Payment Modes', to: '/payment-modes', implemented: true, permission: 'payment_modes_manage' },
+        { label: 'Invoices', to: '/invoices', implemented: true, permission: 'invoices.list.view' },
+        { label: 'Refunds', to: '/refunds', implemented: true, permission: 'refunds.list.view' },
+        { label: 'Payment Modes', to: '/payment-modes', implemented: true, permission: 'payment_modes.list.view' },
       ],
     },
   },
@@ -125,21 +125,21 @@ export const NAV: NavItem[] = [
       icon: Banknote,
       items: [
         // Each Cash Flow screen has its own view gate (defined in
-        // CashflowPermissionsSeeder + CashFlowPolicy). `cashflow_manage`
-        // is the admin override that grants every screen — pass both as
-        // an array so `filterNavByPermissions` uses any-of semantics. A
-        // user with zero cashflow permissions sees no items here, and
-        // `filterNavByPermissions` then prunes the entire Cash Flow group
-        // so the section header disappears too.
-        { label: 'Payments', to: '/cashflow/payments', implemented: true, permission: ['cashflow_expense_view', 'cashflow_manage'] },
+        // `2026_06_09_120000_add_cashflow_module_permissions` + CashFlowPolicy).
+        // `cashflow.manage` is the admin override that grants every screen —
+        // pass both as an array so `filterNavByPermissions` uses any-of
+        // semantics. A user with zero cashflow permissions sees no items
+        // here, and `filterNavByPermissions` then prunes the entire Cash
+        // Flow group so the section header disappears too.
+        { label: 'Payments', to: '/cashflow/payments', implemented: true, permission: ['cashflow.expense.view', 'cashflow.manage'] },
         // Cash Movements is the unified home for Transfers + Staff Advances +
         // Staff Returns + Staff-to-Staff handovers. The legacy
         // /cashflow/transfers and /cashflow/staff paths still resolve (they
         // redirect to /cashflow/movements via main.tsx) so any stale
         // bookmarks land here.
-        { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow_transfer_view', 'cashflow_staff_advance_view', 'cashflow_staff_advance', 'cashflow_manage'] },
-        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow_vendor_view', 'cashflow_manage'] },
-        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow_settings', 'cashflow_manage'] },
+        { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow.transfer.view', 'cashflow.staff_advance.view', 'cashflow.manage'] },
+        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.manage'] },
+        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow.settings.manage', 'cashflow.manage'] },
       ],
     },
   },
@@ -150,9 +150,9 @@ export const NAV: NavItem[] = [
       label: 'Inventory',
       icon: Warehouse,
       items: [
-        { label: 'Brand', to: '/inventory/brands', implemented: true },
-        { label: 'Product', to: '/inventory/products', implemented: true },
-        { label: 'Order', to: '/inventory/orders', implemented: true },
+        { label: 'Brand', to: '/inventory/brands', implemented: true, permission: ['inventory.brand.view', 'inventory.manage'] },
+        { label: 'Product', to: '/inventory/products', implemented: true, permission: ['inventory.product.view', 'inventory.manage'] },
+        { label: 'Order', to: '/inventory/orders', implemented: true, permission: ['inventory.order.view', 'inventory.manage'] },
       ],
     },
   },

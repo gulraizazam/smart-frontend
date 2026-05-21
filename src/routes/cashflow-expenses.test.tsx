@@ -54,7 +54,7 @@ vi.mock('@/lib/permissions', () => ({
   usePermissions: () => ({
     has: (slug: string) => permissionsHasMock(slug),
     hasAny: () => true,
-    list: ['cashflow_manage'],
+    list: ['cashflow.manage'],
   }),
 }));
 
@@ -467,7 +467,7 @@ describe('CashFlowExpensesPage — Phase 4 duplicate gating', () => {
   });
 
   it('hides the Copy row action when the user lacks cashflow_expense_duplicate', async () => {
-    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow_expense_duplicate');
+    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow.expense.duplicate');
     fetchExpensesMock.mockResolvedValue(listResponse([
       makeExpense({
         id: 21,
@@ -486,7 +486,7 @@ describe('CashFlowExpensesPage — Phase 4 duplicate gating', () => {
   });
 
   it('hides the Copy row action when the user has cashflow_expense_duplicate but lacks cashflow_expense_create', async () => {
-    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow_expense_create');
+    permissionsHasMock.mockImplementation((slug) => slug !== 'cashflow.expense.create');
     fetchExpensesMock.mockResolvedValue(listResponse([
       makeExpense({
         id: 22,

@@ -18,6 +18,7 @@ import {
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { usePermissions } from '@/lib/permissions';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
@@ -59,6 +60,10 @@ import { UserVoucherCreateDialog } from '@/components/vouchers/user-voucher-crea
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export default function VoucherTypesPage() {
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // turns the API 403 into a clean no-permission card.
+  const { has: hasPermission } = usePermissions();
+  const canView = hasPermission('voucher_types.list.view');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -128,17 +133,32 @@ export default function VoucherTypesPage() {
     }
   };
 
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Voucher Types</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view voucher types.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <ListPageHeader
         title="Voucher Types"
         total={total}
         actions={
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" />
-            <span className="hidden xs:inline">Add voucher type</span>
-            <span className="xs:hidden">Add</span>
-          </Button>
+          perms.create !== false ? (
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" />
+              <span className="hidden xs:inline">Add voucher type</span>
+              <span className="xs:hidden">Add</span>
+            </Button>
+          ) : null
         }
       />
 

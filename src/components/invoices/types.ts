@@ -3,7 +3,7 @@
  *
  *   GET  /api/invoices                         → InvoicesIndexResponse (paginated)
  *   GET  /api/invoices/{id}                    → InvoiceDetail
- *   POST /api/invoices/{id}/cancel             → {} (gated by invoices_cancel)
+ *   POST /api/invoices/{id}/cancel             → {} (gated by invoices.cancel)
  *   GET  /api/invoices/{id}/sms-logs           → InvoiceSMSLog[]
  *   POST /api/invoices/{id}/resend-sms         → {} body: { id: number }
  */

@@ -129,7 +129,6 @@ export default function TreatmentsPage() {
   const canReschedule = has('treatments.reschedule');
   const canExport = has('treatments.export');
   const canViewSmsLogs = has('treatments.view_sms_logs');
-  const canInvoiceView = has('treatments.invoice.view');
   const canInvoiceCreate = has('treatments.invoice.create');
   // Feedback uses the dedicated feedbacks module perms — kept separate.
   const canFeedback = has('feedbacks_create');
@@ -936,7 +935,7 @@ export default function TreatmentsPage() {
                         {canEdit && (
                           <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                         )}
-                        {(canInvoiceView || canInvoiceCreate) && (
+                        {canInvoiceCreate && (
                           <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                         )}
                         {canViewSmsLogs && (
@@ -1048,7 +1047,7 @@ export default function TreatmentsPage() {
                     {canEdit && (
                       <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                     )}
-                    {(canInvoiceView || canInvoiceCreate) && (
+                    {canInvoiceCreate && (
                       <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                     )}
                     {canViewSmsLogs && (
