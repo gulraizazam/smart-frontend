@@ -62,9 +62,11 @@ export default function PaymentModesPage() {
   const { filters, page, perPage, sort, dialog } = useAppSelector((s) => s.paymentModes);
   const { has } = usePermissions();
 
-  const canManage = has('payment_modes_manage');
-  const canCreate = has('payment_modes_create');
-  const canSort = has('payment_modes_sort');
+  // Page-entry gate uses the new dotted catalog; the API enforces
+  // the same gate server-side and turns a missing perm into a 403.
+  const canManage = has('payment_modes.list.view');
+  const canCreate = has('payment_modes.create');
+  const canSort = has('payment_modes.sort');
 
   const [nameInput, setNameInput] = useState(filters.name);
   useEffect(() => {
@@ -109,9 +111,9 @@ export default function PaymentModesPage() {
   const total = meta?.total ?? 0;
   const totalPages = meta?.pages ?? 1;
   const perms = query.data?.permissions ?? {};
-  const canEdit = canManage && perms.edit !== false && has('payment_modes_edit');
-  const canDelete = canManage && perms.delete !== false && has('payment_modes_destroy');
-  const canToggleActive = canManage && (has('payment_modes_active') || has('payment_modes_inactive'));
+  const canEdit = canManage && perms.edit !== false && has('payment_modes.edit');
+  const canDelete = canManage && perms.delete !== false && has('payment_modes.destroy');
+  const canToggleActive = canManage && (has('payment_modes.activate') || has('payment_modes.deactivate'));
 
   const paymentTypeLabel = PAYMENT_TYPE_OPTIONS.find((o) => o.id === filters.paymentType)?.name;
 

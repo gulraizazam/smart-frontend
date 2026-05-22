@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Pin, PinOff, Send, Pencil, Trash2, X, Check } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,9 +23,16 @@ type NotesResponse = PatientNote[];
 export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
   const qc = useQueryClient();
   const { user } = useAuth();
+  const { has } = usePermissions();
   const currentUserId = typeof user?.id === 'number' ? user.id : 0;
   const isSuperAdmin =
     typeof user?.role === 'string' && user.role.toLowerCase().includes('super');
+  const canViewNotes = has('patients.notes.view');
+  const canCreateNote = has('patients.notes.create');
+  const canPinNote = has('patients.notes.pin');
+  // `notes.manage` grants the override switch — edit/delete other users'
+  // notes. Super-admins always have the override via Gate::before.
+  const canManageAnyNote = isSuperAdmin || has('patients.notes.manage');
 
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -63,6 +71,13 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
     return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
   });
 
+  // Notes-view gate hides the whole section; the server also enforces this
+  // on /api/patients/{id}/notes so an attacker can't bypass it by skipping
+  // the SPA.
+  if (!canViewNotes) {
+    return null;
+  }
+
   return (
     <section>
       <h3 className="mb-2 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
@@ -87,7 +102,8 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
         <ul className="space-y-2.5">
           {items.map((n) => {
             const isOwner = n.created_by?.id === currentUserId;
-            const canEdit = isOwner || isSuperAdmin;
+            const canEdit = isOwner || canManageAnyNote;
+            const canPinThis = canEdit && canPinNote;
             const isEditing = editingId === n.id;
             return (
               <li
@@ -107,7 +123,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
                     )}
                   </div>
                   <div className="flex items-center gap-0.5">
-                    {canEdit && (
+                    {canPinThis && (
                       <button
                         type="button"
                         aria-label={n.is_pinned ? 'Unpin' : 'Pin'}
@@ -181,37 +197,42 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
         </ul>
       )}
 
-      {/* Composer */}
-      <form
-        className="mt-3 flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const v = draft.trim();
-          if (v) add.mutate(v);
-        }}
-      >
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Add a note…"
-          rows={2}
-          disabled={add.isPending}
-          className="flex-1 rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
-        />
-        <Button
-          type="submit"
-          size="icon"
-          variant="accent"
-          disabled={!draft.trim() || add.isPending}
-          aria-label="Post note"
-        >
-          {add.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-        </Button>
-      </form>
-      {add.error && (
-        <p role="alert" className="mt-1 text-[12px] text-danger">
-          {(add.error as ApiError).message}
-        </p>
+      {/* Composer — gated on notes.create so read-only viewers see the list
+          but no add affordance. */}
+      {canCreateNote && (
+        <>
+          <form
+            className="mt-3 flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const v = draft.trim();
+              if (v) add.mutate(v);
+            }}
+          >
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Add a note…"
+              rows={2}
+              disabled={add.isPending}
+              className="flex-1 rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              variant="accent"
+              disabled={!draft.trim() || add.isPending}
+              aria-label="Post note"
+            >
+              {add.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            </Button>
+          </form>
+          {add.error && (
+            <p role="alert" className="mt-1 text-[12px] text-danger">
+              {(add.error as ApiError).message}
+            </p>
+          )}
+        </>
       )}
     </section>
   );

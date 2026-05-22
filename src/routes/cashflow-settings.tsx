@@ -125,7 +125,7 @@ type DialogState =
 
 export default function CashFlowSettingsPage() {
   const { has } = usePermissions();
-  const canManage = has('cashflow_settings');
+  const canManage = has('cashflow.settings.manage');
 
   const settings = useQuery({
     queryKey: ['cashflow', 'settings'],
@@ -1792,8 +1792,8 @@ function PendingRequestsCard() {
   // Backend gates approve/dismiss on these slugs — hide the buttons for users
   // who'd just get a 403 on click. We still render the rows so admins without
   // manage rights can see what's pending and ask the right person to act.
-  const canManageVendors = has('cashflow_vendor_manage');
-  const canManageCategories = has('cashflow_category_manage');
+  const canManageVendors = has('cashflow.vendor.manage');
+  const canManageCategories = has('cashflow.category.manage');
 
   const vendorRequests = useQuery({
     queryKey: ['cashflow', 'vendor-requests', 'pending'] as const,

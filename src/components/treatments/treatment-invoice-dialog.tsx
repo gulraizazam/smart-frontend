@@ -133,6 +133,9 @@ function checkConsumptionLock(args: {
 export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
   const open = treatmentId !== null;
   const qc = useQueryClient();
+  // Permission gating happens at the row-icon level — the parent only
+  // renders the trigger if the user holds `treatments.invoice.create`,
+  // so this dialog can assume the user is permitted to save+print.
 
   const invoiceQuery = useQuery({
     queryKey: ['treatments', 'invoice', treatmentId],

@@ -95,9 +95,16 @@ type BundleFilterValues = {
 export default function BundlesPage() {
   const qc = useQueryClient();
   const { has } = usePermissions();
-  const canViewInactive = has('view_inactive_packages');
-  const canEditCatalog = has('packages_edit');
-  const canCreate = has('packages_create');
+  // Bundles uses the dedicated `bundles.*` catalog (introduced in
+  // 2026_05_29_120000). It used to share `packages_*` perms with the
+  // multi-service Packages page — splitting them gives ops independent
+  // control per module. Page-entry gate (`bundles.list.view`) is enforced
+  // server-side too; the no-permission card below just gives a clean UX.
+  const canView = has('bundles.list.view');
+  const canViewInactive = has('bundles.list.view_inactive');
+  const canEditCatalog = has('bundles.sort');
+  const canCreate = has('bundles.create');
+  const canBulkCreate = has('bundles.bulk_create');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -203,6 +210,19 @@ export default function BundlesPage() {
   const togglePresetInactive = () =>
     setStatusFilter((s) => (s === '0' ? '' : '0'));
 
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Bundles</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view bundles.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -225,7 +245,7 @@ export default function BundlesPage() {
               </Button>
             </>
           )}
-          {canCreate && (
+          {canBulkCreate && (
             <>
               <Button variant="secondary" size="sm" onClick={() => setBulkOpen(true)} className="hidden sm:inline-flex">
                 <Layers className="size-3.5" /> Bulk create
@@ -233,12 +253,14 @@ export default function BundlesPage() {
               <Button variant="secondary" size="icon" aria-label="Bulk create" className="sm:hidden" onClick={() => setBulkOpen(true)}>
                 <Layers className="size-4" />
               </Button>
-              <Button size="sm" onClick={() => setAddOpen(true)}>
-                <Plus className="size-3.5" />
-                <span className="hidden xs:inline sm:inline">Add bundle</span>
-                <span className="xs:hidden sm:hidden">Add</span>
-              </Button>
             </>
+          )}
+          {canCreate && (
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" />
+              <span className="hidden xs:inline sm:inline">Add bundle</span>
+              <span className="xs:hidden sm:hidden">Add</span>
+            </Button>
           )}
         </div>
       </div>
@@ -265,10 +287,10 @@ export default function BundlesPage() {
             />
           }
         />
-        {/* Mirrors legacy filters.blade.php: the Status pill is only
-            rendered when the operator has `view_inactive_packages`
-            (otherwise picking "Inactive" is a no-op for them anyway —
-            the backend filters those rows out). */}
+        {/* Status pill is only rendered when the operator can see
+            inactive bundles (`bundles.list.view_inactive`); otherwise
+            picking "Inactive" is a no-op for them — the backend filters
+            inactive rows out. */}
         {canViewInactive && (
           <FilterPill
             icon={Tag}
@@ -292,7 +314,7 @@ export default function BundlesPage() {
 
       {/* Quick-filter preset chips — one-click status scans operators
           would otherwise reach for via the Status pill. Pure derived
-          state on `statusFilter`. Gated behind view_inactive_packages
+          state on `statusFilter`. Gated behind bundles.list.view_inactive
           like the Status pill (status filtering is a no-op without it). */}
       {canViewInactive && (
         <div className="flex flex-wrap items-center gap-1.5">

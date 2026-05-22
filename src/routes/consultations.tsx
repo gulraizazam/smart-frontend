@@ -123,17 +123,26 @@ export default function ConsultationsPage() {
   const qc = useQueryClient();
   const { has } = usePermissions();
 
-  // Surface the same permission slugs the backend enforces so action
-  // buttons hide / disable for users who would otherwise see them only
-  // to get a 403 on click. Backend gates live on the api/consultancy
-  // endpoints (`appointments_manage` for write, `appointments_view` for
-  // read, `appointments_consultancy` for create, `appointments_export`
-  // for the XLSX export).
-  const canManage = has('appointments_manage');
-  const canCreate = has('appointments_consultancy') || canManage;
-  const canDelete = canManage;
-  const canView = canManage || has('appointments_view');
-  const canExport = has('appointments_export');
+  // Permission flags mirror the backend `consultations.*` catalog —
+  // `usePermissions().has()` reads the user's permissions snapshot, so
+  // revoking a perm hides the affordance after a hard-refresh. The
+  // server still enforces every gate; these flags are UX, not security.
+  const canView = has('consultations.list.view');
+  const canDetail = has('consultations.detail.view');
+  const canCreate = has('consultations.create');
+  const canEdit = has('consultations.edit');
+  const canDelete = has('consultations.delete');
+  const canUpdateStatus = has('consultations.update_status');
+  const canReschedule = has('consultations.reschedule');
+  const canExport = has('consultations.export');
+  const canCopyWhatsapp = has('consultations.copy_whatsapp');
+  const canViewSmsLogs = has('consultations.view_sms_logs');
+  const canViewActivity = has('consultations.view_activity');
+  const canInvoiceCreate = has('consultations.invoice.create');
+  // Back-compat aliases so the rest of the file keeps reading the
+  // pre-audit names. canManage now means "can edit / change status /
+  // invoice / etc.", which is what those call sites historically meant.
+  const canManage = canEdit;
 
   // Launch intent from the patient card's "New consultation" button:
   //   /consultancies?view=calendar&location_id=49&patient_phone=03001234567
@@ -536,26 +545,28 @@ export default function ConsultationsPage() {
         <ConsultationResourceCalendar
           initialLocationId={launch.locationId}
           onOpenEvent={(id) => setDetailId(id)}
-          // Without `appointments_consultancy` (or `appointments_manage`)
-          // the user can't create from a slot — swallow the click so the
-          // form dialog doesn't open and immediately 403 on submit.
-          onCreateInSlot={
-            canCreate
-              ? ({ locationId, doctorId, date, time }) => {
-                  setCreatePrefill({
-                    location_id: locationId,
-                    doctor_id: doctorId,
-                    scheduled_date: date,
-                    scheduled_time: time,
-                    // Carried from a patient-card launch so the form
-                    // resolves that patient via its phone lead-lookup.
-                    phone: launch.phone || undefined,
-                  });
-                  setAddOpen(true);
-                }
-              : undefined
-          }
-          canReschedule={canManage}
+          // Slot click is always wired so we can surface a clear
+          // "unauthorized" toast on click instead of silently no-op'ing
+          // (the dialog used to open and only 403 on submit, which
+          // looked like a generic save failure to the user).
+          onCreateInSlot={({ locationId, doctorId, date, time }) => {
+            if (!canCreate) {
+              toast.error("You don't have permission to create consultations.");
+              return;
+            }
+            setCreatePrefill({
+              location_id: locationId,
+              doctor_id: doctorId,
+              scheduled_date: date,
+              scheduled_time: time,
+              // Carried from a patient-card launch so the form
+              // resolves that patient via its phone lead-lookup.
+              phone: launch.phone || undefined,
+            });
+            setAddOpen(true);
+          }}
+          canCreate={canCreate}
+          canReschedule={canReschedule}
         />
       )}
 
@@ -850,10 +861,11 @@ export default function ConsultationsPage() {
                 // which broke on rename and missed is_unscheduled / is_cancelled).
                 const flags = row.appointment_status;
                 const isTerminalStatus = !!(flags?.is_arrived || flags?.is_converted);
-                // The status pill + scheduled cell are interactive only
-                // when (a) the user has the manage permission and (b) the
-                // status isn't a terminal one (Arrived / Converted).
-                const scheduleClickable = canManage && !isTerminalStatus;
+                // Status pill + schedule cell are independently clickable —
+                // a role can have one without the other. Each gate maps to
+                // the matching action's backend perm.
+                const statusClickable = canUpdateStatus && !isTerminalStatus;
+                const scheduleClickable = canReschedule && !isTerminalStatus;
                 return (
                   <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                     <TableCell className="min-w-[260px] py-2.5 pl-4">
@@ -888,7 +900,7 @@ export default function ConsultationsPage() {
                     </TableCell>
                     <TableCell className="py-2.5">
                       {row.appointment_status?.name ? (
-                        scheduleClickable ? (
+                        statusClickable ? (
                           <button
                             type="button"
                             onClick={() => setStatusTarget(row)}
@@ -945,13 +957,13 @@ export default function ConsultationsPage() {
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
                       <div className="flex items-center justify-end gap-0.5">
-                        {canView && (
+                        {canDetail && (
                           <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
                         )}
-                        {canManage && (
+                        {canEdit && (
                           <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                         )}
-                        {canView && (
+                        {canCopyWhatsapp && (
                           <RowIconAction
                             icon={copyingId === row.id ? Loader2 : Copy}
                             label="Copy WhatsApp message"
@@ -960,13 +972,13 @@ export default function ConsultationsPage() {
                             onClick={() => handleCopyWhatsappMessage(row.id)}
                           />
                         )}
-                        {canManage && (
+                        {canInvoiceCreate && (
                           <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                         )}
-                        {canView && (
+                        {canViewSmsLogs && (
                           <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
                         )}
-                        {canView && (
+                        {canViewActivity && (
                           <RowIconAction icon={ActivityIcon} label="Activity logs" onClick={() => setActivityLogId(row.id)} />
                         )}
                         {canDelete && (
@@ -1001,7 +1013,9 @@ export default function ConsultationsPage() {
           ))}
           {!list.isLoading && rows.map((row) => {
             const flags = row.appointment_status;
-            const scheduleClickable = canManage && !(flags?.is_arrived || flags?.is_converted);
+            const terminal = !!(flags?.is_arrived || flags?.is_converted);
+            const statusClickable = canUpdateStatus && !terminal;
+            const scheduleClickable = canReschedule && !terminal;
             return (
               <div key={row.id} className="p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -1027,7 +1041,7 @@ export default function ConsultationsPage() {
                       {row.phone && <PhoneLink phone={row.phone} />}
                       {row.doctor?.name && <span>· {row.doctor.name}</span>}
                       {row.appointment_status?.name && (
-                        scheduleClickable ? (
+                        statusClickable ? (
                           <button
                             type="button"
                             onClick={() => setStatusTarget(row)}
@@ -1061,19 +1075,19 @@ export default function ConsultationsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap shrink-0 items-center justify-end gap-0.5">
-                    {canView && (
+                    {canDetail && (
                       <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
                     )}
-                    {canManage && (
+                    {canEdit && (
                       <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
                     )}
-                    {canManage && (
+                    {canInvoiceCreate && (
                       <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
                     )}
-                    {canView && (
+                    {canViewSmsLogs && (
                       <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
                     )}
-                    {canView && (
+                    {canViewActivity && (
                       <RowIconAction icon={ActivityIcon} label="Activity logs" onClick={() => setActivityLogId(row.id)} />
                     )}
                     {canDelete && (

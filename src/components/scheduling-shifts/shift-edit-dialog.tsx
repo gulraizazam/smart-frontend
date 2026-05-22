@@ -63,9 +63,9 @@ interface Props {
   /**
    * Permission gates — passed from the page so this dialog renders the
    * right action set per role. Without these, a view-only role
-   * (`resourcerotas_manage` only) saw the "Delete all shifts" button
-   * and could wipe a doctor's day. Server enforcement is independent;
-   * these hide the UI affordance and disable inputs to match.
+   * (`scheduling_shifts.list.view` only) saw the "Delete all shifts"
+   * button and could wipe a doctor's day. Server enforcement is
+   * independent; these hide the UI affordance and disable inputs to match.
    */
   canCreate: boolean;
   canEdit: boolean;
@@ -91,9 +91,10 @@ export function ShiftEditDialog({
   const [error, setError] = useState<string | null>(null);
 
   const isEdit = existing.length > 0;
-  // Save covers both writes: create-mode save needs `resourcerotas_create`,
-  // edit-mode save needs `resourcerotas_edit`. Without the gate the button
-  // bounces off the server with a 403 toast, so hide it instead.
+  // Save covers both writes: create-mode save needs
+  // `scheduling_shifts.create`, edit-mode save needs
+  // `scheduling_shifts.edit`. Without the gate the button bounces off
+  // the server with a 403 toast, so hide it instead.
   const canSave = isEdit ? canEdit : canCreate;
   // True when the role can't change anything in this dialog — used to
   // disable the time selects so view-only operators can inspect shifts

@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConsultationResourceCalendar } from './consultation-resource-calendar';
 
 // Two centres → multi-location user, so the "Pick a location" empty
-// state is reachable and the location <select> renders. No doctors, so
-// the grid short-circuits to a light empty state (keeps the test fast
-// and free of schedule fetches).
+// state is reachable and the location <select> renders. The default
+// `useDoctors` returns an empty list so the empty-state tests stay fast
+// and don't trigger schedule fetches; the slot-click tests override
+// that mock per-test via `mockImplementationOnce`.
+const useDoctorsMock = vi.fn(() => ({ data: [] as Array<{ id: number; name: string }>, isLoading: false }));
 vi.mock('@/lib/lookups', () => ({
   useLocations: () => ({
     data: [
@@ -17,9 +20,10 @@ vi.mock('@/lib/lookups', () => ({
     ],
     isLoading: false,
   }),
-  useDoctors: () => ({ data: [], isLoading: false }),
+  useDoctors: (...args: unknown[]) => useDoctorsMock(...(args as [])),
 }));
-vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
+const apiGet = vi.fn();
+vi.mock('@/lib/api', () => ({ api: { get: (...args: unknown[]) => apiGet(...args), post: vi.fn() } }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 function wrap(children: ReactNode) {
@@ -51,5 +55,83 @@ describe('ConsultationResourceCalendar — initialLocationId', () => {
     expect(
       screen.getByText('Pick a location to view the calendar'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('ConsultationResourceCalendar — unauthorized slot click', () => {
+  afterEach(() => {
+    // Restore the empty-doctors default so other tests don't inherit
+    // the override below (`mockImplementation` is sticky across tests).
+    useDoctorsMock.mockImplementation(() => ({
+      data: [] as Array<{ id: number; name: string }>,
+      isLoading: false,
+    }));
+    apiGet.mockReset();
+  });
+
+
+  // The page previously gated slot clicks by passing `onCreateInSlot`
+  // only when the user had `consultations.create`. That made the slot
+  // silently disabled — and the moment the user's local perm cache went
+  // stale (admin revoked the perm in another tab), the slot stayed
+  // *enabled* and the form opened and only 403'd on submit. New
+  // contract: the click always fires; the parent toasts when denied.
+  it('fires the parent onCreateInSlot even when canCreate is false, so the parent can toast', async () => {
+    // `mockImplementation` (not Once) — useDoctors is called on every
+    // render and there are several re-renders before the first slot
+    // resolves; a Once mock falls back to the default after render #1.
+    useDoctorsMock.mockImplementation(() => ({
+      data: [{ id: 7, name: 'Dr. Test' }],
+      isLoading: false,
+    }));
+    // Minimal schedule payload: one rota covering the full day so every
+    // slot is "available", no events, no closures.
+    apiGet.mockResolvedValueOnce({
+      status: 1,
+      events: [],
+      rotas: [
+        {
+          external_id: 7,
+          doctor_rotas: [
+            {
+              date: new Date().toISOString().slice(0, 10),
+              active: 1,
+              start_time: '10:00',
+              end_time: '22:00',
+            },
+          ],
+        },
+      ],
+      start_time: '10:00',
+      end_time: '22:00',
+      closures: [],
+      time_offs: [],
+      working_days: null,
+      working_day_exceptions: [],
+    });
+
+    const onCreate = vi.fn();
+    await act(async () => {
+      render(
+        wrap(
+          <ConsultationResourceCalendar
+            onOpenEvent={() => {}}
+            initialLocationId={1}
+            onCreateInSlot={onCreate}
+            canCreate={false}
+          />,
+        ),
+      );
+    });
+
+    // Find the first slot button by its aria-label suffix — when
+    // canCreate is false the label is annotated "(no permission)".
+    const slot = await screen.findByLabelText(/Create consultation at 10:00 AM \(no permission\)/);
+    expect(slot).toBeEnabled();
+    await userEvent.click(slot);
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ locationId: 1, doctorId: 7, time: '10:00' }),
+    );
   });
 });

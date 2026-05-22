@@ -114,21 +114,21 @@ const KIND_FILTER_OPTIONS = [
 export default function CashFlowMovementsPage() {
   const { has } = usePermissions();
   const canView =
-    has('cashflow_transfer_view') ||
-    has('cashflow_staff_advance_view') ||
-    has('cashflow_staff_advance') ||
-    has('cashflow_manage');
+    has('cashflow.transfer.view') ||
+    has('cashflow.staff_advance.view') ||
+    has('cashflow.staff_advance.view') ||
+    has('cashflow.manage');
   const canCreateAny =
-    has('cashflow_transfer_create') ||
-    has('cashflow_staff_advance_create') ||
-    has('cashflow_staff_return_create') ||
-    has('cashflow_manage');
-  const canAudit = has('cashflow_audit_view');
+    has('cashflow.transfer.create') ||
+    has('cashflow.staff_advance.create') ||
+    has('cashflow.staff_return.create') ||
+    has('cashflow.manage');
+  const canAudit = has('cashflow.audit.view');
   const canVoidAny =
-    has('cashflow_transfer_void') ||
-    has('cashflow_staff_advance_void') ||
-    has('cashflow_staff_return_void') ||
-    has('cashflow_manage');
+    has('cashflow.transfer.void') ||
+    has('cashflow.staff_advance.void') ||
+    has('cashflow.staff_return.void') ||
+    has('cashflow.manage');
 
   const [ledgerWallet, setLedgerWallet] = useState<LedgerWallet>(null);
   // Right pane shows the movement detail when a row is clicked. Mutually

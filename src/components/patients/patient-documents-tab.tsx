@@ -60,11 +60,11 @@ type DocItem = {
 export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
   const qc = useQueryClient();
   const { has } = usePermissions();
-  // Legacy gates (patients_document_*) mirror the PatientsController
-  // document endpoints. Hide affordances the server will reject.
-  const canUpload = has('patients_document_create');
-  const canEditDoc = has('patients_document_edit');
-  const canDeleteDoc = has('patients_document_destroy');
+  // Gates mirror PatientController's document endpoints. Hide affordances
+  // the server will reject (the server still owns authoritative checks).
+  const canUpload = has('patients.documents.upload');
+  const canEditDoc = has('patients.documents.edit');
+  const canDeleteDoc = has('patients.documents.delete');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState<DocumentType | null>(null);

@@ -17,6 +17,7 @@ import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api } from '@/lib/api';
 import { servicesExportPdfUrl } from '@/lib/legacy-asset-urls';
 import { cn } from '@/lib/cn';
+import { usePermissions } from '@/lib/permissions';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useDataTable } from '@/lib/use-data-table';
 import { Button } from '@/components/ui/button';
@@ -78,6 +79,11 @@ type ServicePermissions = {
 
 export default function ServicesPage() {
   const qc = useQueryClient();
+  const { has } = usePermissions();
+  // Page-entry gate. The datatable and every write endpoint also enforce
+  // server-side (services.list.view / services.create / etc.); this just
+  // turns a hard 403 into a clean no-permission card for direct visits.
+  const canView = has('services.list.view');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -192,6 +198,19 @@ export default function ServicesPage() {
     });
   };
 
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Services</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view services.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -204,8 +223,8 @@ export default function ServicesPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Gated on `services_export`, `services_sort`, `services_create`
-              — three distinct permissions seeded by PermissionSeeder. The
+          {/* Gated on `services.export`, `services.sort`, `services.create`
+              — three distinct permissions from the dotted catalog. The
               backend re-checks each gate (exportPdf controller, sort
               FormRequest, store controller), so hiding the buttons here
               just trims the UI to match the role; bypass attempts still

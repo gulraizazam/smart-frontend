@@ -55,7 +55,7 @@ export default function BusinessClosuresPage() {
   const { filters, page, perPage, sort, dialog } = useAppSelector((s) => s.businessClosures);
   const { has } = usePermissions();
 
-  const canManage = has('business_closures_manage');
+  const canManage = has('business_closures.list.view');
 
   const [titleInput, setTitleInput] = useState(filters.title);
   useEffect(() => {

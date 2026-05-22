@@ -14,6 +14,7 @@ import {
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { usePermissions } from '@/lib/permissions';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useDataTable } from '@/lib/use-data-table';
 import { Button } from '@/components/ui/button';
@@ -76,6 +77,10 @@ type DiscountPermissions = {
 
 export default function DiscountsPage() {
   const qc = useQueryClient();
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // turns the API 403 into a clean no-permission card.
+  const { has: hasPermission } = usePermissions();
+  const canView = hasPermission('discounts.list.view');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -146,6 +151,19 @@ export default function DiscountsPage() {
   const typeBadgeTone = (t: DiscountRow['type']) =>
     t === 'Configurable' ? 'brand' : t === 'Percentage' ? 'success' : 'warning';
 
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Discounts</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view discounts.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
   /**
    * "end" arrives pre-formatted ("January 01,2026"). Parse defensively; if it
    * falls inside the next 7 days, surface an expiring-soon chip.
@@ -171,7 +189,7 @@ export default function DiscountsPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          {/* `discounts_create` is enforced by both the store controller
+          {/* `discounts.create` is enforced by both the store controller
               and `DiscountsController::create` form-data endpoint, so the
               dialog wouldn't load for an FDM anyway — but the button
               should disappear too. Backend exposes the `create` flag via

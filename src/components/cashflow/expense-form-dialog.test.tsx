@@ -46,7 +46,7 @@ vi.mock('@/lib/permissions', () => ({
   usePermissions: () => ({
     has: (slug: string) => permissionsHasMock(slug),
     hasAny: () => true,
-    list: ['cashflow_manage'],
+    list: ['cashflow.manage'],
   }),
 }));
 

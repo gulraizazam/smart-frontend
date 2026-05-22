@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CalendarCheck, ClipboardList, Lock, Loader2, Plus, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ClipboardList, Lock, Loader2, Plus, ScrollText, Trash2, Undo2 } from 'lucide-react';
 import {
   addBundleRow,
   addServiceRow,
@@ -23,7 +23,9 @@ import {
   type StagedPlanRow,
 } from '@/lib/plan-api';
 import { ApiError } from '@/lib/api';
-import { PlanCashEditDialog } from './plan-cash-edit-dialog';
+import { PlanCashEditDialog, type PlanCashEditPermissions } from './plan-cash-edit-dialog';
+import { PlanLogDialog } from './plan-log-dialog';
+import { PlanSoldByDialog } from './plan-sold-by-dialog';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
@@ -74,6 +76,27 @@ type Props = {
   subtype?: 'plan' | 'bundle';
   /** When set, dialog opens in edit mode and preloads the existing plan. */
   editPackageId?: number;
+  /** Edit-mode payment-history gates. Default-true so non-edit / create
+   *  flows are unaffected; callers wire from the plans datatable perms
+   *  using any-of (master OR field-level). */
+  canEditCash?: boolean;
+  canDeleteCash?: boolean;
+  cashPermissions?: PlanCashEditPermissions;
+  /** Gates the "View log" footer button in edit mode. Backend re-checks
+   *  `patients_plan_log` (aliased from `plans.log.view`). */
+  canViewLog?: boolean;
+  /** Gates the per-row trash that removes services from an existing plan.
+   *  Backend re-checks `plans.service.delete || plans.edit` on save (see
+   *  Admin\PackagesController::deletePackageService). Default-true so the
+   *  create-only flow keeps its inline "remove staged row" UX. */
+  canDeleteService?: boolean;
+  /** Gates the "Print" / "Save PDF" buttons. Defaults true for backwards
+   *  compatibility; wire from `plans.print` permission to hide for roles
+   *  without print rights. */
+  canPrint?: boolean;
+  /** Gates the per-row Sold-by reassignment pencil. Backend re-checks
+   *  `plans.sold_by.edit` on save (Admin\PackagesController::updateSoldBy). */
+  canEditSoldBy?: boolean;
 };
 
 export function PlanCreateDialog({
@@ -82,9 +105,24 @@ export function PlanCreateDialog({
   lockedPatient,
   subtype: subtypeProp = 'plan',
   editPackageId,
+  canEditCash = true,
+  canDeleteCash = true,
+  cashPermissions,
+  canViewLog = false,
+  canDeleteService = true,
+  canPrint = true,
+  canEditSoldBy = false,
 }: Props) {
   const qc = useQueryClient();
   const isEdit = editPackageId != null;
+  const [logOpen, setLogOpen] = useState(false);
+  // Edit mode keys reassignment by `package_bundles.id` (the row the user
+  // clicks). The dialog opens in bundle-mode and updates every service
+  // line under that bundle in one save. For a configurable-discount
+  // group, `configBundleIds` carries every bundle in the group so the
+  // save cascades across all of them (matches the trash, which deletes
+  // the whole group).
+  const [soldByCtx, setSoldByCtx] = useState<{ bundleId: number; configBundleIds: number[] | null } | null>(null);
 
   // Header state — declared before the formData query so the query key
   // can depend on the live `patient` selection (not just the prop). The
@@ -1347,6 +1385,25 @@ export function PlanCreateDialog({
                 )}
                 <PlanServicesTable
                   rows={stagedRows.flatMap((r) => {
+                    // Configurable-discount group membership. The group
+                    // consists of every stagedRow with the same group key;
+                    // the FIRST member (lowest id, deterministic) acts as
+                    // the anchor — the only row to carry the sold-by
+                    // pencil + the delete trash for the whole group.
+                    // Mirrors the trash logic below (`renderRowAction`),
+                    // so both affordances stay in lockstep visually.
+                    const rowGroupKey = (r.config_group_id ?? r.configurable_group_id) ?? null;
+                    const groupMembers = rowGroupKey != null
+                      ? stagedRows.filter((s) => (s.config_group_id ?? s.configurable_group_id) === rowGroupKey)
+                      : [];
+                    const groupMemberIds = groupMembers.map((g) => g.id).sort((a, b) => a - b);
+                    const isInConfigGroup = groupMembers.length > 1;
+                    const isGroupAnchor = isInConfigGroup && groupMemberIds[0] === r.id;
+                    // Only the anchor exposes sold-by editing on a config
+                    // group. Solo rows / bundle parents stay editable via
+                    // the prop. Non-anchor group members never get a pencil.
+                    const rowCanEditSoldBy = isInConfigGroup ? (isGroupAnchor && canEditSoldBy) : canEditSoldBy;
+
                     const taxInc = Number(r.tax_including_price);
                     const tax = Number(r.tax_price);
                     // A row marked for removal renders struck-through
@@ -1419,6 +1476,12 @@ export function PlanCreateDialog({
                       consumedCount: r.consumed_count,
                       sessionCount: r.session_count,
                       soldByName: r.sold_by_name ?? null,
+                      // Reassignment is a post-hoc correction — gated by
+                      // permission alone, not by consumption state. The
+                      // detail dialog applies the same rule. Config-group
+                      // children get false (only anchor shows the pencil);
+                      // see rowCanEditSoldBy computation above.
+                      canEditSoldBy: rowCanEditSoldBy,
                       isPendingRemoval: isMarkedForRemoval,
                     };
                     // Bundle children render indented below the parent —
@@ -1458,6 +1521,11 @@ export function PlanCreateDialog({
                         totalPrice: cTaxInc,
                         isConsumed: !!c.is_consumed,
                         soldByName: c.sold_by_name ?? null,
+                        // Synthesized child rows don't carry the child's
+                        // package_services row id — only the parent row
+                        // exposes a valid id for the reassign endpoint.
+                        // Reassign at the parent level.
+                        canEditSoldBy: false,
                         isPendingRemoval: isMarkedForRemoval,
                       };
                     });
@@ -1465,8 +1533,39 @@ export function PlanCreateDialog({
                   })}
                   showConsumed={isEdit}
                   showSoldBy={isEdit}
+                  // Parent rows in edit mode carry the `package_bundles.id`
+                  // (the stagedRows shape). Children are synthesized strings
+                  // ("123.45") and gated off above, so rowId is always a
+                  // number-coercible bundle id. For a config-group anchor
+                  // (only anchors are eligible — see rowCanEditSoldBy), the
+                  // reassignment must cascade across every bundle in the
+                  // group, so we gather the sibling bundle ids and pass
+                  // them as configBundleIds.
+                  onEditSoldBy={(rowId) => {
+                    const id = Number(rowId);
+                    if (!Number.isFinite(id)) return;
+                    const row = stagedRows.find((s) => s.id === id);
+                    const groupKey = (row?.config_group_id ?? row?.configurable_group_id) ?? null;
+                    const groupSiblings = groupKey != null
+                      ? stagedRows
+                          .filter((s) => (s.config_group_id ?? s.configurable_group_id) === groupKey)
+                          .map((s) => s.id)
+                      : [];
+                    setSoldByCtx({
+                      bundleId: id,
+                      configBundleIds: groupSiblings.length > 1 ? groupSiblings : null,
+                    });
+                  }}
                   showTotalFooter
                   renderRowAction={(row) => {
+                    // Edit-mode removals require `plans.service.delete` (or
+                    // `plans.edit`, which the backend treats as sufficient).
+                    // Create-mode keeps the inline trash for staging — the
+                    // staged rows aren't persisted yet, so there's nothing
+                    // for the permission to protect.
+                    if (isEdit && !canDeleteService) {
+                      return null;
+                    }
                     // The table calls this for both: (a) the GROUP ANCHOR
                     // row (for the header trash that tears the group
                     // down) and (b) ungrouped solo rows. For grouped
@@ -1657,8 +1756,12 @@ export function PlanCreateDialog({
                 <PaymentHistoryList
                   advances={editData.data?.packageadvances ?? []}
                   pendingRemovedIds={pendingRemovedPaymentIds}
-                  onEdit={(id) => setCashEditId(id)}
-                  onDelete={(id) => {
+                  // `onEdit` / `onDelete` are opt-in — passing undefined
+                  // hides the affordance on every row. Backend re-checks
+                  // each gate on submit, so this is UX only, but it stops
+                  // operators clicking a pencil that would just 403.
+                  onEdit={canEditCash ? (id) => setCashEditId(id) : undefined}
+                  onDelete={canDeleteCash ? (id) => {
                     // Toggle: undo if already marked, otherwise stage
                     // for removal. Save flushes the set before updatePlan
                     // so the cash-total recompute reads the correct
@@ -1669,7 +1772,7 @@ export function PlanCreateDialog({
                       else next.add(id);
                       return next;
                     });
-                  }}
+                  } : undefined}
                   busy={save.isPending}
                 />
               </section>
@@ -1749,6 +1852,18 @@ export function PlanCreateDialog({
         </div>
 
         <DialogFooter className="shrink-0 border-t border-hairline bg-surface/30 px-5 py-3">
+          {isEdit && canViewLog && editPackageId != null && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setLogOpen(true)}
+              className="mr-auto"
+            >
+              <ScrollText className="size-3.5" />
+              View log
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={handleClose} disabled={save.isPending}>
             Cancel
           </Button>
@@ -1785,6 +1900,36 @@ export function PlanCreateDialog({
           onOpenChange={(o) => {
             if (!o) {
               setCashEditId(null);
+              editData.refetch();
+            }
+          }}
+          permissions={cashPermissions}
+        />
+      )}
+
+      {isEdit && editPackageId != null && editData.data?.package?.patient_id != null && (
+        <PlanLogDialog
+          planId={editPackageId}
+          patientId={Number(editData.data.package.patient_id)}
+          open={logOpen}
+          onOpenChange={setLogOpen}
+        />
+      )}
+
+      {isEdit && editPackageId != null && editData.data?.package?.location_id != null && (
+        <PlanSoldByDialog
+          packageId={editPackageId}
+          packageBundleId={soldByCtx?.bundleId ?? null}
+          configBundleIds={soldByCtx?.configBundleIds ?? null}
+          locationId={Number(editData.data.package.location_id)}
+          open={soldByCtx !== null}
+          onOpenChange={(o) => {
+            if (!o) {
+              setSoldByCtx(null);
+              // Belt-and-suspenders alongside the dialog's own
+              // invalidateQueries — refetch directly so the table
+              // re-renders without waiting for the cache GC to drop the
+              // stale snapshot.
               editData.refetch();
             }
           }}

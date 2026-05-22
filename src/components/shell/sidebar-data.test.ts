@@ -69,12 +69,21 @@ describe('isSubsection type guard', () => {
 describe('filterNavByPermissions', () => {
   /**
    * Pins the gate on Scheduling Shifts. FDM and other roles without
-   * `resourcerotas_manage` reported the entry was visible despite the
-   * underlying page returning the "you don't have permission" panel —
+   * `scheduling_shifts.list.view` reported the entry was visible despite
+   * the underlying page returning the "you don't have permission" panel —
    * the menu must hide it up-front.
    */
-  it('hides Scheduling Shifts when resourcerotas_manage is missing', () => {
-    const filtered = filterNavByPermissions(NAV, () => false);
+  it('hides Scheduling Shifts when scheduling_shifts.list.view is missing', () => {
+    // Grant only the four FDM-style Clinic perms so the group survives
+    // pruning. Without these the entire Clinic group is now collapsed (every
+    // Clinic entry is gated since 2026-05-22).
+    const granted = new Set([
+      'patients.list.view',
+      'leads.list.view',
+      'consultations.list.view',
+      'treatments.list.view',
+    ]);
+    const filtered = filterNavByPermissions(NAV, (g) => granted.has(g));
     const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
     expect(clinic).toBeTruthy();
     if (clinic?.type === 'group') {
@@ -82,15 +91,15 @@ describe('filterNavByPermissions', () => {
         .filter((i) => !isSubsection(i))
         .map((i) => (i as { label: string }).label);
       expect(labels).not.toContain('Scheduling Shifts');
-      // Sanity: ungated entries in the same group survive.
+      // Sanity: entries the user does hold survive.
       expect(labels).toContain('Treatments');
     }
   });
 
-  it('keeps Scheduling Shifts when resourcerotas_manage is granted', () => {
+  it('keeps Scheduling Shifts when scheduling_shifts.list.view is granted', () => {
     const filtered = filterNavByPermissions(
       NAV,
-      (g) => g === 'resourcerotas_manage',
+      (g) => g === 'scheduling_shifts.list.view',
     );
     const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
     if (clinic?.type === 'group') {
@@ -140,10 +149,65 @@ describe('filterNavByPermissions', () => {
   });
 
   it('prunes the entire Reports group when the user has no report gates', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients_manage');
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients.card.view');
     expect(
       filtered.find((n) => n.type === 'group' && n.group.key === 'reports'),
     ).toBeUndefined();
+  });
+
+  /**
+   * Settings is admin-only. Pinned 2026-05-22 — every entry under Settings
+   * now carries its backend Gate slug (settings_manage, regions_manage,
+   * sms_templates_manage, etc.). An FDM-style user (none of those gates) must
+   * see the entire Settings group disappear, not just individual rows. The
+   * previous behaviour shipped every Settings child to every authenticated
+   * user; pages then 403'd, which was a worse UX than just hiding them.
+   */
+  it('prunes the entire Settings group when the user has no settings gates', () => {
+    const filtered = filterNavByPermissions(NAV, () => false);
+    expect(
+      filtered.find((n) => n.type === 'group' && n.group.key === 'settings'),
+    ).toBeUndefined();
+  });
+
+  /**
+   * People (HR + Access) follows the same rule — every entry is gated on the
+   * matching backend slug (`hr_*_view`, `users_manage`, `roles_manage`, …).
+   * The single exception is `/hr/leave-applications`, which is intentionally
+   * ungated because the controller auto-scopes to the caller's own leaves
+   * when they lack `hr_leave_view` (LeaveApplicationController::index docblock).
+   */
+  it('keeps HR/Leave Applications visible to everyone, hides the rest of People for an FDM-style user', () => {
+    const filtered = filterNavByPermissions(NAV, () => false);
+    const people = filtered.find((n) => n.type === 'group' && n.group.key === 'people');
+    expect(people).toBeTruthy();
+    if (people?.type === 'group') {
+      const sub = people.group.items.find(
+        (i) => isSubsection(i) && (i as { label: string }).label === 'HR',
+      );
+      expect(sub).toBeTruthy();
+      if (sub && isSubsection(sub)) {
+        const labels = sub.items.map((l) => l.label);
+        expect(labels).toEqual(['Leave Applications']);
+      }
+      // Access subsection must disappear entirely (every entry is gated).
+      const access = people.group.items.find(
+        (i) => isSubsection(i) && (i as { label: string }).label === 'Access',
+      );
+      expect(access).toBeUndefined();
+    }
+  });
+
+  it('shows the full People + Settings groups when every gate is granted (admin)', () => {
+    const filtered = filterNavByPermissions(NAV, () => true);
+    const people = filtered.find((n) => n.type === 'group' && n.group.key === 'people');
+    const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
+    expect(people).toBeTruthy();
+    expect(settings).toBeTruthy();
+    if (settings?.type === 'group') {
+      const subs = settings.group.items.filter(isSubsection).map((s) => s.label);
+      expect(subs).toEqual(['General', 'Locations', 'Taxonomies', 'Forms']);
+    }
   });
 
   /**

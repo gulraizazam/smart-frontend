@@ -75,13 +75,13 @@ export const NAV: NavItem[] = [
       label: 'Clinic',
       icon: Stethoscope,
       items: [
-        { label: 'Patients', to: '/patients', implemented: true },
-        { label: 'Leads', to: '/leads', implemented: true },
-        { label: 'Consultancies', to: '/consultancies', implemented: true },
-        { label: 'Treatments', to: '/treatments', implemented: true },
-        { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true, permission: 'resourcerotas_manage' },
-        { label: 'Business Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures_manage' },
-        { label: 'Business Working Days', to: '/business-working-days', implemented: true, permission: 'schedule_manage' },
+        { label: 'Patients', to: '/patients', implemented: true, permission: 'patients.list.view' },
+        { label: 'Leads', to: '/leads', implemented: true, permission: 'leads.list.view' },
+        { label: 'Consultancies', to: '/consultancies', implemented: true, permission: 'consultations.list.view' },
+        { label: 'Treatments', to: '/treatments', implemented: true, permission: 'treatments.list.view' },
+        { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true, permission: 'scheduling_shifts.list.view' },
+        { label: 'Business Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures.list.view' },
+        { label: 'Business Working Days', to: '/business-working-days', implemented: true, permission: ['business_working_days.list.view', 'business_working_days.edit'] },
       ],
     },
   },
@@ -92,15 +92,15 @@ export const NAV: NavItem[] = [
       label: 'Catalog',
       icon: Layers,
       items: [
-        { label: 'Services', to: '/services', implemented: true },
-        { label: 'Bundles', to: '/bundles', implemented: true },
-        { label: 'Packages', to: '/packages', implemented: true },
-        { label: 'Plans', to: '/plans', implemented: true },
-        { label: 'Discounts', to: '/discounts', implemented: true },
-        { label: 'Voucher Types', to: '/voucher-types', implemented: true, permission: 'voucher_types_manage' },
-        { label: 'Vouchers', to: '/vouchers', implemented: true },
-        { label: 'Membership Types', to: '/membership-types', implemented: true },
-        { label: 'Memberships', to: '/memberships', implemented: true },
+        { label: 'Services', to: '/services', implemented: true, permission: 'services.list.view' },
+        { label: 'Bundles', to: '/bundles', implemented: true, permission: 'bundles.list.view' },
+        { label: 'Packages', to: '/packages', implemented: true, permission: 'packages.list.view' },
+        { label: 'Plans', to: '/plans', implemented: true, permission: 'plans.list.view' },
+        { label: 'Discounts', to: '/discounts', implemented: true, permission: 'discounts.list.view' },
+        { label: 'Voucher Types', to: '/voucher-types', implemented: true, permission: 'voucher_types.list.view' },
+        { label: 'Vouchers', to: '/vouchers', implemented: true, permission: 'vouchers.list.view' },
+        { label: 'Membership Types', to: '/membership-types', implemented: true, permission: 'membership_types.list.view' },
+        { label: 'Memberships', to: '/memberships', implemented: true, permission: 'memberships.list.view' },
       ],
     },
   },
@@ -111,9 +111,9 @@ export const NAV: NavItem[] = [
       label: 'Finance',
       icon: Wallet,
       items: [
-        { label: 'Invoices', to: '/invoices', implemented: true, permission: 'invoices_manage' },
-        { label: 'Refunds', to: '/refunds', implemented: true },
-        { label: 'Payment Modes', to: '/payment-modes', implemented: true, permission: 'payment_modes_manage' },
+        { label: 'Invoices', to: '/invoices', implemented: true, permission: 'invoices.list.view' },
+        { label: 'Refunds', to: '/refunds', implemented: true, permission: 'refunds.list.view' },
+        { label: 'Payment Modes', to: '/payment-modes', implemented: true, permission: 'payment_modes.list.view' },
       ],
     },
   },
@@ -125,21 +125,21 @@ export const NAV: NavItem[] = [
       icon: Banknote,
       items: [
         // Each Cash Flow screen has its own view gate (defined in
-        // CashflowPermissionsSeeder + CashFlowPolicy). `cashflow_manage`
-        // is the admin override that grants every screen — pass both as
-        // an array so `filterNavByPermissions` uses any-of semantics. A
-        // user with zero cashflow permissions sees no items here, and
-        // `filterNavByPermissions` then prunes the entire Cash Flow group
-        // so the section header disappears too.
-        { label: 'Payments', to: '/cashflow/payments', implemented: true, permission: ['cashflow_expense_view', 'cashflow_manage'] },
+        // `2026_06_09_120000_add_cashflow_module_permissions` + CashFlowPolicy).
+        // `cashflow.manage` is the admin override that grants every screen —
+        // pass both as an array so `filterNavByPermissions` uses any-of
+        // semantics. A user with zero cashflow permissions sees no items
+        // here, and `filterNavByPermissions` then prunes the entire Cash
+        // Flow group so the section header disappears too.
+        { label: 'Payments', to: '/cashflow/payments', implemented: true, permission: ['cashflow.expense.view', 'cashflow.manage'] },
         // Cash Movements is the unified home for Transfers + Staff Advances +
         // Staff Returns + Staff-to-Staff handovers. The legacy
         // /cashflow/transfers and /cashflow/staff paths still resolve (they
         // redirect to /cashflow/movements via main.tsx) so any stale
         // bookmarks land here.
-        { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow_transfer_view', 'cashflow_staff_advance_view', 'cashflow_staff_advance', 'cashflow_manage'] },
-        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow_vendor_view', 'cashflow_manage'] },
-        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow_settings', 'cashflow_manage'] },
+        { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow.transfer.view', 'cashflow.staff_advance.view', 'cashflow.manage'] },
+        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.manage'] },
+        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow.settings.manage', 'cashflow.manage'] },
       ],
     },
   },
@@ -150,9 +150,9 @@ export const NAV: NavItem[] = [
       label: 'Inventory',
       icon: Warehouse,
       items: [
-        { label: 'Brand', to: '/inventory/brands', implemented: true },
-        { label: 'Product', to: '/inventory/products', implemented: true },
-        { label: 'Order', to: '/inventory/orders', implemented: true },
+        { label: 'Brand', to: '/inventory/brands', implemented: true, permission: ['inventory.brand.view', 'inventory.manage'] },
+        { label: 'Product', to: '/inventory/products', implemented: true, permission: ['inventory.product.view', 'inventory.manage'] },
+        { label: 'Order', to: '/inventory/orders', implemented: true, permission: ['inventory.order.view', 'inventory.manage'] },
       ],
     },
   },
@@ -200,26 +200,32 @@ export const NAV: NavItem[] = [
           type: 'subsection',
           label: 'HR',
           items: [
-            { label: 'Dashboard', to: '/hr/dashboard', implemented: true },
-            { label: 'Employees', to: '/hr/employees', implemented: true },
-            { label: 'Departments', to: '/hr/departments', implemented: true },
-            { label: 'Designations', to: '/hr/designations', implemented: true },
-            { label: 'Leave Types', to: '/hr/leave-types', implemented: true },
-            { label: 'Leave Balances', to: '/hr/leave-balances', implemented: true },
+            // Gates mirror the in-controller `Gate::allows('hr_*_view')` checks
+            // (DashboardController, EmployeeController, …). `leave-applications`
+            // stays ungated because the controller auto-scopes to the caller's
+            // own leaves when they lack `hr_leave_view` (see
+            // LeaveApplicationController::index docblock) — every user has a
+            // legitimate "my leaves" view of that screen.
+            { label: 'Dashboard', to: '/hr/dashboard', implemented: true, permission: 'hr_dashboard_view' },
+            { label: 'Employees', to: '/hr/employees', implemented: true, permission: 'hr_employees_view' },
+            { label: 'Departments', to: '/hr/departments', implemented: true, permission: 'hr_departments_view' },
+            { label: 'Designations', to: '/hr/designations', implemented: true, permission: 'hr_designations_view' },
+            { label: 'Leave Types', to: '/hr/leave-types', implemented: true, permission: 'hr_leave_view' },
+            { label: 'Leave Balances', to: '/hr/leave-balances', implemented: true, permission: 'hr_leave_view' },
             { label: 'Leave Applications', to: '/hr/leave-applications', implemented: true },
-            { label: 'Recruitment', to: '/hr/recruitment', implemented: true },
+            { label: 'Recruitment', to: '/hr/recruitment', implemented: true, permission: 'hr_recruitment_view' },
           ],
         },
         {
           type: 'subsection',
           label: 'Access',
           items: [
-            { label: 'Application Users', to: '/users', implemented: true },
-            { label: 'Roles', to: '/roles', implemented: true },
-            { label: 'Permissions', to: '/permissions', implemented: true },
-            { label: 'User Types', to: '/user-types', implemented: true },
-            { label: 'Doctors', to: '/doctors', implemented: true },
-            { label: 'Centre Targets', to: '/centre-targets', implemented: true },
+            { label: 'Application Users', to: '/users', implemented: true, permission: 'users_manage' },
+            { label: 'Roles', to: '/roles', implemented: true, permission: 'roles_manage' },
+            { label: 'Permissions', to: '/permissions', implemented: true, permission: 'permissions_manage' },
+            { label: 'User Types', to: '/user-types', implemented: true, permission: 'user_types_manage' },
+            { label: 'Doctors', to: '/doctors', implemented: true, permission: 'doctors_manage' },
+            { label: 'Centre Targets', to: '/centre-targets', implemented: true, permission: 'centre_targets_manage' },
           ],
         },
       ],
@@ -236,39 +242,41 @@ export const NAV: NavItem[] = [
           type: 'subsection',
           label: 'General',
           items: [
-            { label: 'Global Settings', to: '/settings', implemented: true },
-            { label: 'Operator Settings', to: '/settings/operators', implemented: true },
-            { label: 'SMS Templates', to: '/settings/sms', implemented: true },
-            { label: 'Google Reviews', to: '/settings/google-reviews' },
+            { label: 'Global Settings', to: '/settings', implemented: true, permission: 'settings_manage' },
+            { label: 'Operator Settings', to: '/settings/operators', implemented: true, permission: 'user_operator_settings_manage' },
+            { label: 'SMS Templates', to: '/settings/sms', implemented: true, permission: 'sms_templates_manage' },
+            { label: 'Google Reviews', to: '/settings/google-reviews', permission: 'settings_manage' },
           ],
         },
         {
           type: 'subsection',
           label: 'Locations',
           items: [
-            { label: 'Regions', to: '/settings/regions', implemented: true },
-            { label: 'Cities', to: '/settings/cities', implemented: true },
-            { label: 'Towns', to: '/settings/towns', implemented: true },
-            { label: 'Centres', to: '/settings/centres', implemented: true },
+            { label: 'Regions', to: '/settings/regions', implemented: true, permission: 'regions_manage' },
+            { label: 'Cities', to: '/settings/cities', implemented: true, permission: 'cities_manage' },
+            { label: 'Towns', to: '/settings/towns', implemented: true, permission: 'towns_manage' },
+            { label: 'Centres', to: '/settings/centres', implemented: true, permission: 'locations_manage' },
           ],
         },
         {
           type: 'subsection',
           label: 'Taxonomies',
           items: [
-            { label: 'Lead Sources', to: '/settings/lead-sources', implemented: true },
-            { label: 'Lead Statuses', to: '/settings/lead-statuses', implemented: true },
-            { label: 'Appointment Statuses', to: '/settings/appointment-statuses', implemented: true },
-            { label: 'Machine Type', to: '/settings/machine-types', implemented: true },
-            { label: 'Resource', to: '/settings/resources', implemented: true },
+            { label: 'Lead Sources', to: '/settings/lead-sources', implemented: true, permission: 'lead_sources_manage' },
+            { label: 'Lead Statuses', to: '/settings/lead-statuses', implemented: true, permission: 'lead_statuses_manage' },
+            { label: 'Appointment Statuses', to: '/settings/appointment-statuses', implemented: true, permission: 'appointment_statuses_manage' },
+            // `machineType_manage` is camelCase in the seed catalog — keep it
+            // verbatim or the gate never matches.
+            { label: 'Machine Type', to: '/settings/machine-types', implemented: true, permission: 'machineType_manage' },
+            { label: 'Resource', to: '/settings/resources', implemented: true, permission: 'resources_manage' },
           ],
         },
         {
           type: 'subsection',
           label: 'Forms',
           items: [
-            { label: 'Custom Forms', to: '/settings/custom-forms' },
-            { label: 'Custom Form Feedbacks', to: '/settings/form-feedbacks' },
+            { label: 'Custom Forms', to: '/settings/custom-forms', permission: 'custom_forms_manage' },
+            { label: 'Custom Form Feedbacks', to: '/settings/form-feedbacks', permission: 'custom_forms_manage' },
           ],
         },
       ],

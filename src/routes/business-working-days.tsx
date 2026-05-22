@@ -55,7 +55,12 @@ const DEFAULT_WEEK: WorkingDaysMap = {
 export default function BusinessWorkingDaysPage() {
   const qc = useQueryClient();
   const { has } = usePermissions();
-  const canManage = has('schedule_manage');
+  // `canManage` here is "page works at all" — gated on view; the
+  // backend further gates writes (save weekly, exception CRUD) on
+  // `business_working_days.edit`. Splitting is overkill for this small
+  // page so the SPA just refuses entry when view is missing.
+  const canManage = has('business_working_days.list.view') || has('business_working_days.edit');
+  const canEdit = has('business_working_days.edit');
 
   const [week, setWeek] = useState<WorkingDaysMap>(DEFAULT_WEEK);
   const [weekDirty, setWeekDirty] = useState(false);
@@ -152,7 +157,7 @@ export default function BusinessWorkingDaysPage() {
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            {weekDirty && (
+            {weekDirty && canEdit && (
               <>
                 <Button variant="secondary" size="sm" onClick={resetWeek} disabled={saveWeek.isPending}>
                   <RefreshCcw className="size-3.5" /> Revert
@@ -181,7 +186,10 @@ export default function BusinessWorkingDaysPage() {
                   label={d.label}
                   short={d.short}
                   active={week[d.key]}
-                  onToggle={() => toggleDay(d.key)}
+                  // View-only users get a non-interactive view of the
+                  // weekly pattern. The dirty-state save row above is
+                  // also gated on canEdit, so they can't reach save.
+                  onToggle={canEdit ? () => toggleDay(d.key) : undefined}
                 />
               ))}
         </div>
@@ -201,9 +209,11 @@ export default function BusinessWorkingDaysPage() {
               </div>
             </div>
           </div>
-          <Button size="sm" onClick={() => setDialog({ kind: 'create' })}>
-            <Plus className="size-3.5" /> Add exception
-          </Button>
+          {canEdit && (
+            <Button size="sm" onClick={() => setDialog({ kind: 'create' })}>
+              <Plus className="size-3.5" /> Add exception
+            </Button>
+          )}
         </div>
 
         <Table>
@@ -259,17 +269,21 @@ export default function BusinessWorkingDaysPage() {
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
                     <div className="flex items-center justify-end gap-0.5">
-                      <RowIcon
-                        icon={Pencil}
-                        label="Edit"
-                        onClick={() => setDialog({ kind: 'edit', exception: e })}
-                      />
-                      <RowIcon
-                        icon={Trash2}
-                        label="Delete"
-                        destructive
-                        onClick={() => setDialog({ kind: 'delete', exception: e })}
-                      />
+                      {canEdit && (
+                        <>
+                          <RowIcon
+                            icon={Pencil}
+                            label="Edit"
+                            onClick={() => setDialog({ kind: 'edit', exception: e })}
+                          />
+                          <RowIcon
+                            icon={Trash2}
+                            label="Delete"
+                            destructive
+                            onClick={() => setDialog({ kind: 'delete', exception: e })}
+                          />
+                        </>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -286,9 +300,11 @@ export default function BusinessWorkingDaysPage() {
             <p className="mt-1 text-[12px] text-fg-muted">
               Add a date to override the weekly pattern (e.g. public holidays, ad-hoc open days).
             </p>
-            <Button className="mt-3" size="sm" onClick={() => setDialog({ kind: 'create' })}>
-              <Plus className="size-3.5" /> Add exception
-            </Button>
+            {canEdit && (
+              <Button className="mt-3" size="sm" onClick={() => setDialog({ kind: 'create' })}>
+                <Plus className="size-3.5" /> Add exception
+              </Button>
+            )}
           </div>
         )}
 
@@ -357,19 +373,24 @@ function DayToggle({
   label: string;
   short: string;
   active: boolean;
-  onToggle: () => void;
+  /** Omit to render in read-only mode (view-only users). */
+  onToggle?: () => void;
 }) {
+  const disabled = !onToggle;
   return (
     <button
       type="button"
       role="switch"
       aria-checked={active}
       onClick={onToggle}
+      disabled={disabled}
       className={cn(
         'flex flex-col items-center justify-center gap-1 rounded-xl px-3 py-3 text-center transition-all',
         active
           ? 'bg-success-soft ring-2 ring-inset ring-success/40 text-success'
-          : 'bg-surface/60 ring-1 ring-inset ring-hairline text-fg-subtle hover:bg-surface',
+          : 'bg-surface/60 ring-1 ring-inset ring-hairline text-fg-subtle',
+        !disabled && (active ? '' : 'hover:bg-surface'),
+        disabled && 'cursor-default opacity-90',
       )}
     >
       <span className="text-[11px] font-semibold uppercase tracking-wide">{short}</span>

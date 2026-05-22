@@ -62,6 +62,18 @@ export default function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
+  // Hooks below this point (useCallback) MUST run on every render — the
+  // re-render that flips `isAuthenticated` to true before `navigate()` fires
+  // would otherwise hit the early return and skip them, causing React's
+  // "rendered fewer hooks than expected" crash.
+  const handleCaptchaToken = useCallback((token: string) => {
+    setCaptcha((prev) => (prev ? { ...prev, token } : prev));
+  }, []);
+
+  const handleCaptchaExpire = useCallback(() => {
+    setCaptcha((prev) => (prev ? { ...prev, token: null } : prev));
+  }, []);
+
   if (isAuthenticated) return <Navigate to={from} replace />;
 
   const onSubmit = async (values: FormValues) => {
@@ -113,14 +125,6 @@ export default function LoginPage() {
       }
     }
   };
-
-  const handleCaptchaToken = useCallback((token: string) => {
-    setCaptcha((prev) => (prev ? { ...prev, token } : prev));
-  }, []);
-
-  const handleCaptchaExpire = useCallback(() => {
-    setCaptcha((prev) => (prev ? { ...prev, token: null } : prev));
-  }, []);
 
   const captchaPending = captcha !== null && !captcha.token;
   const submitDisabled = isSubmitting || secondsLeft > 0 || captchaPending;

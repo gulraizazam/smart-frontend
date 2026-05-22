@@ -19,6 +19,7 @@ import {
   type CreateTreatmentInput,
 } from '@/lib/treatments-api';
 import { useActiveChildServices, useDoctors, useLocations } from '@/lib/lookups';
+import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -111,6 +112,18 @@ type LookupResp = {
 export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, prefill }: Props) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { has } = usePermissions();
+
+  // Per-field arrival-state gates. Before a treatment is marked
+  // arrived/converted, anyone with `treatments.edit` can change any
+  // field. Once it transitions into arrived/converted, each field
+  // becomes individually gated — the user needs the matching
+  // `treatments.edit.<field>.after_arrived` perm to be allowed to
+  // change that specific field. Mirrors the backend rules in
+  // `TreatmentUpdateService::validateArrivedTreatmentUpdate`.
+  const canEditServiceAfterArrived = has('treatments.edit.service.after_arrived');
+  const canEditDoctorAfterArrived = has('treatments.edit.doctor.after_arrived');
+  const canEditScheduleAfterArrived = has('treatments.edit.schedule.after_arrived');
 
   const locations = useLocations({ enabled: open });
   // Treatments book against a *leaf* service (not a category). The
@@ -147,6 +160,26 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
     enabled: open,
     consultant: true,
   });
+
+  // Edit-mode arrival flag — drives the per-field after-arrived locks
+  // below. `appointment_status` is the row's current status with its
+  // `is_arrived` / `is_converted` boolean flags (converted is treated
+  // as implicitly arrived, mirroring the backend rule). Create mode
+  // never has a loaded row, so the flag is always false there.
+  const editStatusFlags = editPayload.data?.appointment_status;
+  const isArrivedOrConverted =
+    mode === 'edit' &&
+    !!(editStatusFlags?.is_arrived || editStatusFlags?.is_converted);
+
+  // Resolved per-field "can change this on this row" flags. Pre-arrival
+  // any holder of `treatments.edit` can edit; post-arrival they need
+  // the matching `.after_arrived` perm. Used to drive the disabled
+  // state + tooltips on the service / doctor / schedule controls.
+  const serviceLocked = isArrivedOrConverted && !canEditServiceAfterArrived;
+  const doctorLocked = isArrivedOrConverted && !canEditDoctorAfterArrived;
+  const scheduleLocked = isArrivedOrConverted && !canEditScheduleAfterArrived;
+  const lockReasonForArrived = (kind: 'service' | 'doctor' | 'schedule') =>
+    `Treatment is already ${editStatusFlags?.is_converted ? 'converted' : 'arrived'} — you don't have permission to change the ${kind}.`;
 
   /**
    * Union the fetched consultant-doctor list with the currently-loaded
@@ -556,7 +589,8 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   id="c-service"
                   value={field.value ? String(field.value) : ''}
                   onChange={(e) => field.onChange(Number(e.target.value) || 0)}
-                  disabled={serviceCategories.isLoading}
+                  disabled={serviceCategories.isLoading || serviceLocked}
+                  title={serviceLocked ? lockReasonForArrived('service') : undefined}
                 >
                   <option value="">
                     {serviceCategories.isLoading ? 'Loading…' : 'Select service…'}
@@ -567,6 +601,11 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                 </Select>
               )}
             />
+            {serviceLocked && (
+              <p className="mt-1 text-[11.5px] text-fg-muted">
+                {lockReasonForArrived('service')}
+              </p>
+            )}
             {errors.service_id && (
               <p className="mt-1 text-[12px] text-danger">{errors.service_id.message}</p>
             )}
@@ -588,7 +627,8 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                       id="c-doctor-edit"
                       value={field.value ? String(field.value) : ''}
                       onChange={(e) => field.onChange(Number(e.target.value) || 0)}
-                      disabled={!locationId || doctors.isLoading}
+                      disabled={!locationId || doctors.isLoading || doctorLocked}
+                      title={doctorLocked ? lockReasonForArrived('doctor') : undefined}
                     >
                       <option value="">
                         {locationId ? 'Select doctor…' : 'No location on this treatment'}
@@ -599,6 +639,11 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                     </Select>
                   )}
                 />
+                {doctorLocked && (
+                  <p className="mt-1 text-[11.5px] text-fg-muted">
+                    {lockReasonForArrived('doctor')}
+                  </p>
+                )}
                 {errors.doctor_id && (
                   <p className="mt-1 text-[12px] text-danger">{errors.doctor_id.message}</p>
                 )}
@@ -612,6 +657,8 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   <Label htmlFor="c-sched-date-edit">Scheduled date</Label>
                   <DatePickerInput
                     id="c-sched-date-edit"
+                    disabled={scheduleLocked}
+                    title={scheduleLocked ? lockReasonForArrived('schedule') : undefined}
                     {...register('scheduled_date')}
                   />
                   {errors.scheduled_date && (
@@ -623,6 +670,8 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   <TimePickerInput
                     id="c-sched-time-edit"
                     step={60 * 15}
+                    disabled={scheduleLocked}
+                    title={scheduleLocked ? lockReasonForArrived('schedule') : undefined}
                     {...register('scheduled_time', {
                       onBlur: (e) => {
                         const v = e.target.value;
@@ -639,6 +688,11 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   )}
                 </div>
               </div>
+              {scheduleLocked && (
+                <p className="text-[11.5px] text-fg-muted">
+                  {lockReasonForArrived('schedule')}
+                </p>
+              )}
             </section>
           )}
 

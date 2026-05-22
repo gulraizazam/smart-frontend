@@ -81,11 +81,13 @@ const APPOINTMENT_TYPE_OPTIONS = [
 export default function InvoicesPage() {
   const { has } = usePermissions();
 
-  const canManage = has('invoices_manage');
-  const canCancel = has('invoices_cancel');
-  // Legacy admin uses `invoices_resend_sms`; fall back to a generic
-  // manage gate if the deployment hasn't split the permission out yet.
-  const canResendSms = has('invoices_resend_sms') || has('invoices_manage');
+  // Page-entry gate uses the new dotted catalog; the API enforces
+  // the same gate server-side and turns a missing perm into a 403.
+  const canView = has('invoices.list.view');
+  const canCancel = has('invoices.cancel');
+  // SMS resend uses the SMS-log perm — operators who can read the log
+  // can also re-send a previously-logged SMS.
+  const canResendSms = has('invoices.sms_log.view');
 
   const [patient, setPatient] = useState<PatientSelection | null>(null);
   const [locationId, setLocationId] = useState('');
@@ -126,7 +128,7 @@ export default function InvoicesPage() {
   const centres = useQuery({
     queryKey: ['centres', 'dropdown'],
     queryFn: () => api.get<CentreDropdownItem[]>('/api/centres/dropdown'),
-    enabled: canManage,
+    enabled: canView,
   });
 
   const centreOptions = useMemo(
@@ -157,7 +159,7 @@ export default function InvoicesPage() {
       createdFrom,
       createdTo,
     ],
-    enabled: canManage,
+    enabled: canView,
   });
   const { rows, total, totalPages, page, perPage, setPage, setPerPage } = dt;
   const query = dt.query;
@@ -170,7 +172,7 @@ export default function InvoicesPage() {
     queryKey: ['invoices', 'services-catalog'],
     queryFn: () =>
       api.get<{ services: ServiceNode[] }>('/api/locations/create'),
-    enabled: canManage,
+    enabled: canView,
   });
 
   const serviceOptions = useMemo(
@@ -257,7 +259,7 @@ export default function InvoicesPage() {
     setRevealed([]);
   };
 
-  if (!canManage) {
+  if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">

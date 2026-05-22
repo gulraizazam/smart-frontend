@@ -6,7 +6,6 @@ import {
   consultationsApi,
   type ConsultancyInvoice,
 } from '@/lib/consultations-api';
-import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -107,12 +106,6 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
 
   const [arrivedNow, setArrivedNow] = useState(false);
   const [printingInvoice, setPrintingInvoice] = useState(false);
-
-  // First-print saves the invoice (write-side) and needs `appointments_manage`.
-  // A re-print (alreadyInvoiced) only opens the print page (read-side) and is
-  // allowed for users with `appointments_view`.
-  const { has } = usePermissions();
-  const canSaveInvoice = has('appointments_manage');
 
   // The dialog stays mounted in the parent tree (open is driven by
   // `consultancyId !== null`), so component state survives close/reopen.
@@ -288,18 +281,12 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
                   variant="accent"
                   size="md"
                   onClick={handlePrintInvoice}
-                  // Re-prints (alreadyInvoiced) just open the print page —
-                  // safe for read-only users. First-print writes the
-                  // invoice + flips the appointment to Arrived, so it
-                  // requires the manage permission.
-                  disabled={printingInvoice || (!alreadyInvoiced && !canSaveInvoice)}
-                  title={
-                    !alreadyInvoiced && !canSaveInvoice
-                      ? "You don't have permission to generate this invoice."
-                      : alreadyInvoiced
-                        ? 'Reprint the saved invoice.'
-                        : undefined
-                  }
+                  // Permission gating happens at the row-icon level
+                  // (parent only renders the trigger if the user holds
+                  // `consultations.invoice.create`), so the button only
+                  // needs to guard the transient printing state here.
+                  disabled={printingInvoice}
+                  title={alreadyInvoiced ? 'Reprint the saved invoice.' : undefined}
                 >
                   {printingInvoice ? (
                     <Loader2 className="size-4 animate-spin" />

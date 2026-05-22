@@ -53,8 +53,10 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export function PatientInvoicesTable({ patientId }: Props) {
   const { has } = usePermissions();
-  const canCancel = has('invoices_cancel');
-  const canResendSms = has('invoices_resend_sms') || has('invoices_manage');
+  const canCancel = has('invoices.cancel');
+  // SMS resend uses the SMS-log perm — operators who can read the log
+  // can also re-send a previously-logged SMS.
+  const canResendSms = has('invoices.sms_log.view');
 
   const [detailId, setDetailId] = useState<number | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Invoice | null>(null);

@@ -58,7 +58,7 @@ export function ServiceInstructionsDialog({ serviceId, serviceName, open, onOpen
               className="prose prose-sm max-w-none break-words text-fg [&_img]:max-w-full [&_img]:h-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
               // Legacy instructions are stored as rich HTML authored via Trix
               // by staff; rendering requires dangerouslySetInnerHTML. Authors
-              // are privileged admin users gated by services_manage permission.
+              // are privileged admin users gated by services.edit permission.
               dangerouslySetInnerHTML={{ __html: description }}
             />
           )}

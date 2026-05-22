@@ -46,7 +46,7 @@ vi.mock('@/lib/cashflow-api', async () => {
 });
 
 vi.mock('@/lib/permissions', () => ({
-  usePermissions: () => ({ has: () => true, hasAny: () => true, list: ['cashflow_manage'] }),
+  usePermissions: () => ({ has: () => true, hasAny: () => true, list: ['cashflow.manage'] }),
 }));
 vi.mock('@/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },

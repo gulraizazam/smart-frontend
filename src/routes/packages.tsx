@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarClock,
   CalendarRange,
+  Eye,
   ListOrdered,
   Pencil,
   Plus,
@@ -18,6 +19,7 @@ import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { useDataTable } from '@/lib/use-data-table';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +43,7 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { PackageDetailDialog } from '@/components/packages/package-detail-dialog';
 import { PackageFormDialog } from '@/components/packages/package-form-dialog';
 import { PackageSortDialog } from '@/components/packages/package-sort-dialog';
 
@@ -80,6 +83,11 @@ type PackagePermissions = {
 
 export default function PackagesPage() {
   const qc = useQueryClient();
+  const { has } = usePermissions();
+  // Page-entry gate. Datatable and writes are also server-enforced; this
+  // just gives users without `packages.list.view` a clean no-permission
+  // card instead of an API 403 banner.
+  const canView = has('packages.list.view');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -87,6 +95,7 @@ export default function PackagesPage() {
   const [validTill, setValidTill] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PackageRow | null>(null);
   const [statusTarget, setStatusTarget] = useState<PackageRow | null>(null);
@@ -134,6 +143,19 @@ export default function PackagesPage() {
     setValidTill('');
   };
 
+  if (!canView) {
+    return (
+      <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
+        <Card className="px-6 py-10">
+          <h1 className="text-lg font-semibold text-fg">Packages</h1>
+          <p className="mt-2 text-[13px] text-fg-muted">
+            You don't have permission to view packages.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -146,10 +168,10 @@ export default function PackagesPage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          {/* Gated on `packages_sort` and `packages_create` (both seeded
-              by PermissionSeeder under parent_id=195). Backend re-checks
-              each gate (sortOrderSave + store controller), so hiding the
-              buttons here just trims the UI to match the role. */}
+          {/* Gated on `packages.sort` and `packages.create` from the
+              dotted catalog. Backend re-checks each gate (sortOrderSave +
+              store controller), so hiding the buttons here just trims the
+              UI to match the role. */}
           {perms.sort && (
             <>
               <Button variant="secondary" size="sm" onClick={() => setSortOpen(true)} className="hidden sm:inline-flex">
@@ -285,6 +307,9 @@ export default function PackagesPage() {
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
                     <div className="flex items-center justify-end gap-0.5">
+                      {perms.details && (
+                        <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                      )}
                       {(perms.active || perms.inactive) && (
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
@@ -334,6 +359,9 @@ export default function PackagesPage() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
+                  {perms.details && (
+                    <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                  )}
                   <RowIconAction
                     icon={row.active ? PowerOff : Power}
                     label={row.active ? 'Deactivate' : 'Activate'}
@@ -395,6 +423,12 @@ export default function PackagesPage() {
         onOpenChange={(o) => !o && setEditId(null)}
       />
       <PackageSortDialog open={sortOpen} onOpenChange={setSortOpen} />
+
+      <PackageDetailDialog
+        packageId={detailId}
+        open={detailId !== null}
+        onOpenChange={(o) => !o && setDetailId(null)}
+      />
 
       <Dialog
         open={statusTarget !== null}

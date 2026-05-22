@@ -91,7 +91,20 @@ export function RoleForm({ mode, roleId }: RoleFormProps) {
           ? `${role.name} (copy)`
           : (role?.name ?? ''),
     });
-    const seeded = Object.values(lookup.data.allowed_permissions ?? {});
+
+    // The role may carry permissions that the editor's checkbox grid
+    // doesn't render — historically the legacy snake_case slugs
+    // (`plans_cash_edit`) lived under the hidden parent_id=157 catalog
+    // (status=0), while the editor only shows the new dotted catalog
+    // (parent_id=909, status=1). Seeding `selected` with everything from
+    // `allowed_permissions` meant the user couldn't see the legacy row
+    // but it stayed in the Set on submit and `syncPermissions`
+    // re-attached it — so toggling off the visible dotted slug was a
+    // no-op end-to-end. Scope the seed (and therefore every save) to the
+    // slugs the editor actually renders.
+    const visible = new Set(collectAllNames(lookup.data.categories ?? {}));
+    const allAllowed = Object.values(lookup.data.allowed_permissions ?? {});
+    const seeded = allAllowed.filter((slug) => visible.has(slug));
     setSelected(new Set(seeded));
     originalPermissionsRef.current = serializeSet(seeded);
   }, [mode, lookup.data, reset]);
