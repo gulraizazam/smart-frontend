@@ -17,8 +17,8 @@ vi.mock('./auth', () => ({
 }));
 
 describe('hasPermission', () => {
-  it('returns true when permissions list is undefined (legacy fallback)', () => {
-    expect(hasPermission(undefined, 'anything')).toBe(true);
+  it('returns false when permissions list is undefined (deny-by-default)', () => {
+    expect(hasPermission(undefined, 'anything')).toBe(false);
   });
 
   it('returns true when the gate is in the list', () => {
@@ -32,8 +32,8 @@ describe('hasPermission', () => {
 });
 
 describe('hasAnyPermission', () => {
-  it('returns true when permissions list is undefined', () => {
-    expect(hasAnyPermission(undefined, ['a', 'b'])).toBe(true);
+  it('returns false when permissions list is undefined (deny-by-default)', () => {
+    expect(hasAnyPermission(undefined, ['a', 'b'])).toBe(false);
   });
 
   it('returns true when any gate is held', () => {
@@ -102,13 +102,13 @@ describe('usePermissions', () => {
     expect(result.current.list).toEqual(['cashflow.manage']);
   });
 
-  it('falls open when permissions list is missing (legacy)', () => {
+  it('denies every gate when permissions list is missing (deny-by-default)', () => {
     useAuthMock.mockReturnValue({
       user: { id: 3, name: 'Legacy', email: 'l@x', role: 'Member' } as AuthUser,
     });
     const { result } = renderHook(() => usePermissions());
     expect(result.current.isSuperAdmin).toBe(false);
-    expect(result.current.has('any_gate')).toBe(true);
+    expect(result.current.has('any_gate')).toBe(false);
     expect(result.current.list).toBeUndefined();
   });
 });

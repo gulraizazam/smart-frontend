@@ -14,15 +14,25 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
- * Reassign the sold-by user for a single package_service line.
+ * Reassign the sold-by user for a service line on a plan.
  *
- * Source:
- *   GET  /api/packages/getsoldbydata?package_service_id=X&location_id=Y
- *   POST /api/packages/updatesoldby { package_service_id, sold_by }
+ * Two modes, picked by which id prop is non-null:
  *
- * The allowed-users list is filtered by doctor_has_locations + FDM role
- * scoped to the plan's centre, and the currently-assigned user is always
- * included even if they've since gone inactive (audit continuity).
+ *   • `packageServiceId` — single `package_services` row. Used from the
+ *     read-only detail dialog where each table row IS a service. Saves via
+ *     `updatesoldby { package_service_id, sold_by }` and the backend
+ *     updates that one row.
+ *
+ *   • `packageBundleId` — every service line under a `package_bundles`
+ *     row gets the same new sold-by. Used from the edit dialog where
+ *     each table row aggregates a bundle's sessions. The lookup fetches
+ *     the bundle's child service ids in `package_services[]` and the save
+ *     posts them all so a multi-session bundle stays internally
+ *     consistent.
+ *
+ * Eligibility: all active doctors allocated to the centre + all active
+ * FDM users assigned to the centre + the current sold-by (always
+ * preserved for audit continuity). See PlanService::getSoldByData.
  */
 
 type SoldByResp = {
@@ -33,26 +43,61 @@ type SoldByResp = {
 
 interface Props {
   packageId: number;
-  packageServiceId: number | null;
+  /** Single-service mode (detail dialog). */
+  packageServiceId?: number | null;
+  /** Bundle mode (edit dialog) — updates every service line in the
+   *  bundle in one save. Mutually exclusive with packageServiceId; if
+   *  both are set, packageServiceId wins. */
+  packageBundleId?: number | null;
+  /** Configurable-discount group: when set, the lookup spans every
+   *  bundle in the group and the save cascades across all of them so
+   *  the whole group ends up with the same sold-by. Only meaningful in
+   *  bundle mode (ignored in service mode). */
+  configBundleIds?: number[] | null;
   locationId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function PlanSoldByDialog({ packageId, packageServiceId, locationId, open, onOpenChange }: Props) {
+export function PlanSoldByDialog({
+  packageId,
+  packageServiceId = null,
+  packageBundleId = null,
+  configBundleIds = null,
+  locationId,
+  open,
+  onOpenChange,
+}: Props) {
   const qc = useQueryClient();
   const [soldBy, setSoldBy] = useState<string>('');
 
+  // packageServiceId wins if both are passed — single-row callers
+  // shouldn't accidentally cascade to a whole bundle.
+  const mode: 'service' | 'bundle' | null =
+    packageServiceId != null ? 'service' : packageBundleId != null ? 'bundle' : null;
+
+  // Stable key for config_bundle_ids so cache hits don't mix up groups.
+  const configBundleKey = (configBundleIds ?? []).slice().sort((a, b) => a - b).join(',');
+
   const data = useQuery({
-    queryKey: ['plans', 'sold-by-options', packageServiceId, locationId],
+    queryKey: ['plans', 'sold-by-options', mode, packageServiceId, packageBundleId, configBundleKey, locationId],
     queryFn: () => {
-      const qs = new URLSearchParams({
-        package_service_id: String(packageServiceId ?? ''),
-        location_id: String(locationId),
-      }).toString();
-      return api.get<SoldByResp>(`/api/packages/getsoldbydata?${qs}`);
+      const params = new URLSearchParams();
+      params.append('location_id', String(locationId));
+      if (mode === 'service') params.append('package_service_id', String(packageServiceId));
+      if (mode === 'bundle') params.append('package_bundle_id', String(packageBundleId));
+      // PHP reads `config_bundle_ids[]` as a real array. Without the
+      // bracket suffix Laravel's request parser would only keep the
+      // last value and the whole-group cascade would silently
+      // collapse back to single-bundle mode.
+      if (mode === 'bundle' && configBundleIds && configBundleIds.length > 1) {
+        for (const id of configBundleIds) {
+          params.append('config_bundle_ids[]', String(id));
+        }
+      }
+      return api.get<SoldByResp>(`/api/packages/getsoldbydata?${params.toString()}`);
     },
-    enabled: open && !!packageServiceId && !!locationId,
+    enabled: open && mode !== null && !!locationId,
   });
 
   useEffect(() => {
@@ -62,13 +107,30 @@ export function PlanSoldByDialog({ packageId, packageServiceId, locationId, open
   }, [data.data]);
 
   const save = useMutation({
-    mutationFn: () =>
-      api.post('/api/packages/updatesoldby', {
-        package_service_id: packageServiceId,
+    mutationFn: () => {
+      if (mode === 'service') {
+        return api.post('/api/packages/updatesoldby', {
+          package_service_id: packageServiceId,
+          sold_by: Number(soldBy),
+        });
+      }
+      // Bundle mode: backend supports a `package_services` array so every
+      // session in the bundle gets the new sold-by in one transaction —
+      // matches the user's expectation of "I reassigned this row, all
+      // its sessions should reflect the new doctor".
+      const ids = (data.data?.package_services ?? []).map((ps) => ps.id);
+      return api.post('/api/packages/updatesoldby', {
+        package_services: ids,
         sold_by: Number(soldBy),
-      }),
+      });
+    },
     onSuccess: () => {
+      // Invalidate every surface that displays the sold-by name so the
+      // parent re-renders with the new value without each caller having
+      // to refetch manually.
       qc.invalidateQueries({ queryKey: ['plans', 'detail', packageId] });
+      qc.invalidateQueries({ queryKey: ['plans', 'edit', 'form-data', packageId] });
+      qc.invalidateQueries({ queryKey: ['plans', 'datatable'] });
       onOpenChange(false);
     },
   });
@@ -81,7 +143,13 @@ export function PlanSoldByDialog({ packageId, packageServiceId, locationId, open
         <DialogHero
           icon={UserCog}
           title="Reassign sold by"
-          description="Change which user is credited with the sale of this service line."
+          description={
+            mode === 'bundle' && configBundleIds && configBundleIds.length > 1
+              ? 'Change the sold-by user across every service in this configurable-discount group.'
+              : mode === 'bundle'
+                ? 'Change which user is credited with the sale of every session in this bundle.'
+                : 'Change which user is credited with the sale of this service line.'
+          }
         />
 
         {data.isLoading ? (

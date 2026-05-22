@@ -748,6 +748,33 @@ export default function PlansPage() {
             open
             onOpenChange={(o) => !o && setEditPackageId(null)}
             editPackageId={editPackageId}
+            // Mirror PlanDetailDialog gating exactly — pencil shows if the
+            // operator holds the master OR any field-level cash-edit perm.
+            // Without this prop wired, edit-mode previously rendered the
+            // pencil unconditionally and revoking `plans.cash.edit` had no
+            // visual effect on the EDIT plan surface.
+            canEditCash={
+              perms.plans_cash_edit === true ||
+              perms.plans_cash_edit_amount === true ||
+              perms.plans_cash_edit_date === true ||
+              perms.plans_cash_edit_payment_mode === true
+            }
+            canDeleteCash={perms.plans_cash_delete === true}
+            cashPermissions={{
+              paymentMode: perms.plans_cash_edit === true || perms.plans_cash_edit_payment_mode === true,
+              amount: perms.plans_cash_edit === true || perms.plans_cash_edit_amount === true,
+              date: perms.plans_cash_edit === true || perms.plans_cash_edit_date === true,
+            }}
+            canViewLog={hasPermission('plans.log.view')}
+            // STRICT gate on `plans.service.delete`. The backend would also
+            // accept `plans.edit` (legacy compatibility — Admin\PackagesController
+            // ::deletePackageService treats either as sufficient), but the SPA
+            // must respect the explicit revocation: if the admin unticked
+            // "Delete service from plan" in the role editor, the trash icon
+            // should disappear even when the operator can still edit the plan.
+            canDeleteService={hasPermission('plans.service.delete')}
+            canPrint={hasPermission('plans.print')}
+            canEditSoldBy={perms.plans_edit_sold_by !== false}
           />
         )}
         {editMembershipId != null && (
@@ -755,12 +782,19 @@ export default function PlansPage() {
             packageId={editMembershipId}
             open
             onOpenChange={(o) => !o && setEditMembershipId(null)}
-            canEditCash={perms.plans_cash_edit !== false}
-            // Editing/deleting an already-recorded payment needs the
-            // dedicated field/delete perms — default-deny unless explicitly
-            // granted, so a role like FDM can add a payment but not alter
-            // or remove recorded ones.
+            // Show the cash-edit pencil if the operator holds the master
+            // gate OR any of the field-level gates — the dialog itself
+            // renders each field read-only when its specific gate is
+            // missing, so opening with only `amount` granted is useful
+            // (date + payment_mode show as read-only).
+            canEditCash={
+              perms.plans_cash_edit === true ||
+              perms.plans_cash_edit_amount === true ||
+              perms.plans_cash_edit_date === true ||
+              perms.plans_cash_edit_payment_mode === true
+            }
             canEditExistingCash={
+              perms.plans_cash_edit === true ||
               perms.plans_cash_edit_amount === true ||
               perms.plans_cash_edit_date === true ||
               perms.plans_cash_edit_payment_mode === true
@@ -773,12 +807,22 @@ export default function PlansPage() {
             planId={detailId}
             open
             onOpenChange={(o) => !o && setDetailId(null)}
-            canEditCash={perms.plans_cash_edit !== false}
+            canEditCash={
+              perms.plans_cash_edit === true ||
+              perms.plans_cash_edit_amount === true ||
+              perms.plans_cash_edit_date === true ||
+              perms.plans_cash_edit_payment_mode === true
+            }
+            canPrint={hasPermission('plans.print')}
+            canViewLog={hasPermission('plans.log.view')}
             canEditSoldBy={perms.plans_edit_sold_by !== false}
+            // Field perms default to the master when not specified
+            // individually; `=== true` is strict because the backend always
+            // emits the explicit boolean (see globalPermissions).
             cashPermissions={{
-              paymentMode: perms.plans_cash_edit_payment_mode !== false,
-              amount: perms.plans_cash_edit_amount !== false,
-              date: perms.plans_cash_edit_date !== false,
+              paymentMode: perms.plans_cash_edit === true || perms.plans_cash_edit_payment_mode === true,
+              amount: perms.plans_cash_edit === true || perms.plans_cash_edit_amount === true,
+              date: perms.plans_cash_edit === true || perms.plans_cash_edit_date === true,
             }}
             canEdit={perms.edit !== false}
             onEdit={(id) => {

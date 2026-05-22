@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarClock,
   CalendarRange,
+  Eye,
   ListOrdered,
   Pencil,
   Plus,
@@ -42,6 +43,7 @@ import {
   DialogFooter,
   DialogHero,
 } from '@/components/ui/dialog';
+import { PackageDetailDialog } from '@/components/packages/package-detail-dialog';
 import { PackageFormDialog } from '@/components/packages/package-form-dialog';
 import { PackageSortDialog } from '@/components/packages/package-sort-dialog';
 
@@ -93,6 +95,7 @@ export default function PackagesPage() {
   const [validTill, setValidTill] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PackageRow | null>(null);
   const [statusTarget, setStatusTarget] = useState<PackageRow | null>(null);
@@ -304,6 +307,9 @@ export default function PackagesPage() {
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
                     <div className="flex items-center justify-end gap-0.5">
+                      {perms.details && (
+                        <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                      )}
                       {(perms.active || perms.inactive) && (
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
@@ -353,6 +359,9 @@ export default function PackagesPage() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
+                  {perms.details && (
+                    <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
+                  )}
                   <RowIconAction
                     icon={row.active ? PowerOff : Power}
                     label={row.active ? 'Deactivate' : 'Activate'}
@@ -414,6 +423,12 @@ export default function PackagesPage() {
         onOpenChange={(o) => !o && setEditId(null)}
       />
       <PackageSortDialog open={sortOpen} onOpenChange={setSortOpen} />
+
+      <PackageDetailDialog
+        packageId={detailId}
+        open={detailId !== null}
+        onOpenChange={(o) => !o && setDetailId(null)}
+      />
 
       <Dialog
         open={statusTarget !== null}

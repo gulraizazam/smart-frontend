@@ -5,15 +5,18 @@ import { useAuth } from './auth';
  * names mirroring Laravel's Gate::allows). Keep gate names in sync with the
  * legacy admin.
  *
- * Fallback semantics: if the user object is missing a `permissions` array
- * (legacy token mode, pre-permissions deployment), we default to allow so
- * existing flows don't regress. The server still enforces every gate.
+ * Fallback semantics: a missing `permissions` array means **deny**. The
+ * backend (`User::toAuthPayload`) always emits the full permission list for
+ * the signed-in user, so the only time `permissions` is absent is a stale
+ * cached payload from before the payload-enrichment fix — defaulting to
+ * allow there silently grants every gated surface to every user. Super-admin
+ * still short-circuits via `isSuperAdminRole`.
  */
 export function hasPermission(
   permissions: string[] | undefined,
   gate: string,
 ): boolean {
-  if (!permissions) return true;
+  if (!permissions) return false;
   return permissions.includes(gate);
 }
 
@@ -21,7 +24,7 @@ export function hasAnyPermission(
   permissions: string[] | undefined,
   gates: string[],
 ): boolean {
-  if (!permissions) return true;
+  if (!permissions) return false;
   return gates.some((g) => permissions.includes(g));
 }
 

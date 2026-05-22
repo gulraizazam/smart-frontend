@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPlanEditData } from '@/lib/plan-api';
-import { ClipboardList, Download, Pencil, Printer } from 'lucide-react';
+import { ClipboardList, Download, Pencil, Printer, ScrollText } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { PlanCashEditDialog, type PlanCashEditPermissions } from './plan-cash-edit-dialog';
+import { PlanLogDialog } from './plan-log-dialog';
 import { PlanSoldByDialog } from './plan-sold-by-dialog';
 import { PaymentHistoryList, type PackageAdvance } from './payment-history-list';
 import { PlanServicesTable } from './plan-services-table';
@@ -122,6 +123,9 @@ interface Props {
   canPrint?: boolean;
   canEditCash?: boolean;
   canEditSoldBy?: boolean;
+  /** Gates the "View log" footer button. Backend re-checks
+   *  `patients_plan_log` (aliased from `plans.log.view`). */
+  canViewLog?: boolean;
   cashPermissions?: PlanCashEditPermissions;
   /** Whether the operator can switch this dialog to edit mode. Membership
    *  plans are still gated out internally — the create/edit dialog only
@@ -148,12 +152,14 @@ export function PlanDetailDialog({
   canPrint = true,
   canEditCash = true,
   canEditSoldBy = true,
+  canViewLog = false,
   cashPermissions,
   canEdit = false,
   onEdit,
 }: Props) {
   const [cashEditId, setCashEditId] = useState<number | null>(null);
   const [soldByServiceId, setSoldByServiceId] = useState<number | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const qc = useQueryClient();
 
   const detail = useQuery({
@@ -371,7 +377,7 @@ export function PlanDetailDialog({
                             isConsumed: !!child?.is_consumed,
                             consumedAt: child?.consumed_at,
                             soldByName: child?.sold_by?.name ?? null,
-                            canEditSoldBy: canEditSoldBy && !child?.is_consumed,
+                            canEditSoldBy,
                           });
                           continue;
                         }
@@ -441,7 +447,7 @@ export function PlanDetailDialog({
                               isConsumed: !!svc.is_consumed,
                               consumedAt: svc.consumed_at,
                               soldByName: svc.sold_by?.name ?? null,
-                              canEditSoldBy: canEditSoldBy && !svc.is_consumed,
+                              canEditSoldBy,
                             });
                           }
                         } else {
@@ -464,7 +470,7 @@ export function PlanDetailDialog({
                               isConsumed: !!svc.is_consumed,
                               consumedAt: svc.consumed_at,
                               soldByName: svc.sold_by?.name ?? null,
-                              canEditSoldBy: canEditSoldBy && !svc.is_consumed,
+                              canEditSoldBy,
                               groupId: pb.config_group_id ?? null,
                               groupName: pb.discount?.name ?? null,
                               // Surfaced from `package_services` on
@@ -494,7 +500,7 @@ export function PlanDetailDialog({
                           isConsumed: !!svc.is_consumed,
                           consumedAt: svc.consumed_at,
                           soldByName: svc.sold_by?.name ?? null,
-                          canEditSoldBy: canEditSoldBy && !svc.is_consumed,
+                          canEditSoldBy,
                         });
                       }
 
@@ -574,6 +580,17 @@ export function PlanDetailDialog({
                   </Button>
                 </>
               )}
+              {canViewLog && planId && pkg?.patient_id != null && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setLogOpen(true)}
+                >
+                  <ScrollText className="size-3.5" />
+                  View log
+                </Button>
+              )}
             </div>
             <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
               Close
@@ -599,6 +616,15 @@ export function PlanDetailDialog({
           locationId={pkg.location_id}
           open={soldByServiceId !== null}
           onOpenChange={(o) => !o && setSoldByServiceId(null)}
+        />
+      )}
+
+      {planId && pkg?.patient_id != null && (
+        <PlanLogDialog
+          planId={planId}
+          patientId={pkg.patient_id}
+          open={logOpen}
+          onOpenChange={setLogOpen}
         />
       )}
 

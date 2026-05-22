@@ -28,9 +28,10 @@ describe('firstAllowedCashflowChild', () => {
     expect(firstAllowedCashflowChild(['some_unrelated_perm'])).toBeNull();
   });
 
-  it('returns the first child when permissions array is undefined (legacy fallback)', () => {
-    // hasAnyPermission returns true for undefined input — preserves pre-permissions behavior.
-    expect(firstAllowedCashflowChild(undefined)).toBe('/cashflow/payments');
+  it('returns null when permissions array is undefined (deny-by-default)', () => {
+    // hasAnyPermission denies on undefined input; backend always emits the
+    // permission list now, so missing means "not loaded yet" — show nothing.
+    expect(firstAllowedCashflowChild(undefined)).toBeNull();
   });
 
   it('every child route is registered under /cashflow/', () => {
