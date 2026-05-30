@@ -1,14 +1,18 @@
 # SPA fallback for Hostinger / Apache.
-# Any request that isn't an existing file or directory is rewritten
-# to index.html so client-side routing (react-router) can take over
-# on hard refresh and direct deep-link visits.
+# Any request that isn't an existing file or directory is rewritten to the
+# SPA's index.html so client-side routing (react-router) can take over on
+# hard refresh and direct deep-link visits.
+# Base is /admin-v2/ to match the default production build (VITE base
+# /admin-v2/), served same-origin from Laravel's public/admin-v2/ on crm3.
+# (The frozen crm2/passport CI build uses VITE_BASE_PATH=/ and would need a
+# bare RewriteBase / instead — revisit if that path is ever revived.)
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteBase /
+  RewriteBase /admin-v2/
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  RewriteRule . /admin-v2/index.html [L]
 </IfModule>
 
 # Long-cache hashed assets, never cache index.html.

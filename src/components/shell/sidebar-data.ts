@@ -245,7 +245,7 @@ export const NAV: NavItem[] = [
             { label: 'Global Settings', to: '/settings', implemented: true, permission: 'settings_manage' },
             { label: 'Operator Settings', to: '/settings/operators', implemented: true, permission: 'user_operator_settings_manage' },
             { label: 'SMS Templates', to: '/settings/sms', implemented: true, permission: 'sms_templates_manage' },
-            { label: 'Google Reviews', to: '/settings/google-reviews', permission: 'settings_manage' },
+            { label: 'Google Reviews', to: '/settings/google-reviews', implemented: false, permission: 'settings_manage' },
           ],
         },
         {
@@ -275,8 +275,8 @@ export const NAV: NavItem[] = [
           type: 'subsection',
           label: 'Forms',
           items: [
-            { label: 'Custom Forms', to: '/settings/custom-forms', permission: 'custom_forms_manage' },
-            { label: 'Custom Form Feedbacks', to: '/settings/form-feedbacks', permission: 'custom_forms_manage' },
+            { label: 'Custom Forms', to: '/settings/custom-forms', implemented: false, permission: 'custom_forms_manage' },
+            { label: 'Custom Form Feedbacks', to: '/settings/form-feedbacks', implemented: false, permission: 'custom_forms_manage' },
           ],
         },
       ],

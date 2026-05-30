@@ -125,7 +125,7 @@ export function PlanLogDialog({ open, onOpenChange, planId, patientId }: Props) 
   );
 }
 
-const isTruthy = (v: PlanLogEntry['refund']) =>
+const isTruthy = (v: unknown) =>
   v === 1 || v === '1' || v === true;
 
 function LogRow({ entry }: { entry: PlanLogEntry }) {

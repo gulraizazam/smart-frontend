@@ -114,6 +114,7 @@ export function PlanCreateDialog({
   canEditSoldBy = false,
 }: Props) {
   const qc = useQueryClient();
+  void canPrint; // the Print / Save-PDF affordance lives in PlanDetailDialog; accepted here for prop-parity with plans.tsx
   const isEdit = editPackageId != null;
   const [logOpen, setLogOpen] = useState(false);
   // Edit mode keys reassignment by `package_bundles.id` (the row the user
