@@ -64,8 +64,6 @@ export interface UserVoucherDatatableQuery {
   page: number;
   perpage: number;
   patient_id?: number;
-  /** @deprecated single-column LIKE on `users.phone` — use `q` instead. */
-  phone?: string;
   /** Unified patient search — id / phone / name routed by the backend
    * classifier (PatientSearchService::applyPatientFilter). */
   q?: string;
@@ -83,7 +81,6 @@ export function useUserVouchersDatatable(q: UserVoucherDatatableQuery) {
       q.page,
       q.perpage,
       q.patient_id ?? '',
-      q.phone ?? '',
       q.q ?? '',
       q.voucher_type ?? '',
       q.created_from ?? '',
@@ -97,7 +94,6 @@ export function useUserVouchersDatatable(q: UserVoucherDatatableQuery) {
           query: {
             search: {
               patient_id: q.patient_id || undefined,
-              phone: q.phone || undefined,
               q: q.q || undefined,
               voucher_type: q.voucher_type || undefined,
               created_from: q.created_from || undefined,

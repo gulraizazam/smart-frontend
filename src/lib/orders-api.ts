@@ -470,20 +470,3 @@ export function useCheckMembership(patientId: number | null) {
   });
 }
 
-/* ────── Invoice helpers ────── */
-
-/**
- * Returns the URL to render the invoice as HTML (admin Blade view). The
- * SPA opens it in a new tab — there's no JSON response to consume.
- */
-export function invoiceViewUrl(orderId: number): string {
-  return `/api/orders/displayInvoice/${orderId}`;
-}
-
-/**
- * Returns the URL to download the invoice PDF. Set `download=1` to force
- * a file download; omit for an inline render.
- */
-export function invoicePdfUrl(orderId: number, download = true): string {
-  return `/api/invoices/pdf/${orderId}${download ? '/1' : ''}`;
-}
