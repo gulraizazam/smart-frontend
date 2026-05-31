@@ -128,6 +128,7 @@ export default function ConsultationsPage() {
   // revoking a perm hides the affordance after a hard-refresh. The
   // server still enforces every gate; these flags are UX, not security.
   const canView = has('consultations.list.view');
+  void canView; // list-view access is enforced by the route guard; kept for parity (mirrors treatments.tsx)
   const canDetail = has('consultations.detail.view');
   const canCreate = has('consultations.create');
   const canEdit = has('consultations.edit');

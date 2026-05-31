@@ -11,3 +11,6 @@ dist
 # Playwright e2e artifacts
 playwright-report/
 test-results/
+
+# Claude Code personal/local settings (machine-specific, not shared)
+.claude/settings.local.json

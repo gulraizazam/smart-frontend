@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  invoicePrintUrl,
   planLogExcelUrl,
   servicesExportPdfUrl,
   studentVerificationFileUrl,
 } from './legacy-asset-urls';
 
 /**
- * Pins the URL shape for the 5 download / view / file-stream endpoints
+ * Pins the URL shape for the download / view / file-stream endpoints
  * that used to point at /admin/* (legacy Blade) and now point at /api/*.
  *
  * The point of this file is one specific regression: someone "fixes" a
@@ -21,11 +20,6 @@ import {
  * update it explicitly — don't silently flip the assertion to /admin/*.
  */
 describe('legacy-asset-urls', () => {
-  it('invoicePrintUrl points at /api/invoices/{id}/pdf/print/{flag}', () => {
-    expect(invoicePrintUrl(42)).toBe('/api/invoices/42/pdf/print/1');
-    expect(invoicePrintUrl(42, 0)).toBe('/api/invoices/42/pdf/print/0');
-  });
-
   it('servicesExportPdfUrl points at /api/services/export-pdf', () => {
     expect(servicesExportPdfUrl()).toBe('/api/services/export-pdf');
   });
@@ -42,7 +36,6 @@ describe('legacy-asset-urls', () => {
 
   it('NONE of the helpers return a /admin/ URL — that prefix dies at cutover', () => {
     const urls = [
-      invoicePrintUrl(1),
       servicesExportPdfUrl(),
       planLogExcelUrl(1),
       studentVerificationFileUrl('x.pdf'),

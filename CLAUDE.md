@@ -10,6 +10,15 @@ A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **fro
 - Backend: `http://backend.test/` (Laravel, Herd)
 - Dev proxy: Vite forwards `/api/*` to `VITE_API_PROXY_TARGET` (set in `.env.local`). Browser sees a single origin — no CORS in dev.
 
+## Where we are (as of 2026-05)
+
+The SPA is the production frontend after a single big-bang cutover (~2026-05-30). Until cutover, the old Blade UI and the SPA share the same Laravel backend and the same production database — every backend change deploys to live users on Blade *before* the SPA goes live. Implications, in priority order:
+
+- **Production-safety-first.** Backend edits must be additive and backward-compatible. Don't break a shared contract (route, column, response shape) that Blade still depends on. Memory: `feedback_production_safety_first`, `project_blade_retirement_imminent`.
+- **No new dependencies on the legacy frontend.** Replace legacy controllers with API equivalents; sweep `@deprecated` code when encountered; no compat shims. Memory: `feedback_no_new_legacy_dependencies`.
+- **Local DB ≠ prod DB.** All session schema changes hit the LOCAL dev DB only. Every migration owes a prod replay at cutover. Memory: `project_local_vs_production_db`.
+- **The `@deprecated` / Blade-removal sweep is a POST-cutover task** — flag it, don't do it now.
+
 ## Repo separation and cross-repo work
 
 Three distinct things — keep them straight:
@@ -129,6 +138,19 @@ Restart `npm run dev` after changing env — Vite only reads `.env.*` on startup
 - One file per route in `src/routes/`. Keep route files thin: fetch via hooks, delegate UI to components.
 - Guard authenticated routes with `require-auth.tsx`.
 
+**List pages**
+
+- Reuse the shared list-page shell: page-flow scrolling, `<Card>` surface, **square corners**, primitive header/filters/table from `components/ui/`. Do not hand-roll a panel.
+- The Cash Movements workspace (`/cashflow/movements`) is the exception: a *settled* contained master-detail surface — don't refactor its scroll model to match plain list pages. Memory: `feedback_consistent_list_shell`, `project_cashflow_movements_unified`.
+
+**Tables / dates**
+
+- Every table date column renders via `<DateTimeCell>` from `components/ui/date-time-cell.tsx`, which calls `formatTableDate`. Canonical display is `"Apr 5, 26"`. Never hand-roll a date column or raw-print a backend date string. Memory: `feedback_one_date_cell_source_of_truth`.
+
+**Drawers / dialogs**
+
+- Side drawers (`DialogSheet` and friends) dismiss on outside-click by default. Only true data-entry form drawers (where a misclick would lose user input) opt out — and they do it at the call site, not by re-disabling the default. Memory: `feedback_drawers_close_on_outside_click`.
+
 **Permissions**
 
 - `src/lib/permissions.ts` gates UI (hide buttons, disable actions). This is UX, not security. The backend still enforces.
@@ -151,6 +173,14 @@ Restart `npm run dev` after changing env — Vite only reads `.env.*` on startup
 - `npm run typecheck` — `tsc -b --noEmit`
 - `npm test` / `npm run test:watch` / `npm run test:coverage`
 - `npm run deploy:laravel` — builds and copies `dist/` into the Laravel repo's `public/admin-v2/` (one-way; the Laravel repo does not commit back here)
+
+## Branches and team workflow
+
+- The user (Shahid) works on `local shahid` in both repos; default to leaving `local shahid` checked out at the end of every task. Memory: `feedback_default_to_shahid_branch`.
+- Frontend integrates to `origin/main`; backend integrates to `origin/staging` (replaced legacy `test` 2026-05-11). Memory: `project_backend_integration_branch`.
+- Teammate Gulraiz works on `gulraiz`; check `..origin/staging` / `..origin/main` for overlap before merging. Cross-feature pulls use default merge; feature → integration uses `--no-ff`. Memory: `project_team_branch_workflow`, `project_merge_strategy`.
+- Never run git history/remote actions (commit, push, pull, force-push, reset --hard) without explicit per-action approval. Memory: `feedback_no_git_without_permission`.
+- Always refer to branches as `local shahid` / `origin shahid` in prose — never bare names. Memory: `feedback_branch_naming_local_vs_origin`.
 
 ## Do / Don't
 
@@ -184,8 +214,10 @@ Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Use
 | Tax / price math, `tax_treatment_type_id`, settings-driven pricing | `project_tax_centralization` |
 | Sold-by / reassign on plan rows (`getAppointmentInfo`, `getSoldByData`) | `project_sold_by_eligibility_rule` |
 | Sales / revenue / cash-flow numbers (terminology, ledger vs invoices) | `project_sales_vs_revenue` |
+| `/cashflow/movements`, transfers, staff advances/returns, staff↔staff handovers | `project_cashflow_movements_unified` (unified surface — 4 storage tables, one UI) |
 | Staff utilization computation | `project_utilization_rules` |
-| Any Blade-related code, `/admin/*` URLs, legacy controllers, `@deprecated` flags | `project_blade_retirement_imminent`, `project_blade_cutover_blockers`, `feedback_no_new_legacy_dependencies` |
+| `App\Support\OperatingDays` — "is the clinic open on X?" anywhere | `project_operating_days_helper` |
+| Any Blade-related code, `/admin/*` URLs, legacy controllers, `@deprecated` flags | `project_blade_retirement_imminent`, `project_blade_cutover_blockers`, `feedback_no_new_legacy_dependencies` — **note: `@deprecated` sweep is POST-cutover** |
 
 Cross-cutting rules that apply to **every** task — not feature-specific:
 - `feedback_tests_in_sync_always` — every fix ships with the matching test in the same turn

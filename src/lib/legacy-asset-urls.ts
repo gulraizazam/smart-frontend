@@ -22,24 +22,6 @@
  */
 
 /**
- * Printable invoice PDF (treatment-invoice dialog uses this in
- * `window.open` after a successful invoice save).
- *
- * Returns a PDF binary streamed inline (Content-Disposition: inline) so
- * the browser opens its built-in PDF viewer — the user prints from
- * there. `flag=1` selects consultancy-invoice formatting; `flag=0` is
- * treatment-invoice. `download="print"` is a placeholder the backend
- * strips (sets `$download = null`) before falling into the `->stream()`
- * branch; it is NOT a download trigger.
- *
- * Was previously a Blade view; migrated to PDF-only in Phase 1A.1 so
- * the SPA's print flow survives Blade retirement.
- */
-export function invoicePrintUrl(invoiceId: number, flag = 1): string {
-  return `/api/invoices/${invoiceId}/pdf/print/${flag}`;
-}
-
-/**
  * Services-tree PDF export (the Services list page exposes this as an
  * anchor download). Backend returns `BinaryFileResponse` with
  * `services-tree.pdf` filename.
