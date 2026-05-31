@@ -293,6 +293,16 @@ export function useOrderEdit(id: number | null | undefined) {
 
 export interface OrderStorePayload {
   patient_id?: number | null;
+  /**
+   * New-patient entry (ORDER-ONLY carve-out, 2026-06-01): when no
+   * `patient_id` is selected for a patient sale, send `name` + `phone`
+   * and the backend registers a proper, account-scoped patient (or
+   * resolves an existing one by phone) — matching legacy crm2 so the
+   * shared patient data stays consistent during coexistence. See
+   * OrderService::createOrder + project_patient_creation_rule.
+   */
+  name?: string | null;
+  phone?: string | null;
   doctor_id?: number | null;
   location_id?: number | null;
   warehouse_id?: number | null;
