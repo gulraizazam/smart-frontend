@@ -138,8 +138,15 @@ export const NAV: NavItem[] = [
         // redirect to /cashflow/movements via main.tsx) so any stale
         // bookmarks land here.
         { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow.transfer.view', 'cashflow.staff_advance.view', 'cashflow.manage'] },
-        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.manage'] },
-        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow.settings.manage', 'cashflow.manage'] },
+        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.vendor.manage', 'cashflow.manage'] },
+        // Settings is deliberately gated on `cashflow.settings.manage` ALONE —
+        // the module-wide `cashflow.manage` override does NOT grant it (backend
+        // `routes/cashflow.php` settings group + inline
+        // `Gate::denies('cashflow.settings.manage')` enforce the narrower slug).
+        // Including `cashflow.manage` here showed the item to managers who then
+        // hit "not authorized" inside — the gate must mirror the backend so the
+        // item is hidden, not shown-then-blocked.
+        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: 'cashflow.settings.manage' },
       ],
     },
   },

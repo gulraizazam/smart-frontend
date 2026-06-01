@@ -229,4 +229,44 @@ describe('filterNavByPermissions', () => {
       expect(labels).not.toContain('Staff Advances');
     }
   });
+
+  /**
+   * The sidebar gate for each Cash Flow leaf must mirror the backend's
+   * authorization (routes/cashflow.php). The module-wide `cashflow.manage`
+   * override grants Payments / Movements / Vendors — but NOT Settings, which
+   * the backend gates on `cashflow.settings.manage` alone. A user holding only
+   * `cashflow.manage` (e.g. the FDM role) must therefore NOT see the Settings
+   * item: showing it leads to a "not authorized" message inside the page.
+   */
+  it('hides Cash Flow → Settings for a cashflow.manage-only user (matches backend)', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.manage');
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow).toBeTruthy();
+    if (cashflow?.type === 'group') {
+      const labels = cashflow.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      // manage grants these screens server-side…
+      expect(labels).toContain('Payments');
+      expect(labels).toContain('Vendors');
+      // …but NOT Settings (needs cashflow.settings.manage).
+      expect(labels).not.toContain('Settings');
+    }
+  });
+
+  it('shows Cash Flow → Settings only for cashflow.settings.manage holders', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.settings.manage');
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow?.type === 'group' ? cashflow.group.items
+      .filter((i) => !isSubsection(i))
+      .map((i) => (i as { label: string }).label) : []).toContain('Settings');
+  });
+
+  it('surfaces Cash Flow → Vendors for a vendor-manager (cashflow.vendor.manage)', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.vendor.manage');
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow?.type === 'group' ? cashflow.group.items
+      .filter((i) => !isSubsection(i))
+      .map((i) => (i as { label: string }).label) : []).toContain('Vendors');
+  });
 });
