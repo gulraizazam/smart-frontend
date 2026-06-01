@@ -86,7 +86,24 @@ describe('ConsultationResourceCalendar — unauthorized slot click', () => {
     }));
     // Minimal schedule payload: one rota covering the full day so every
     // slot is "available", no events, no closures.
-    apiGet.mockResolvedValueOnce({
+    //
+    // Two fragility fixes vs the original test:
+    //  1. `mockResolvedValue` (not `...Once`) — the per-doctor schedule query
+    //     can be invoked across several of the calendar's re-renders; a
+    //     single-use mock falls back to `undefined` on a later call and would
+    //     wipe availability.
+    //  2. The rota `date` is the LOCAL Y-M-D (matching the component's
+    //     `todayYmd()`). The component filters rotas on `r.date === date`
+    //     where `date` is local; `new Date().toISOString().slice(0,10)` is UTC
+    //     and, in the early-morning local hours (e.g. PKT = UTC+5), resolves to
+    //     the PREVIOUS day — dropping the only rota so no slot ever renders.
+    const localToday = (() => {
+      const d = new Date();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${m}-${day}`;
+    })();
+    apiGet.mockResolvedValue({
       status: 1,
       events: [],
       rotas: [
@@ -94,7 +111,7 @@ describe('ConsultationResourceCalendar — unauthorized slot click', () => {
           external_id: 7,
           doctor_rotas: [
             {
-              date: new Date().toISOString().slice(0, 10),
+              date: localToday,
               active: 1,
               start_time: '10:00',
               end_time: '22:00',
