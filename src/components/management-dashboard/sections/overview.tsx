@@ -15,6 +15,7 @@ import { UtilizationPanel } from '../panels/utilization-panel';
 import { UtilizationHeatmapPanel } from '../panels/utilization-heatmap-panel';
 import { ArrivalRatePanel } from '../panels/arrival-rate-panel';
 import { Gated } from '../shared/gated';
+import { LazyMount } from '@/components/ui/lazy-mount';
 
 const P = DASHBOARD_PERMS.overview;
 
@@ -23,6 +24,12 @@ const P = DASHBOARD_PERMS.overview;
  * check so the user only sees panels they're explicitly granted access
  * to. The grid layout fills any gaps — a paired row with one hidden
  * side renders as a single-column row naturally.
+ *
+ * Rows 1–3 (Stats, KPI strip, Retention/At-risk) mount eagerly — they're
+ * above the fold. Rows 4–7 are wrapped in `<LazyMount>` *inside* `<Gated>`
+ * so they (and the ~half-dozen API calls inside them) only fetch once the
+ * user scrolls them near the viewport. Keeping LazyMount inside Gated means
+ * a permission-hidden panel reserves no placeholder space.
  */
 export function OverviewSection() {
   return (
@@ -49,25 +56,25 @@ export function OverviewSection() {
 
       {/* People-quality signals: branch feedback alongside practitioner utilization. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.branchFeedback}><BranchFeedbackPanel /></Gated>
-        <Gated gate={P.utilization}><UtilizationPanel /></Gated>
+        <Gated gate={P.branchFeedback}><LazyMount className="min-h-[360px]"><BranchFeedbackPanel /></LazyMount></Gated>
+        <Gated gate={P.utilization}><LazyMount className="min-h-[360px]"><UtilizationPanel /></LazyMount></Gated>
       </div>
 
       {/* Acquisition-vs-repeat paired with cash flow snapshot. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.newReturning}><NewReturningPanel /></Gated>
-        <Gated gate={P.cashFlow}><CashFlowSnapshotPanel /></Gated>
+        <Gated gate={P.newReturning}><LazyMount className="min-h-[360px]"><NewReturningPanel /></LazyMount></Gated>
+        <Gated gate={P.cashFlow}><LazyMount className="min-h-[360px]"><CashFlowSnapshotPanel /></LazyMount></Gated>
       </div>
 
       {/* Long-horizon retention paired with arrival rates. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.retentionCohorts}><RetentionCohortsPanel /></Gated>
-        <Gated gate={P.arrivalRate}><ArrivalRatePanel /></Gated>
+        <Gated gate={P.retentionCohorts}><LazyMount className="min-h-[360px]"><RetentionCohortsPanel /></LazyMount></Gated>
+        <Gated gate={P.arrivalRate}><LazyMount className="min-h-[360px]"><ArrivalRatePanel /></LazyMount></Gated>
       </div>
 
       {/* Capacity heatmap, full width. */}
       <div className="grid grid-cols-1 gap-4">
-        <Gated gate={P.utilizationHeatmap}><UtilizationHeatmapPanel /></Gated>
+        <Gated gate={P.utilizationHeatmap}><LazyMount className="min-h-[420px]"><UtilizationHeatmapPanel /></LazyMount></Gated>
       </div>
     </div>
   );
