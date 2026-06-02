@@ -110,6 +110,12 @@ pipelines:
             #     prints pwd, and LISTS what it would upload/delete WITHOUT
             #     transferring or deleting anything. Read the log, confirm pwd
             #     is crm3's path, then remove --dry-run for the real deploy.
+            #   --exclude-glob .htaccess* -> the server's .htaccess is hand-
+            #     maintained (root RewriteBase / for the VITE_BASE_PATH=/ build,
+            #     plus an under-construction Basic-Auth gate with a server-local
+            #     htpasswd path). The repo's public/.htaccess is the /admin-v2/
+            #     variant for the Laravel deploy, so we must NOT upload or delete
+            #     .htaccess here — leave the server's copy untouched.
             - >
               lftp -c "
               set ftp:ssl-allow yes;
@@ -122,7 +128,7 @@ pipelines:
               pwd;
               cd '$SERVER_DIR';
               pwd;
-              mirror -R --delete --dry-run --verbose --parallel=4 ./dist/ ./;
+              mirror -R --delete --dry-run --verbose --parallel=4 --exclude-glob .htaccess* ./dist/ ./;
               cls -la;
               bye;
               "
