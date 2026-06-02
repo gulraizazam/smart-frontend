@@ -51,6 +51,13 @@ pipelines:
             - 'test -n "$FTP_PASSWORD" || (echo "FTP_PASSWORD is unset" && exit 1)'
             - 'test -n "$SERVER_DIR"   || (echo "SERVER_DIR is unset"   && exit 1)'
 
+            # Hard safety guard: this branch deploys to crm3 ONLY. If any
+            # target variable still references crm2 (e.g. leftover from the
+            # old crm2 deployment env), abort before building/uploading.
+            # Not a full guarantee — a generic host + wrong FTP_USER could
+            # still slip past — but it blocks the obvious mis-set case.
+            - 'case "$FTP_HOST$SERVER_DIR$API_BASE_URL" in *crm2*) echo "REFUSING: deploy target references crm2 — check the production deployment variables" && exit 1;; esac'
+
             - npm ci
             - export VITE_BASE_PATH=/
             # Passport (OAuth2) mode: SPA stores access/refresh tokens in
