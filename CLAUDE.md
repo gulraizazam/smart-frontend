@@ -10,14 +10,17 @@ A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **fro
 - Backend: `http://backend.test/` (Laravel, Herd)
 - Dev proxy: Vite forwards `/api/*` to `VITE_API_PROXY_TARGET` (set in `.env.local`). Browser sees a single origin — no CORS in dev.
 
-## Where we are (as of 2026-05)
+## Where we are (as of 2026-06) — crm2 + crm3 COEXIST
 
-The SPA is the production frontend after a single big-bang cutover (~2026-05-30). Until cutover, the old Blade UI and the SPA share the same Laravel backend and the same production database — every backend change deploys to live users on Blade *before* the SPA goes live. Implications, in priority order:
+The SPA (**crm3**) went live on prod (~2026-05-30) and now **coexists with the legacy Blade UI (crm2)** — both apps run on **one shared production DB**, and will keep doing so **until crm2 is deliberately disconnected**. There is no fixed retirement date; **do NOT assume Blade/crm2 is retired.** crm2 has no permission bridge — it reads the shared DB (legacy snake_case perms, columns, response shapes) directly. Implications, in priority order:
 
-- **Production-safety-first.** Backend edits must be additive and backward-compatible. Don't break a shared contract (route, column, response shape) that Blade still depends on. Memory: `feedback_production_safety_first`, `project_blade_retirement_imminent`.
-- **No new dependencies on the legacy frontend.** Replace legacy controllers with API equivalents; sweep `@deprecated` code when encountered; no compat shims. Memory: `feedback_no_new_legacy_dependencies`.
-- **Local DB ≠ prod DB.** All session schema changes hit the LOCAL dev DB only. Every migration owes a prod replay at cutover. Memory: `project_local_vs_production_db`.
-- **The `@deprecated` / Blade-removal sweep is a POST-cutover task** — flag it, don't do it now.
+- **crm3 must NEVER break crm2.** Every crm3 change stays additive + backward-compatible vs what crm2 reads from the shared DB: never delete/rename a legacy permission, strip a legacy role grant, drop/rename a shared column, or change a shared response shape. A local mirror exists to prove it — after any DB/permission/shared-endpoint change, run `bash ../backend/scripts/coexistence-check.sh` (must PASS); setup in `../backend/docs/LOCAL-COEXISTENCE.md`. Breaking a crm2 contract is a deliberate "disconnect crm2" decision — surface it, never do it silently. Memory: `feedback_crm3_must_not_break_crm2`, `project_local_coexistence_mirror`.
+- **Production-safety-first.** Backend edits must be additive and backward-compatible. Don't break a shared contract (route, column, response shape) that crm2 still depends on. Memory: `feedback_production_safety_first`.
+- **No NEW legacy dependencies — but don't rip out LIVE legacy either.** Build crm3 features on the API, not legacy controllers; add no compat shims. But crm2's legacy/Blade code is *live* — do **not** sweep or remove `@deprecated`/legacy code while crm2 depends on it. Memory: `feedback_no_new_legacy_dependencies`.
+- **Local DB ≠ prod DB.** Schema/permission changes hit the LOCAL dev DB only; prod is separate + live. Memory: `project_local_vs_production_db`.
+- **The `@deprecated` / Blade-removal sweep is gated on crm2 being disconnected** — not now, while crm2 is live. Flag it, don't do it.
+
+> Local coexistence mirror (mirrors prod): crm2 = `../crm2` (git worktree on branch `production`) at `crm2.test`; crm3 = this SPA + `../backend` (`shahid`) at `backend.test`; both on the local `crm` DB (:3307). See `../backend/docs/LOCAL-COEXISTENCE.md`.
 
 ## Repo separation and cross-repo work
 
@@ -220,6 +223,7 @@ Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Use
 | Any Blade-related code, `/admin/*` URLs, legacy controllers, `@deprecated` flags | `project_blade_retirement_imminent`, `project_blade_cutover_blockers`, `feedback_no_new_legacy_dependencies` — **note: `@deprecated` sweep is POST-cutover** |
 
 Cross-cutting rules that apply to **every** task — not feature-specific:
+- `feedback_crm3_must_not_break_crm2` — crm3 changes stay additive vs the shared DB; never break crm2's legacy perms/columns/response shapes. Run `../backend/scripts/coexistence-check.sh` before shipping DB/perm-touching changes.
 - `feedback_tests_in_sync_always` — every fix ships with the matching test in the same turn
 - `feedback_modern_secure_coding`, `feedback_reusable_over_duplication`, `feedback_no_git_without_permission`
 - `feedback_my_recurring_mistakes` — areas where I've regressed before; check before editing similar code
