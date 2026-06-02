@@ -20,3 +20,12 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Management Dashboard metrics barely move minute-to-minute, and the Overview
+// tab fires ~10 of them at once. A 5-min freshness window keeps tab round-trips
+// instant instead of triggering a refetch storm. Keyed on the shared ['md', …]
+// prefix every dashboard query uses; panels needing fresher data still override.
+queryClient.setQueryDefaults(['md'], {
+  staleTime: 5 * 60_000,
+  gcTime: 30 * 60_000,
+});
