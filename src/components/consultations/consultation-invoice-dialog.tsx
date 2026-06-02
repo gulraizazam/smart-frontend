@@ -180,7 +180,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
       // Open the SPA's printable page in a new tab — same pattern the
       // plans module uses (see plan-print.tsx). `?auto=1` makes the new
       // tab fire window.print() once data + logo settle, then close on
-      // afterprint. BASE_URL handles the prod `/admin-v2/` basename.
+      // afterprint. BASE_URL handles the prod `/` basename.
       const popup = window.open(
         `${import.meta.env.BASE_URL}consultations/${consultancyId}/invoice/print?auto=1`,
         '_blank',

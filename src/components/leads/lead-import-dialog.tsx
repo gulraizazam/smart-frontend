@@ -134,10 +134,10 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
               className="block w-full text-[13px] file:mr-3 file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-fg hover:file:bg-elevated"
             />
             <a
-              // SPA-owned copy under /admin-v2/SampleLeads.csv (was
+              // SPA-owned copy under /SampleLeads.csv (was
               // pointing at Laravel's public/assets/files/, a soft dep
               // shared with the legacy Blade frontend). Vite's BASE_URL
-              // resolves to '/' in dev and '/admin-v2/' in prod.
+              // resolves to '/' in dev and '/' in prod.
               href={`${import.meta.env.BASE_URL}SampleLeads.csv`}
               target="_blank"
               rel="noreferrer"

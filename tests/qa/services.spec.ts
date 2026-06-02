@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /**
- * End-to-end QA for the /admin-v2/services module.
+ * End-to-end QA for the /services module.
  *
  * Auth is bypassed by seeding `sessionStorage['cutera.token']` with a
  * Sanctum PAT before any navigation runs (see `seedAuth`). The SPA's
@@ -118,7 +118,7 @@ test.describe('Services — list page', () => {
   test('loads list, shows parent rows with Parent badge, child rows indented', async ({ page }) => {
     await seedAuth(page);
     const dataReady = page.waitForResponse((r) => r.url().includes('/api/services/datatable'));
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
 
     await expect(page.getByRole('heading', { name: 'Services' })).toBeVisible();
 
@@ -140,7 +140,7 @@ test.describe('Services — list page', () => {
 
   test('search narrows results', async ({ page }) => {
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForSelector('main table tbody tr, div.overflow-hidden table tbody tr');
 
     const searchBox = page.getByRole('searchbox', { name: /Search services/i });
@@ -169,7 +169,7 @@ test.describe('Services — create/edit/delete', () => {
     const childName = `QA Child ${uniq()}`;
 
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForSelector('main table tbody tr, div.overflow-hidden table tbody tr');
 
     // --- Create parent ---
@@ -237,7 +237,7 @@ test.describe('Services — create/edit/delete', () => {
     const childName = `QA Child Block ${uniq()}`;
 
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForSelector('main table tbody tr, div.overflow-hidden table tbody tr');
 
     // create parent
@@ -291,7 +291,7 @@ test.describe('Services — form validation', () => {
 
   test('duration regex blocks invalid format', async ({ page }) => {
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForSelector('main table tbody tr, div.overflow-hidden table tbody tr');
 
     await page.getByRole('button', { name: /Add service/i }).click();
@@ -328,7 +328,7 @@ test.describe('Services — form validation', () => {
 
   test('submit without parent shows required error', async ({ page }) => {
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForSelector('main table tbody tr, div.overflow-hidden table tbody tr');
 
     await page.getByRole('button', { name: /Add service/i }).click();
@@ -344,7 +344,7 @@ test.describe('Services — reorder dialog', () => {
 
   test('opens sort dialog and loads parent list', async ({ page }) => {
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForSelector('main table tbody tr, div.overflow-hidden table tbody tr');
 
     await page.getByRole('button', { name: /Reorder/i }).click();
@@ -371,7 +371,7 @@ test.describe('Services — status toggle', () => {
     const parentName = `QA Toggle ${uniq()}`;
 
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForResponse((r) => r.url().includes('/api/services/datatable'));
 
     // Seed a fresh parent we can safely toggle.
@@ -442,7 +442,7 @@ test.describe('Services — mobile layout', () => {
   test('mobile list renders stacked cards with icon-only actions', async ({ page }) => {
     await seedAuth(page);
     const dataReady = page.waitForResponse((r) => r.url().includes('/api/services/datatable'));
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await dataReady;
 
     // Heading still visible at every breakpoint.
@@ -468,7 +468,7 @@ test.describe('Services — mobile layout', () => {
   test('mobile add-service dialog fits the viewport', async ({ page }) => {
     await seedAuth(page);
     const dataReady = page.waitForResponse((r) => r.url().includes('/api/services/datatable'));
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await dataReady;
 
     await page.getByRole('button', { name: /^Add$/ }).click();
@@ -493,7 +493,7 @@ test.describe('Services — rich text editor', () => {
     const childName = `QA RT Child ${uniq()}`;
 
     await seedAuth(page);
-    await page.goto('/admin-v2/services');
+    await page.goto('/services');
     await page.waitForSelector('main table tbody tr, div.overflow-hidden table tbody tr');
 
     // seed parent

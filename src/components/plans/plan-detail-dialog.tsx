@@ -247,7 +247,7 @@ export function PlanDetailDialog({
     // Open the SPA's printable invoice in a new tab; the page auto-fires
     // window.print() on mount when ?auto=1 is set. Replaces the legacy
     // dompdf endpoint — design lives in the SPA now. BASE_URL includes
-    // the deploy basename (`/admin-v2/` in prod, `/` in dev) so the URL
+    // the deploy basename (`/` in prod, `/` in dev) so the URL
     // resolves the same in both environments.
     window.open(
       `${import.meta.env.BASE_URL}plans/${planId}/print?auto=1`,

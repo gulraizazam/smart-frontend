@@ -37,7 +37,7 @@ test('Plans — global list loads with type + validity columns', async ({ page }
   const dataReady = page.waitForResponse((r) =>
     r.url().includes('/api/plans-optimized/global/datatable'),
   );
-  await page.goto('/admin-v2/plans');
+  await page.goto('/plans');
   await dataReady;
 
   await expect(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
@@ -52,7 +52,7 @@ test('Plans — global list loads with type + validity columns', async ({ page }
 
 test('Plans — clicking a row opens the detail modal with payment history', async ({ page }) => {
   await seedAuth(page);
-  await page.goto('/admin-v2/plans');
+  await page.goto('/plans');
   await page.waitForResponse((r) =>
     r.url().includes('/api/plans-optimized/global/datatable'),
   );
@@ -78,7 +78,7 @@ test('Plans — patient-detail Plans tab renders stats + datatable', async ({ pa
   await seedAuth(page);
   // Fetch a patient id whose stats endpoint returns > 0 plans via the
   // global datatable first — pick the first row's patient_id.
-  await page.goto('/admin-v2/plans');
+  await page.goto('/plans');
   const listRes = await page.waitForResponse((r) =>
     r.url().includes('/api/plans-optimized/global/datatable'),
   );
@@ -86,7 +86,7 @@ test('Plans — patient-detail Plans tab renders stats + datatable', async ({ pa
   const patientId = body?.data?.[0]?.patient_id;
   test.skip(!patientId, 'No seed plans to drive patient-tab test.');
 
-  await page.goto(`/admin-v2/patients/${patientId}?tab=plans`);
+  await page.goto(`/patients/${patientId}?tab=plans`);
   await page.waitForResponse((r) =>
     r.url().includes(`/api/plans-optimized/statistics/${patientId}`),
   );
