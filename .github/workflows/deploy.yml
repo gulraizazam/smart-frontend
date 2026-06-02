@@ -2,7 +2,7 @@ name: Build & Deploy SPA
 
 # Pipeline:
 #   - PR to main    -> typecheck + tests only (no deploy)
-#   - push to main  -> typecheck, test, build, deploy to crm2.cutera.pk
+#   - push to main  -> typecheck, test, build, deploy to crm3.cutera.pk
 #
 # To add a staging environment later, branch on github.ref like the
 # previous version of this file did and split the secrets per env.
@@ -10,11 +10,11 @@ name: Build & Deploy SPA
 # Required GitHub repository secrets:
 #   FTP_HOST              Hostinger FTP host (often ftp.cutera.pk or the
 #                         per-domain FTP host shown in hPanel -> FTP Accounts)
-#   FTP_USER              FTP user scoped to crm2.cutera.pk's public_html
+#   FTP_USER              FTP user scoped to crm3.cutera.pk's public_html
 #   FTP_PASSWORD          FTP password
-#   API_BASE_URL          https://staging.cutera.pk
+#   API_BASE_URL          https://api.cutera.pk
 #   SERVER_DIR            absolute path on Hostinger to the SPA web root,
-#                         e.g. /domains/crm2.cutera.pk/public_html/
+#                         e.g. /domains/crm3.cutera.pk/public_html/
 
 on:
   push:
@@ -54,13 +54,13 @@ jobs:
 
       - name: Build SPA
         env:
-          # crm2.cutera.pk serves the SPA at the domain root, not under
+          # crm3.cutera.pk serves the SPA at the domain root, not under
           # /admin-v2/, so override the Laravel-bundled default.
           VITE_BASE_PATH: /
-          # Cookie-mode Sanctum works because crm2.cutera.pk and
-          # staging.cutera.pk share the .cutera.pk eTLD+1. The Laravel
+          # Cookie-mode Sanctum works because crm3.cutera.pk and
+          # api.cutera.pk share the .cutera.pk eTLD+1. The Laravel
           # side must set SESSION_DOMAIN=.cutera.pk and list
-          # crm2.cutera.pk in SANCTUM_STATEFUL_DOMAINS.
+          # crm3.cutera.pk in SANCTUM_STATEFUL_DOMAINS.
           VITE_AUTH_MODE: cookie
           VITE_API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: npm run build

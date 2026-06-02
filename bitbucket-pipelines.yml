@@ -6,9 +6,9 @@ image: node:20
 #   FTP_USER       FTP username
 #   FTP_PASSWORD   FTP password (Secured)
 #   SERVER_DIR     absolute target dir on the FTP server, e.g.
-#                  /domains/crm2.cutera.pk/public_html/
+#                  /domains/crm3.cutera.pk/public_html/
 #                  Use "/" only if FTP_USER is scoped to public_html.
-#   API_BASE_URL   https://staging.cutera.pk
+#   API_BASE_URL   https://api.cutera.pk
 
 pipelines:
   branches:
