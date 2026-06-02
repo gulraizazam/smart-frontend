@@ -1,26 +1,42 @@
 image: node:20
 
+# Branch model:
+#   frontend  integration branch. Devs merge gulraiz + shahid locally, then
+#             push frontend. CI runs Verify only (no deploy) as a safety net.
+#   crm3      production/release branch. Promote frontend -> crm3, push crm3.
+#             CI runs Verify, then Build & Deploy to crm3.cutera.pk. The
+#             production server tracks the crm3 branch.
+#
 # Required Bitbucket repository variables (Repository settings -> Pipelines
-# -> Repository variables):
+# -> Repository variables), scoped to the `production` deployment env:
 #   FTP_HOST       ftp host from Hostinger -> Files -> FTP Accounts
-#   FTP_USER       FTP username
+#   FTP_USER       FTP username (scoped to crm3.cutera.pk's public_html)
 #   FTP_PASSWORD   FTP password (Secured)
 #   SERVER_DIR     absolute target dir on the FTP server, e.g.
-#                  /domains/crm2.cutera.pk/public_html/
+#                  /domains/crm3.cutera.pk/public_html/
 #                  Use "/" only if FTP_USER is scoped to public_html.
-#   API_BASE_URL   https://staging.cutera.pk
+#   API_BASE_URL   https://api.cutera.pk
+
+definitions:
+  steps:
+    - step: &verify
+        name: Verify
+        caches:
+          - node
+        script:
+          - npm ci
+          - npm run typecheck
+          - npm test
 
 pipelines:
   branches:
-    main:
-      - step:
-          name: Verify
-          caches:
-            - node
-          script:
-            - npm ci
-            - npm run typecheck
-            - npm test
+    # Integration: verify only, never deploys.
+    frontend:
+      - step: *verify
+
+    # Production: verify, then build + deploy.
+    crm3:
+      - step: *verify
       # Build + deploy in a single step. The previous two-step setup relied
       # on Bitbucket artifact passthrough for dist/, which produced silent
       # zero-file uploads. Combining steps eliminates that handoff.
