@@ -39,8 +39,9 @@ export function LeaveRejectDialog({ applicationId, employeeName, open, onOpenCha
       }),
     onSuccess: () => {
       toast.error('Leave rejected');
-      qc.invalidateQueries({ queryKey: ['hr-leaves', 'datatable'] });
-      qc.invalidateQueries({ queryKey: ['hr-leaves', 'detail', applicationId] });
+      // Broad prefix so the list + summary refetch (the `datatable` key
+      // matched neither, leaving a stale row until reload).
+      qc.invalidateQueries({ queryKey: ['hr-leaves'] });
       onOpenChange(false);
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not reject'),

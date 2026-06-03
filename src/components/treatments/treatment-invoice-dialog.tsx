@@ -213,12 +213,23 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
     return Math.max(0, priceQuery.data.service_price - cash);
   }, [priceQuery.data, cashInput]);
 
-  /* ───────── Plan-membership gate (no plans at all) ───────── */
+  /* ───────── Plan-membership gate ───────── */
 
-  const hasPlanCoverage =
-    invoice?.service_in_plan === true
-    || (Array.isArray(invoice?.packages) && (invoice?.packages?.length ?? 0) > 0);
-  const blockedByPlan = !!invoice && !alreadyPaid && !hasPlanCoverage;
+  // `service_in_plan` is true when the service exists in any active plan
+  // for this patient at this centre — consumed or not. `packages` lists
+  // only the plans that still have an UNCONSUMED session of it (what the
+  // operator can actually consume from). Splitting those two apart tells
+  // the two "nothing to invoice" empty states apart:
+  //   • not in any plan          → service_in_plan false + no packages
+  //   • in a plan, all consumed  → service_in_plan true  + no packages
+  const hasAvailableSession =
+    Array.isArray(invoice?.packages) && (invoice?.packages?.length ?? 0) > 0;
+  const serviceInPlan = invoice?.service_in_plan === true;
+  const notInAnyPlan = !!invoice && !alreadyPaid && !serviceInPlan && !hasAvailableSession;
+  const allSessionsConsumed = !!invoice && !alreadyPaid && serviceInPlan && !hasAvailableSession;
+  // Either empty state blocks the save flow (nothing to consume); the
+  // modal renders a distinct warning for each below.
+  const blockedByPlan = notInAnyPlan || allSessionsConsumed;
 
   /* ───────── Save ───────── */
 
@@ -303,6 +314,14 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       return;
     }
 
+    // Open a BLANK tab synchronously (still inside the click gesture) so
+    // the browser doesn't block it, then save, refresh the datatable, and
+    // navigate the tab to the print page. Awaiting the list refetch before
+    // the print window's window.print() modal grabs the thread is what
+    // keeps the row's status from staying stale until a manual reload.
+    const printUrl = `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`;
+    let popup: Window | null = window.open('', '_blank');
+
     setSaving(true);
     setSaveError(null);
     try {
@@ -334,33 +353,37 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       setSavedInvoiceId(newId);
       toast.success('Invoice successfully created.');
 
-      qc.invalidateQueries({ queryKey: ['treatments'] });
-      // Cross-entity refresh — treatment invoice consumption may
-      // flip the lead status (and the calendar). Without this an
-      // open lead drawer / list shows stale state. The treatment
+      // Refresh the datatable and AWAIT it before the print window grabs
+      // the thread — otherwise the row's status stays stale until reload.
+      await qc.invalidateQueries({ queryKey: ['treatments', 'list'] });
+      // Secondary refreshes — fire and forget. The dialog's own invoice
+      // cache, plus cross-entity surfaces: treatment invoice consumption
+      // may flip the lead status (and the calendar). The treatment
       // calendar is keyed `['calendar', 'scheduled-treatments', …]`
       // (not `'scheduled'` — RHQ matches array elements exactly).
+      qc.invalidateQueries({ queryKey: ['treatments', 'invoice', treatmentId] });
+      qc.invalidateQueries({ queryKey: ['treatments', 'detail', treatmentId] });
       qc.invalidateQueries({ queryKey: ['leads'] });
       qc.invalidateQueries({
         queryKey: ['calendar', 'scheduled-treatments'],
         refetchType: 'all',
       });
 
-      // Open the SPA's printable page in a new tab — same pattern the
-      // plans and consultancy modules use. `?auto=1` makes the new tab
-      // fire window.print() once data + logo settle, then close on
-      // afterprint. BASE_URL handles the prod `/` basename.
-      window.setTimeout(() => {
-        const popup = window.open(
-          `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`,
-          '_blank',
-          'noopener',
-        );
-        if (!popup) {
-          toast.error('Popup blocked. Allow popups for this site to print.');
-        }
-      }, 100);
+      // Hand the (already-open) tab to the SPA's printable page. `?auto=1`
+      // makes it fire window.print() once data + logo settle, then close
+      // on afterprint. BASE_URL handles the prod `/` basename.
+      if (popup) {
+        popup.location.href = printUrl;
+      } else {
+        popup = window.open(printUrl, '_blank', 'noopener');
+      }
+      if (!popup) {
+        toast.error('Popup blocked. Allow popups for this site to print.');
+      }
     } catch (err) {
+      // Tear down the blank tab we pre-opened so a failed save doesn't
+      // leave an orphaned about:blank window behind.
+      popup?.close();
       // Three known business-error shapes from the legacy controller.
       // Surface each with copy that matches the legacy modal exactly.
       if (err instanceof ApiError) {
@@ -438,14 +461,30 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
               <Branding invoice={invoice} />
               <DateBlock invoice={invoice} />
 
-              {/* Plan-membership warning: service isn't on any package. */}
-              {blockedByPlan && (
+              {/* Empty state 1 — the service isn't on any of the
+                  patient's plans at all. */}
+              {notInAnyPlan && (
                 <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-[13px] text-warning ring-1 ring-inset ring-warning/40">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <div>
-                    <div className="font-semibold">Add this service to the plan to consume it.</div>
+                    <div className="font-semibold">This service isn't in any of the patient's plans.</div>
                     <p className="mt-0.5 text-[12px] text-warning/90">
-                      {invoice.service?.name ?? 'This service'} isn't part of any active package for this patient at this centre. Add it to a plan from the patient card, then return here to invoice.
+                      {invoice.service?.name ?? 'This service'} isn't part of any active plan for this patient at this centre. Please add this service to a patient plan to consume it.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Empty state 2 — the service IS on a plan, but every
+                  session of it has already been consumed (no pending
+                  session left in any plan). */}
+              {allSessionsConsumed && (
+                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-[13px] text-warning ring-1 ring-inset ring-warning/40">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                  <div>
+                    <div className="font-semibold">All sessions of this service are already consumed.</div>
+                    <p className="mt-0.5 text-[12px] text-warning/90">
+                      Every session of {invoice.service?.name ?? 'this service'} in the patient's plans has already been used. Please add the service again in any plan to consume it.
                     </p>
                   </div>
                 </div>
@@ -535,9 +574,11 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
                   title={
                     alreadyPaid
                       ? 'Reprint the saved invoice.'
-                      : blockedByPlan
-                        ? 'Service is not part of the patient\'s plan.'
-                        : !selectedPlanId
+                      : allSessionsConsumed
+                        ? 'All sessions of this service are already consumed.'
+                        : notInAnyPlan
+                          ? 'This service is not in any of the patient\'s plans.'
+                          : !selectedPlanId
                           ? 'Pick a plan to consume from.'
                           : !selectedServiceId
                             ? 'Pick a service from the bundle table.'

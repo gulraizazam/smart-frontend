@@ -38,12 +38,19 @@ import {
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 type TabKey = GeneralSalesReportType;
-const TABS: ReadonlyArray<{ key: TabKey; label: string; icon: typeof TrendingUp; gate?: string }> = [
+// Exported for the gate-config test — each sub-report's `gate` must mirror
+// the Blade `accountsalesreport` view so crm2/crm3 show the same tabs.
+export const TABS: ReadonlyArray<{ key: TabKey; label: string; icon: typeof TrendingUp; gate?: string }> = [
   { key: 'general_revenue_report_summary', label: 'Sales Summary', icon: TrendingUp, gate: 'finance_general_revenue_reports_general_revenue__summary_report' },
   { key: 'general_revenue_report_detail', label: 'Sales Detail', icon: ReceiptText, gate: 'finance_general_revenue_reports_general_revenue__detail_report' },
   { key: 'daily_employee_stats', label: 'Doctor-wise', icon: Stethoscope, gate: 'finance_general_revenue_reports_daily_employee_stats' },
-  { key: 'gender_wise_revenue', label: 'Gender-wise', icon: UserSquare },
-  { key: 'services_sold', label: 'Services Sold', icon: ListChecks },
+  // Gender-wise + Services Sold share the conversion-report gate — same as
+  // the Blade `accountsalesreport` view, which wraps both options in
+  // `@can('finance_general_revenue_reports_conversion_report')`. Without a
+  // gate these always showed, so an FDM (lacking that perm) saw them in the
+  // SPA while Blade hid them. Backend enforces the same slug (ReportType::gate).
+  { key: 'gender_wise_revenue', label: 'Gender-wise', icon: UserSquare, gate: 'finance_general_revenue_reports_conversion_report' },
+  { key: 'services_sold', label: 'Services Sold', icon: ListChecks, gate: 'finance_general_revenue_reports_conversion_report' },
 ];
 /**
  * Last 30 days INCLUDING today. The earlier "ending yesterday" default

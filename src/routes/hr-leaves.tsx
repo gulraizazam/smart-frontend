@@ -5,9 +5,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   Calendar,
-  CalendarCheck,
   CalendarDays,
-  CalendarX,
+  Check,
   CheckCircle2,
   CircleDot,
   Clock,
@@ -396,8 +395,6 @@ export default function HrLeavesPage() {
             {!query.isLoading &&
               rows.map((r) => {
                 const isPending = r.status === 'pending';
-                const isApproved = r.status === 'approved';
-                const canCancelRow = (isPending && canApprove) || isApproved ? canApprove : isPending;
                 const canApproveRow = canApprove && isPending;
                 const employeeName = r.employee?.name ?? 'Employee';
                 const designation = r.employee?.designation ?? null;
@@ -448,14 +445,14 @@ export default function HrLeavesPage() {
                         />
                         {canApproveRow && (
                           <RowIconAction
-                            icon={CalendarCheck}
+                            icon={Check}
                             label="Approve"
                             onClick={() => dispatch(openDialog({ kind: 'detail', applicationId: r.id }))}
                           />
                         )}
                         {canApproveRow && (
                           <RowIconAction
-                            icon={CalendarX}
+                            icon={X}
                             label="Reject"
                             destructive
                             onClick={() =>
@@ -463,23 +460,9 @@ export default function HrLeavesPage() {
                             }
                           />
                         )}
-                        {canCancelRow && (
-                          <RowIconAction
-                            icon={X}
-                            label="Cancel"
-                            destructive
-                            onClick={() =>
-                              dispatch(
-                                openDialog({
-                                  kind: 'cancel',
-                                  applicationId: r.id,
-                                  employeeName,
-                                  status: r.status,
-                                }),
-                              )
-                            }
-                          />
-                        )}
+                        {/* Cancel row-action hidden for now — cancel and
+                            reject are functionally the same here. The cancel
+                            flow is still reachable from the detail dialog. */}
                       </div>
                     </TableCell>
                   </TableRow>
