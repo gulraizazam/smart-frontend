@@ -349,7 +349,7 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       // Open the SPA's printable page in a new tab — same pattern the
       // plans and consultancy modules use. `?auto=1` makes the new tab
       // fire window.print() once data + logo settle, then close on
-      // afterprint. BASE_URL handles the prod `/admin-v2/` basename.
+      // afterprint. BASE_URL handles the prod `/` basename.
       window.setTimeout(() => {
         const popup = window.open(
           `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`,

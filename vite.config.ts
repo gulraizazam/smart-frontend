@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
       // Proxy /api and /sanctum → Laravel during dev so the browser
       // sees a single origin (no CORS preflight overhead for the local
       // dev loop). Override via VITE_API_PROXY_TARGET in .env.local. In
-      // prod the SPA is mounted at /admin-v2/ on the same host, so the
-      // relative URL hits Laravel directly.
+      // prod the SPA (crm3.cutera.pk) calls the API cross-origin via
+      // VITE_API_BASE_URL (api.cutera.pk).
       //
       // `/sanctum` is required in cookie-mode: api.ts calls
       // `/sanctum/csrf-cookie` to seed the XSRF-TOKEN cookie before
@@ -42,9 +42,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      // Build into the project's own dist/. `npm run deploy:laravel` copies
-      // dist/* into the Laravel repo's public/admin-v2/ so the SPA stays
-      // mounted at that path without the two repos sharing a working tree.
+      // Build into the project's own dist/. The standalone host
+      // (crm3.cutera.pk) is served from this dist/ via the Bitbucket
+      // pipeline's FTP deploy.
       outDir: 'dist',
       emptyOutDir: true,
       assetsDir: 'assets',
@@ -65,9 +65,9 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    // Mounted at /admin-v2/ when bundled into the Laravel public dir
-    // (`npm run deploy:laravel`); served at / on a standalone host (Hostinger
-    // subdomain). Override via VITE_BASE_PATH at build time.
-    base: env.VITE_BASE_PATH ?? (mode === 'production' ? '/admin-v2/' : '/'),
+    // Served at the domain root on the standalone host (crm3.cutera.pk).
+    // Override via VITE_BASE_PATH at build time only if ever mounted under
+    // a sub-path again.
+    base: env.VITE_BASE_PATH ?? '/',
   };
 });

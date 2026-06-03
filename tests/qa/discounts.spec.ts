@@ -63,7 +63,7 @@ function confirmStatusButton(page: Page, label: 'Activate' | 'Deactivate') {
 test('Discounts — list loads with type + validity columns', async ({ page }) => {
   await seedAuth(page);
   const dataReady = page.waitForResponse((r) => r.url().includes('/api/discounts/datatable'));
-  await page.goto('/admin-v2/discounts');
+  await page.goto('/discounts');
   await dataReady;
 
   await expect(page.getByRole('heading', { name: 'Discounts' })).toBeVisible();
@@ -78,7 +78,7 @@ test('Discounts — simple Percentage create → edit prefill → delete', async
   const name = `QA Pct ${uniq()}`;
 
   await seedAuth(page);
-  await page.goto('/admin-v2/discounts');
+  await page.goto('/discounts');
   await page.waitForResponse((r) => r.url().includes('/api/discounts/datatable'));
 
   await page.getByRole('button', { name: /Add discount/i }).click();
@@ -121,7 +121,7 @@ test('Discounts — Configurable create wires Buy + Get rows end-to-end', async 
   const name = `QA Cfg ${uniq()}`;
 
   await seedAuth(page);
-  await page.goto('/admin-v2/discounts');
+  await page.goto('/discounts');
   await page.waitForResponse((r) => r.url().includes('/api/discounts/datatable'));
 
   await page.getByRole('button', { name: /Add discount/i }).click();
@@ -184,7 +184,7 @@ test('Discounts — Configurable create wires Buy + Get rows end-to-end', async 
 
 test('Discounts — allocation dialog opens for an existing discount', async ({ page }) => {
   await seedAuth(page);
-  await page.goto('/admin-v2/discounts');
+  await page.goto('/discounts');
   await page.waitForResponse((r) => r.url().includes('/api/discounts/datatable'));
 
   const firstRow = page.locator('main table tbody tr').first();
@@ -205,7 +205,7 @@ test('Discounts — status toggle fires the mutation', async ({ page }) => {
   const name = `QA Toggle ${uniq()}`;
 
   await seedAuth(page);
-  await page.goto('/admin-v2/discounts');
+  await page.goto('/discounts');
   await page.waitForResponse((r) => r.url().includes('/api/discounts/datatable'));
 
   // Seed via UI

@@ -2,6 +2,10 @@
 
 Guidance for Claude Code when working in this repo.
 
+## Who you're talking to
+
+Shahid is a **Business Analyst, not a developer**. Keep replies short, plain, and jargon-light: lead with the answer and what it means, spell out any unavoidable technical term in a few words, and include only meaningful elements — no long technical walls. Memory: `user_shahid_business_analyst`, `feedback_concise_responses`.
+
 ## What this repo is
 
 A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **frontend layer only** for the Cutera admin CRM. The backend is a separate Laravel app.
@@ -175,7 +179,6 @@ Restart `npm run dev` after changing env — Vite only reads `.env.*` on startup
 - `npm run build` — typecheck + production build to `dist/`
 - `npm run typecheck` — `tsc -b --noEmit`
 - `npm test` / `npm run test:watch` / `npm run test:coverage`
-- `npm run deploy:laravel` — builds and copies `dist/` into the Laravel repo's `public/admin-v2/` (one-way; the Laravel repo does not commit back here)
 
 ## Branches and team workflow
 
@@ -183,6 +186,7 @@ Restart `npm run dev` after changing env — Vite only reads `.env.*` on startup
 - Frontend integrates to `origin/main`; backend integrates to `origin/staging` (replaced legacy `test` 2026-05-11). Memory: `project_backend_integration_branch`.
 - Teammate Gulraiz works on `gulraiz`; check `..origin/staging` / `..origin/main` for overlap before merging. Cross-feature pulls use default merge; feature → integration uses `--no-ff`. Memory: `project_team_branch_workflow`, `project_merge_strategy`.
 - Never run git history/remote actions (commit, push, pull, force-push, reset --hard) without explicit per-action approval. Memory: `feedback_no_git_without_permission`.
+- **Never touch the server over SSH — READ or WRITE — without explicit per-action approval.** No blanket approval; never assume from a prior "yes", a general "go ahead", a task instruction, or because it's "only read-only". Propose the exact command + what it does, then wait for an explicit yes for *that* action. Deploy code via the pipeline (git push), never SSH. Memory: `feedback_prod_ssh_access_step_by_step`, `project_deploy_pipelines`.
 - Always refer to branches as `local shahid` / `origin shahid` in prose — never bare names. Memory: `feedback_branch_naming_local_vs_origin`.
 
 ## Do / Don't
@@ -223,6 +227,7 @@ Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Use
 | Any Blade-related code, `/admin/*` URLs, legacy controllers, `@deprecated` flags | `project_blade_retirement_imminent`, `project_blade_cutover_blockers`, `feedback_no_new_legacy_dependencies` — **note: `@deprecated` sweep is POST-cutover** |
 
 Cross-cutting rules that apply to **every** task — not feature-specific:
+- `feedback_prod_ssh_access_step_by_step` — EVERY SSH server action (read OR write) needs EXPLICIT per-action approval; never assume; no blanket approval. Deploy via the pipeline (git push), never SSH. See `project_deploy_pipelines`.
 - `feedback_crm3_must_not_break_crm2` — crm3 changes stay additive vs the shared DB; never break crm2's legacy perms/columns/response shapes. Run `../backend/scripts/coexistence-check.sh` before shipping DB/perm-touching changes.
 - `feedback_tests_in_sync_always` — every fix ships with the matching test in the same turn
 - `feedback_modern_secure_coding`, `feedback_reusable_over_duplication`, `feedback_no_git_without_permission`

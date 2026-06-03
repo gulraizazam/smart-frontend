@@ -314,7 +314,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
       // the consultation invoice flow (see consultation-invoice-dialog.tsx).
       // `?auto=1` fires window.print() once the data + logo settle and
       // closes the tab on `afterprint`. BASE_URL handles the production
-      // `/admin-v2/` basename.
+      // `/` basename.
       if (typeof orderId === 'number' && Number.isFinite(orderId)) {
         const popup = window.open(
           `${import.meta.env.BASE_URL}orders/${orderId}/invoice/print?auto=1`,
