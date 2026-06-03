@@ -167,20 +167,15 @@ keeps the suite fast and stable.
 ## Build & deploy
 
 ```bash
-npm run build          # → dist/  (index.html + hashed assets, base=/admin-v2/)
-npm run deploy:laravel # build + copy dist/* into Laravel's public/admin-v2/
+npm run build          # → dist/  (index.html + hashed assets, base=/)
 ```
 
-`deploy:laravel` assumes the Laravel repo is at `../backend`
-relative to this project. Override with `CUTERA_LARAVEL_PATH`:
-
-```bash
-CUTERA_LARAVEL_PATH=/path/to/backend npm run deploy:laravel
-```
-
-The SPA is served statically out of Laravel's `public/admin-v2/` at
-`/admin-v2/*` — no catch-all route required; the built `index.html` is
-the entry point.
+The SPA is a standalone site at **crm3.cutera.pk**, served from `dist/` at the
+domain root. Deploy is handled by the Bitbucket pipeline
+(`bitbucket-pipelines.yml`): a push to `main` builds `dist/` and FTPs it to the
+host. The SPA calls the API cross-origin at `api.cutera.pk` via
+`VITE_API_BASE_URL`. The shipped `.htaccess` rewrites deep links to
+`index.html` so client-side routing survives a hard refresh.
 
 ---
 

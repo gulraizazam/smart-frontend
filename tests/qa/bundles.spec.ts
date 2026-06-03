@@ -66,7 +66,7 @@ function confirmStatusButton(page: Page, label: 'Activate' | 'Deactivate') {
 test('Bundles — list loads with expected columns', async ({ page }) => {
   await seedAuth(page);
   const dataReady = page.waitForResponse((r) => r.url().includes('/api/bundles/datatable'));
-  await page.goto('/admin-v2/bundles');
+  await page.goto('/bundles');
   await dataReady;
 
   await expect(page.getByRole('heading', { name: 'Bundles' })).toBeVisible();
@@ -87,7 +87,7 @@ test('Bundles — create → edit-fetch → delete roundtrip', async ({ page }) 
   const bundleName = `QA Bundle ${uniq()}`;
 
   await seedAuth(page);
-  await page.goto('/admin-v2/bundles');
+  await page.goto('/bundles');
   await page.waitForResponse((r) => r.url().includes('/api/bundles/datatable'));
 
   // --- Open dialog + fill top-level fields ---
@@ -152,7 +152,7 @@ test('Bundles — status toggle updates the row', async ({ page }) => {
   const bundleName = `QA Toggle Bundle ${uniq()}`;
 
   await seedAuth(page);
-  await page.goto('/admin-v2/bundles');
+  await page.goto('/bundles');
   await page.waitForResponse((r) => r.url().includes('/api/bundles/datatable'));
 
   // Seed via UI
@@ -216,7 +216,7 @@ test('Bundles — status toggle updates the row', async ({ page }) => {
 
 test('Bundles — reorder dialog opens with sortable list', async ({ page }) => {
   await seedAuth(page);
-  await page.goto('/admin-v2/bundles');
+  await page.goto('/bundles');
   await page.waitForResponse((r) => r.url().includes('/api/bundles/datatable'));
 
   await page.getByRole('button', { name: /Reorder/i }).first().click();

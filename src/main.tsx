@@ -110,9 +110,9 @@ const InvoicePrintPage = lazy(() => import('@/routes/invoice-print'));
 const ForgotPasswordPage = lazy(() => import('@/routes/forgot-password'));
 const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
 
-// Router basename mirrors Vite's BASE_URL. Dev → '/', production → '/admin-v2'
-// so visiting http://host/admin-v2/leads routes correctly without prefix
-// duplication. import.meta.env.BASE_URL always ends with a slash.
+// Router basename mirrors Vite's BASE_URL. The SPA is served at the domain
+// root (crm3.cutera.pk) so BASE_URL is '/'; if ever mounted under a sub-path
+// again, the basename follows it automatically. BASE_URL always ends with a slash.
 const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
 const router = createBrowserRouter([

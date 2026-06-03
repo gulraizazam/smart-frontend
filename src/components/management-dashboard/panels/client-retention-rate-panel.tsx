@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Bar,
@@ -313,12 +314,18 @@ function DoctorRetentionList({
   );
 }
 
-function RetentionList({
+export function RetentionList({
   rows,
 }: {
   rows: NewReturningRow[];
 }) {
-  const [hoveredBranchId, setHoveredBranchId] = useState<number | null>(null);
+  // Track the hovered row's DOM element (not just the id) so the floating
+  // card can anchor itself with viewport coordinates. The card is rendered
+  // through a portal (see BranchRetentionHoverCard) instead of as a child of
+  // the row — otherwise the panel's `overflow-y-auto` scroll box clips the
+  // card for branches low in the list, hiding the doctors that don't fit
+  // above the box's bottom edge.
+  const [hovered, setHovered] = useState<{ id: number; anchor: HTMLElement } | null>(null);
 
   const sorted = useMemo(
     () => rows.slice().sort((a, b) => (b.follow_up_rate ?? -1) - (a.follow_up_rate ?? -1)),
@@ -340,7 +347,7 @@ function RetentionList({
       </div>
       <ul
         className="divide-y divide-hairline/25"
-        onMouseLeave={() => setHoveredBranchId(null)}
+        onMouseLeave={() => setHovered(null)}
       >
         {sorted.map((r, i) => {
           const rate = r.follow_up_rate;
@@ -349,8 +356,8 @@ function RetentionList({
           return (
             <li
               key={r.branch_id}
-              className="group relative grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70"
-              onMouseEnter={() => setHoveredBranchId(r.branch_id)}
+              className="group grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70"
+              onMouseEnter={(e) => setHovered({ id: r.branch_id, anchor: e.currentTarget })}
             >
               <span className="tabular-nums text-slate-400">{i + 1}</span>
               <span className="truncate font-medium text-slate-700 group-hover:text-fg">
@@ -375,14 +382,18 @@ function RetentionList({
               <span className="text-right tabular-nums text-slate-500">
                 {rate === null ? '—' : `${r.follow_up_returned}/${r.follow_up_treated}`}
               </span>
-
-              {hoveredBranchId === r.branch_id && (
-                <BranchRetentionHoverCard branchId={r.branch_id} branchRow={r} />
-              )}
             </li>
           );
         })}
       </ul>
+
+      {hovered && (
+        <BranchRetentionHoverCard
+          branchId={hovered.id}
+          branchRow={sorted.find((r) => r.branch_id === hovered.id) ?? sorted[0]}
+          anchor={hovered.anchor}
+        />
+      )}
 
       <div className="mt-2 flex flex-wrap items-center gap-3 text-[10.5px] text-slate-400">
         <span className="flex items-center gap-1">
@@ -409,9 +420,11 @@ function RetentionList({
 function BranchRetentionHoverCard({
   branchId,
   branchRow,
+  anchor,
 }: {
   branchId: number;
   branchRow: NewReturningRow;
+  anchor: HTMLElement;
 }) {
   const q = useQuery({
     enabled: branchId > 0,
@@ -427,12 +440,39 @@ function BranchRetentionHoverCard({
   const shown = rated.slice(0, 10);
   const extra = rated.length - shown.length;
 
-  return (
+  // Anchor to the hovered row's viewport rect. Open downward when there's
+  // room, otherwise upward; cap the height to the available space so the
+  // body scrolls internally rather than spilling off-screen. This is what
+  // lets every doctor show even when the row sits near the bottom of the
+  // panel's scroll box.
+  const CARD_W = 300;
+  const MARGIN = 6;
+  const rect = anchor.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom;
+  const spaceAbove = rect.top;
+  const openDown = spaceBelow >= spaceAbove;
+  const left = Math.max(
+    8,
+    Math.min(rect.right - CARD_W, window.innerWidth - CARD_W - 8),
+  );
+  const maxHeight = Math.max(160, (openDown ? spaceBelow : spaceAbove) - MARGIN - 8);
+  const style: CSSProperties = {
+    position: 'fixed',
+    left,
+    width: CARD_W,
+    maxHeight,
+    ...(openDown
+      ? { top: rect.bottom + MARGIN }
+      : { bottom: window.innerHeight - rect.top + MARGIN }),
+  };
+
+  return createPortal(
     <div
-      className="pointer-events-none absolute right-2 top-full z-30 mt-1 w-[300px] overflow-hidden rounded-lg border border-hairline bg-white text-[11px] shadow-[0_8px_24px_rgb(15_23_42/0.12)]"
+      className="pointer-events-none z-50 flex flex-col overflow-hidden rounded-lg border border-hairline bg-white text-[11px] shadow-[0_8px_24px_rgb(15_23_42/0.12)]"
+      style={style}
       role="tooltip"
     >
-      <div className="flex items-baseline justify-between gap-3 border-b border-hairline/60 bg-slate-50/70 px-2.5 py-1.5">
+      <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline/60 bg-slate-50/70 px-2.5 py-1.5">
         <div className="min-w-0">
           <div className="truncate text-[12px] font-semibold text-fg">
             {branchRow.branch_name}
@@ -462,7 +502,7 @@ function BranchRetentionHoverCard({
         </div>
       </div>
 
-      <div className="px-2.5 py-1.5">
+      <div className="flex-1 overflow-y-auto px-2.5 py-1.5">
         {q.isLoading ? (
           <div className="space-y-1">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -499,7 +539,8 @@ function BranchRetentionHoverCard({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

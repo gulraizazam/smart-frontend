@@ -15,8 +15,10 @@ import { test, expect, type Page } from '@playwright/test';
  *            wire, /api/logout invalidation). Single browser context,
  *            single session.
  *
- * Assumes the SPA was built with `VITE_AUTH_MODE=cookie` (bundle at
- * `/public/admin-v2/`).
+ * Assumes the SPA was built with `VITE_AUTH_MODE=cookie` and served
+ * same-origin with the API (cookie auth needs same origin). NOTE: prod
+ * crm3 is cross-origin from api.cutera.pk and uses passport, so this
+ * exercises the cookie code path against a local same-origin setup only.
  *
  * Required env:
  *   CUTERA_QA_EMAIL    — admin email (default: shahid@redsignal.net)
@@ -36,7 +38,7 @@ const PASSWORD = process.env.CUTERA_QA_PASSWORD;
 test.skip(!PASSWORD, 'CUTERA_QA_PASSWORD not set — cookie-mode tests skipped.');
 
 async function uiLogin(page: Page) {
-  await page.goto('/admin-v2/login');
+  await page.goto('/login');
   await expect(page.getByRole('heading', { name: /Welcome back/i })).toBeVisible();
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD!);
@@ -74,7 +76,7 @@ test('long form — XSRF + reload hydration + no-Authorization + logout invalida
   const datatableReq = page.waitForRequest((r) =>
     r.url().includes('/api/services/datatable'),
   );
-  await page.goto('/admin-v2/services');
+  await page.goto('/services');
   const dtReq = await datatableReq;
   expect(dtReq.headers().authorization ?? null).toBeNull();
   await page.waitForResponse((r) => r.url().includes('/api/services/datatable'));
@@ -125,7 +127,7 @@ test('long form — XSRF + reload hydration + no-Authorization + logout invalida
   });
   expect(logoutRes.ok()).toBe(true);
 
-  await page.goto('/admin-v2/services');
+  await page.goto('/services');
   await page.waitForURL(/\/login/, { timeout: 10_000 });
   await expect(page.getByRole('heading', { name: /Welcome back/i })).toBeVisible();
 });
