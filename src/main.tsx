@@ -75,6 +75,8 @@ const CashFlowSettingsPage = lazy(() => import('@/routes/cashflow-settings'));
 const CashFlowExpensesPage = lazy(() => import('@/routes/cashflow-expenses'));
 const CashFlowMovementsPage = lazy(() => import('@/routes/cashflow-movements'));
 const CashFlowVendorsPage = lazy(() => import('@/routes/cashflow-vendors'));
+const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
+const MyLeavesPage = lazy(() => import('@/routes/my-leaves'));
 const DoctorRatingsReportPage = lazy(() => import('@/routes/reports-doctor-ratings'));
 const GeneralSalesReportPage = lazy(() => import('@/routes/reports-general-sales'));
 const MembershipReportPage = lazy(() => import('@/routes/reports-memberships'));
@@ -198,6 +200,9 @@ const router = createBrowserRouter([
       { path: 'hr/employees/:id', element: <HrEmployeeDetailPage /> },
       { path: 'hr/employees/:id/edit', element: <HrEmployeeEditPage mode="edit" /> },
       { path: 'hr/leave-applications', element: <HrLeavesPage /> },
+      // Self-service "My Leaves" — no HR permission; opened from the
+      // profile menu. The admin HRM leave screen above stays gated.
+      { path: 'my/leaves', element: <MyLeavesPage /> },
       { path: 'hr/leave-types', element: <HrLeaveTypesPage /> },
       { path: 'hr/designations', element: <HrDesignationsPage /> },
       { path: 'hr/departments', element: <HrDepartmentsPage /> },
@@ -237,6 +242,7 @@ const router = createBrowserRouter([
       // /cashflow/movements with the appropriate token.
       { path: 'cashflow/transfers', element: <Navigate to="/cashflow/movements" replace /> },
       { path: 'cashflow/vendors', element: <CashFlowVendorsPage /> },
+      { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
       { path: 'cashflow/staff', element: <Navigate to="/cashflow/movements" replace /> },
       { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
       { path: 'reports/feedbacks/:doctorId', element: <DoctorFeedbackDetailPage /> },

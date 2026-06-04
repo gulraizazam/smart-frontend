@@ -171,30 +171,28 @@ describe('filterNavByPermissions', () => {
   });
 
   /**
-   * People (HR + Access) follows the same rule — every entry is gated on the
-   * matching backend slug (`hr_*_view`, `users_manage`, `roles_manage`, …).
-   * The single exception is `/hr/leave-applications`, which is intentionally
-   * ungated because the controller auto-scopes to the caller's own leaves
-   * when they lack `hr_leave_view` (LeaveApplicationController::index docblock).
+   * People (HR + Access) is the admin "HRM" module — every entry is gated on
+   * the matching backend slug (`hr_*_view`, `users_manage`, …), including
+   * `Leave Applications` (`hr_leave_view`). Self-service "my leaves" lives in
+   * the profile menu → My Leaves (`/my/leaves`), NOT here, so a user with no
+   * HR/Access permission (e.g. FDM) sees no People group at all — matching the
+   * Blade HRM module, which FDM can't access.
    */
-  it('keeps HR/Leave Applications visible to everyone, hides the rest of People for an FDM-style user', () => {
+  it('hides the entire People group for a user with no HR/Access permissions (FDM-style)', () => {
     const filtered = filterNavByPermissions(NAV, () => false);
+    const people = filtered.find((n) => n.type === 'group' && n.group.key === 'people');
+    expect(people).toBeUndefined();
+  });
+
+  it('gates People → Leave Applications on hr_leave_view', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'hr_leave_view');
     const people = filtered.find((n) => n.type === 'group' && n.group.key === 'people');
     expect(people).toBeTruthy();
     if (people?.type === 'group') {
-      const sub = people.group.items.find(
+      const hr = people.group.items.find(
         (i) => isSubsection(i) && (i as { label: string }).label === 'HR',
       );
-      expect(sub).toBeTruthy();
-      if (sub && isSubsection(sub)) {
-        const labels = sub.items.map((l) => l.label);
-        expect(labels).toEqual(['Leave Applications']);
-      }
-      // Access subsection must disappear entirely (every entry is gated).
-      const access = people.group.items.find(
-        (i) => isSubsection(i) && (i as { label: string }).label === 'Access',
-      );
-      expect(access).toBeUndefined();
+      expect(hr && isSubsection(hr) ? hr.items.map((l) => l.label) : []).toContain('Leave Applications');
     }
   });
 
@@ -227,6 +225,100 @@ describe('filterNavByPermissions', () => {
       expect(labels).toContain('Cash Movements');
       expect(labels).not.toContain('Transfers');
       expect(labels).not.toContain('Staff Advances');
+    }
+  });
+
+  /**
+   * The sidebar gate for each Cash Flow leaf must mirror the backend's
+   * authorization (routes/cashflow.php). The module-wide `cashflow.manage`
+   * override grants Payments / Movements / Vendors — but NOT Settings, which
+   * the backend gates on `cashflow.settings.manage` alone. A user holding only
+   * `cashflow.manage` (e.g. the FDM role) must therefore NOT see the Settings
+   * item: showing it leads to a "not authorized" message inside the page.
+   */
+  it('hides Cash Flow → Settings for a cashflow.manage-only user (matches backend)', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.manage');
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow).toBeTruthy();
+    if (cashflow?.type === 'group') {
+      const labels = cashflow.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      // manage grants these screens server-side…
+      expect(labels).toContain('Payments');
+      expect(labels).toContain('Vendors');
+      // …but NOT Settings (needs cashflow.settings.manage).
+      expect(labels).not.toContain('Settings');
+    }
+  });
+
+  it('shows Cash Flow → Settings only for cashflow.settings.manage holders', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.settings.manage');
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow?.type === 'group' ? cashflow.group.items
+      .filter((i) => !isSubsection(i))
+      .map((i) => (i as { label: string }).label) : []).toContain('Settings');
+  });
+
+  it('surfaces Cash Flow → Vendors for a vendor-manager (cashflow.vendor.manage)', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.vendor.manage');
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow?.type === 'group' ? cashflow.group.items
+      .filter((i) => !isSubsection(i))
+      .map((i) => (i as { label: string }).label) : []).toContain('Vendors');
+  });
+
+  /**
+   * Coexistence with Blade: an FDM holds `cashflow.fdm.view` only (no
+   * `cashflow.manage`/expense/etc.), so the SPA must show the Cash Flow →
+   * FDM View item — mirroring the Blade `admin.cashflow.fdm` entry.
+   * Pre-fix the SPA had no FDM View item, so an FDM saw no Cash Flow menu.
+   */
+  it('shows Cash Flow → FDM View to an FDM (cashflow.fdm.view only)', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.fdm.view');
+    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+    expect(cashflow).toBeTruthy();
+    if (cashflow?.type === 'group') {
+      const labels = cashflow.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).toEqual(['FDM View']);
+    }
+  });
+
+  /**
+   * Coexistence with Blade: an FDM holds `inventory.manage` (group-visibility
+   * twin of crm2's `inventory_manage`) + `inventory.order.view`, but NO
+   * brand/product perms. It must see ONLY Order — matching Blade and the
+   * backend (which gates Brand/Product on brand_manage/product_manage).
+   * Pre-fix `inventory.manage` was an item-level OR, so Brand + Product
+   * showed too (then 403'd on click).
+   */
+  it('shows only Order in Inventory for an FDM (inventory.manage + inventory.order.view)', () => {
+    const fdm = new Set(['inventory.manage', 'inventory.order.view']);
+    const filtered = filterNavByPermissions(NAV, (g) => fdm.has(g));
+    const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
+    expect(inventory).toBeTruthy();
+    if (inventory?.type === 'group') {
+      const labels = inventory.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).toEqual(['Order']);
+    }
+  });
+
+  it('shows Brand + Product (not Order) to a stock-keeper holding the granular view perms', () => {
+    const stocks = new Set(['inventory.brand.view', 'inventory.product.view']);
+    const filtered = filterNavByPermissions(NAV, (g) => stocks.has(g));
+    const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
+    expect(inventory).toBeTruthy();
+    if (inventory?.type === 'group') {
+      const labels = inventory.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).toContain('Brand');
+      expect(labels).toContain('Product');
+      expect(labels).not.toContain('Order');
     }
   });
 });

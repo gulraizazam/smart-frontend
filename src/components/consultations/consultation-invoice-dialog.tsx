@@ -132,6 +132,27 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
 
   const handlePrintInvoice = async () => {
     if (!invoice || !consultancyId) return;
+
+    const printUrl = `${import.meta.env.BASE_URL}consultations/${consultancyId}/invoice/print?auto=1`;
+
+    // For a fresh consultation we open a BLANK tab synchronously on the
+    // click, save the invoice, refresh the datatable, THEN navigate the
+    // tab to the printable page. Two reasons for this order:
+    //   1. Opening the tab up-front (still inside the click handler) keeps
+    //      the browser treating it as a user-initiated popup — an async
+    //      `window.open` after an `await` is flagged programmatic and
+    //      blocked.
+    //   2. The print page calls `window.print()`, whose modal blocks the
+    //      thread. A fire-and-forget list refetch fired right before that
+    //      got starved, so the row kept showing the pre-invoice status
+    //      until a manual reload. Awaiting the refetch before we hand the
+    //      thread to the print window guarantees it flips to Arrived.
+    // Re-prints (alreadyInvoiced) skip the save and open print directly.
+    let popup: Window | null = null;
+    if (!isArrived) {
+      popup = window.open('', '_blank');
+    }
+
     setPrintingInvoice(true);
     try {
       // First click on a fresh consultation: persist the invoice via the
@@ -169,27 +190,34 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
         });
         setArrivedNow(true);
         toast.success('Invoice saved successfully.');
-        // Refresh caches so the new invoice + Arrived state land in the
-        // datatable / open drawers immediately.
-        qc.invalidateQueries({ queryKey: ['consultations'] });
+        // Refresh the datatable and AWAIT it before the print window
+        // grabs the thread — otherwise the row's status stays stale
+        // until a manual reload (see the handler-level note above).
+        await qc.invalidateQueries({ queryKey: ['consultations', 'list'] });
+        // Secondary refreshes — fire and forget; these back open drawers
+        // and cross-entity surfaces, not the datatable the user is on.
         qc.invalidateQueries({ queryKey: ['consultations', 'detail', consultancyId] });
         qc.invalidateQueries({ queryKey: ['consultations', 'activities', consultancyId] });
-        qc.invalidateQueries({ queryKey: ['consultancy', 'invoice', consultancyId] });
+        qc.invalidateQueries({ queryKey: ['consultations', 'invoice', consultancyId] });
+        qc.invalidateQueries({ queryKey: ['calendar', 'scheduled-consultations'], refetchType: 'all' });
         qc.invalidateQueries({ queryKey: ['leads'] });
       }
-      // Open the SPA's printable page in a new tab — same pattern the
-      // plans module uses (see plan-print.tsx). `?auto=1` makes the new
-      // tab fire window.print() once data + logo settle, then close on
-      // afterprint. BASE_URL handles the prod `/` basename.
-      const popup = window.open(
-        `${import.meta.env.BASE_URL}consultations/${consultancyId}/invoice/print?auto=1`,
-        '_blank',
-        'noopener',
-      );
+      // Hand the (already-open) tab to the SPA's printable page. `?auto=1`
+      // makes it fire window.print() once data + logo settle, then close
+      // on afterprint. BASE_URL handles the prod `/` basename. Re-prints
+      // open the tab here since they skipped the blank-tab pre-open.
+      if (popup) {
+        popup.location.href = printUrl;
+      } else {
+        popup = window.open(printUrl, '_blank', 'noopener');
+      }
       if (!popup) {
         toast.error('Popup blocked. Allow popups for this site to print.');
       }
     } catch (e) {
+      // Tear down the blank tab we pre-opened so a failed save doesn't
+      // leave an orphaned about:blank window behind.
+      popup?.close();
       const msg = e instanceof ApiError ? e.message : 'Could not save consultation invoice.';
       toast.error(msg);
     } finally {

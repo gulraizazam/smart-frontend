@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { Bell, ChevronRight, LogOut, Menu, Search, User } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Menu, Plane, Search, User } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
@@ -117,6 +117,12 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {/* Self-service My Leaves — available to every signed-in user
+                (ownership-scoped server-side), mirroring the Blade profile
+                menu. No HR permission required. */}
+            <DropdownMenuItem onSelect={() => navigate('/my/leaves')}>
+              <Plane className="size-3.5" /> My Leaves
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate('/_design')}>
               <User className="size-3.5" /> Design system
             </DropdownMenuItem>

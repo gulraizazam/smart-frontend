@@ -138,8 +138,21 @@ export const NAV: NavItem[] = [
         // redirect to /cashflow/movements via main.tsx) so any stale
         // bookmarks land here.
         { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow.transfer.view', 'cashflow.staff_advance.view', 'cashflow.manage'] },
-        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.manage'] },
-        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: ['cashflow.settings.manage', 'cashflow.manage'] },
+        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.vendor.manage', 'cashflow.manage'] },
+        // FDM View — the branch-cash screen FDMs live in. Mirrors the
+        // Blade `admin.cashflow.fdm` item gated on `cashflow_fdm_view`
+        // (→ dotted `cashflow.fdm.view`). Without it an FDM — whose ONLY
+        // cashflow perm is `cashflow.fdm.view` — saw no Cash Flow menu at
+        // all in the SPA while Blade showed them this item.
+        { label: 'FDM View', to: '/cashflow/fdm', implemented: true, permission: ['cashflow.fdm.view', 'cashflow.manage'] },
+        // Settings is deliberately gated on `cashflow.settings.manage` ALONE —
+        // the module-wide `cashflow.manage` override does NOT grant it (backend
+        // `routes/cashflow.php` settings group + inline
+        // `Gate::denies('cashflow.settings.manage')` enforce the narrower slug).
+        // Including `cashflow.manage` here showed the item to managers who then
+        // hit "not authorized" inside — the gate must mirror the backend so the
+        // item is hidden, not shown-then-blocked.
+        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: 'cashflow.settings.manage' },
       ],
     },
   },
@@ -150,9 +163,21 @@ export const NAV: NavItem[] = [
       label: 'Inventory',
       icon: Warehouse,
       items: [
-        { label: 'Brand', to: '/inventory/brands', implemented: true, permission: ['inventory.brand.view', 'inventory.manage'] },
-        { label: 'Product', to: '/inventory/products', implemented: true, permission: ['inventory.product.view', 'inventory.manage'] },
-        { label: 'Order', to: '/inventory/orders', implemented: true, permission: ['inventory.order.view', 'inventory.manage'] },
+        // Each item gates on its OWN view perm only — mirroring the
+        // backend, which gates Brand/Product/Order on `brand_manage` /
+        // `product_manage` / `order_manage` (BrandsController etc.), and
+        // matching the Blade sidebar. `inventory.manage` is NOT an
+        // admin-all override here: roles hold it for group visibility
+        // (the dotted twin of crm2's `inventory_manage`) while lacking the
+        // specific item access — e.g. FDM has `inventory.manage` +
+        // `inventory.order.view` but no brand/product perms, so it must
+        // see Order only. Including `inventory.manage` here previously
+        // showed Brand + Product to FDM (then 403'd on click), diverging
+        // from Blade. Every role that should see Brand/Product holds the
+        // granular `inventory.*.view` perm, so this hides nothing it shouldn't.
+        { label: 'Brand', to: '/inventory/brands', implemented: true, permission: 'inventory.brand.view' },
+        { label: 'Product', to: '/inventory/products', implemented: true, permission: 'inventory.product.view' },
+        { label: 'Order', to: '/inventory/orders', implemented: true, permission: 'inventory.order.view' },
       ],
     },
   },
@@ -201,18 +226,21 @@ export const NAV: NavItem[] = [
           label: 'HR',
           items: [
             // Gates mirror the in-controller `Gate::allows('hr_*_view')` checks
-            // (DashboardController, EmployeeController, …). `leave-applications`
-            // stays ungated because the controller auto-scopes to the caller's
-            // own leaves when they lack `hr_leave_view` (see
-            // LeaveApplicationController::index docblock) — every user has a
-            // legitimate "my leaves" view of that screen.
+            // (DashboardController, EmployeeController, …). This whole HRM
+            // section is admin-facing — in Blade it's the "HRM" module FDM
+            // and other non-HR staff have NO access to. Self-service "my
+            // leaves" (view own + apply) lives in the profile menu → My
+            // Leaves (`/my/leaves`), NOT here, matching Blade. So
+            // `Leave Applications` is gated on `hr_leave_view` like the rest
+            // — leaving it ungated showed the admin leave screen (People
+            // module) to FDM, who has no HRM access in Blade.
             { label: 'Dashboard', to: '/hr/dashboard', implemented: true, permission: 'hr_dashboard_view' },
             { label: 'Employees', to: '/hr/employees', implemented: true, permission: 'hr_employees_view' },
             { label: 'Departments', to: '/hr/departments', implemented: true, permission: 'hr_departments_view' },
             { label: 'Designations', to: '/hr/designations', implemented: true, permission: 'hr_designations_view' },
             { label: 'Leave Types', to: '/hr/leave-types', implemented: true, permission: 'hr_leave_view' },
             { label: 'Leave Balances', to: '/hr/leave-balances', implemented: true, permission: 'hr_leave_view' },
-            { label: 'Leave Applications', to: '/hr/leave-applications', implemented: true },
+            { label: 'Leave Applications', to: '/hr/leave-applications', implemented: true, permission: 'hr_leave_view' },
             { label: 'Recruitment', to: '/hr/recruitment', implemented: true, permission: 'hr_recruitment_view' },
           ],
         },
