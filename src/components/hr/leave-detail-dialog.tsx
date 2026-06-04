@@ -62,8 +62,11 @@ export function LeaveDetailDialog({
     onSuccess: () => {
       toast.success('Leave approved');
       setNotes('');
-      qc.invalidateQueries({ queryKey: ['hr-leaves', 'detail', applicationId] });
-      qc.invalidateQueries({ queryKey: ['hr-leaves', 'datatable'] });
+      // Broad `hr-leaves` prefix so the list (`['hr-leaves','index',…]`),
+      // the summary tiles (`['hr-leaves','summary']`) and this detail all
+      // refetch — the old `['hr-leaves','datatable']` key matched none of
+      // them, so the row stayed "pending" until a manual reload.
+      qc.invalidateQueries({ queryKey: ['hr-leaves'] });
       onOpenChange(false);
     },
     onError: (err) => toast.error((err as ApiError).message || 'Could not approve'),
