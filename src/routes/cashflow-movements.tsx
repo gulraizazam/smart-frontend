@@ -62,7 +62,7 @@ import { MovementFormDialog } from '@/components/cashflow/movement-form-dialog';
 import { ExpenseViewDialog } from '@/components/cashflow/expense-view-dialog';
 import { ReasonPromptDialog } from '@/components/cashflow/reason-prompt-dialog';
 import { AuditTrailTimeline } from '@/components/cashflow/audit-trail-timeline';
-import { AttachmentOpenButton } from '@/components/cashflow/attachment-open-button';
+import { AttachmentList } from '@/components/cashflow/attachment-list';
 
 /**
  * Cash Movements — single-table workspace.
@@ -655,9 +655,6 @@ function WalletLabel({ wallet }: { wallet: MovementWallet }) {
     </span>
   );
 }
-
-// AttachmentOpenButton moved to @/components/cashflow/attachment-open-button
-// (shared with the Vendors surface — single source of truth).
 
 // ---------------------------------------------------------------------------
 // Pool / staff ledger panes — rendered in the right pane when a wallet
@@ -1316,33 +1313,27 @@ function MovementDetailContent({
             label="Attachments"
             value={
               m.attachment_url || (m.attachments && m.attachments.length > 0) ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-col gap-2">
                   {m.attachment_url && (
                     <a
                       href={m.attachment_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan"
                     >
                       <ExternalLink className="size-3.5" /> Drive link
                     </a>
                   )}
                   {m.attachments && m.attachments.length > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-surface px-1 py-0.5">
-                      <AttachmentOpenButton
-                        attachmentIds={m.attachments.map((a) => a.id)}
-                        count={m.attachments.length}
-                        fetchSignedUrl={
-                          m.kind === 'transfer'
-                            ? getMovementAttachmentSignedUrl
-                            : getStaffMovementAttachmentSignedUrl
-                        }
-                      />
-                      <span className="pr-1 text-[12px] text-fg-muted">
-                        {m.attachments.length} file
-                        {m.attachments.length === 1 ? '' : 's'}
-                      </span>
-                    </span>
+                    <AttachmentList
+                      attachments={m.attachments}
+                      fetchSignedUrl={
+                        m.kind === 'transfer'
+                          ? getMovementAttachmentSignedUrl
+                          : getStaffMovementAttachmentSignedUrl
+                      }
+                      queryKeyScope={m.kind === 'transfer' ? 'movement' : 'staff-movement'}
+                    />
                   )}
                 </div>
               ) : (

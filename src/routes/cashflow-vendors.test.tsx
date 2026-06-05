@@ -42,6 +42,10 @@ vi.mock('@/lib/cashflow-api', async () => {
     fetchVendorTransactionAudit: vi.fn(() => Promise.resolve([])),
     approveVendorRequest: vi.fn(() => Promise.resolve({})),
     dismissVendorRequest: vi.fn(() => Promise.resolve({})),
+    // The attachment list prefetches a signed URL per row on mount.
+    getVendorTransactionAttachmentSignedUrl: vi.fn((id: number) =>
+      Promise.resolve({ url: `https://r2.example/${id}`, expires_at: '' }),
+    ),
   };
 });
 
@@ -464,7 +468,7 @@ describe('CashFlowVendorsPage — detail drawer', () => {
     expect(within(drawer).queryByText('payment')).toBeNull();
   });
 
-  it('drawer renders R2 attachments (open button) alongside a legacy Drive link', async () => {
+  it('drawer lists each R2 attachment as its own openable row (not one "N files" chip) plus the legacy Drive link', async () => {
     const user = userEvent.setup();
     fetchVendorsMock.mockResolvedValue(VENDORS);
     fetchVendorRequestsMock.mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 } });
@@ -477,6 +481,7 @@ describe('CashFlowVendorsPage — detail drawer', () => {
               attachment_url: 'https://drive.google.com/file/d/x/view',
               attachments: [
                 { id: 11, file_name: 'invoice.pdf', mime_type: 'application/pdf', file_size: 2048, sha256: 'a' },
+                { id: 12, file_name: 'receipt.png', mime_type: 'image/png', file_size: 4096, sha256: 'b' },
               ],
             }),
           ],
@@ -491,9 +496,19 @@ describe('CashFlowVendorsPage — detail drawer', () => {
 
     await user.click(await screen.findByTestId('vendor-tx-404'));
     const drawer = await screen.findByRole('dialog');
+    // Legacy Drive link coexists with the per-file rows.
     expect(within(drawer).getByRole('link', { name: /Drive link/i })).toBeInTheDocument();
-    expect(within(drawer).getByRole('button', { name: /Open attachment/i })).toBeInTheDocument();
-    expect(within(drawer).getByText(/1 file/i)).toBeInTheDocument();
+    // Each file is its own row — both are individually openable, and the
+    // old "N files" rollup chip is gone.
+    expect(within(drawer).getByRole('button', { name: /Open invoice\.pdf/i })).toBeInTheDocument();
+    expect(within(drawer).getByRole('button', { name: /Open receipt\.png/i })).toBeInTheDocument();
+    expect(within(drawer).queryByText(/\d+ files?/i)).toBeNull();
+
+    // Clicking a file opens the in-app preview popup focused on it (not a
+    // new browser tab) — the gallery dialog is named "Attachment preview".
+    await user.click(within(drawer).getByRole('button', { name: /Open receipt\.png/i }));
+    const preview = await screen.findByRole('dialog', { name: /Attachment preview/i });
+    expect(within(preview).getByText('receipt.png')).toBeInTheDocument();
   });
 
   it('G6: expense-linked tx shows the source-expense link and NO Edit/Delete (manage via the expense)', async () => {

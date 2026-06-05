@@ -1,27 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Minus, Paperclip, Plus, X } from 'lucide-react';
-import {
-  type ExpenseAttachment,
-  getExpenseAttachmentSignedUrl,
-} from '@/lib/cashflow-api';
+import { getExpenseAttachmentSignedUrl } from '@/lib/cashflow-api';
 import { cn } from '@/lib/cn';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+
+/**
+ * The minimal shape the gallery needs to preview a file. Every R2-backed
+ * attachment table (expense / movement / vendor / staff-movement) exposes
+ * these four fields, so the gallery is domain-agnostic — the caller just
+ * passes the matching `fetchSignedUrl` getter.
+ */
+export type GalleryAttachment = {
+  id: number;
+  file_name: string;
+  file_size: number;
+  mime_type: string;
+};
+
+/** Stable react-query key for a file's signed URL. Shared by the gallery
+ *  and the thumbnail rows in `AttachmentList` so the preview a row warmed
+ *  up opens the popup instantly. Scoped per domain so ids from different
+ *  attachment tables never collide in the cache. */
+export function attachmentUrlQueryKey(scope: string, id: number) {
+  return ['cashflow', 'attachment-url', scope, id] as const;
+}
+
+type SignedUrlGetter = (id: number, signal?: AbortSignal) => Promise<{ url: string }>;
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  /** Uploaded `expense_attachments` rows — multi-file gallery mode. */
-  attachments?: ExpenseAttachment[];
-  /** Legacy `expenses.attachment_url` (single Google Drive link). When
-   *  set, the gallery renders a single-item view backed by Drive's
-   *  `/preview` iframe instead of the SHA-keyed file pipeline. Pass
-   *  EITHER `attachments` or `legacyUrl`, not both. */
+  /** Uploaded attachment rows — multi-file gallery mode. */
+  attachments?: GalleryAttachment[];
+  /** Legacy `attachment_url` (single Google Drive link). When set, the
+   *  gallery renders a single-item view backed by Drive's `/preview`
+   *  iframe instead of the SHA-keyed file pipeline. Pass EITHER
+   *  `attachments` or `legacyUrl`, not both. */
   legacyUrl?: string;
   /** Optional starting index — useful if the caller knows which file
    *  was clicked. Defaults to 0 (first attachment). Ignored in
    *  legacy-URL mode. */
   initialIndex?: number;
+  /** Domain signed-url getter. Defaults to the expense getter so existing
+   *  expense call sites keep working unchanged. */
+  fetchSignedUrl?: SignedUrlGetter;
+  /** Cache-key scope so different domains' attachment ids don't collide
+   *  in the react-query cache. Defaults to `'expense'`. */
+  queryKeyScope?: string;
 }
 
 /**
@@ -66,7 +92,15 @@ export function toDrivePreviewUrl(url: string): string | null {
  *     for legacy `expenses.attachment_url` rows that pre-date the upload
  *     pipeline.
  */
-export function AttachmentGalleryDialog({ open, attachments, legacyUrl, onClose, initialIndex = 0 }: Props) {
+export function AttachmentGalleryDialog({
+  open,
+  attachments,
+  legacyUrl,
+  onClose,
+  initialIndex = 0,
+  fetchSignedUrl = getExpenseAttachmentSignedUrl,
+  queryKeyScope = 'expense',
+}: Props) {
   if (legacyUrl) {
     return <LegacyUrlView open={open} url={legacyUrl} onClose={onClose} />;
   }
@@ -76,6 +110,8 @@ export function AttachmentGalleryDialog({ open, attachments, legacyUrl, onClose,
       attachments={attachments ?? []}
       onClose={onClose}
       initialIndex={initialIndex}
+      fetchSignedUrl={fetchSignedUrl}
+      queryKeyScope={queryKeyScope}
     />
   );
 }
@@ -85,11 +121,15 @@ function GalleryView({
   attachments,
   onClose,
   initialIndex,
+  fetchSignedUrl,
+  queryKeyScope,
 }: {
   open: boolean;
-  attachments: ExpenseAttachment[];
+  attachments: GalleryAttachment[];
   onClose: () => void;
   initialIndex: number;
+  fetchSignedUrl: SignedUrlGetter;
+  queryKeyScope: string;
 }) {
   const [index, setIndex] = useState(initialIndex);
   // Pan + zoom state for the active image. Reset whenever the index
@@ -129,8 +169,8 @@ function GalleryView({
   // Per-id key so each file's URL stays cached across prev/next nav.
   // staleTime kept just under the server's 15-min TTL.
   const signedUrlQuery = useQuery({
-    queryKey: ['cashflow', 'expense-attachment-url', current?.id],
-    queryFn: ({ signal }) => getExpenseAttachmentSignedUrl(current!.id, signal),
+    queryKey: attachmentUrlQueryKey(queryKeyScope, current?.id ?? -1),
+    queryFn: ({ signal }) => fetchSignedUrl(current!.id, signal),
     enabled: open && !!current,
     staleTime: 14 * 60 * 1000,
     gcTime: 15 * 60 * 1000,

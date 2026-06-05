@@ -75,7 +75,7 @@ import { VendorPurchaseDialog } from '@/components/cashflow/vendor-purchase-dial
 import { VendorDeliverDialog } from '@/components/cashflow/vendor-deliver-dialog';
 import { VendorRequestReviewDialog } from '@/components/cashflow/vendor-request-review-dialog';
 import { AuditTrailTimeline } from '@/components/cashflow/audit-trail-timeline';
-import { AttachmentOpenButton } from '@/components/cashflow/attachment-open-button';
+import { AttachmentList } from '@/components/cashflow/attachment-list';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -1212,28 +1212,23 @@ function VendorTxDetailContent({
             label="Attachments"
             value={
               tx.attachment_url || (tx.attachments && tx.attachments.length > 0) ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-col gap-2">
                   {tx.attachment_url && (
                     <a
                       href={tx.attachment_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan"
                     >
                       <ExternalLink className="size-3.5" /> Drive link
                     </a>
                   )}
                   {tx.attachments && tx.attachments.length > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-surface px-1 py-0.5">
-                      <AttachmentOpenButton
-                        attachmentIds={tx.attachments.map((a) => a.id)}
-                        count={tx.attachments.length}
-                        fetchSignedUrl={getVendorTransactionAttachmentSignedUrl}
-                      />
-                      <span className="pr-1 text-[12px] text-fg-muted">
-                        {tx.attachments.length} file{tx.attachments.length === 1 ? '' : 's'}
-                      </span>
-                    </span>
+                    <AttachmentList
+                      attachments={tx.attachments}
+                      fetchSignedUrl={getVendorTransactionAttachmentSignedUrl}
+                      queryKeyScope="vendor"
+                    />
                   )}
                 </div>
               ) : (

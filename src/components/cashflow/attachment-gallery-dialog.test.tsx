@@ -60,6 +60,35 @@ describe('AttachmentGalleryDialog', () => {
     expect(screen.queryByText(/\bof\b/)).toBeNull();
   });
 
+  it('uses a caller-provided signed-url getter (not the hardcoded expense default)', async () => {
+    // The default getter (getExpenseAttachmentSignedUrl) is mocked above;
+    // passing fetchSignedUrl must override it so the gallery serves
+    // vendor / movement attachments too.
+    const fetchSignedUrl = vi.fn(async (id: number) => ({
+      url: `https://vendor.example/${id}`,
+    }));
+
+    render(
+      withQueryClient(
+        <AttachmentGalleryDialog
+          open
+          attachments={[makeAttachment({ id: 77, file_name: 'po.jpg' })]}
+          onClose={() => {}}
+          fetchSignedUrl={fetchSignedUrl}
+          queryKeyScope="vendor"
+        />,
+      ),
+    );
+
+    await screen.findByText('po.jpg');
+    await waitFor(() => expect(fetchSignedUrl).toHaveBeenCalledWith(77, expect.anything()));
+    // The download link points at the URL minted by the custom getter.
+    expect(await screen.findByRole('link', { name: /download/i })).toHaveAttribute(
+      'href',
+      'https://vendor.example/77',
+    );
+  });
+
   it('shows the counter + prev/next + dot strip for 2+ attachments and cycles correctly', async () => {
     const user = userEvent.setup();
     render(
