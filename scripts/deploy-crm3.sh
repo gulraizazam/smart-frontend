@@ -2,10 +2,14 @@
 #
 # deploy-crm3.sh - the SANCTIONED, gated way to put the SPA on crm3.cutera.pk.
 # ---------------------------------------------------------------------------
+# NOTE on the name: this deploys to the crm3.cutera.pk DOMAIN. The git release
+# branch is `frontend` (not `crm3` - that branch was retired; the flow is now
+# shahid -> frontend -> deploy, mirroring the backend's `backend` branch).
+#
 # It is FAIL-CLOSED: every gate must pass or it refuses, so prod can only ever
-# run code that (a) is exactly what's on origin/crm3, (b) passed the unit suite
-# + production build, and (c) is >= what's already live (local ahead of prod).
-# This replaces the ad-hoc "npm run build + scp" that let a half-followed
+# run code that (a) is exactly what's on origin/frontend, (b) passed the unit
+# suite + production build, and (c) is >= what's already live (local ahead of
+# prod). This replaces the ad-hoc "npm run build + scp" that let a half-followed
 # process reach prod (the gap that bit us; see project_deploy_pipelines).
 #
 # Deploy mechanics are unchanged from the documented manual flow: build, tar
@@ -27,7 +31,7 @@ set -euo pipefail
 FRONTEND="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$FRONTEND"
 
-DEPLOY_BRANCH="${DEPLOY_BRANCH:-crm3}"
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-frontend}"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/cuteraesthetics_hostinger}"
 SSH_PORT="${SSH_PORT:-65002}"
 SSH_HOST="${SSH_HOST:-u572390775@156.67.66.146}"
@@ -48,18 +52,18 @@ http()     { curl -skS -o /dev/null -w '%{http_code}' "$1" 2>/dev/null || echo 0
 live_commit() { curl -skS -u "$CRM3_GATE_AUTH" "$CRM3_URL/version.json" 2>/dev/null \
                  | sed -n 's/.*"commit"[^"]*"\([^"]*\)".*/\1/p'; }
 
-# ---- Gate 1: on the crm3 release branch, working tree clean -----------------
+# ---- Gate 1: on the release branch, working tree clean ----------------------
 say "Gate 1/5: on '$DEPLOY_BRANCH' with a clean tree"
 branch="$(git rev-parse --abbrev-ref HEAD)"
 [ "$branch" = "$DEPLOY_BRANCH" ] \
-  || die "on '$branch', not '$DEPLOY_BRANCH'. Deploy only from the crm3 release branch."
+  || die "on '$branch', not '$DEPLOY_BRANCH'. Deploy only from the release branch (merge shahid -> frontend first)."
 git diff --quiet && git diff --cached --quiet \
   || die "working tree has uncommitted changes - commit or stash first."
 HEAD_SHA="$(git rev-parse HEAD)"
 HEAD_SHORT="$(git rev-parse --short HEAD)"
 echo "   HEAD = $HEAD_SHORT"
 
-# ---- Gate 2: local == origin/crm3 (no laptop-only code, not stale) ----------
+# ---- Gate 2: local == origin/frontend (no laptop-only code, not stale) ------
 say "Gate 2/5: local '$DEPLOY_BRANCH' is in sync with origin/$DEPLOY_BRANCH"
 git fetch origin "$DEPLOY_BRANCH" --quiet
 ORIGIN_SHA="$(git rev-parse "origin/$DEPLOY_BRANCH")"
