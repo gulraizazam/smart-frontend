@@ -66,20 +66,30 @@ export function useLocations(opts: { cityId?: number; enabled?: boolean } = {}) 
 /* ───────── Doctors ───────── */
 
 /**
- * Doctors at a location. Returns an empty array when no location is
- * selected. Endpoint: POST /api/appointments/load-doctors.
- * Pass `consultant=true` to hit the consultant-only variant used by the
- * legacy consultancy page.
+ * Doctors at a location. Returns an empty array when no location is selected.
+ * Three role-scoped variants:
+ *   - default (`any`)        → POST /api/appointments/load-doctors (all centre doctors)
+ *   - `consultant: true`     → consultant-eligible (Consultant / Lifestyle
+ *     Consultant / Aesthetic Doctor with can_perform_consultation) — for consultations
+ *   - `treatment: true`      → treatment-eligible (Consultant / Lifestyle
+ *     Consultant / ALL Aesthetic Doctors) — for treatments
+ * `treatment` takes precedence over `consultant` if both are set.
  */
-export function useDoctors(locationId: number | undefined, opts: { consultant?: boolean; enabled?: boolean } = {}) {
-  const { consultant = false, enabled = true } = opts;
+export function useDoctors(
+  locationId: number | undefined,
+  opts: { consultant?: boolean; treatment?: boolean; enabled?: boolean } = {},
+) {
+  const { consultant = false, treatment = false, enabled = true } = opts;
+  const variant = treatment ? 'treatment' : consultant ? 'consultant' : 'any';
   return useQuery({
-    queryKey: ['lookup', 'doctors', consultant ? 'consultant' : 'any', locationId ?? null],
+    queryKey: ['lookup', 'doctors', variant, locationId ?? null],
     queryFn: async () => {
       if (!locationId) return [] as LookupItem[];
-      const path = consultant
-        ? '/api/appointments/load-consultant-doctors'
-        : '/api/appointments/load-doctors';
+      const path = treatment
+        ? '/api/appointments/load-treatment-doctors'
+        : consultant
+          ? '/api/appointments/load-consultant-doctors'
+          : '/api/appointments/load-doctors';
       const raw = await api.post<DropdownResp>(path, { location_id: locationId });
       return normaliseDropdown(raw.dropdown);
     },

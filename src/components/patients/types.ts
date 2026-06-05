@@ -92,9 +92,32 @@ export type PatientDetailPermissions = {
   notes_manage?: boolean;
 };
 
+export type StudentVerificationDoc = {
+  filename: string;
+  /** Relative `/api/files/student-verification/<filename>` stream URL. */
+  url: string;
+  is_pdf: boolean;
+};
+
+/**
+ * Student-membership verification block. Present (non-null) only when the
+ * patient's active membership is a student tier — the patient card then
+ * shows a mandatory "Student Docs" tab so management can verify the
+ * uploaded ID/enrolment documents.
+ */
+export type StudentVerification = {
+  is_student: boolean;
+  status?: 'pending' | 'approved' | 'rejected' | null;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
+  documents: StudentVerificationDoc[];
+};
+
 export type PatientDetailResponse = {
   patient: PatientDetail;
   membership: PatientMembership;
+  student_verification?: StudentVerification | null;
   permissions: PatientDetailPermissions;
 };
 

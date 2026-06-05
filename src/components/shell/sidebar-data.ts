@@ -195,7 +195,9 @@ export const NAV: NavItem[] = [
         // entries for reports they can't open. Array = any-of.
         { label: 'General Sales Report', to: '/reports/general-sales', implemented: true, permission: 'finance_general_revenue_reports_manage' },
         { label: 'Gender-wise Sales Report', to: '/reports/gender-wise-sales', implemented: true, permission: 'finance_general_revenue_reports_manage' },
-        { label: 'Services Sold Report', to: '/reports/services-sold', implemented: true, permission: 'finance_general_revenue_reports_manage' },
+        // Services Sold is a tab inside General Sales Report (/reports/general-sales
+        // → Services Sold), so it's intentionally not a separate sidebar item.
+        // The /reports/services-sold route stays wired so deep links / the tab work.
         { label: 'Tax Calculation Report', to: '/reports/tax', implemented: true, permission: 'operations_reports_operations_tax_calculation_report' },
         { label: 'Membership Reports', to: '/reports/memberships', implemented: true, permission: 'operations_reports_manage' },
         { label: 'Doctor Incentive Report', to: '/reports/doctor-incentive', implemented: true, permission: 'staff_wise_arrival_manage' },
