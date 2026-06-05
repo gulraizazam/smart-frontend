@@ -55,6 +55,13 @@ vi.mock('@/lib/cashflow-api', async () => {
     // an empty trail so the real AuditTrailTimeline mounts cleanly.
     fetchMovementAudit: vi.fn(() => Promise.resolve([])),
     voidMovement: voidMovementMock,
+    // The attachment list prefetches a signed URL per row on mount.
+    getMovementAttachmentSignedUrl: vi.fn((id: number) =>
+      Promise.resolve({ url: `https://r2.example/m/${id}`, expires_at: '' }),
+    ),
+    getStaffMovementAttachmentSignedUrl: vi.fn((id: number) =>
+      Promise.resolve({ url: `https://r2.example/s/${id}`, expires_at: '' }),
+    ),
   };
 });
 
@@ -494,7 +501,7 @@ describe('CashFlowMovementsPage — movements table', () => {
       .toHaveAttribute('href', TRANSFER.attachment_url);
   });
 
-  it('drop-zone attachments surface as a paperclip + count inside the detail drawer', async () => {
+  it('drop-zone attachments surface as one openable row per file inside the detail drawer', async () => {
     const user = userEvent.setup();
     const TRANSFER_WITH_ATTACHMENTS = {
       ...TRANSFER,
@@ -513,9 +520,16 @@ describe('CashFlowMovementsPage — movements table', () => {
     await user.click(await findMovementRow(TRANSFER_ROW));
     const dialog = await screen.findByRole('dialog');
 
-    const paperclip = within(dialog).getByRole('button', { name: /Open 2 attachments/i });
-    expect(within(paperclip).getByText('2')).toBeInTheDocument();
-    expect(within(dialog).getByText(/2 files/i)).toBeInTheDocument();
+    // Each file is its own openable row — no "N files" rollup chip.
+    expect(within(dialog).getByRole('button', { name: /Open slip-a\.pdf/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Open slip-b\.pdf/i })).toBeInTheDocument();
+    expect(within(dialog).queryByText(/\d+ files?/i)).toBeNull();
+
+    // Clicking a file opens the in-app preview popup focused on it (not a
+    // new browser tab) — the gallery dialog is named "Attachment preview".
+    await user.click(within(dialog).getByRole('button', { name: /Open slip-b\.pdf/i }));
+    const preview = await screen.findByRole('dialog', { name: /Attachment preview/i });
+    expect(within(preview).getByText('slip-b.pdf')).toBeInTheDocument();
   });
 
   it('a movement with both a legacy URL and drop-zone files shows both in the detail', async () => {
@@ -538,7 +552,7 @@ describe('CashFlowMovementsPage — movements table', () => {
     expect(within(dialog).getByRole('link', { name: /Drive link/i }))
       .toHaveAttribute('href', TRANSFER.attachment_url);
     expect(
-      within(dialog).getByRole('button', { name: /Open attachment/i }),
+      within(dialog).getByRole('button', { name: /Open reup\.pdf/i }),
     ).toBeInTheDocument();
   });
 });
