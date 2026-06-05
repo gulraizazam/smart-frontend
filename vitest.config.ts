@@ -9,6 +9,12 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // Mirror vite.config.ts's build-provenance define. Vitest uses THIS config,
+  // not vite.config.ts, so without this the `__APP_COMMIT__` referenced in the
+  // shell (sidebar footer) is undefined at render and component tests throw.
+  define: {
+    __APP_COMMIT__: JSON.stringify(process.env.VITE_COMMIT ?? 'dev'),
+  },
   test: {
     globals: true,
     environment: 'jsdom',
