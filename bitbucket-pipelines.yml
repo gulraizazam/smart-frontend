@@ -1,134 +1,44 @@
 image: node:20
 
-# Branch model:
-#   frontend  integration branch. Devs merge gulraiz + shahid locally, then
-#             push frontend. CI runs Verify only (no deploy) as a safety net.
-#   crm3      production/release branch. Promote frontend -> crm3, push crm3.
-#             CI runs Verify, then Build & Deploy to crm3.cutera.pk. The
-#             production server tracks the crm3 branch.
-#
-# Required Bitbucket repository variables (Repository settings -> Pipelines
-# -> Repository variables), scoped to the `production` deployment env:
-#   FTP_HOST       ftp host from Hostinger -> Files -> FTP Accounts
-#   FTP_USER       FTP username (scoped to crm3.cutera.pk's public_html)
-#   FTP_PASSWORD   FTP password (Secured)
-#   SERVER_DIR     absolute target dir on the FTP server, e.g.
-#                  /domains/crm3.cutera.pk/public_html/
-#                  Use "/" only if FTP_USER is scoped to public_html.
-#   API_BASE_URL   https://api.cutera.pk
+# Branch model (mirrors the backend repo's single `backend` branch):
+#   frontend  integration AND release branch. Devs merge gulraiz + shahid
+#             locally, then push frontend. CI runs Verify + Mutation as a
+#             safety net. Deploy to crm3.cutera.pk is a MANUAL, gated step
+#             run from a clean local `frontend`: bash scripts/deploy-crm3.sh
+#             (build + tar + scp over SSH). There is no separate crm3 branch.
 
 definitions:
   steps:
     - step: &verify
-        name: Verify
+        name: Verify (tests + test-sync gates)
         caches:
           - node
         script:
           - npm ci
           - npm run typecheck
-          - npm test
+          - npm run test:coverage            # runs the suite AND emits lcov for diff-cover
+          # ---- test-sync gates (TESTING.md) -------------------------------
+          # diff-cover (changed-line coverage) is a small, mature Python tool.
+          - apt-get update -y && apt-get install -y python3-pip >/dev/null && pip3 install --quiet --break-system-packages diff-cover || pip3 install --quiet diff-cover
+          # Need real history to diff against the last released code (frontend).
+          - git fetch --no-tags --depth=200 origin frontend || git fetch --no-tags origin frontend || true
+          - export TEST_SYNC_BASE=$(git merge-base HEAD origin/frontend 2>/dev/null || git rev-parse HEAD~1)
+          - echo "test-sync base = $TEST_SYNC_BASE"
+          - bash .claude/hooks/test-sync-guard.sh --check "$TEST_SYNC_BASE"   # missing test / orphan / .only
+          - npm run test:stale                                                # orphans, stray .only, skip register
+          - bash scripts/diff-cover.sh                                        # changed lines must be covered
+    - step: &mutation
+        name: Mutation (critical modules)
+        caches:
+          - node
+        script:
+          - npm ci
+          - npm run test:mutation            # Stryker; gate = thresholds.break in stryker.config.json
 
 pipelines:
   branches:
-    # Integration: verify only, never deploys.
+    # frontend = integration + release. Verify + mutation, never deploys.
+    # Deploy is the manual, gated scripts/deploy-crm3.sh run from local frontend.
     frontend:
       - step: *verify
-
-    # Production: verify, then build + deploy.
-    crm3:
-      - step: *verify
-      # Build + deploy in a single step. The previous two-step setup relied
-      # on Bitbucket artifact passthrough for dist/, which produced silent
-      # zero-file uploads. Combining steps eliminates that handoff.
-      - step:
-          name: Build & Deploy
-          deployment: production
-          caches:
-            - node
-          script:
-            - 'test -n "$FTP_HOST"     || (echo "FTP_HOST is unset"     && exit 1)'
-            - 'test -n "$FTP_USER"     || (echo "FTP_USER is unset"     && exit 1)'
-            - 'test -n "$FTP_PASSWORD" || (echo "FTP_PASSWORD is unset" && exit 1)'
-            - 'test -n "$SERVER_DIR"   || (echo "SERVER_DIR is unset"   && exit 1)'
-
-            # Hard safety guard: this branch deploys to crm3 ONLY. If any
-            # target variable still references crm2 (e.g. leftover from the
-            # old crm2 deployment env), abort before building/uploading.
-            # Not a full guarantee — a generic host + wrong FTP_USER could
-            # still slip past — but it blocks the obvious mis-set case.
-            - 'case "$FTP_HOST$SERVER_DIR$API_BASE_URL" in *crm2*) echo "REFUSING: deploy target references crm2 — check the production deployment variables" && exit 1;; esac'
-
-            # lftp is needed both for the crm2-reachability guard below and
-            # the deploy. Install it up front so the guard can fail fast,
-            # before we waste time on the build.
-            - apt-get update -y && apt-get install -y lftp
-
-            # crm2-reachability guard (fail-closed). crm2.cutera.pk is a LIVE
-            # Laravel app with real users. The deploy FTP account must be
-            # scoped to crm3 only. Here we try to list crm2's directory with
-            # the SAME credentials the deploy uses: if the account can SEE
-            # crm2, it could also DELETE it via `mirror --delete`, so we
-            # refuse to deploy. If it cannot see crm2 (the expected, safe
-            # case), the listing is empty and we proceed.
-            - |
-              CRM2_LISTING=$(lftp -c "set ftp:ssl-allow yes; set ssl:verify-certificate no; set ftp:passive-mode yes; open -u '$FTP_USER','$FTP_PASSWORD' '$FTP_HOST'; cls -1 /domains/crm2.cutera.pk/; bye;" 2>/dev/null || true)
-              if [ -n "$CRM2_LISTING" ]; then
-                echo "REFUSING: FTP account can access /domains/crm2.cutera.pk/ (crm2 is LIVE). Aborting before any write:";
-                echo "$CRM2_LISTING";
-                exit 1;
-              fi
-              echo "OK: FTP account cannot see crm2 — safe to proceed."
-
-            - npm ci
-            - export VITE_BASE_PATH=/
-            # Passport (OAuth2) mode: SPA stores access/refresh tokens in
-            # sessionStorage and sends Authorization: Bearer ...; no Sanctum
-            # CSRF cookie, no shared SESSION_DOMAIN required.
-            - export VITE_AUTH_MODE=passport
-            - export VITE_API_BASE_URL="$API_BASE_URL"
-            - npm run build
-
-            # Sanity-check the build output before uploading. If dist/ is
-            # empty here, the issue is the build, not the deploy.
-            - echo "--- dist/ tree ---"
-            - ls -la dist/
-            - find dist/ -type f | wc -l
-            - 'echo "Will upload to: ${FTP_HOST}:${SERVER_DIR}"'
-            - 'echo "=== DRY RUN: no files will be uploaded or deleted ==="'
-
-            # lftp is more verbose and predictable than atlassian/ftp-deploy.
-            # `mirror -R --delete` mirrors the local dist/ to the remote
-            # SERVER_DIR and deletes orphaned remote files. set ssl:verify-
-            # certificate no tolerates Hostinger's shared-host TLS without
-            # disabling FTP encryption.
-            #
-            # SAFETY (crm2 is LIVE):
-            #   set cmd:fail-exit yes  -> if `cd "$SERVER_DIR"` fails, lftp
-            #     aborts immediately instead of mirroring/deleting in whatever
-            #     directory it happens to be in.
-            #   --dry-run              -> FIRST deploy only. lftp logs in, cds,
-            #     prints pwd, and LISTS what it would upload/delete WITHOUT
-            #     transferring or deleting anything. Read the log, confirm pwd
-            #     is crm3's path, then remove --dry-run for the real deploy.
-            #   --exclude-glob .htaccess* -> the server's .htaccess is hand-
-            #     maintained (root RewriteBase / for the VITE_BASE_PATH=/ build,
-            #     plus an under-construction Basic-Auth gate with a server-local
-            #     htpasswd path). The repo's public/.htaccess is the /admin-v2/
-            #     variant for the Laravel deploy, so we must NOT upload or delete
-            #     .htaccess here — leave the server's copy untouched.
-            - >
-              lftp -c "
-              set ftp:ssl-allow yes;
-              set ssl:verify-certificate no;
-              set ftp:passive-mode yes;
-              set cmd:fail-exit yes;
-              set net:max-retries 2;
-              set net:timeout 30;
-              open -u '$FTP_USER','$FTP_PASSWORD' '$FTP_HOST';
-              pwd;
-              cd '$SERVER_DIR';
-              pwd;
-              mirror -R --delete --dry-run --verbose --parallel=4 --exclude-glob .htaccess* ./dist/ ./;
-              cls -la;
-              bye;
-              "
+      - step: *mutation

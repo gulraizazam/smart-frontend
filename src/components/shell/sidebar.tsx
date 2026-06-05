@@ -260,6 +260,14 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
             </div>
           )}
         </div>
+
+        {/* Build provenance — what commit is live. deploy-crm3.sh stamps the
+            git short SHA (VITE_COMMIT); a plain local build shows 'dev'. */}
+        {!collapsed && (
+          <div className="shrink-0 px-3 pb-2 text-[10px] text-white/25" title="Deployed build">
+            build {__APP_COMMIT__}
+          </div>
+        )}
       </aside>
     </>
   );

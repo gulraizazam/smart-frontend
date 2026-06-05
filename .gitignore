@@ -14,3 +14,13 @@ test-results/
 
 # Claude Code personal/local settings (machine-specific, not shared)
 .claude/settings.local.json
+
+# test-sync gate working state (session-scoped, not source of record)
+.claude/test-sync-touched
+.claude/test-sync-ack
+.claude/test-sync-off
+
+# coverage + mutation artifacts
+coverage/
+reports/
+.stryker-tmp/

@@ -65,6 +65,15 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    // Build-time provenance stamp. scripts/deploy-crm3.sh sets VITE_COMMIT to
+    // the git short SHA before `npm run build`, so the live SPA can answer
+    // "what commit is this?" in one glance (sidebar footer) and the deploy
+    // script can verify the upload via dist/version.json. A plain local build
+    // (not through the gated deploy script) stamps 'dev' — itself a useful
+    // "this wasn't deployed through the sanctioned path" signal.
+    define: {
+      __APP_COMMIT__: JSON.stringify(process.env.VITE_COMMIT ?? 'dev'),
+    },
     // Served at the domain root on the standalone host (crm3.cutera.pk).
     // Override via VITE_BASE_PATH at build time only if ever mounted under
     // a sub-path again.
