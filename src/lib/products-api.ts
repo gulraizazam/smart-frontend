@@ -277,9 +277,9 @@ export function useAddProductStock(id: number) {
       qc.invalidateQueries({ queryKey: ['products', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['products', 'stock-detail', id] });
       qc.invalidateQueries({ queryKey: ['products', 'inventory-detail', id] });
-      // A new FIFO batch (or a refreshed centre sale price) changes the
-      // price the order-create dialog previews for this product. Forget
-      // the cached order-products list so it re-derives the live price.
+      // New stock (or a refreshed centre sale price) changes the quantity
+      // and price the order-create dialog previews for this product. Forget
+      // the cached order-products list so it re-reads the live values.
       qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });
@@ -353,36 +353,6 @@ export function useProductInventoryDetail(id: number | null) {
   });
 }
 
-/* ────── FIFO batches ────── */
-
-export interface ProductBatchRow {
-  batch_id: number;
-  location_id: number | null;
-  location_name: string | null;
-  warehouse_id: number | null;
-  warehouse_name: string | null;
-  received_quantity: number;
-  remaining_quantity: number;
-  sale_price: number;
-  received_at: string | null;
-}
-
-/**
- * FIFO batches for a product. Each row is a `stocks` IN entry with
- * `remaining_quantity > 0`, ordered oldest-first within each location —
- * the same order the order-create FIFO consumer will draw from. Useful
- * for showing operators which batch a future sale will deplete and at
- * what price.
- */
-export function useProductBatches(id: number | null) {
-  return useQuery({
-    queryKey: ['products', 'batches', id],
-    queryFn: () =>
-      api.get<{ data: ProductBatchRow[] }>(`/api/products/${id}/batches`, { raw: true }),
-    enabled: !!id,
-  });
-}
-
 /* ────── Allocation ────── */
 
 export interface LocationTreeChild {
@@ -428,8 +398,8 @@ export function useSaveProductAllocation() {
       qc.invalidateQueries({ queryKey: ['products', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['products', 'allocation', variables.product_id] });
       qc.invalidateQueries({ queryKey: ['products', 'inventory-detail', variables.product_id] });
-      // Allocating stock to a centre adds a FIFO batch there — the
-      // order-create price preview for that product changes.
+      // Allocating stock to a centre changes the order-create
+      // quantity/price preview for that product.
       qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });
@@ -482,8 +452,8 @@ export function useTransferProduct() {
       qc.invalidateQueries({ queryKey: ['products', 'datatable'] });
       qc.invalidateQueries({ queryKey: ['products', 'inventory-detail'] });
       qc.invalidateQueries({ queryKey: ['products', 'stock-detail'] });
-      // Transferring stock moves FIFO batches between centres, changing
-      // the order-create price/availability at both ends.
+      // Transferring stock moves quantity between centres, changing the
+      // order-create availability at both ends.
       qc.invalidateQueries({ queryKey: ['orders', 'products'] });
     },
   });

@@ -101,6 +101,7 @@ export const NAV: NavItem[] = [
         { label: 'Vouchers', to: '/vouchers', implemented: true, permission: 'vouchers.list.view' },
         { label: 'Membership Types', to: '/membership-types', implemented: true, permission: 'membership_types.list.view' },
         { label: 'Memberships', to: '/memberships', implemented: true, permission: 'memberships.list.view' },
+        { label: 'Doctor Ratings', to: '/doctor-ratings', implemented: true, permission: 'feedbacks_manage' },
       ],
     },
   },
@@ -192,8 +193,9 @@ export const NAV: NavItem[] = [
         // (the `has(...)` in the matching src/routes/reports-*.tsx). The page
         // stays authoritative; this just stops roles like FDM seeing menu
         // entries for reports they can't open. Array = any-of.
-        { label: 'Doctor Ratings', to: '/reports/feedbacks', implemented: true, permission: 'feedbacks_manage' },
         { label: 'General Sales Report', to: '/reports/general-sales', implemented: true, permission: 'finance_general_revenue_reports_manage' },
+        { label: 'Gender-wise Sales Report', to: '/reports/gender-wise-sales', implemented: true, permission: 'finance_general_revenue_reports_manage' },
+        { label: 'Services Sold Report', to: '/reports/services-sold', implemented: true, permission: 'finance_general_revenue_reports_manage' },
         { label: 'Tax Calculation Report', to: '/reports/tax', implemented: true, permission: 'operations_reports_operations_tax_calculation_report' },
         { label: 'Membership Reports', to: '/reports/memberships', implemented: true, permission: 'operations_reports_manage' },
         { label: 'Doctor Incentive Report', to: '/reports/doctor-incentive', implemented: true, permission: 'staff_wise_arrival_manage' },

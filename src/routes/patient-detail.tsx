@@ -45,7 +45,6 @@ import { usePatientVouchersDatatable } from '@/lib/user-vouchers-api';
 import { formatCurrency } from '@/lib/format';
 import {
   AddReferralDialog,
-  AssignMembershipDialog,
   AssignVoucherDialog,
 } from '@/components/patients/patient-action-dialogs';
 import type { PatientDetailResponse } from '@/components/patients/types';
@@ -88,7 +87,6 @@ export default function PatientDetailPage() {
   const setTab = (next: TabId) => setSearchParams({ tab: next }, { replace: true });
 
   const [editOpen, setEditOpen] = useState(false);
-  const [membershipOpen, setMembershipOpen] = useState(false);
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [referralOpen, setReferralOpen] = useState(false);
   const [launchingConsultation, setLaunchingConsultation] = useState(false);
@@ -313,7 +311,6 @@ export default function PatientDetailPage() {
             patient={patient}
             membership={membership}
             permissions={perms}
-            onAssignMembership={() => setMembershipOpen(true)}
             onAssignVoucher={() => setVoucherOpen(true)}
             onAddReferral={() => setReferralOpen(true)}
           />
@@ -396,7 +393,6 @@ export default function PatientDetailPage() {
           onOpenChange={setEditOpen}
         />
       )}
-      <AssignMembershipDialog patientId={patient.id} open={membershipOpen} onOpenChange={setMembershipOpen} />
       <AssignVoucherDialog patientId={patient.id} patientName={patient.name} open={voucherOpen} onOpenChange={setVoucherOpen} />
       <AddReferralDialog patientId={patient.id} open={referralOpen} onOpenChange={setReferralOpen} />
     </div>
@@ -407,14 +403,12 @@ function ProfileTab({
   patient,
   membership,
   permissions,
-  onAssignMembership,
   onAssignVoucher,
   onAddReferral,
 }: {
   patient: PatientDetailResponse['patient'];
   membership: PatientDetailResponse['membership'] | undefined;
   permissions: PatientDetailResponse['permissions'];
-  onAssignMembership: () => void;
   onAssignVoucher: () => void;
   onAddReferral: () => void;
 }) {
@@ -470,7 +464,10 @@ function ProfileTab({
                   <span className="text-white/50">until {membership.end_date}</span>
                 )}
               </div>
-              {permissions.add_referrals && (
+              {/* A patient with an ACTIVE membership doesn't need a referral —
+                  they already hold their own card. Only offer "Add referral"
+                  when the card has lapsed (expired). */}
+              {permissions.add_referrals && !membership.is_active && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -484,14 +481,18 @@ function ProfileTab({
           ) : (
             <>
               <div className="mt-3 text-[13px] text-white/70">No active membership.</div>
-              {permissions.assign_membership !== false && (
+              {/* Memberships are sold via the Plans screen, not assigned here.
+                  A patient with no membership is the typical referral recipient,
+                  so the empty state offers "Add referral" — enter the Gold
+                  member's code to make this patient their referral. */}
+              {permissions.add_referrals && (
                 <Button
                   variant="accent"
                   size="sm"
-                  onClick={onAssignMembership}
+                  onClick={onAddReferral}
                   className="mt-3 w-full justify-center"
                 >
-                  <Plus className="size-3.5" /> Assign membership
+                  <Plus className="size-3.5" /> Add referral
                 </Button>
               )}
             </>
