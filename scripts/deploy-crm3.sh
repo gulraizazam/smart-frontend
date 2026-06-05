@@ -114,8 +114,14 @@ if [ "$CHECK_ONLY" = 1 ]; then
 fi
 
 # ---- Deploy: atomic swap, PRESERVE the server .htaccess ---------------------
-printf '\nAll gates passed. Deploy %s to %s:%s ? [y/N] ' "$HEAD_SHORT" "$SSH_HOST" "$CRM3_SPA_DIR"
-read -r ans; [ "$ans" = y ] || [ "$ans" = Y ] || die "aborted by operator."
+if [ "${DEPLOY_YES:-}" = 1 ]; then
+  say "All gates passed. DEPLOY_YES=1 -> deploying $HEAD_SHORT non-interactively."
+else
+  printf '\nAll gates passed. Deploy %s to %s:%s ? [y/N] ' "$HEAD_SHORT" "$SSH_HOST" "$CRM3_SPA_DIR"
+  # Read from the TTY, not stdin, for consistency with deploy-api.sh.
+  read -r ans </dev/tty 2>/dev/null || ans=""
+  [ "$ans" = y ] || [ "$ans" = Y ] || die "aborted by operator."
+fi
 
 say "Packaging dist/ (excluding .htaccess) and uploading"
 COPYFILE_DISABLE=1 tar czf /tmp/crm3-dist.tgz --exclude='./.htaccess' -C dist .
