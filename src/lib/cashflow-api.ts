@@ -1654,7 +1654,7 @@ export type VendorSnapshot = {
 };
 
 export type CashFlowDashboardSnapshot = {
-  summary: CashFlowSummary;
+  summary: CashFlowSummary | null;
   pools: CashFlowPool[];
   /** One entry per day for the current period (defaults to MTD). */
   daily_trend: CashFlowDailyPoint[];
@@ -1679,12 +1679,16 @@ export async function fetchCashFlowSnapshot(signal?: AbortSignal): Promise<CashF
     pools: CashFlowPool[];
     daily_trend: CashFlowDailyPoint[];
     vendors: VendorSnapshot;
-  }>('/api/cashflow/dashboard/snapshot', { signal });
+  } | null>('/api/cashflow/dashboard/snapshot', { signal });
+  // A null/empty envelope (endpoint returns no body for the window, or an
+  // upstream strips it) must degrade to an empty snapshot — the panel guards
+  // `summary?.`, so a null summary renders blank instead of crashing on
+  // `data.summary` of null.
   return {
-    summary: data.summary,
-    pools: data.pools ?? [],
-    daily_trend: data.daily_trend ?? [],
-    vendors: data.vendors ?? {
+    summary: data?.summary ?? null,
+    pools: data?.pools ?? [],
+    daily_trend: data?.daily_trend ?? [],
+    vendors: data?.vendors ?? {
       total_outstanding: 0,
       count_outstanding: 0,
       top: [],
