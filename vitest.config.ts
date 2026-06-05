@@ -34,7 +34,11 @@ export default defineConfig({
     },
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html'],
+      // lcov feeds scripts/diff-cover.sh (changed-line gate); json/html for humans.
+      // No global threshold on purpose: diff-coverage is the forward ratchet, and
+      // mutation testing (stryker.config.json) is the teeth on critical modules --
+      // a retroactive global % would only punish pre-existing untested code.
+      reporter: ['text', 'html', 'lcov', 'json'],
       include: ['src/lib/**', 'src/components/**', 'src/routes/**'],
       exclude: ['**/*.d.ts', 'src/test/**', 'src/main.tsx'],
     },
