@@ -336,7 +336,7 @@ function CsrTable({
             <TableHead className="pl-4">CSR</TableHead>
             <TableHead className="text-center text-[11px] uppercase tracking-wide text-fg-subtle">Target</TableHead>
             <TableHead className="text-center text-[11px] uppercase tracking-wide text-success">New</TableHead>
-            <TableHead className="text-center text-[11px] uppercase tracking-wide text-accent-amber">Resch.</TableHead>
+            <TableHead className="text-center text-[11px] uppercase tracking-wide text-warning">Resch.</TableHead>
             <TableHead className="pr-4 text-center text-[11px] uppercase tracking-wide text-fg-subtle">Total</TableHead>
           </TableRow>
         </TableHeader>
@@ -391,7 +391,7 @@ function CsrTable({
               <TableCell className="py-2.5 text-center text-[13px] font-semibold tabular-nums text-success">
                 {totals.newToday}
               </TableCell>
-              <TableCell className="py-2.5 text-center text-[13px] font-semibold tabular-nums text-accent-amber">
+              <TableCell className="py-2.5 text-center text-[13px] font-semibold tabular-nums text-warning">
                 {totals.reschToday}
               </TableCell>
               <TableCell className="py-2.5 pr-4 text-center text-[13px] font-bold tabular-nums text-fg">
@@ -424,8 +424,8 @@ function CountPill({
         : 'bg-success/10 text-success'
       : tone === 'warning'
         ? filled
-          ? 'bg-accent-amber text-white'
-          : 'bg-accent-amber/10 text-accent-amber'
+          ? 'bg-warning text-white'
+          : 'bg-warning/10 text-warning'
         : tone === 'info'
           ? filled
             ? 'bg-accent-cyan text-white'

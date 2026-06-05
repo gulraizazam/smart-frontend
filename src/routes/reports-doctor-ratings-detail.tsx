@@ -333,7 +333,7 @@ export default function DoctorRatingsDetailPage() {
                 )}
                 <TableCell className="text-end text-[13px] tabular-nums text-fg">
                   <span className="inline-flex items-center gap-1">
-                    <Star className="size-3 text-accent-amber" />
+                    <Star className="size-3 text-warning" />
                     {r.avg_rating.toFixed(2)}
                   </span>
                 </TableCell>
@@ -363,7 +363,7 @@ function KpiTile({
     tone === 'success'
       ? 'border-l-success'
       : tone === 'warning'
-        ? 'border-l-accent-amber'
+        ? 'border-l-warning'
         : tone === 'danger'
           ? 'border-l-danger'
           : 'border-l-accent-cyan';

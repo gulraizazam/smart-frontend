@@ -746,7 +746,7 @@ function PoolsCard({
                         p.type === 'bank_account'
                           ? 'bg-accent-cyan/10 text-accent-cyan'
                           : p.type === 'head_office_cash'
-                            ? 'bg-accent-amber/10 text-accent-amber'
+                            ? 'bg-warning/10 text-warning'
                             : 'bg-accent-emerald/10 text-accent-emerald',
                       )}>
                         <Wallet className="size-3.5" />
@@ -870,7 +870,7 @@ function CategoriesCard({
                 <TableRow key={c.id} className="group">
                   <TableCell className="py-2.5 pl-5">
                     <div className="flex items-center gap-2">
-                      <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-amber/10 text-accent-amber">
+                      <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
                         <Tags className="size-3.5" />
                       </div>
                       <button

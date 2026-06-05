@@ -206,7 +206,7 @@ export default function DoctorRevenueReportPage() {
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
       {report.data?.meta.message && rows.length === 0 && (
-        <div className="rounded-lg border border-accent-amber/30 bg-accent-amber/10 px-3 py-2 text-[12.5px] text-accent-amber">
+        <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12.5px] text-warning">
           {report.data.meta.message}
         </div>
       )}
@@ -429,7 +429,7 @@ function KpiTile({
     tone === 'success'
       ? 'border-l-success'
       : tone === 'warning'
-        ? 'border-l-accent-amber'
+        ? 'border-l-warning'
         : tone === 'danger'
           ? 'border-l-danger'
           : 'border-l-accent-cyan';

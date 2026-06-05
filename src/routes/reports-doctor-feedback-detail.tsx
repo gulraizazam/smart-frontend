@@ -213,7 +213,7 @@ function KpiTile({
     tone === 'success'
       ? 'border-l-success'
       : tone === 'warning'
-        ? 'border-l-accent-amber'
+        ? 'border-l-warning'
         : tone === 'danger'
           ? 'border-l-danger'
           : 'border-l-accent-cyan';
@@ -238,7 +238,7 @@ function ratingTone(avg: number): 'success' | 'warning' | 'danger' | 'neutral' {
 
 function ratingClass(avg: number): string {
   if (avg >= 8) return 'text-success';
-  if (avg >= 6) return 'text-accent-amber';
+  if (avg >= 6) return 'text-warning';
   if (avg > 0) return 'text-danger';
   return 'text-fg-subtle';
 }
