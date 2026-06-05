@@ -271,7 +271,7 @@ export default function MembershipReportPage() {
       )}
 
       {report.data?.meta.truncated && (
-        <div className="rounded-lg border border-accent-amber/30 bg-accent-amber/10 px-3 py-2 text-[12.5px] text-accent-amber">
+        <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12.5px] text-warning">
           Showing the first {report.data.meta.returned?.toLocaleString() ?? '5,000'} of{' '}
           {report.data.meta.total.toLocaleString()} matching rows. Tighten the date range or pick
           fewer centres to see the rest.
@@ -414,7 +414,7 @@ function KpiTile({
     tone === 'success'
       ? 'border-l-success'
       : tone === 'warning'
-        ? 'border-l-accent-amber'
+        ? 'border-l-warning'
         : tone === 'danger'
           ? 'border-l-danger'
           : 'border-l-accent-cyan';

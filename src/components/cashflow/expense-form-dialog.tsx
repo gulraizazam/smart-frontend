@@ -600,7 +600,7 @@ function ExpenseFormFields({
             formData.has_period_locks ? (
               <>
                 {showEditReason ? 'Any past date (audit logged).' : 'Today or up to 7 days ago.'}
-                <span className="mt-1 block text-accent-amber">
+                <span className="mt-1 block text-warning">
                   ⚠ This account has locked periods — submitting with a date inside a locked range will be rejected.
                 </span>
               </>

@@ -264,7 +264,7 @@ function Stat({
     tone === 'success'
       ? 'text-success'
       : tone === 'warning'
-        ? 'text-accent-amber'
+        ? 'text-warning'
         : 'text-fg';
   return (
     <div className="inline-flex items-baseline gap-1.5">
@@ -285,7 +285,7 @@ function CodeList({
   tone: 'success' | 'warning';
   empty: string;
 }) {
-  const headerColor = tone === 'success' ? 'text-success' : 'text-accent-amber';
+  const headerColor = tone === 'success' ? 'text-success' : 'text-warning';
   return (
     <div className="rounded-md bg-elevated px-2 py-1.5 ring-1 ring-inset ring-hairline">
       <div className={`text-[10.5px] font-semibold uppercase tracking-wide ${headerColor}`}>

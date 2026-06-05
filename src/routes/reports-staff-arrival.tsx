@@ -291,7 +291,7 @@ function KpiTile({
     tone === 'success'
       ? 'border-l-success'
       : tone === 'warning'
-        ? 'border-l-accent-amber'
+        ? 'border-l-warning'
         : tone === 'accent'
           ? 'border-l-accent-cyan'
           : 'border-l-accent-cyan';

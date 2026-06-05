@@ -349,7 +349,7 @@ function SummaryHero({ result }: { result: TaxCalculationResult }) {
           />
         </div>
         {!summary.verification.match && (
-          <div className="mt-3 flex items-center gap-2 rounded-md bg-accent-amber/20 px-3 py-2 text-[12px] ring-1 ring-inset ring-accent-amber/40">
+          <div className="mt-3 flex items-center gap-2 rounded-md bg-warning/20 px-3 py-2 text-[12px] ring-1 ring-inset ring-warning/40">
             <AlertTriangle className="size-3.5" />
             Verification mismatch — pool {formatCurrency(summary.verification.pool_total)} vs sum {formatCurrency(summary.verification.sum)}.
           </div>
@@ -684,7 +684,7 @@ function CategoryBadge({ category }: { category: 'capped' | 'medium' | 'small' }
     category === 'capped'
       ? 'bg-danger/10 text-danger ring-danger/20'
       : category === 'medium'
-        ? 'bg-accent-amber/10 text-accent-amber ring-accent-amber/20'
+        ? 'bg-warning/10 text-warning ring-warning/20'
         : 'bg-accent-cyan/10 text-accent-cyan ring-accent-cyan/20';
   return (
     <Badge

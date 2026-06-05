@@ -473,7 +473,7 @@ function KpiTile({
     tone === 'success'
       ? 'border-l-success'
       : tone === 'warning'
-        ? 'border-l-accent-amber'
+        ? 'border-l-warning'
         : tone === 'danger'
           ? 'border-l-danger'
           : 'border-l-accent-cyan';

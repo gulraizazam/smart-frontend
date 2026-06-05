@@ -252,7 +252,7 @@ export default function DoctorRatingsReportPage() {
       <Card className="overflow-hidden">
         <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
-            <Star className="size-4 text-accent-amber" /> Ratings
+            <Star className="size-4 text-warning" /> Ratings
             <span className="text-[11.5px] font-normal text-fg-subtle">
               {summaryRows.length} {summaryRows.length === 1 ? 'row' : 'rows'}
             </span>

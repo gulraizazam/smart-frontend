@@ -817,7 +817,7 @@ function GenderStat({
       : tone === 'female'
         ? 'bg-rose-500/10 text-rose-500 ring-rose-500/20'
         : tone === 'unknown'
-          ? 'bg-accent-amber/10 text-accent-amber ring-accent-amber/20'
+          ? 'bg-warning/10 text-warning ring-warning/20'
           : 'bg-surface text-fg-muted ring-hairline';
   const icon = tone === 'male' ? '👨' : tone === 'female' ? '👩' : tone === 'unknown' ? '❓' : '📊';
   return (
