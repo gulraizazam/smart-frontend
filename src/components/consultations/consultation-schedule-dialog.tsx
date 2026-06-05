@@ -96,7 +96,8 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
     },
     onError: (err) => {
       if (err instanceof ApiError) {
-        for (const [field, messages] of Object.entries(err.fieldErrors)) {
+        const entries = Object.entries(err.fieldErrors);
+        for (const [field, messages] of entries) {
           // Backend reports validation errors against the `start` /
           // `scheduled_date` / `scheduled_time` keys depending on the
           // path it takes — surface all three on the date field as a
@@ -109,6 +110,13 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
           } else if (field === 'start') {
             setError('scheduled_date', { message: (messages as string[])[0] });
           }
+        }
+        // The doctor-shift time check (and other scheduling rules) return a
+        // top-level message with NO field errors. Pin it inline on the time
+        // field so the reason is visible on the form, not just a toast that
+        // can be missed — which read as "submit does nothing, no error".
+        if (entries.length === 0 && err.message) {
+          setError('scheduled_time', { message: err.message });
         }
         toast.error(err.message || 'Could not schedule consultation.');
       } else {

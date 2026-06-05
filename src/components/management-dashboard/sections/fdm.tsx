@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router';
 import { useIsFetching } from '@tanstack/react-query';
 import { Building2, Loader2 } from 'lucide-react';
 import type { FilterContextValue } from '@/lib/management-dashboard/filter-context';
@@ -30,6 +31,30 @@ import { RetentionCohortsPanel } from '../panels/retention-cohorts-panel';
 const P = DASHBOARD_PERMS.fdm;
 
 /**
+ * Seed the shared dashboard date filter to today the first time the FDM
+ * section mounts. The account-wide default is "this month"; a front
+ * desk's first read should be the current day. Only fires when the URL
+ * carries no explicit `?from`/`?to`, and only once per mount — so a
+ * deep-linked range or a manual top-bar pick is left untouched.
+ */
+export function useDefaultFdmDateToToday(): void {
+  const [searchParams] = useSearchParams();
+  const { setDateRange } = useManagementFilters();
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current) return;
+    if (searchParams.get('from') || searchParams.get('to')) return;
+    seeded.current = true;
+    const t = new Date();
+    t.setHours(0, 0, 0, 0);
+    const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(
+      t.getDate(),
+    ).padStart(2, '0')}`;
+    setDateRange(today, today);
+  }, [searchParams, setDateRange]);
+}
+
+/**
  * FDM (Front Desk / Branch Manager) dashboard.
  *
  * Branch state is owned by the parent page (`dashboard.tsx`) so the
@@ -37,11 +62,14 @@ const P = DASHBOARD_PERMS.fdm;
  * filter. This section receives the selection + the FDM's branch list
  * via props and threads them into the inner `FilterContext.Provider`.
  *
- * Date scope: pass-through from the page-level top-bar filter. The
- * inner FilterContext only overrides the `branches` field (locked to
- * the FDM's assignment); date `from`/`to` are read from the outer
- * `ManagementFiltersProvider` and updates flow back to it, so the
- * single date picker in the top header drives every FDM panel.
+ * Date scope: defaults to **today** on landing, then follows the
+ * page-level top-bar filter. The inner FilterContext only overrides
+ * the `branches` field (locked to the FDM's assignment); date
+ * `from`/`to` are read from the outer `ManagementFiltersProvider` and
+ * updates flow back to it, so the single date picker in the top header
+ * drives every FDM panel. The "default to today" seed only fires when
+ * the operator arrives without an explicit `?from`/`?to` in the URL —
+ * a deep-linked or manually-picked range is always respected.
  *
  * Each panel wrapped in `<Gated>` so per-panel `dashboard.fdm.*`
  * permissions decide visibility.
@@ -55,6 +83,9 @@ export function FdmSection({
 }) {
   const fdmBranchIds = useMemo(() => branches.map((b) => b.id), [branches]);
   const fdmFilters = useFdmFilters({ selectedBranchId, fdmBranchIds });
+
+  // Default the whole FDM section to today on first mount (see hook).
+  useDefaultFdmDateToToday();
 
   // Cash panel takes a single optional branch_id (legacy endpoint
   // semantics — null = "All Centres", scoped server-side via
@@ -73,7 +104,7 @@ export function FdmSection({
             tables live on the legacy /admin/cashflow/fdm page. */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Gated gate={P.stats}>
-            <StatsPanel showSalesByCentre={false} />
+            <StatsPanel showSalesByCentre={false} showRangePicker />
           </Gated>
           <Gated gate={P.cash}>
             <FdmCashPanel branchId={cashBranchId} compact />

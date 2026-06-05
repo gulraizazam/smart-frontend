@@ -72,18 +72,20 @@ interface Props {
   packageId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Gate for *adding* a payment to a plan with an outstanding balance
-   *  (maps to `plans_cash_edit`). When `false`, the add-payment section
-   *  is hidden and the "ask an operator" notice shows. */
-  canEditCash?: boolean;
+  /** Gate for *recording a new* payment toward an outstanding balance.
+   *  Recording a payment is authorised by `plans.edit` server-side
+   *  (PackagesController::updateMembershipPlan gates on plans.edit, NOT
+   *  plans.cash.edit), so this maps to the plan-edit capability — the same
+   *  reason the regular plan dialog never gates its add-payment box behind
+   *  a cash perm. The cash-edit perm governs *altering recorded* payments,
+   *  which is a separate prop. This is what lets e.g. FDM take payment but
+   *  not touch payments already on the ledger. */
+  canRecordPayment?: boolean;
   /** Gate for *editing an existing* payment (the pencil → PlanCashEditDialog;
-   *  maps to the `plans_cash_edit_amount|date|payment_mode` field perms).
-   *  Defaults to `canEditCash` for backward compatibility. Separated so a
-   *  role can be allowed to add payments but not alter recorded ones
-   *  (e.g. FDM). */
+   *  maps to the `plans_cash_edit_amount|date|payment_mode` field perms). */
   canEditExistingCash?: boolean;
   /** Gate for *deleting* an existing payment (the trash; maps to
-   *  `plans_cash_delete`). Defaults to `canEditCash`. */
+   *  `plans_cash_delete`). */
   canDeleteCash?: boolean;
 }
 
@@ -91,9 +93,9 @@ export function PlanMembershipEditDialog({
   packageId,
   open,
   onOpenChange,
-  canEditCash = true,
-  canEditExistingCash = canEditCash,
-  canDeleteCash = canEditCash,
+  canRecordPayment = true,
+  canEditExistingCash = true,
+  canDeleteCash = true,
 }: Props) {
   const qc = useQueryClient();
 
@@ -664,9 +666,10 @@ export function PlanMembershipEditDialog({
                 </section>
               )}
 
-              {/* Add payment — only when outstanding owes money and the
-                  operator can edit cash. */}
-              {canEditCash && outstanding > 0 && (
+              {/* Add payment — shown whenever money is owed and the operator
+                  can record a payment (plans.edit). Editing/deleting payments
+                  already on the ledger is gated separately below. */}
+              {canRecordPayment && outstanding > 0 && (
                 <section className="rounded-lg border border-hairline bg-elevated p-3">
                   <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
                     Add payment
@@ -717,10 +720,10 @@ export function PlanMembershipEditDialog({
                 </section>
               )}
 
-              {!canEditCash && outstanding > 0 && (
+              {!canRecordPayment && outstanding > 0 && (
                 <div role="alert" className="rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning ring-1 ring-inset ring-warning/20">
                   This plan has an outstanding balance, but your role doesn't allow recording
-                  payments. Ask an operator with the cash-edit permission.
+                  payments. Ask an operator who can edit plans.
                 </div>
               )}
 

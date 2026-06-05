@@ -11,6 +11,7 @@ import {
   FileSignature,
   FileText,
   Gift,
+  GraduationCap,
   History,
   Loader2,
   Pencil,
@@ -22,6 +23,7 @@ import {
   Syringe,
   Ticket,
   User,
+  type LucideIcon,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -39,6 +41,7 @@ import { PatientNotesSection } from '@/components/patients/patient-notes-section
 import { PatientAppointmentsTable } from '@/components/patients/patient-appointments-table';
 import { PatientActivityTab } from '@/components/patients/patient-activity-tab';
 import { PatientDocumentsTab } from '@/components/patients/patient-documents-tab';
+import { PatientStudentDocsTab } from '@/components/patients/patient-student-docs-tab';
 import { PatientVouchersTable } from '@/components/patients/patient-vouchers-table';
 import { PatientInvoicesTable } from '@/components/patients/patient-invoices-table';
 import { usePatientVouchersDatatable } from '@/lib/user-vouchers-api';
@@ -70,21 +73,21 @@ const TABS = [
   { id: 'activity',      label: 'Activity',      icon: History,        gate: 'patients.activity.view' },
 ] as const;
 
-type TabId = (typeof TABS)[number]['id'];
+type TabId = (typeof TABS)[number]['id'] | 'student-docs';
+
+// Compulsory tab for student members — not permission-gated, because the
+// docs exist precisely so management can verify the student membership.
+// Appended to the visible tabs only when the patient is a student member.
+const STUDENT_DOCS_TAB = { id: 'student-docs', label: 'Student Docs', icon: GraduationCap } as const;
+
+type VisibleTab = { id: TabId; label: string; icon: LucideIcon };
 
 export default function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { has } = usePermissions();
-  const visibleTabs = TABS.filter((t) => has(t.gate));
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = searchParams.get('tab') as TabId | null;
-  // Fall back to the first visible tab if the user lands on a URL pointing
-  // at a section they can't view (or no tab at all).
-  const fallbackTab: TabId = visibleTabs[0]?.id ?? 'profile';
-  const tab: TabId = rawTab && visibleTabs.some((t) => t.id === rawTab) ? rawTab : fallbackTab;
-  const setTab = (next: TabId) => setSearchParams({ tab: next }, { replace: true });
 
   const [editOpen, setEditOpen] = useState(false);
   const [voucherOpen, setVoucherOpen] = useState(false);
@@ -97,6 +100,19 @@ export default function PatientDetailPage() {
     queryFn: () => api.get<PatientDetailResponse>(`/api/patients/${id}`),
     enabled: !!id,
   });
+
+  // Student members get a compulsory "Student Docs" tab appended after the
+  // permission-gated tabs so management can verify their uploaded proof.
+  const isStudentMember = !!detail.data?.student_verification?.is_student;
+  const visibleTabs: ReadonlyArray<VisibleTab> = isStudentMember
+    ? [...TABS.filter((t) => has(t.gate)), STUDENT_DOCS_TAB]
+    : TABS.filter((t) => has(t.gate));
+  const rawTab = searchParams.get('tab') as TabId | null;
+  // Fall back to the first visible tab if the user lands on a URL pointing
+  // at a section they can't view (or no tab at all).
+  const fallbackTab: TabId = visibleTabs[0]?.id ?? 'profile';
+  const tab: TabId = rawTab && visibleTabs.some((t) => t.id === rawTab) ? rawTab : fallbackTab;
+  const setTab = (next: TabId) => setSearchParams({ tab: next }, { replace: true });
 
   const toggleStatus = useMutation({
     mutationFn: (newStatus: 0 | 1) =>
@@ -382,6 +398,9 @@ export default function PatientDetailPage() {
           />
         )}
         {tab === 'documents' && <PatientDocumentsTab patientId={patient.id} />}
+        {tab === 'student-docs' && (
+          <PatientStudentDocsTab verification={detail.data?.student_verification} />
+        )}
         {tab === 'activity' && <PatientActivityTab patientId={patient.id} />}
       </Card>
 

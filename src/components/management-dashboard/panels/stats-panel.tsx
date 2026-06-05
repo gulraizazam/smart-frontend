@@ -1,13 +1,63 @@
+import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Activity, ArrowDownRight, ArrowUpRight, Minus, Stethoscope, TrendingUp, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { mdApi } from '@/lib/management-dashboard/api';
+import { mdApi, type FilterParams } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
 import { periodLabel } from '@/lib/management-dashboard/format';
 import { MdPanel } from '../shared/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { SalesByCentreSection } from './branch-leaderboard-panel';
+
+/**
+ * Quick-range presets for the Stats panel's own date dropdown. Each maps
+ * to an explicit from/to pair computed the same way `periodLabel` matches
+ * them, so the panel subtitle resolves to the preset's name (e.g. "Today").
+ * Week start = Monday to match `periodLabel` / the shared DateRangePicker.
+ */
+type RangePreset = 'today' | 'yesterday' | 'thisweek' | 'thismonth' | 'last7days';
+
+const RANGE_PRESETS: ReadonlyArray<{ value: RangePreset; label: string }> = [
+  { value: 'today', label: 'Today' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: 'thisweek', label: 'This Week' },
+  { value: 'thismonth', label: 'This Month' },
+  { value: 'last7days', label: 'Last 7 Days' },
+];
+
+function presetRange(preset: RangePreset): { from: string; to: string } {
+  const t = new Date();
+  t.setHours(0, 0, 0, 0);
+  const iso = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const add = (d: Date, n: number) => {
+    const c = new Date(d);
+    c.setDate(c.getDate() + n);
+    return c;
+  };
+  const today = iso(t);
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'yesterday': {
+      const y = iso(add(t, -1));
+      return { from: y, to: y };
+    }
+    case 'thisweek': {
+      const offset = (t.getDay() - 1 + 7) % 7; // Monday-origin
+      return { from: iso(add(t, -offset)), to: today };
+    }
+    case 'thismonth':
+      return { from: iso(new Date(t.getFullYear(), t.getMonth(), 1)), to: today };
+    case 'last7days':
+      return { from: iso(add(t, -6)), to: today };
+  }
+}
 
 /**
  * Row-1 left: Stats — 4 KPI tiles with delta chips at the top, then
@@ -22,12 +72,35 @@ import { SalesByCentreSection } from './branch-leaderboard-panel';
  * `showSalesByCentre` (default `true`) lets callers opt out of the
  * leaderboard — the FDM dashboard sets it `false` because a single-
  * branch FDM doesn't benefit from a per-branch ranked list.
+ *
+ * `showRangePicker` (default `false`) adds a Today/Yesterday/This Week/
+ * This Month/Last 7 Days dropdown to the panel header. When on, the
+ * Stats tiles scope to the chosen preset (default Today) independent of
+ * the page-level date filter; branch scope still comes from the shared
+ * filter. The FDM dashboard turns this on so the front-desk's first read
+ * defaults to today rather than the whole-week/month global window.
  */
-export function StatsPanel({ showSalesByCentre = true }: { showSalesByCentre?: boolean } = {}) {
-  const { committed, state } = useManagementFilters();
+export function StatsPanel({
+  showSalesByCentre = true,
+  showRangePicker = false,
+}: { showSalesByCentre?: boolean; showRangePicker?: boolean } = {}) {
+  const { committed } = useManagementFilters();
+  const [preset, setPreset] = useState<RangePreset>('today');
+
+  // With the picker on, the panel drives its own from/to from the preset
+  // and keeps only the shared branch scope; otherwise it follows the
+  // page-level date filter exactly as before.
+  const params = useMemo<FilterParams>(() => {
+    if (!showRangePicker) return committed;
+    const { from, to } = presetRange(preset);
+    const p: FilterParams = { from, to };
+    if (committed.branches?.length) p.branches = committed.branches;
+    return p;
+  }, [showRangePicker, preset, committed]);
+
   const q = useQuery({
-    queryKey: ['md', 'overview', committed],
-    queryFn: () => mdApi.overview(committed),
+    queryKey: ['md', 'overview', params],
+    queryFn: () => mdApi.overview(params),
     placeholderData: keepPreviousData,
   });
 
@@ -36,8 +109,13 @@ export function StatsPanel({ showSalesByCentre = true }: { showSalesByCentre?: b
   return (
     <MdPanel
       title="Stats"
-      subtitle={<span className="font-medium">{periodLabel(state.from, state.to)}</span>}
+      subtitle={<span className="font-medium">{periodLabel(params.from, params.to)}</span>}
       inlineSubtitle
+      actions={
+        showRangePicker ? (
+          <RangeSelect value={preset} onChange={setPreset} />
+        ) : undefined
+      }
     >
       <div className="grid grid-cols-2 gap-2">
         <Tile
@@ -87,6 +165,42 @@ export function StatsPanel({ showSalesByCentre = true }: { showSalesByCentre?: b
         </div>
       )}
     </MdPanel>
+  );
+}
+
+/**
+ * Compact preset dropdown rendered in the Stats panel header. Native
+ * `<select>` styled to match the FDM branch picker so the two controls
+ * read as a pair.
+ */
+function RangeSelect({
+  value,
+  onChange,
+}: {
+  value: RangePreset;
+  onChange: (next: RangePreset) => void;
+}) {
+  return (
+    <>
+      <label htmlFor="stats-range" className="sr-only">
+        Date range
+      </label>
+      <select
+        id="stats-range"
+        value={value}
+        onChange={(e) => onChange(e.target.value as RangePreset)}
+        className={cn(
+          'rounded-md border border-hairline bg-elevated px-2 py-1 text-[12px] font-medium text-slate-900',
+          'focus:outline-none focus:ring-2 focus:ring-emerald-500/40',
+        )}
+      >
+        {RANGE_PRESETS.map((r) => (
+          <option key={r.value} value={r.value}>
+            {r.label}
+          </option>
+        ))}
+      </select>
+    </>
   );
 }
 

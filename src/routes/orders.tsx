@@ -10,7 +10,6 @@ import {
   Loader2,
   Plus,
   ShoppingBag,
-  Tag,
   Trash2,
   X,
 } from 'lucide-react';
@@ -18,7 +17,7 @@ import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { formatTableDate, initials } from '@/lib/format';
-import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
+import { FilterPill, ComboPicker } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { PresetChip } from '@/components/ui/preset-chip';
@@ -52,11 +51,6 @@ import { OrderCreateDialog } from '@/components/orders/order-create-dialog';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
-const STATUS_OPTIONS = [
-  { id: 'completed', name: 'Completed' },
-  { id: 'pending', name: 'Pending' },
-];
-
 /**
  * Orders / Sales — paginated list.
  *
@@ -70,7 +64,6 @@ export default function OrdersPage() {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [centreFilter, setCentreFilter] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<string>('');
   const [productFilter, setProductFilter] = useState<string>('');
   const [createdFrom, setCreatedFrom] = useState<string>('');
   const [createdTo, setCreatedTo] = useState<string>('');
@@ -84,7 +77,7 @@ export default function OrdersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, centreFilter, statusFilter, productFilter, createdFrom, createdTo, perPage]);
+  }, [debouncedSearch, centreFilter, productFilter, createdFrom, createdTo, perPage]);
 
   const createdAtRange = createdFrom || createdTo
     ? `${createdFrom || createdTo} - ${createdTo || createdFrom}`
@@ -95,7 +88,6 @@ export default function OrdersPage() {
     perpage: perPage,
     phone: debouncedSearch || undefined,
     location_id: centreFilter ? Number(centreFilter) : undefined,
-    status: statusFilter || undefined,
     product_id: productFilter ? Number(productFilter) : undefined,
     created_at: createdAtRange,
   });
@@ -130,12 +122,11 @@ export default function OrdersPage() {
     }).filter((o) => o.name);
   }, [filterValues.products]);
 
-  const hasFilters = !!(debouncedSearch || centreFilter || statusFilter || productFilter || createdFrom || createdTo);
+  const hasFilters = !!(debouncedSearch || centreFilter || productFilter || createdFrom || createdTo);
 
   const clearFilters = () => {
     setSearchInput('');
     setCentreFilter('');
-    setStatusFilter('');
     setProductFilter('');
     setCreatedFrom('');
     setCreatedTo('');
@@ -252,20 +243,6 @@ export default function OrdersPage() {
               options={productOptions}
               value={productFilter}
               onChange={setProductFilter}
-            />
-          }
-        />
-        <FilterPill
-          icon={Tag}
-          label="Status"
-          value={STATUS_OPTIONS.find((o) => o.id === statusFilter)?.name}
-          onClear={() => setStatusFilter('')}
-          popover={
-            <RadioPicker
-              title="Status"
-              options={STATUS_OPTIONS}
-              value={statusFilter}
-              onChange={setStatusFilter}
             />
           }
         />

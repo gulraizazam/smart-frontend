@@ -44,6 +44,13 @@ import { Select } from '@/components/ui/select';
 
 const SLOT_MINUTES = 15;
 const SLOT_HEIGHT_PX = 84;
+/**
+ * Drag-drop reschedule is DISABLED for treatments (product decision) —
+ * treatments are rescheduled via the Schedule dialog / row action only.
+ * Consultations keep drag-drop (see consultation-resource-calendar.tsx).
+ * Flip to true to re-enable; the drop endpoint + handlers are still wired.
+ */
+const ALLOW_DRAG_RESCHEDULE = false;
 /** Calendar is a fixed 10 AM – 10 PM window. */
 const CAL_START_MIN = 10 * 60;
 const CAL_END_MIN = 22 * 60;
@@ -576,7 +583,7 @@ function DoctorLane(props: LaneProps) {
                   });
                 }}
                 onDragOver={(e) => {
-                  if (!available || !canReschedule) return;
+                  if (!ALLOW_DRAG_RESCHEDULE || !available || !canReschedule) return;
                   // preventDefault on dragOver is required to fire a drop.
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
@@ -588,7 +595,7 @@ function DoctorLane(props: LaneProps) {
                 onDrop={(e) => {
                   e.preventDefault();
                   setDragOverSlot(null);
-                  if (!available || !canReschedule) return;
+                  if (!ALLOW_DRAG_RESCHEDULE || !available || !canReschedule) return;
                   const raw = e.dataTransfer.getData('application/x-treatment');
                   if (!raw) return;
                   try {
@@ -676,9 +683,9 @@ function DoctorLane(props: LaneProps) {
           <button
             key={ev.id}
             type="button"
-            draggable={canReschedule}
+            draggable={ALLOW_DRAG_RESCHEDULE && canReschedule}
             onDragStart={(dragEvt) => {
-              if (!canReschedule) return;
+              if (!ALLOW_DRAG_RESCHEDULE || !canReschedule) return;
               // Put the payload on dataTransfer so drop targets can read
               // it without needing module-level state. Custom mime type
               // avoids collisions with the browser's URL/text defaults.

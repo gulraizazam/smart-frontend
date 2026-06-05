@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
 import { type DoctorWiseSummaryRow, type GenderWiseRevenueRow, type GeneralSalesReportType, type GeneralSalesResponse, type SalesDetailRow, type SalesSummaryRow, type ServicesSoldRow, buildDateRange, buildGeneralSalesExportBody, fetchDoctorsForCentres, fetchGeneralSalesFilters, fetchGeneralSalesReport } from '@/lib/reports/general-sales-api';
+import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
@@ -83,6 +84,11 @@ function defaultDateRange(): { from: string; to: string } {
 export default function GeneralSalesReportPage() {
   const { has } = usePermissions();
   const canView = has('finance_general_revenue_reports_manage');
+  // FDM is limited to same-day figures on this report. The server is the
+  // authority — GeneralSalesReportRequest forces the range to today for the
+  // FDM role — so this just keeps the UI honest by locking the date picker.
+  const { user } = useAuth();
+  const todayOnly = user?.role === 'FDM';
   // Active tab resolves from (1) an explicit ?tab (in-page switches / refresh),
   // then (2) the dedicated route's path (deep-linked menu items), else the
   // summary. The Reports menu links to /reports/gender-wise-sales and
@@ -104,7 +110,13 @@ export default function GeneralSalesReportPage() {
       { replace: true },
     );
   };
-  const initial = useMemo(defaultDateRange, []);
+  const initial = useMemo(() => {
+    if (todayOnly) {
+      const t = new Date().toLocaleDateString('en-CA');
+      return { from: t, to: t };
+    }
+    return defaultDateRange();
+  }, [todayOnly]);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
   const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
@@ -289,28 +301,39 @@ export default function GeneralSalesReportPage() {
               loading={filters.isLoading}
             />
           )}
-          <FilterPill
-            icon={CalendarDays}
-            label="Date range"
-            value={formatDateRangeLabel(dateFrom, dateTo)}
-            onClear={() => {
-              const def = defaultDateRange();
-              setDateFrom(def.from);
-              setDateTo(def.to);
-            }}
-            popoverWidth="w-[300px]"
-            popover={
-              <DateRangePicker
-                from={dateFrom}
-                to={dateTo}
-                presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth', 'last30days']}
-                onChange={(from, to) => {
-                  setDateFrom(from);
-                  setDateTo(to);
-                }}
-              />
-            }
-          />
+          {todayOnly ? (
+            // FDM is locked to today — show a static, non-interactive chip
+            // instead of the date-range picker. The server enforces this too.
+            <div
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface px-2.5 text-[12.5px] font-medium text-fg-muted ring-1 ring-inset ring-hairline"
+              title="Your role can view today's figures only"
+            >
+              <CalendarDays className="size-3.5" /> Today only
+            </div>
+          ) : (
+            <FilterPill
+              icon={CalendarDays}
+              label="Date range"
+              value={formatDateRangeLabel(dateFrom, dateTo)}
+              onClear={() => {
+                const def = defaultDateRange();
+                setDateFrom(def.from);
+                setDateTo(def.to);
+              }}
+              popoverWidth="w-[300px]"
+              popover={
+                <DateRangePicker
+                  from={dateFrom}
+                  to={dateTo}
+                  presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth', 'last30days']}
+                  onChange={(from, to) => {
+                    setDateFrom(from);
+                    setDateTo(to);
+                  }}
+                />
+              }
+            />
+          )}
           {hasFilters && (
             <button
               type="button"

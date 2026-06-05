@@ -151,14 +151,13 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
 
   const locationId = useWatch({ control, name: 'location_id' });
 
-  // Treatments are created against the consultant list (the
-  // calendar uses `load-consultant-doctors`), so the edit doctor
-  // picker must read from the same source — otherwise the assigned
-  // doctor isn't in the dropdown options and the Select renders
-  // nothing as selected.
+  // Treatment doctor list: Consultants, Lifestyle Consultants AND all
+  // Aesthetic Doctors. (The consultant list — used by consultations — also
+  // requires `can_perform_consultation` for Aesthetic Doctors, which wrongly
+  // dropped treatment-performing aesthetic doctors like Dr Mehak Fatima.)
   const doctors = useDoctors(locationId || undefined, {
     enabled: open,
-    consultant: true,
+    treatment: true,
   });
 
   // Edit-mode arrival flag — drives the per-field after-arrived locks
@@ -474,6 +473,17 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
     onSuccess: () => {
       toast.success(mode === 'create' ? 'Treatment created.' : 'Treatment updated.');
       qc.invalidateQueries({ queryKey: ['treatments'] });
+      // Patient-card tabs read under `['patients', 'appointments',
+      // <endpoint>, patientId, page]` (see patient-appointments-table.tsx).
+      // `['treatments']` does NOT prefix-match that key (RHQ compares
+      // element-wise, not string-prefix), so without this the new
+      // treatment never appeared in the patient's Treatments tab until a
+      // manual reload. `refetchType: 'all'` covers the inactive
+      // (mounted-but-hidden) tab.
+      qc.invalidateQueries({
+        queryKey: ['patients', 'appointments'],
+        refetchType: 'all',
+      });
       // Resource calendar events are cached under a per-doctor key
       // `['calendar', 'scheduled-treatments', locationId, doctorId, date]`
       // (see treatment-resource-calendar.tsx). Prior code invalidated

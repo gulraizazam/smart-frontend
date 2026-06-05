@@ -229,6 +229,8 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     if (!open) return;
     if (mode === 'create') {
       reset({ ...EMPTY, ...(prefill ?? {}) });
+      setResolvedIdentity(null);
+      setLastAppliedPhone('');
       return;
     }
     const d = editPayload.data;
@@ -276,6 +278,16 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     staleTime: 30_000,
   });
 
+  // Identity resolved from the phone lookup. CRITICAL: the create payload
+  // must carry this so the backend attaches the consultation to the existing
+  // patient. Without it the server saw "phone but no patient_id/lead_id" and
+  // minted a DUPLICATE patient — the new consultation then landed on the
+  // duplicate while the patient's earlier (e.g. arrived) consultations stayed
+  // on the original record. Lead_id is often empty from the lookup (it only
+  // resolves when a lead matches the service), so patient_id is the load-
+  // bearing field; the backend resolves/creates the lead from it.
+  const [resolvedIdentity, setResolvedIdentity] = useState<{ patient_id: number; lead_id: number | null } | null>(null);
+
   // Apply the lookup result whenever it lands. We track the last applied
   // phone so a stale result doesn't stomp over a newer user edit.
   const [lastAppliedPhone, setLastAppliedPhone] = useState('');
@@ -292,11 +304,25 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
         setValue('gender', String(resp.gender) as FormValues['gender'], { shouldDirty: true });
       }
       setValue('new_patient', false, { shouldDirty: true });
+      setResolvedIdentity({
+        patient_id: Number(resp.patient_id),
+        lead_id: resp.lead_id ? Number(resp.lead_id) : null,
+      });
     } else {
       // Clear any stale name from a previous match and open the new-patient fields.
       setValue('new_patient', true, { shouldDirty: true });
+      setResolvedIdentity(null);
     }
   }, [phoneLookup.data, debouncedPhone, lastAppliedPhone, mode, setValue]);
+
+  // Drop a resolved identity the moment the phone is shortened below the
+  // lookup threshold — it no longer corresponds to anyone, so it must not
+  // ride along on a subsequent submit.
+  useEffect(() => {
+    if (mode === 'create' && debouncedPhone.length < 5 && resolvedIdentity !== null) {
+      setResolvedIdentity(null);
+    }
+  }, [debouncedPhone, mode, resolvedIdentity]);
 
   /** Derive the UI status chip that sits under the phone field. */
   const phoneStatus: 'idle' | 'searching' | 'found' | 'not-found' = (() => {
@@ -368,6 +394,11 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
       if (values.new_patient) {
         payload.new_patient = true;
         payload.email = values.email || null;
+      } else if (resolvedIdentity) {
+        // Existing patient matched by phone — carry the identity so the
+        // backend attaches to that patient instead of creating a duplicate.
+        payload.patient_id = resolvedIdentity.patient_id;
+        if (resolvedIdentity.lead_id) payload.lead_id = resolvedIdentity.lead_id;
       }
 
       return consultationsApi.create(payload);
@@ -375,6 +406,17 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     onSuccess: () => {
       toast.success(mode === 'create' ? 'Consultation created.' : 'Consultation updated.');
       qc.invalidateQueries({ queryKey: ['consultations'] });
+      // Patient-card tabs read under `['patients', 'appointments',
+      // <endpoint>, patientId, page]` (see patient-appointments-table.tsx).
+      // `['consultations']` does NOT prefix-match that key (RHQ compares
+      // element-wise, not string-prefix), so without this the new
+      // consultation never appeared in the patient's Consultations tab
+      // until a manual reload. `refetchType: 'all'` covers the inactive
+      // (mounted-but-hidden) tab.
+      qc.invalidateQueries({
+        queryKey: ['patients', 'appointments'],
+        refetchType: 'all',
+      });
       // Resource calendar events are cached per-doctor under
       // `['calendar', 'scheduled-consultations', locationId, doctorId, date]`
       // (see consultation-resource-calendar.tsx). The previous shorter
@@ -393,9 +435,17 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
         toast.error((err as Error).message || 'Save failed.');
         return;
       }
-      for (const [field, messages] of Object.entries(err.fieldErrors)) {
+      const entries = Object.entries(err.fieldErrors);
+      for (const [field, messages] of entries) {
         const mapped = mapServerFieldToForm(field);
         if (mapped) setError(mapped, { message: (messages as string[])[0] });
+      }
+      // The doctor-shift time check (and other scheduling rules) come back as
+      // a top-level message with NO field errors. Pin it inline on the time
+      // field so the reason is visible on the form, not just a toast that can
+      // be missed — which read as "submit does nothing, no error".
+      if (entries.length === 0 && err.message) {
+        setError('scheduled_time', { message: err.message });
       }
       toast.error(err.message || 'Save failed.');
     },
