@@ -20,23 +20,42 @@ image: node:20
 definitions:
   steps:
     - step: &verify
-        name: Verify
+        name: Verify (tests + test-sync gates)
         caches:
           - node
         script:
           - npm ci
           - npm run typecheck
-          - npm test
+          - npm run test:coverage            # runs the suite AND emits lcov for diff-cover
+          # ---- test-sync gates (TESTING.md) -------------------------------
+          # diff-cover (changed-line coverage) is a small, mature Python tool.
+          - apt-get update -y && apt-get install -y python3-pip >/dev/null && pip3 install --quiet --break-system-packages diff-cover || pip3 install --quiet diff-cover
+          # Need real history to diff against the last released code (crm3).
+          - git fetch --no-tags --depth=200 origin crm3 frontend || git fetch --no-tags origin crm3 frontend || true
+          - export TEST_SYNC_BASE=$(git merge-base HEAD origin/crm3 2>/dev/null || git merge-base HEAD origin/frontend 2>/dev/null || git rev-parse HEAD~1)
+          - echo "test-sync base = $TEST_SYNC_BASE"
+          - bash .claude/hooks/test-sync-guard.sh --check "$TEST_SYNC_BASE"   # missing test / orphan / .only
+          - npm run test:stale                                                # orphans, stray .only, skip register
+          - bash scripts/diff-cover.sh                                        # changed lines must be covered
+    - step: &mutation
+        name: Mutation (critical modules)
+        caches:
+          - node
+        script:
+          - npm ci
+          - npm run test:mutation            # Stryker; gate = thresholds.break in stryker.config.json
 
 pipelines:
   branches:
-    # Integration: verify only, never deploys.
+    # Integration: verify + mutation, never deploys.
     frontend:
       - step: *verify
+      - step: *mutation
 
-    # Production: verify, then build + deploy.
+    # Production: verify + mutation, then build + deploy.
     crm3:
       - step: *verify
+      - step: *mutation
       # Build + deploy in a single step. The previous two-step setup relied
       # on Bitbucket artifact passthrough for dist/, which produced silent
       # zero-file uploads. Combining steps eliminates that handoff.

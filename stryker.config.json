@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation testing = the teeth check (TESTING.md sec.7). Scoped to the well-tested critical LOGIC modules from the invariant map. Mutating untested/presentational files only produces survived-mutant noise, so GROW this list as plans/bundles/discounts components earn mutation-grade tests -- never lower the 'break' threshold to pass.",
+  "packageManager": "npm",
+  "testRunner": "vitest",
+  "reporters": ["progress", "clear-text", "html"],
+  "coverageAnalysis": "perTest",
+  "mutate": [
+    "src/lib/plan-api.ts",
+    "src/lib/orders-api.ts",
+    "src/lib/permissions.ts"
+  ],
+  "htmlReporter": { "fileName": "reports/mutation/mutation.html" },
+  "_thresholds_note": "break is a RATCHET: set just below the current total score so CI is green today but can only go UP. Baseline 2026-06-05 -- total 21.95% (permissions.ts 88%, plan-api.ts 70% covered, orders-api.ts 38% covered). Near-term target: raise break to 60 by killing the survivors the report lists in plan-api.ts + orders-api.ts. NEVER lower break to go green.",
+  "thresholds": { "high": 90, "low": 75, "break": 20 }
+}
