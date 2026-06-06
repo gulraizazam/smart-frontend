@@ -27,6 +27,7 @@ rules) have **no exception path**.
 
 ---
 
+<!-- GUIDELINES-SYNC:BEGIN -- Parts A + B are the shared cross-repo standard: byte-identical in ../backend/GUIDELINES.md, enforced by scripts/check-guidelines-sync.sh. Edit BOTH. -->
 # Part A — Principles (every change)
 
 ## A1. Standing disciplines
@@ -159,6 +160,7 @@ coordinate before changing security *behavior*.
 
 **Cross-cutting** `[M]` partly + `[B]`
 - `composer audit` + `npm audit` clean (0 advisories); don't add an unmaintained package. Deny by default; least privilege; when unsure if something is sensitive, treat it as sensitive.
+<!-- GUIDELINES-SYNC:END -->
 
 ---
 
