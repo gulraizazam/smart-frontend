@@ -14,22 +14,20 @@ it's decoration. Everything below exists to keep that true over time.
 
 ## 1. Definition of Done — what "finalised / approved" means
 
+<!-- TESTING-SYNC:BEGIN -- shared cross-repo test contract: byte-identical in ../backend/TESTING.md, enforced by scripts/check-guidelines-sync.sh. Edit BOTH. -->
 A change is **not** done — not mergeable, not deployable — until *all* of these hold:
 
-1. **Pinned by a test that can fail.** At least one test asserts the new/changed
-   behaviour and would go red if it regressed.
-2. **Red-first for bug fixes.** The reproducing test was written first and
-   *observed to fail*, then the fix made it pass. (See §6.)
-3. **Suite green.** `npm test` passes; `npm run typecheck` and `npm run build` pass.
-4. **Critical modules carry their test in the same change.** Touching the
-   invariant map (pricing, permissions, money, lifecycle — §3) has **no waiver**.
-5. **Coexistence holds.** Any DB / permission / shared-endpoint change →
-   `bash ../backend/scripts/coexistence-check.sh` **PASS** (never break crm2).
-6. **Changed lines are covered.** Diff-coverage gate passes (§7); critical
-   modules clear the mutation bar (§7).
-7. **No focus/rot left behind.** No `.only` in committed tests; every `.skip`
-   has a reason + tracking; deleted code took its tests with it.
+1. **Pinned by a test that can fail.** At least one test asserts the new/changed behaviour and would go red if it regressed.
+2. **Red-first for bug fixes.** The reproducing test is written first and *observed to fail*, then the fix makes it pass.
+3. **Suite green.** The repo's full test suite passes (commands listed under Commands below).
+4. **Critical modules carry their test in the same change.** Touching the invariant map (pricing, permissions, money, lifecycle) has **no waiver**.
+5. **Coexistence holds.** Any DB / permission / shared-endpoint change → the coexistence check **PASSES** (never break crm2).
+6. **Changed lines are covered.** The diff-coverage gate passes; critical modules clear the mutation bar.
+7. **No focus/rot left behind.** No focused (`.only` / `->only()`) tests committed; every skip has a reason + tracking; deleted code took its tests with it.
+<!-- TESTING-SYNC:END -->
 
+This repo's specifics: §3 (change→test map), §5 (suite shape), §9 (exact commands —
+`npm test` / `npm run typecheck` / `npm run build` / `coexistence-check.sh`).
 "Approve it" = these are true. The gates below make that mechanical.
 
 ---
@@ -168,23 +166,19 @@ Skipping the red step is how "fixed" bugs come back. For bugs, the test comes
 
 ## 8. Waiver policy — block-by-default, waive-on-the-record
 
-The gate blocks by default. A *genuinely* test-exempt change is waived **with a
-reason**, never by disabling the gate:
+The gate blocks by default.
 
-- **In-session:** add a line to `.claude/test-sync-ack`:
-  `src/lib/foo.ts -- pure rename, behaviour unchanged, covered by foo.test.ts`
-  (backend tokens are prefixed `backend:`, e.g. `backend:app/Models/Foo.php`).
-- **In CI / commits:** add a trailer to the commit message:
-  `Test-exempt: src/lib/foo.ts` (auditable forever in history).
+<!-- TESTING-SYNC:BEGIN -- shared cross-repo test contract: byte-identical in ../backend/TESTING.md, enforced by scripts/check-guidelines-sync.sh. Edit BOTH. -->
+A genuinely test-exempt change is waived **with a reason**, never by disabling the gate — via a commit trailer `Test-exempt: <path>` (auditable in history forever), or the in-session ack file where the repo has one.
 
-**Valid** reasons: pure rename/move, formatting, comments/docs, config with no
-logic, generated code, type-only declarations, dependency bump with no behaviour
-change.
-**Invalid:** "no time", "will add later", "it's simple", or **anything touching a
-critical/invariant module** — those have no waiver.
+**Valid:** pure rename/move, formatting, comments/docs, config with no logic, generated code, type-only declarations, dependency bump with no behaviour change.
+**Invalid:** "no time", "will add later", "it's simple", or **anything touching a critical/invariant module** — those have **no waiver**.
+<!-- TESTING-SYNC:END -->
 
-Emergency only: `.claude/test-sync-off` disables the in-session gate entirely. It
-shows up in `git status`, so it can't hide. Don't commit it.
+This repo's in-session ack is `.claude/test-sync-ack`
+(`src/lib/foo.ts -- pure rename, covered by foo.test.ts`; backend tokens are prefixed
+`backend:`). Emergency only: `.claude/test-sync-off` disables the in-session gate entirely —
+it shows in `git status`, so it can't hide. Don't commit it.
 
 ---
 

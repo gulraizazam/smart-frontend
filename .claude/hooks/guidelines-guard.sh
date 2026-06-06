@@ -174,6 +174,22 @@ else
   done
 fi
 
+# --- shared-charter drift ----------------------------------------------------
+# Shared blocks of GUIDELINES.md (Part A+B) and TESTING.md (DoD + waiver) must stay
+# byte-identical with the backend copies. Runs only where both repos sit side by
+# side; the script self-skips otherwise.
+SYNC_SCRIPT="${FRONTEND_ROOT}/scripts/check-guidelines-sync.sh"
+if [ -f "$SYNC_SCRIPT" ]; then
+  sync_out="$(bash "$SYNC_SCRIPT" 2>&1)"; sync_rc=$?
+  if [ "$sync_rc" -ne 0 ]; then
+    drifted="$(printf '%s\n' "$sync_out" | sed -nE 's/^guidelines-sync: (DRIFT|FAIL) ([^ ]+).*/\2/p' | paste -sd, - | sed 's/,/, /g')"
+    first_diff="$(printf '%s\n' "$sync_out" | grep -E '^[<>]' | head -1 || true)"
+    add_finding "charter" "charter-drift" \
+      "Shared charter block drifted (${drifted:-GUIDELINES.md/TESTING.md}) -- make the SAME edit in both repos (run scripts/check-guidelines-sync.sh)." \
+      "$first_diff"
+  fi
+fi
+
 # --- emit --------------------------------------------------------------------
 if [ -z "$FINDINGS" ]; then
   [ "$MODE" = "check" ] && echo "guidelines: OK -- no machine-checkable violations in changed code."
