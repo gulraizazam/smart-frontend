@@ -92,6 +92,7 @@ const FollowUpReportPage = lazy(() => import('@/routes/reports-follow-up'));
 const FutureTreatmentsReportPage = lazy(() => import('@/routes/reports-future-treatments'));
 const DoctorUpsellingReportPage = lazy(() => import('@/routes/reports-upselling'));
 const DoctorUpsellingDetailPage = lazy(() => import('@/routes/reports-upselling-doctor-detail'));
+const DoctorCollectedDetailPage = lazy(() => import('@/routes/reports-upselling-collected-detail'));
 const ConsultantRevenueReportPage = lazy(() => import('@/routes/reports-consultant-revenue'));
 const DoctorRatingsDetailPage = lazy(() => import('@/routes/reports-doctor-ratings-detail'));
 const DoctorFeedbackDetailPage = lazy(() => import('@/routes/reports-doctor-feedback-detail'));
@@ -260,6 +261,7 @@ const router = createBrowserRouter([
       { path: 'reports/future-treatments', element: <FutureTreatmentsReportPage /> },
       { path: 'reports/upselling', element: <DoctorUpsellingReportPage /> },
       { path: 'reports/upselling/doctor/:doctorId', element: <DoctorUpsellingDetailPage /> },
+      { path: 'reports/upselling/collected/:doctorId', element: <DoctorCollectedDetailPage /> },
       { path: 'reports/consultant-revenue', element: <ConsultantRevenueReportPage /> },
       { path: 'reports/feedback-detail', element: <DoctorRatingsDetailPage /> },
       { path: 'reports/doctor-revenue', element: <DoctorRevenueReportPage /> },
