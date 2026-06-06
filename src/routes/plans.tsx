@@ -782,17 +782,15 @@ export default function PlansPage() {
             packageId={editMembershipId}
             open
             onOpenChange={(o) => !o && setEditMembershipId(null)}
-            // Show the cash-edit pencil if the operator holds the master
-            // gate OR any of the field-level gates — the dialog itself
-            // renders each field read-only when its specific gate is
-            // missing, so opening with only `amount` granted is useful
-            // (date + payment_mode show as read-only).
-            canEditCash={
-              perms.plans_cash_edit === true ||
-              perms.plans_cash_edit_amount === true ||
-              perms.plans_cash_edit_date === true ||
-              perms.plans_cash_edit_payment_mode === true
-            }
+            // Recording a NEW payment is authorised by plans.edit server-side
+            // (updateMembershipPlan), so anyone who can edit the plan can
+            // settle its balance — same as the regular plan dialog. This is
+            // what lets FDM take the outstanding payment.
+            canRecordPayment={perms.edit !== false}
+            // EDITING a payment already on the ledger stays behind the
+            // cash-edit perms — the master gate OR any field-level gate (the
+            // dialog renders each field read-only when its specific gate is
+            // missing). FDM lacks these, so recorded payments are read-only.
             canEditExistingCash={
               perms.plans_cash_edit === true ||
               perms.plans_cash_edit_amount === true ||

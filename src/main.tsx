@@ -78,7 +78,7 @@ const CashFlowMovementsPage = lazy(() => import('@/routes/cashflow-movements'));
 const CashFlowVendorsPage = lazy(() => import('@/routes/cashflow-vendors'));
 const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
 const MyLeavesPage = lazy(() => import('@/routes/my-leaves'));
-const DoctorRatingsReportPage = lazy(() => import('@/routes/reports-doctor-ratings'));
+const FeedbacksManagePage = lazy(() => import('@/routes/feedbacks-manage'));
 const GeneralSalesReportPage = lazy(() => import('@/routes/reports-general-sales'));
 const MembershipReportPage = lazy(() => import('@/routes/reports-memberships'));
 const WrongConversionsPage = lazy(() => import('@/routes/wrong-conversions'));
@@ -250,9 +250,12 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
       { path: 'cashflow/vendors', element: <CashFlowVendorsPage /> },
       { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
       { path: 'cashflow/staff', element: <Navigate to="/cashflow/movements" replace /> },
-      { path: 'reports/feedbacks', element: <DoctorRatingsReportPage /> },
+      { path: 'doctor-ratings', element: <FeedbacksManagePage /> },
+      { path: 'reports/feedbacks', element: <Navigate to="/doctor-ratings" replace /> },
       { path: 'reports/feedbacks/:doctorId', element: <DoctorFeedbackDetailPage /> },
       { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },
+      { path: 'reports/gender-wise-sales', element: <GeneralSalesReportPage /> },
+      { path: 'reports/services-sold', element: <GeneralSalesReportPage /> },
       { path: 'reports/memberships', element: <MembershipReportPage /> },
       { path: 'wrong-conversions', element: <WrongConversionsPage /> },
       { path: 'reports/appointments', element: <AppointmentsReportPage /> },

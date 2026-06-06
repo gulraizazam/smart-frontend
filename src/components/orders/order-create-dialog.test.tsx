@@ -21,11 +21,12 @@ import type { ReactNode } from 'react';
  */
 
 const apiPostMock = vi.fn();
+const apiGetMock = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
     post: (url: string, body: unknown, opts?: unknown) => apiPostMock(url, body, opts),
-    get: vi.fn(),
+    get: (url: string, opts?: unknown) => apiGetMock(url, opts),
     put: vi.fn(),
     delete: vi.fn(),
   },
@@ -86,16 +87,21 @@ async function selectByLabel(label: RegExp, value: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   apiPostMock.mockReset();
+  apiGetMock.mockReset();
   storeOrderMock.mockReset();
   storeOrderMock.mockResolvedValue(123);
   searchPatientsMock.mockResolvedValue([]);
-  // payment-mode lookup the dialog fires on open
-  apiPostMock.mockImplementation(async (url: string) => {
-    if (url === '/api/payment_modes/datatable') {
-      return { data: [{ id: 1, name: 'Cash' }] };
+  // Payment-mode lookup the dialog fires on open. The order form now reads the
+  // login-gated GET /api/orders/getpaymentmodes (shape { payment_modes: [...] }),
+  // NOT the admin payment_modes/datatable POST — that endpoint 403s for
+  // order-creating roles without payment-mode admin rights (e.g. FDM).
+  apiGetMock.mockImplementation(async (url: string) => {
+    if (url === '/api/orders/getpaymentmodes') {
+      return { payment_modes: [{ id: 1, name: 'Cash' }] };
     }
     return null;
   });
+  apiPostMock.mockResolvedValue(null);
   // The success path opens a print tab — stub so jsdom doesn't warn / fall
   // into the popup-blocked toast branch.
   vi.stubGlobal('open', vi.fn(() => ({})));

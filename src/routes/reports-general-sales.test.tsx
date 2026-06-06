@@ -2,21 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { TABS } from './reports-general-sales';
 
 /**
- * The General Sales Report sub-report tabs must gate exactly like the
- * Blade `accountsalesreport` view, so an FDM (who holds the summary +
- * detail gates but NOT `finance_general_revenue_reports_conversion_report`)
- * sees the same tabs in crm3 as in crm2: Sales Summary + Sales Detail only.
- *
- * Regression: Gender-wise and Services Sold had no `gate`, so they always
- * showed in the SPA while Blade hid them. They share the conversion-report
- * gate (the backend ReportType::gate() enforces the same slug).
+ * The Gender-wise and Services Sold tabs are visible to anyone who can open
+ * the General Sales Report. They were previously gated on
+ * `finance_general_revenue_reports_conversion_report`, which does NOT exist in
+ * the crm3 permission set — so the tabs were hidden from every non-super-admin
+ * (the reports looked "missing"). The backend doesn't separately restrict these
+ * report types (ReportType::gate() is null), so the screen's own
+ * `finance_general_revenue_reports_manage` is the correct gate.
  */
 describe('General Sales Report — sub-report tab gates', () => {
   const gateOf = (key: string) => TABS.find((t) => t.key === key)?.gate;
 
-  it('gates Gender-wise + Services Sold on the conversion-report perm (matches Blade)', () => {
-    expect(gateOf('gender_wise_revenue')).toBe('finance_general_revenue_reports_conversion_report');
-    expect(gateOf('services_sold')).toBe('finance_general_revenue_reports_conversion_report');
+  it('gates Gender-wise + Services Sold on the report\'s own (existing) permission', () => {
+    expect(gateOf('gender_wise_revenue')).toBe('finance_general_revenue_reports_manage');
+    expect(gateOf('services_sold')).toBe('finance_general_revenue_reports_manage');
   });
 
   it('keeps the existing summary / detail / doctor-wise gates intact', () => {

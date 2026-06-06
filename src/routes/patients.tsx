@@ -292,6 +292,7 @@ export default function PatientsPage() {
                 const outstanding = Number(p.outstanding_balance ?? 0);
                 const ltv = Number(p.lifetime_value ?? 0);
                 const activePlans = Number(p.active_packages_count ?? 0);
+                const memberBadge = p.membership?.code ? membershipBadge(p.membership.type) : null;
                 return (
                   <TableRow
                     key={p.id}
@@ -315,10 +316,8 @@ export default function PatientsPage() {
                                 At-risk
                               </span>
                             )}
-                            {p.membership?.code && (
-                              <Badge variant={p.membership.type?.toLowerCase().includes('gold') ? 'warning' : 'brand'}>
-                                {p.membership.type || 'Member'}
-                              </Badge>
+                            {memberBadge && (
+                              <Badge variant={memberBadge.variant}>{memberBadge.label}</Badge>
                             )}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
@@ -751,4 +750,19 @@ function fmtPKR(n: number): string {
   if (abs >= 1e6) return `${sign}${(abs / 1e6).toFixed(1)}M`;
   if (abs >= 1e3) return `${sign}${(abs / 1e3).toFixed(abs >= 10_000 ? 0 : 1)}K`;
   return `${sign}${Math.round(abs).toLocaleString()}`;
+}
+
+/**
+ * Map a membership type name to its patient-list badge. Gold tiers
+ * (including "Renewal - Gold Membership") read "Gold Member" in gold;
+ * Student reads "Student Member" in blue. Any other type falls back to
+ * its own name (or a plain "Member") in blue.
+ */
+export function membershipBadge(
+  type: string | null | undefined,
+): { label: string; variant: 'warning' | 'brand' } {
+  const t = (type ?? '').toLowerCase();
+  if (t.includes('gold')) return { label: 'Gold Member', variant: 'warning' };
+  if (t.includes('student')) return { label: 'Student Member', variant: 'brand' };
+  return { label: type || 'Member', variant: 'brand' };
 }

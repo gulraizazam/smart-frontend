@@ -1,6 +1,7 @@
 import { CentresPill } from '@/components/filters/centres-pill';
 import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
 import { type DoctorWiseSummaryRow, type GenderWiseRevenueRow, type GeneralSalesReportType, type GeneralSalesResponse, type SalesDetailRow, type SalesSummaryRow, type ServicesSoldRow, buildDateRange, buildGeneralSalesExportBody, fetchDoctorsForCentres, fetchGeneralSalesFilters, fetchGeneralSalesReport } from '@/lib/reports/general-sales-api';
+import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
@@ -44,14 +46,23 @@ export const TABS: ReadonlyArray<{ key: TabKey; label: string; icon: typeof Tren
   { key: 'general_revenue_report_summary', label: 'Sales Summary', icon: TrendingUp, gate: 'finance_general_revenue_reports_general_revenue__summary_report' },
   { key: 'general_revenue_report_detail', label: 'Sales Detail', icon: ReceiptText, gate: 'finance_general_revenue_reports_general_revenue__detail_report' },
   { key: 'daily_employee_stats', label: 'Doctor-wise', icon: Stethoscope, gate: 'finance_general_revenue_reports_daily_employee_stats' },
-  // Gender-wise + Services Sold share the conversion-report gate — same as
-  // the Blade `accountsalesreport` view, which wraps both options in
-  // `@can('finance_general_revenue_reports_conversion_report')`. Without a
-  // gate these always showed, so an FDM (lacking that perm) saw them in the
-  // SPA while Blade hid them. Backend enforces the same slug (ReportType::gate).
-  { key: 'gender_wise_revenue', label: 'Gender-wise', icon: UserSquare, gate: 'finance_general_revenue_reports_conversion_report' },
-  { key: 'services_sold', label: 'Services Sold', icon: ListChecks, gate: 'finance_general_revenue_reports_conversion_report' },
+  // Gender-wise + Services Sold are visible to anyone who can open the General
+  // Sales Report. They were previously gated on
+  // `finance_general_revenue_reports_conversion_report`, which does NOT exist in
+  // the crm3 permission set — so the tabs were hidden from every non-super-admin
+  // (i.e. the reports looked "missing"). The backend does not separately restrict
+  // these report types (ReportType::gate() is null), so the screen's own
+  // permission is the right gate.
+  { key: 'gender_wise_revenue', label: 'Gender-wise', icon: UserSquare, gate: 'finance_general_revenue_reports_manage' },
+  { key: 'services_sold', label: 'Services Sold', icon: ListChecks, gate: 'finance_general_revenue_reports_manage' },
 ];
+
+// Dedicated Reports-menu routes that open this screen on a specific tab, so
+// each menu item highlights correctly (active state is pathname-based).
+const PATH_TO_TAB: Record<string, TabKey> = {
+  '/reports/gender-wise-sales': 'gender_wise_revenue',
+  '/reports/services-sold': 'services_sold',
+};
 /**
  * Last 30 days INCLUDING today. The earlier "ending yesterday" default
  * silently hid payments taken on the day the user was viewing the
@@ -73,8 +84,39 @@ function defaultDateRange(): { from: string; to: string } {
 export default function GeneralSalesReportPage() {
   const { has } = usePermissions();
   const canView = has('finance_general_revenue_reports_manage');
-  const [activeTab, setActiveTab] = useState<TabKey>('general_revenue_report_summary');
-  const initial = useMemo(defaultDateRange, []);
+  // FDM is limited to same-day figures on this report. The server is the
+  // authority — GeneralSalesReportRequest forces the range to today for the
+  // FDM role — so this just keeps the UI honest by locking the date picker.
+  const { user } = useAuth();
+  const todayOnly = user?.role === 'FDM';
+  // Active tab resolves from (1) an explicit ?tab (in-page switches / refresh),
+  // then (2) the dedicated route's path (deep-linked menu items), else the
+  // summary. The Reports menu links to /reports/gender-wise-sales and
+  // /reports/services-sold so each item highlights correctly.
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTab = searchParams.get('tab');
+  const pathTab = PATH_TO_TAB[location.pathname];
+  const activeTab: TabKey = (TABS.some((t) => t.key === urlTab)
+    ? urlTab
+    : (pathTab ?? 'general_revenue_report_summary')) as TabKey;
+  const setActiveTab = (key: TabKey) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', key);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+  const initial = useMemo(() => {
+    if (todayOnly) {
+      const t = new Date().toLocaleDateString('en-CA');
+      return { from: t, to: t };
+    }
+    return defaultDateRange();
+  }, [todayOnly]);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
   const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
@@ -259,28 +301,39 @@ export default function GeneralSalesReportPage() {
               loading={filters.isLoading}
             />
           )}
-          <FilterPill
-            icon={CalendarDays}
-            label="Date range"
-            value={formatDateRangeLabel(dateFrom, dateTo)}
-            onClear={() => {
-              const def = defaultDateRange();
-              setDateFrom(def.from);
-              setDateTo(def.to);
-            }}
-            popoverWidth="w-[300px]"
-            popover={
-              <DateRangePicker
-                from={dateFrom}
-                to={dateTo}
-                presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth', 'last30days']}
-                onChange={(from, to) => {
-                  setDateFrom(from);
-                  setDateTo(to);
-                }}
-              />
-            }
-          />
+          {todayOnly ? (
+            // FDM is locked to today — show a static, non-interactive chip
+            // instead of the date-range picker. The server enforces this too.
+            <div
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface px-2.5 text-[12.5px] font-medium text-fg-muted ring-1 ring-inset ring-hairline"
+              title="Your role can view today's figures only"
+            >
+              <CalendarDays className="size-3.5" /> Today only
+            </div>
+          ) : (
+            <FilterPill
+              icon={CalendarDays}
+              label="Date range"
+              value={formatDateRangeLabel(dateFrom, dateTo)}
+              onClear={() => {
+                const def = defaultDateRange();
+                setDateFrom(def.from);
+                setDateTo(def.to);
+              }}
+              popoverWidth="w-[300px]"
+              popover={
+                <DateRangePicker
+                  from={dateFrom}
+                  to={dateTo}
+                  presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth', 'last30days']}
+                  onChange={(from, to) => {
+                    setDateFrom(from);
+                    setDateTo(to);
+                  }}
+                />
+              }
+            />
+          )}
           {hasFilters && (
             <button
               type="button"

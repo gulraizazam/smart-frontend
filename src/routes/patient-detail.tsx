@@ -11,6 +11,7 @@ import {
   FileSignature,
   FileText,
   Gift,
+  GraduationCap,
   History,
   Loader2,
   Pencil,
@@ -22,6 +23,7 @@ import {
   Syringe,
   Ticket,
   User,
+  type LucideIcon,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -39,13 +41,13 @@ import { PatientNotesSection } from '@/components/patients/patient-notes-section
 import { PatientAppointmentsTable } from '@/components/patients/patient-appointments-table';
 import { PatientActivityTab } from '@/components/patients/patient-activity-tab';
 import { PatientDocumentsTab } from '@/components/patients/patient-documents-tab';
+import { PatientStudentDocsTab } from '@/components/patients/patient-student-docs-tab';
 import { PatientVouchersTable } from '@/components/patients/patient-vouchers-table';
 import { PatientInvoicesTable } from '@/components/patients/patient-invoices-table';
 import { usePatientVouchersDatatable } from '@/lib/user-vouchers-api';
 import { formatCurrency } from '@/lib/format';
 import {
   AddReferralDialog,
-  AssignMembershipDialog,
   AssignVoucherDialog,
 } from '@/components/patients/patient-action-dialogs';
 import type { PatientDetailResponse } from '@/components/patients/types';
@@ -71,24 +73,23 @@ const TABS = [
   { id: 'activity',      label: 'Activity',      icon: History,        gate: 'patients.activity.view' },
 ] as const;
 
-type TabId = (typeof TABS)[number]['id'];
+type TabId = (typeof TABS)[number]['id'] | 'student-docs';
+
+// Compulsory tab for student members — not permission-gated, because the
+// docs exist precisely so management can verify the student membership.
+// Appended to the visible tabs only when the patient is a student member.
+const STUDENT_DOCS_TAB = { id: 'student-docs', label: 'Student Docs', icon: GraduationCap } as const;
+
+type VisibleTab = { id: TabId; label: string; icon: LucideIcon };
 
 export default function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { has } = usePermissions();
-  const visibleTabs = TABS.filter((t) => has(t.gate));
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = searchParams.get('tab') as TabId | null;
-  // Fall back to the first visible tab if the user lands on a URL pointing
-  // at a section they can't view (or no tab at all).
-  const fallbackTab: TabId = visibleTabs[0]?.id ?? 'profile';
-  const tab: TabId = rawTab && visibleTabs.some((t) => t.id === rawTab) ? rawTab : fallbackTab;
-  const setTab = (next: TabId) => setSearchParams({ tab: next }, { replace: true });
 
   const [editOpen, setEditOpen] = useState(false);
-  const [membershipOpen, setMembershipOpen] = useState(false);
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [referralOpen, setReferralOpen] = useState(false);
   const [launchingConsultation, setLaunchingConsultation] = useState(false);
@@ -99,6 +100,19 @@ export default function PatientDetailPage() {
     queryFn: () => api.get<PatientDetailResponse>(`/api/patients/${id}`),
     enabled: !!id,
   });
+
+  // Student members get a compulsory "Student Docs" tab appended after the
+  // permission-gated tabs so management can verify their uploaded proof.
+  const isStudentMember = !!detail.data?.student_verification?.is_student;
+  const visibleTabs: ReadonlyArray<VisibleTab> = isStudentMember
+    ? [...TABS.filter((t) => has(t.gate)), STUDENT_DOCS_TAB]
+    : TABS.filter((t) => has(t.gate));
+  const rawTab = searchParams.get('tab') as TabId | null;
+  // Fall back to the first visible tab if the user lands on a URL pointing
+  // at a section they can't view (or no tab at all).
+  const fallbackTab: TabId = visibleTabs[0]?.id ?? 'profile';
+  const tab: TabId = rawTab && visibleTabs.some((t) => t.id === rawTab) ? rawTab : fallbackTab;
+  const setTab = (next: TabId) => setSearchParams({ tab: next }, { replace: true });
 
   const toggleStatus = useMutation({
     mutationFn: (newStatus: 0 | 1) =>
@@ -313,7 +327,6 @@ export default function PatientDetailPage() {
             patient={patient}
             membership={membership}
             permissions={perms}
-            onAssignMembership={() => setMembershipOpen(true)}
             onAssignVoucher={() => setVoucherOpen(true)}
             onAddReferral={() => setReferralOpen(true)}
           />
@@ -385,6 +398,9 @@ export default function PatientDetailPage() {
           />
         )}
         {tab === 'documents' && <PatientDocumentsTab patientId={patient.id} />}
+        {tab === 'student-docs' && (
+          <PatientStudentDocsTab verification={detail.data?.student_verification} />
+        )}
         {tab === 'activity' && <PatientActivityTab patientId={patient.id} />}
       </Card>
 
@@ -396,7 +412,6 @@ export default function PatientDetailPage() {
           onOpenChange={setEditOpen}
         />
       )}
-      <AssignMembershipDialog patientId={patient.id} open={membershipOpen} onOpenChange={setMembershipOpen} />
       <AssignVoucherDialog patientId={patient.id} patientName={patient.name} open={voucherOpen} onOpenChange={setVoucherOpen} />
       <AddReferralDialog patientId={patient.id} open={referralOpen} onOpenChange={setReferralOpen} />
     </div>
@@ -407,14 +422,12 @@ function ProfileTab({
   patient,
   membership,
   permissions,
-  onAssignMembership,
   onAssignVoucher,
   onAddReferral,
 }: {
   patient: PatientDetailResponse['patient'];
   membership: PatientDetailResponse['membership'] | undefined;
   permissions: PatientDetailResponse['permissions'];
-  onAssignMembership: () => void;
   onAssignVoucher: () => void;
   onAddReferral: () => void;
 }) {
@@ -470,7 +483,10 @@ function ProfileTab({
                   <span className="text-white/50">until {membership.end_date}</span>
                 )}
               </div>
-              {permissions.add_referrals && (
+              {/* A patient with an ACTIVE membership doesn't need a referral —
+                  they already hold their own card. Only offer "Add referral"
+                  when the card has lapsed (expired). */}
+              {permissions.add_referrals && !membership.is_active && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -484,14 +500,18 @@ function ProfileTab({
           ) : (
             <>
               <div className="mt-3 text-[13px] text-white/70">No active membership.</div>
-              {permissions.assign_membership !== false && (
+              {/* Memberships are sold via the Plans screen, not assigned here.
+                  A patient with no membership is the typical referral recipient,
+                  so the empty state offers "Add referral" — enter the Gold
+                  member's code to make this patient their referral. */}
+              {permissions.add_referrals && (
                 <Button
                   variant="accent"
                   size="sm"
-                  onClick={onAssignMembership}
+                  onClick={onAddReferral}
                   className="mt-3 w-full justify-center"
                 >
-                  <Plus className="size-3.5" /> Assign membership
+                  <Plus className="size-3.5" /> Add referral
                 </Button>
               )}
             </>

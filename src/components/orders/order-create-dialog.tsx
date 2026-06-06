@@ -72,8 +72,8 @@ interface PaymentModeRow {
   name: string;
 }
 
-interface PaymentModeDatatableResponse {
-  data: PaymentModeRow[];
+interface PaymentModeLookupResponse {
+  payment_modes: PaymentModeRow[];
 }
 
 const PATIENT_DISCOUNT_PCT = 10;
@@ -125,16 +125,14 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
   const membership = useCheckMembership(soldTo === 'patient' ? patient?.id ?? null : null);
   const storeMut = useStoreOrder();
 
-  // Payment modes — reuse the datatable lookup since there isn't a
-  // dedicated active-modes endpoint. Pulls a high page size; cached.
+  // Payment modes — order-form lookup gated like getproducts/getdiscounts
+  // (login-only), NOT the admin `payment_modes/datatable` endpoint. The
+  // latter is gated on `payment_modes.list.view`, so order-creating roles
+  // without payment-mode admin rights (e.g. FDM) got a 403 and an empty
+  // dropdown. Returns active modes for the account; cached.
   const paymentModes = useQuery({
     queryKey: ['orders', 'payment-modes-lookup'],
-    queryFn: () =>
-      api.post<PaymentModeDatatableResponse>(
-        '/api/payment_modes/datatable',
-        { pagination: { page: 1, perpage: 100 } },
-        { raw: true },
-      ),
+    queryFn: () => api.get<PaymentModeLookupResponse>('/api/orders/getpaymentmodes'),
     enabled: open,
     staleTime: 5 * 60_000,
   });
@@ -144,7 +142,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
   // → "Settle Amount" depending on the tenant), so match any name that
   // starts with "settle " case-insensitively rather than pinning exact
   // strings.
-  const paymentOptions = (paymentModes.data?.data ?? []).filter((m) => {
+  const paymentOptions = (paymentModes.data?.payment_modes ?? []).filter((m) => {
     const name = (m.name ?? '').trim().toLowerCase();
     return !name.startsWith('settle');
   });
@@ -631,12 +629,9 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                     </div>
                     <div>
                       <Label className="text-[11px]" htmlFor={`price-${line.key}`}>Price</Label>
-                      {/* Read-only — the server re-derives the unit
-                          price from the oldest available batch at the
-                          chosen centre (FIFO). The value shown here is
-                          that next-to-be-consumed batch price as a
-                          preview; the final order line uses whatever
-                          batch price is authoritative at write time. */}
+                      {/* Read-only — the unit price is the product's sale
+                          price at the chosen centre; the server is the
+                          authority on the final amount charged. */}
                       <Input
                         id={`price-${line.key}`}
                         type="number"
@@ -645,7 +640,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                         value={line.unit_price}
                         readOnly
                         disabled
-                        title="Set by the oldest available stock batch at this centre."
+                        title="Sale price at this centre."
                         className="h-9 nums-tabular bg-surface/50"
                       />
                     </div>
@@ -701,7 +696,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
           </div>
 
           {/* Totals strip — estimate only. Server re-derives the
-              authoritative total from the FIFO batch prices and any
+              authoritative total from the centre's sale prices and any
               auto-applied discount, then returns the final invoice. */}
           <div className="space-y-1 rounded-lg bg-surface/50 px-3 py-2 text-[12.5px]">
             <div className="flex items-center justify-between">
@@ -719,7 +714,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               <span className="text-[13px] font-semibold text-fg nums-tabular">{totals.grand.toLocaleString()}</span>
             </div>
             <p className="pt-1 text-[10.5px] text-fg-subtle">
-              Final total is computed server-side from the actual stock batch prices at the chosen centre.
+              Final total is computed server-side from the sale prices at the chosen centre.
             </p>
           </div>
 
