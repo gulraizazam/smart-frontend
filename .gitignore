@@ -20,7 +20,11 @@ test-results/
 .claude/test-sync-ack
 .claude/test-sync-off
 
+# guidelines gate working state (waivers + kill-switch, not source of record)
+.claude/guidelines-ack
+.claude/guidelines-off
+
 # coverage + mutation artifacts
 coverage/
-reports/
+/reports/
 .stryker-tmp/

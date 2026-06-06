@@ -1,21 +1,24 @@
 import { CentresPill } from '@/components/filters/centres-pill';
 import { useCentreFilterState } from '@/lib/use-centre-filter-state';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   FileSpreadsheet,
   FileText,
   Search,
   TrendingUp,
   X,
 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ApiError, downloadBlob } from '@/lib/api';
 import {
   buildDateRange,
   buildExportBody,
-  fetchDoctorUpsellingReport,
+  fetchDoctorCollectedReport,
   fetchUpsellingFilters,
 } from '@/lib/reports/upselling-api';
 import { cn } from '@/lib/cn';
@@ -24,6 +27,7 @@ import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
@@ -35,27 +39,60 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FilterPill } from '@/components/filters/filter-pill';
-import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 
-function defaultDateRange(): { from: string; to: string } {
-  const to = new Date();
-  to.setDate(to.getDate() - 1);
-  const from = new Date(to);
-  from.setDate(from.getDate() - 30);
-  return {
-    from: from.toISOString().slice(0, 10),
-    to: to.toISOString().slice(0, 10),
-  };
+export function currentMonth(): string {
+  return new Date().toISOString().slice(0, 7); // YYYY-MM
+}
+
+export function monthLabel(month: string): string {
+  const d = new Date(`${month}-01T00:00:00`);
+  if (Number.isNaN(d.getTime())) return month;
+  return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+}
+
+/**
+ * Step a `YYYY-MM` by `delta` months (handles Jan/Dec year rollover). If `max`
+ * is given and the result would exceed it, the value is returned unchanged —
+ * so the navigator can't walk past the current month.
+ */
+export function shiftMonth(value: string, delta: number, max?: string): string {
+  const [y, m] = value.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return max && next > max ? value : next;
+}
+
+/** A `YYYY-MM` month → its first/last calendar day, for the Booked (sale-date) query. */
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  if (!y || !m) {
+    const cm = currentMonth();
+    return cm === month ? { from: `${month}-01`, to: `${month}-28` } : monthRange(cm);
+  }
+  const last = new Date(y, m, 0).getDate(); // m is 1-based → last day of month m
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
+}
+
+/**
+ * What % of a doctor's month-booked upsell has actually been collected.
+ * Null when nothing was booked that month (no meaningful ratio to show).
+ */
+export function collectedRatio(bookedInMonth: number, collected: number): number | null {
+  return bookedInMonth > 0 ? Math.round((collected / bookedInMonth) * 100) : null;
+}
+
+/** Rank doctors for the report — highest Collected first (the payout basis). */
+export function rankByCollected<T extends { collected_amount: number }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => Number(b.collected_amount) - Number(a.collected_amount));
 }
 
 export default function DoctorUpsellingReportPage() {
   const { has } = usePermissions();
   const canView = has('upselling_report');
 
-  const initial = useMemo(defaultDateRange, []);
-  const [dateFrom, setDateFrom] = useState(initial.from);
-  const [dateTo, setDateTo] = useState(initial.to);
+  // One monthly view: what each doctor SOLD (Booked) and the cash COLLECTED
+  // against it (Collected). Incentives are monthly, so the filter is a month.
+  const [month, setMonth] = useState<string>(currentMonth);
   const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [search, setSearch] = useState('');
 
@@ -65,51 +102,52 @@ export default function DoctorUpsellingReportPage() {
     enabled: canView,
   });
 
-  type ReportOverride = { location_id: number[]; date_range: string };
+  // Filters are committed on "Load report": the query reads the APPLIED set, so
+  // staging a new month/centre doesn't refetch until you load. The collected
+  // endpoint already carries BOTH numbers per doctor (booked_in_month +
+  // collected_amount), so it is the single source here.
+  const [applied, setApplied] = useState(() => ({ month: currentMonth(), centreIds }));
 
-  const buildPayload = (overrides?: Partial<ReportOverride>) => ({
-    location_id: overrides?.location_id !== undefined ? overrides.location_id : centreIds,
-    date_range: overrides?.date_range !== undefined ? overrides.date_range : buildDateRange(dateFrom, dateTo),
+  const collected = useQuery({
+    queryKey: ['reports', 'upselling', 'collected', applied] as const,
+    queryFn: ({ signal }) =>
+      fetchDoctorCollectedReport({ location_id: applied.centreIds, month: applied.month }, signal),
+    enabled: canView,
+    placeholderData: keepPreviousData, // keep the prior month on screen while the next loads
   });
 
-  const report = useMutation({
-    mutationFn: (overrides?: Partial<ReportOverride>) => fetchDoctorUpsellingReport(buildPayload(overrides)),
-    onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
-  });
+  const loadReport = () => setApplied({ month, centreIds });
 
-  useEffect(() => {
-    if (canView) report.mutate(undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView]);
+  const rows = collected.data?.rows ?? [];
 
-  const rows = report.data?.rows ?? [];
-  const filteredRows = useMemo(() => {
+  // Ranked by Collected (the payout basis), then narrowed by the search box.
+  const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => r.doctor_name.toLowerCase().includes(q));
+    const ranked = rankByCollected(rows);
+    return q ? ranked.filter((r) => r.doctor_name.toLowerCase().includes(q)) : ranked;
   }, [rows, search]);
 
   const totals = useMemo(() => {
-    const total = rows.reduce((sum, r) => sum + Number(r.total_upselling_amount ?? 0), 0);
-    const top = rows[0];
-    const max = rows.reduce((m, r) => Math.max(m, Number(r.total_upselling_amount ?? 0)), 0);
-    return { total, top, max };
+    const collectedTotal = rows.reduce((s, r) => s + Number(r.collected_amount ?? 0), 0);
+    const bookedTotal = rows.reduce((s, r) => s + Number(r.booked_in_month ?? 0), 0);
+    const max = rows.reduce((m, r) => Math.max(m, Number(r.collected_amount ?? 0)), 0);
+    return { collectedTotal, bookedTotal, max };
   }, [rows]);
 
-  const clearFilters = () => {
-    const def = defaultDateRange();
-    setDateFrom(def.from);
-    setDateTo(def.to);
-    setCentreIds([]);
-    setSearch('');
-    report.mutate({ location_id: [], date_range: buildDateRange(def.from, def.to) });
+  // Export = the upselling SALES (Booked) breakdown for what's currently loaded.
+  const exportPayload = () => {
+    const { from, to } = monthRange(applied.month);
+    return { location_id: applied.centreIds, date_range: buildDateRange(from, to) };
   };
 
-  const hasFilters =
-    centreIds.length > 0 ||
-    search.trim() !== '' ||
-    dateFrom !== initial.from ||
-    dateTo !== initial.to;
+  const clearFilters = () => {
+    setMonth(currentMonth());
+    setCentreIds([]);
+    setSearch('');
+    setApplied({ month: currentMonth(), centreIds: [] });
+  };
+
+  const hasFilters = centreIds.length > 0 || search.trim() !== '' || month !== currentMonth();
 
   if (!canView) {
     return (
@@ -124,12 +162,10 @@ export default function DoctorUpsellingReportPage() {
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Doctor Upselling Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
-          Total upsells closed by each doctor across the selected centres and date range.
-        </p>
-      </div>
+      <ListPageHeader
+        title="Doctor Upselling Report"
+        subtitle="What each doctor sold (Booked) versus the cash collected against it (Collected), for the selected month."
+      />
 
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -140,28 +176,9 @@ export default function DoctorUpsellingReportPage() {
             loading={filters.isLoading}
             locked={centresLocked}
           />
-          <FilterPill
-            icon={CalendarDays}
-            label="Date range"
-            value={formatDateRangeLabel(dateFrom, dateTo)}
-            onClear={() => {
-              const def = defaultDateRange();
-              setDateFrom(def.from);
-              setDateTo(def.to);
-            }}
-            popoverWidth="w-[300px]"
-            popover={
-              <DateRangePicker
-                from={dateFrom}
-                to={dateTo}
-                presets={['last7days', 'thisweek', 'thismonth', 'lastmonth', 'last30days']}
-                onChange={(from, to) => {
-                  setDateFrom(from);
-                  setDateTo(to);
-                }}
-              />
-            }
-          />
+          {/* Month filter — a navigator (‹ June 2026 ›): step with the arrows
+              (how you move between closings), click the label to jump. */}
+          <MonthNavigator value={month} onChange={setMonth} max={currentMonth()} />
           {hasFilters && (
             <button
               type="button"
@@ -180,7 +197,7 @@ export default function DoctorUpsellingReportPage() {
                 downloadBlob(
                   'POST',
                   '/api/reports/upselling/doctor/export',
-                  buildExportBody({ ...buildPayload(), format: 'pdf' }),
+                  buildExportBody({ ...exportPayload(), format: 'pdf' }),
                 ).catch((e) => toast.error((e as ApiError).message || 'Could not export PDF'))
               }
             >
@@ -194,14 +211,14 @@ export default function DoctorUpsellingReportPage() {
                 downloadBlob(
                   'POST',
                   '/api/reports/upselling/doctor/export',
-                  buildExportBody({ ...buildPayload(), format: 'excel' }),
+                  buildExportBody({ ...exportPayload(), format: 'excel' }),
                 ).catch((e) => toast.error((e as ApiError).message || 'Could not export Excel'))
               }
             >
               <FileSpreadsheet className="size-3.5" /> Excel
             </Button>
-            <Button size="sm" onClick={() => report.mutate(undefined)} disabled={report.isPending}>
-              {report.isPending && <Spinner />} Load report
+            <Button size="sm" onClick={loadReport} disabled={collected.isFetching}>
+              {collected.isFetching && <Spinner />} Load report
             </Button>
           </div>
         </div>
@@ -210,86 +227,67 @@ export default function DoctorUpsellingReportPage() {
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
+      {collected.isError && (
+        <ErrorBox>Couldn't load report: {(collected.error as Error).message}</ErrorBox>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiTile tone="info" label="Doctors" value={rows.length.toLocaleString()} />
-        <KpiTile tone="success" label="Total upselling" value={formatCurrency(totals.total)} />
-        <KpiTile
-          tone="warning"
-          label="Top doctor"
-          value={totals.top ? `${totals.top.doctor_name}` : '—'}
-          sub={totals.top ? formatCurrency(Number(totals.top.total_upselling_amount)) : undefined}
-        />
+        <KpiTile tone="info" label="Doctors" value={rows.length.toLocaleString()} sub={monthLabel(applied.month)} />
+        <KpiTile tone="info" label="Total booked" value={formatCurrency(totals.bookedTotal)} sub={monthLabel(applied.month)} />
+        <KpiTile tone="success" label="Total collected" value={formatCurrency(totals.collectedTotal)} sub={monthLabel(applied.month)} />
       </div>
 
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
-            <TrendingUp className="size-4 text-accent-cyan" /> Doctors
+            <TrendingUp className="size-4 text-accent-cyan" /> Upselling — {monthLabel(applied.month)}
             <span className="text-[11.5px] font-normal text-fg-subtle">
-              {filteredRows.length} of {rows.length} {rows.length === 1 ? 'doctor' : 'doctors'}
+              {visible.length} of {rows.length} {rows.length === 1 ? 'doctor' : 'doctors'}
             </span>
           </h2>
-          <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
-            <Search className="size-3.5 text-fg-subtle" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search doctor…"
-              className="h-8 w-56 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-            />
-          </label>
+          <SearchBox value={search} onChange={setSearch} />
         </header>
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="w-[8%] pl-4">#</TableHead>
-              <TableHead className="w-[52%]">Doctor</TableHead>
-              <TableHead className="w-[40%] pr-4 text-end">Total upselling</TableHead>
+              <TableHead className="w-[6%] pl-4">#</TableHead>
+              <TableHead className="w-[42%]">Doctor</TableHead>
+              <TableHead className="w-[18%] text-end">Booked</TableHead>
+              <TableHead className="w-[18%] text-end">Collected</TableHead>
+              <TableHead className="w-[16%] pr-4 text-end">% collected</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {report.isPending && rows.length === 0 && (
-              <>
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <TableRow key={`sk-${i}`}>
-                    {Array.from({ length: 3 }).map((__, j) => (
-                      <TableCell key={j} className="py-2.5">
-                        <Skeleton className="h-4 w-32" />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </>
+            {collected.isPending && rows.length === 0 && <SkeletonRows cols={5} />}
+            {!collected.isPending && visible.length === 0 && (
+              <EmptyRow cols={5} search={search} label={`No upselling activity in ${monthLabel(applied.month)}.`} />
             )}
-            {!report.isPending && filteredRows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={3} className="py-12 text-center text-[13px] text-fg-muted">
-                  {search ? `No doctors match "${search}".` : 'No upselling activity for these filters.'}
-                </TableCell>
-              </TableRow>
-            )}
-            {filteredRows.map((r, i) => {
-              const pct = totals.max > 0 ? (r.total_upselling_amount / totals.max) * 100 : 0;
-              const detailParams = new URLSearchParams();
-              detailParams.set('from', dateFrom);
-              detailParams.set('to', dateTo);
-              if (centreIds.length > 0) detailParams.set('centres', centreIds.join(','));
-              const detailHref = `/reports/upselling/doctor/${r.doctor_id}?${detailParams.toString()}`;
+            {visible.map((r, i) => {
+              const pct = totals.max > 0 ? (Number(r.collected_amount) / totals.max) * 100 : 0;
+              const ratio = collectedRatio(r.booked_in_month, r.collected_amount);
+              const params = new URLSearchParams();
+              params.set('month', applied.month);
+              if (applied.centreIds.length > 0) params.set('centres', applied.centreIds.join(','));
               return (
                 <TableRow key={r.doctor_id}>
                   <TableCell className="py-2 pl-4 text-[12px] tabular-nums text-fg-subtle">{i + 1}</TableCell>
                   <TableCell className="text-[13px] font-medium text-fg">
-                    <Link to={detailHref} className="text-accent-cyan hover:underline">
+                    <Link
+                      to={`/reports/upselling/collected/${r.doctor_id}?${params.toString()}`}
+                      className="text-accent-cyan hover:underline"
+                    >
                       {r.doctor_name}
                     </Link>
-                    <div className="mt-1 h-1 w-full max-w-[260px] overflow-hidden rounded-full bg-surface">
-                      <div className="h-full rounded-full bg-accent-cyan" style={{ width: `${Math.max(pct, 2)}%` }} />
-                    </div>
+                    <Bar pct={pct} tone="success" />
                   </TableCell>
-                  <TableCell className="pr-4 text-end text-[13px] font-semibold tabular-nums text-fg">
-                    {formatCurrency(r.total_upselling_amount)}
+                  <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+                    {formatCurrency(r.booked_in_month)}
+                  </TableCell>
+                  <TableCell className="text-end text-[13px] font-semibold tabular-nums text-fg">
+                    {formatCurrency(r.collected_amount)}
+                  </TableCell>
+                  <TableCell className="pr-4 text-end text-[12.5px] tabular-nums text-fg-subtle">
+                    {ratio !== null ? `${ratio}%` : '—'}
                   </TableCell>
                 </TableRow>
               );
@@ -298,6 +296,184 @@ export default function DoctorUpsellingReportPage() {
         </Table>
       </Card>
     </div>
+  );
+}
+
+/**
+ * Month navigator — `‹  June 2026  ›`. A monthly closing moves one month at a
+ * time, so the arrows ARE the primary control; the centre label opens a compact
+ * grid to jump further. Replaces the OS-native `<input type="month">`.
+ */
+function MonthNavigator({
+  value,
+  onChange,
+  max,
+}: {
+  value: string; // YYYY-MM
+  onChange: (month: string) => void;
+  max?: string; // YYYY-MM upper bound (inclusive)
+}) {
+  const [open, setOpen] = useState(false);
+
+  const shift = (delta: number) => {
+    const next = shiftMonth(value, delta, max);
+    if (next !== value) onChange(next);
+  };
+  const atMax = shiftMonth(value, 1, max) === value;
+
+  return (
+    <div className="inline-flex h-8 items-stretch overflow-hidden rounded-lg bg-elevated text-[12.5px] font-medium text-fg ring-1 ring-inset ring-hairline">
+      <button
+        type="button"
+        onClick={() => shift(-1)}
+        aria-label="Previous month"
+        className="flex items-center px-1.5 text-fg-subtle transition-colors hover:bg-surface hover:text-fg"
+      >
+        <ChevronLeft className="size-4" />
+      </button>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label="Pick a month"
+            className="flex min-w-[116px] items-center justify-center gap-1.5 border-x border-hairline px-2 transition-colors hover:bg-surface focus-visible:outline-none"
+          >
+            <CalendarDays className="size-3.5 text-fg-subtle" />
+            <span className="tabular-nums">{monthLabel(value)}</span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="center" className="w-[232px] p-0">
+          <MonthGrid value={value} max={max} onPick={(m) => { onChange(m); setOpen(false); }} />
+        </PopoverContent>
+      </Popover>
+      <button
+        type="button"
+        onClick={() => shift(1)}
+        disabled={atMax}
+        aria-label="Next month"
+        className="flex items-center px-1.5 text-fg-subtle transition-colors hover:bg-surface hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent"
+      >
+        <ChevronRight className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+/** The jump grid behind the navigator's label — year stepper + Jan–Dec. */
+function MonthGrid({
+  value,
+  onPick,
+  max,
+}: {
+  value: string; // YYYY-MM
+  onPick: (month: string) => void;
+  max?: string; // YYYY-MM upper bound (inclusive)
+}) {
+  const [selY, selM] = value.split('-').map(Number);
+  const [year, setYear] = useState<number>(selY || new Date().getFullYear());
+  const [maxY, maxM] = (max ?? '').split('-').map(Number);
+  const monthDisabled = (mi: number) => !!max && (year > maxY || (year === maxY && mi + 1 > maxM));
+  const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  return (
+    <div className="p-2.5">
+      <div className="mb-2 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setYear((y) => y - 1)}
+          aria-label="Previous year"
+          className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg"
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+        <span className="text-[13px] font-semibold tabular-nums text-fg">{year}</span>
+        <button
+          type="button"
+          onClick={() => setYear((y) => y + 1)}
+          disabled={!!max && year >= maxY}
+          aria-label="Next year"
+          className="inline-flex size-6 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-1">
+        {labels.map((lbl, mi) => {
+          const selected = year === selY && mi + 1 === selM;
+          const disabled = monthDisabled(mi);
+          return (
+            <button
+              key={lbl}
+              type="button"
+              disabled={disabled}
+              onClick={() => onPick(`${year}-${String(mi + 1).padStart(2, '0')}`)}
+              className={cn(
+                'rounded-md py-1.5 text-[12.5px] font-medium transition-colors',
+                selected
+                  ? 'bg-accent-cyan text-white'
+                  : disabled
+                    ? 'cursor-not-allowed text-fg-subtle/40'
+                    : 'text-fg-muted hover:bg-surface hover:text-fg',
+              )}
+            >
+              {lbl}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+      <Search className="size-3.5 text-fg-subtle" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search doctor…"
+        className="h-8 w-56 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+      />
+    </label>
+  );
+}
+
+function Bar({ pct, tone = 'cyan' }: { pct: number; tone?: 'cyan' | 'success' }) {
+  return (
+    <div className="mt-1 h-1 w-full max-w-[260px] overflow-hidden rounded-full bg-surface">
+      <div
+        className={cn('h-full rounded-full', tone === 'success' ? 'bg-success' : 'bg-accent-cyan')}
+        style={{ width: `${Math.max(pct, 2)}%` }}
+      />
+    </div>
+  );
+}
+
+function SkeletonRows({ cols }: { cols: number }) {
+  return (
+    <>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <TableRow key={`sk-${i}`}>
+          {Array.from({ length: cols }).map((__, j) => (
+            <TableCell key={j} className="py-2.5">
+              <Skeleton className="h-4 w-32" />
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
+function EmptyRow({ cols, search, label }: { cols: number; search: string; label: string }) {
+  return (
+    <TableRow>
+      <TableCell colSpan={cols} className="py-12 text-center text-[13px] text-fg-muted">
+        {search ? `No doctors match "${search}".` : label}
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -328,5 +504,3 @@ function KpiTile({
     </Card>
   );
 }
-
-

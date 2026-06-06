@@ -9,6 +9,7 @@ import { AuthProvider } from '@/lib/auth';
 import { RequireAuth } from '@/lib/require-auth';
 import { Shell } from '@/components/shell/shell';
 import { AppErrorBoundary } from '@/components/shell/app-error-boundary';
+import { initMonitoring, wrapCreateBrowserRouter } from '@/lib/monitoring';
 import LoginPage from '@/routes/login';
 import VoucherTypesPage from '@/routes/voucher-types';
 import VouchersPage from '@/routes/vouchers';
@@ -92,6 +93,7 @@ const FollowUpReportPage = lazy(() => import('@/routes/reports-follow-up'));
 const FutureTreatmentsReportPage = lazy(() => import('@/routes/reports-future-treatments'));
 const DoctorUpsellingReportPage = lazy(() => import('@/routes/reports-upselling'));
 const DoctorUpsellingDetailPage = lazy(() => import('@/routes/reports-upselling-doctor-detail'));
+const DoctorCollectedDetailPage = lazy(() => import('@/routes/reports-upselling-collected-detail'));
 const ConsultantRevenueReportPage = lazy(() => import('@/routes/reports-consultant-revenue'));
 const DoctorRatingsDetailPage = lazy(() => import('@/routes/reports-doctor-ratings-detail'));
 const DoctorFeedbackDetailPage = lazy(() => import('@/routes/reports-doctor-feedback-detail'));
@@ -117,7 +119,11 @@ const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
 // again, the basename follows it automatically. BASE_URL always ends with a slash.
 const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
-const router = createBrowserRouter([
+// Error + light-tracing monitoring. No-op without VITE_SENTRY_DSN. Init before
+// the tree renders so the global error/rejection handlers catch first-paint errors.
+initMonitoring();
+
+const router = wrapCreateBrowserRouter(createBrowserRouter)([
   { path: '/login', element: <LoginPage /> },
   // Forgot/reset are public so an unauthenticated user from a reset
   // email link can land here. Backend endpoints (/api/password/email
@@ -263,6 +269,7 @@ const router = createBrowserRouter([
       { path: 'reports/future-treatments', element: <FutureTreatmentsReportPage /> },
       { path: 'reports/upselling', element: <DoctorUpsellingReportPage /> },
       { path: 'reports/upselling/doctor/:doctorId', element: <DoctorUpsellingDetailPage /> },
+      { path: 'reports/upselling/collected/:doctorId', element: <DoctorCollectedDetailPage /> },
       { path: 'reports/consultant-revenue', element: <ConsultantRevenueReportPage /> },
       { path: 'reports/feedback-detail', element: <DoctorRatingsDetailPage /> },
       { path: 'reports/doctor-revenue', element: <DoctorRevenueReportPage /> },

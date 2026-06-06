@@ -27,6 +27,8 @@ definitions:
           - bash .claude/hooks/test-sync-guard.sh --check "$TEST_SYNC_BASE"   # missing test / orphan / .only
           - npm run test:stale                                                # orphans, stray .only, skip register
           - bash scripts/diff-cover.sh                                        # changed lines must be covered
+          # ---- guidelines gate (GUIDELINES.md machine-checkable [M] rules) ----
+          - bash .claude/hooks/guidelines-guard.sh --check "$TEST_SYNC_BASE"  # IDOR exists:, float-money, forwardRef, fetch-in-component, raw-SQL, ...
     - step: &mutation
         name: Mutation (critical modules)
         caches:
@@ -42,3 +44,16 @@ pipelines:
     frontend:
       - step: *verify
       - step: *mutation
+    # Dev branches: gate a teammate's push with the same Verify (test-sync +
+    # guidelines + diff-cover) BEFORE it reaches frontend. No deploy; mutation
+    # stays frontend-only. merge-base vs origin/frontend gives a real diff here.
+    gulraiz:
+      - step: *verify
+    shahid:
+      - step: *verify
+
+  # PRs into frontend = the real lock for incoming code: Verify runs against the
+  # target branch, so the test-sync + guidelines gates see a genuine diff.
+  pull-requests:
+    '**':
+      - step: *verify

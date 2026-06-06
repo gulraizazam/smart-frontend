@@ -59,8 +59,83 @@ export type DoctorUpsellingDetailResponse = {
   meta: { start_date: string; end_date: string; count: number; elapsed_ms?: number };
 };
 
+// ── Upsell COLLECTED (cash basis for monthly incentives) ──────────────
+// Collected is counted by RECEIPT MONTH (when money actually arrives), a
+// different time axis from Booked (by sale date). See the backend spec.
+
+export type DoctorCollectedRow = {
+  doctor_id: number;
+  doctor_name: string;
+  booked_in_month: number;
+  collected_amount: number;
+  gap: number;
+};
+
+export type DoctorCollectedResponse = {
+  rows: DoctorCollectedRow[];
+  meta: { month: string; count: number; elapsed_ms?: number };
+};
+
+export type DoctorCollectedLedgerRow = {
+  package_id: number;
+  line_id: number;
+  service_id: number;
+  service_name: string;
+  patient_name: string;
+  sold_at: string | null;
+  line_value: number;
+  collected_in_month: number;
+  is_consumed: boolean;
+  consumed_at: string | null;
+};
+
+export type DoctorCollectedLedgerResponse = {
+  doctor_id: number;
+  doctor_name: string;
+  month: string;
+  total_collected: number;
+  rows: DoctorCollectedLedgerRow[];
+  meta: { month: string; count: number; elapsed_ms?: number };
+};
+
+export type CollectedRequest = {
+  location_id?: number[];
+  /** Target month as `YYYY-MM`. */
+  month?: string;
+};
+
 export async function fetchUpsellingFilters(signal?: AbortSignal): Promise<UpsellingFilters> {
   return api.get<UpsellingFilters>('/api/reports/upselling/filters', { signal });
+}
+
+export async function fetchDoctorCollectedReport(
+  payload: CollectedRequest,
+  signal?: AbortSignal,
+): Promise<DoctorCollectedResponse> {
+  return api.post<DoctorCollectedResponse>(
+    '/api/reports/upselling/collected',
+    buildCollectedBody(payload),
+    { signal },
+  );
+}
+
+export async function fetchDoctorCollectedLedger(
+  doctorId: number,
+  payload: CollectedRequest,
+  signal?: AbortSignal,
+): Promise<DoctorCollectedLedgerResponse> {
+  return api.post<DoctorCollectedLedgerResponse>(
+    `/api/reports/upselling/collected/${doctorId}/ledger`,
+    buildCollectedBody(payload),
+    { signal },
+  );
+}
+
+function buildCollectedBody(payload: CollectedRequest): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (payload.location_id && payload.location_id.length > 0) body.location_id = payload.location_id;
+  if (payload.month) body.month = payload.month;
+  return body;
 }
 
 export async function fetchDoctorUpsellingReport(
