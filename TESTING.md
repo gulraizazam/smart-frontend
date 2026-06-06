@@ -96,6 +96,13 @@ Stale tests are usually *brittle* tests. These rules prevent rot at the source:
   rendered output, return values, thrown errors — never on private internals or
   "was this function called". Implementation-coupled tests break on every
   refactor and get deleted out of frustration; behaviour tests survive.
+- **Query the way users do.** Find elements by role / accessible name
+  (`getByRole`, `getByLabelText`) — not test-ids, class names, or DOM structure.
+  It mirrors how a user (and assistive tech) reaches the UI, doubles as a free
+  accessibility check, and survives refactors.
+- **No snapshot-as-assertion.** A whole-component snapshot asserts nothing
+  specific and gets blindly re-recorded on every change — a green test with no
+  teeth. Assert the exact output that matters instead.
 - **AAA + one behaviour per test.** Arrange, Act, Assert. The test *name* states
   the behaviour: `"returns dash for null"`, `"hides Save when role lacks edit"`.
 - **Deterministic, always.** Control time (`vi.useFakeTimers`), seed randomness,

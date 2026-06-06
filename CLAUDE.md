@@ -14,7 +14,7 @@ A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **fro
 - Backend: `http://backend.test/` (Laravel, Herd)
 - Dev proxy: Vite forwards `/api/*` to `VITE_API_PROXY_TARGET` (set in `.env.local`). Browser sees a single origin — no CORS in dev.
 
-## Where we are (as of 2026-06) — crm2 + crm3 COEXIST
+## Where we are — crm2 + crm3 COEXIST
 
 The SPA (**crm3**) went live on prod (~2026-05-30) and now **coexists with the legacy Blade UI (crm2)** — both apps run on **one shared production DB**, and will keep doing so **until crm2 is deliberately disconnected**. There is no fixed retirement date; **do NOT assume Blade/crm2 is retired.** crm2 has no permission bridge — it reads the shared DB (legacy snake_case perms, columns, response shapes) directly. Implications, in priority order:
 
@@ -89,19 +89,6 @@ tests/                  Playwright specs
 
 Path alias: `@/*` → `src/*`.
 
-## API access
-
-**All** network calls go through `src/lib/api.ts`. Do not call `fetch` directly from components.
-
-- The Laravel API returns a uniform envelope `{ success, data, errors, message }`. `api.ts` unwraps it and returns `T`, or throws `ApiError` with status + field errors on failure.
-- `ApiError.errors` mirrors Laravel's validation shape — feed it straight into RHF's `setError` for field-level messages.
-- A 401 emits a global `auth:expired` event; `auth.tsx` handles sign-out. Don't swallow 401s locally.
-- Auth mode is build-time via `VITE_AUTH_MODE` (`cookie` default, `bearer` legacy, `passport` for mobile). Cookie mode requires `credentials: 'include'` and the CSRF dance — already handled by `api.ts`; don't reimplement.
-- Use React Query for reads (`useQuery`) and writes (`useMutation`). Invalidate the minimal set of query keys on success; don't blow away the whole cache.
-- Query keys: `[feature, 'list', params]` / `[feature, 'detail', id]`. Keep them stable and serializable.
-
-Never hardcode `http://backend.test` in source. Use relative `/api/...` paths so the Vite proxy (dev) and same-origin deploy (prod) both work. Override origins via `VITE_API_BASE_URL` only.
-
 ## Environment
 
 `.env.local` (gitignored) overrides `.env.example`:
@@ -112,71 +99,62 @@ Never hardcode `http://backend.test` in source. Use relative `/api/...` paths so
 
 Restart `npm run dev` after changing env — Vite only reads `.env.*` on startup.
 
-## Conventions
+## Coding guidelines (mandatory; full charter in `GUIDELINES.md` — read before writing code)
 
-**Components**
+**Prime directive: produce optimal, professional-grade code — the simplest, leanest, most
+maintainable correct solution. "It works" is not the bar.**
 
-- Function components only. Hooks at the top; no conditional hook calls.
-- Co-locate feature components under `src/components/<feature>/`. Lift to `components/ui/` only when reused across features.
-- Prefer composition over props explosion. If a component takes more than ~6 props, it's probably two components.
-- Accessibility: prefer Radix primitives over hand-rolling dialogs, menus, tabs. Label every interactive control.
+All coding standards — the standing disciplines, reusability, security, efficiency & simplicity,
+deprecated/legacy handling, the framework conventions (Components / Styling / Forms / State /
+Routing / List pages / Tables / Drawers), API access, TypeScript, Permissions, and the
+Do/Don't quick list — live in `GUIDELINES.md`. The machine-checkable subset is enforced both on
+Stop (`.claude/hooks/guidelines-guard.sh`) and in CI for both repos (frontend pipeline + backend
+`scripts/guidelines-check.sh`); waive via `.claude/guidelines-ack` or a `Guidelines-exempt:`
+commit trailer. The non-negotiables, kept inline for salience:
 
-**Styling**
-
-- Tailwind utility classes. No ad-hoc CSS files per component.
-- Merge classes with `cn()` from `src/lib/cn.ts`. Variants via `class-variance-authority`.
-- Dark mode / tokens follow the existing shell — don't invent new color scales.
-
-**Forms**
-
-- `useForm` + `zodResolver`. The Zod schema is the source of truth for shape and validation.
-- On submit, map `ApiError.errors` into `setError` so server-side validation surfaces inline.
-- Disable the submit button while `isSubmitting`; surface top-level errors via the shared toast (`src/lib/toast.ts`).
-
-**State**
-
-- Default to React Query for anything that came from the server.
-- Local UI state in `useState` / `useReducer`.
-- Redux only for state that is (a) shared across unrelated routes and (b) not server-owned (e.g. filter UI that spans pages). Most features should not need a slice.
-- Never duplicate server state in Redux — React Query is the cache.
-
-**Routing**
-
-- One file per route in `src/routes/`. Keep route files thin: fetch via hooks, delegate UI to components.
-- Guard authenticated routes with `require-auth.tsx`.
-
-**List pages**
-
-- Reuse the shared list-page shell: page-flow scrolling, `<Card>` surface, **square corners**, primitive header/filters/table from `components/ui/`. Do not hand-roll a panel.
-- The Cash Movements workspace (`/cashflow/movements`) is the exception: a *settled* contained master-detail surface — don't refactor its scroll model to match plain list pages. Memory: `feedback_consistent_list_shell`, `project_cashflow_movements_unified`.
-
-**Tables / dates**
-
-- Every table date column renders via `<DateTimeCell>` from `components/ui/date-time-cell.tsx`, which calls `formatTableDate`. Canonical display is `"Apr 5, 26"`. Never hand-roll a date column or raw-print a backend date string. Memory: `feedback_one_date_cell_source_of_truth`.
-
-**Drawers / dialogs**
-
-- Side drawers (`DialogSheet` and friends) dismiss on outside-click by default. Only true data-entry form drawers (where a misclick would lose user input) opt out — and they do it at the call site, not by re-disabling the default. Memory: `feedback_drawers_close_on_outside_click`.
-
-**Permissions**
-
-- `src/lib/permissions.ts` gates UI (hide buttons, disable actions). This is UX, not security. The backend still enforces.
-
-**TypeScript**
-
-- Strict. No `any` without a comment explaining why. Prefer `unknown` + narrowing.
-- Type API responses explicitly; don't rely on inferred `any` from `fetch`.
+- **Stay in scope.** Smallest change that does the job; match the surrounding idiom; no
+  drive-by edits or unrelated churn; clean up your own leftovers but NEVER sweep the repo's
+  live `@deprecated`/legacy code (crm2-gated). Flag extra work, don't do it.
+- **Verify before claiming.** Never report "done/works" without test + build passing; never
+  cite a symbol/endpoint/file you haven't confirmed exists; never state a stale memory as fact.
+- **Write current, not remembered.** Use the *installed* stack version's current idiom (check
+  `package.json` / `composer.json`) — no patterns from training-memory, no superseded APIs, no
+  `useEffect` where derived state works. Keeps the code (and these guidelines) fresh.
+- **Reusability + use the platform.** Find the existing unit before writing a new one — in our
+  repo OR the stack (PHP 8.4 / Laravel 12 / React 19 / installed libs); reuse or extend it,
+  don't hand-roll what the framework already ships; never force two unlike things to share
+  code. Memory: `feedback_reusable_over_duplication`.
+- **API boundary.** Every network call goes through `src/lib/api.ts` — never `fetch` from a
+  component. Relative `/api/...` paths only; never hardcode an origin.
+- **UI single sources.** Date columns via `<DateTimeCell>`; list pages via the shared list
+  shell (square corners); side drawers close on outside-click by default.
+- **Security (audit-hardened — full rules in `GUIDELINES.md` Part B: code/API/DB/server/web).**
+  Scope every query on a client id to `account_id` (no unscoped `findOrFail` = IDOR); validate
+  FKs with `Rule::exists()->where('account_id')` (never bare `exists:`); authorize every endpoint
+  (no GET mutates); strict amount + mass-assignment validation; rate-limit auth/search/payment;
+  keep the security headers + CSP; no secrets/PII leaks; permissions gate UI only (server is the
+  authority). Treat patient/staff data as HIPAA-grade PII.
+- **Database.** Read the table before changing it; money is `DECIMAL`, never float; index every
+  FK and `WHERE`/`ORDER`/`JOIN` column; eager-load (no N+1); additive-only vs the shared crm2 DB.
+- **TypeScript.** Strict; no `any` without a comment; type API responses explicitly.
 
 **Tests — the test-sync system (mandatory; full charter in `TESTING.md`)**
 
 The promise: **no stale tests, ever.** Whatever we finalise ships with a test —
-written if missing, updated if present. This is enforced, not optional.
+written if missing, updated if present. This is enforced, not optional. It applies to
+EVERY change — features, bug fixes, **merge conflict resolutions, AND routine
+improvements/refactors on `shahid`** ("nothing obviously breaks" is not an exemption).
 
 - **Definition of Done.** A change is done only when: behavior is pinned by a test
-  that can fail; bug fixes wrote the failing test *first* (red→green); `npm test` +
-  `npm run typecheck` + `npm run build` pass; critical/invariant modules carry their
-  test in the same change (no waiver); DB/permission/shared-endpoint changes pass
-  `coexistence-check.sh`; no `.only`, no orphaned tests. Backend uses `php artisan test`.
+  that fails **if your exact edit is reverted** — passing pre-existing or a teammate's
+  tests is NOT pinned (incidental green ≠ done; write the test that goes red); that test
+  is written/updated and green **before you commit / push / report**, never after the
+  Stop hook catches you (the hook + deploy gates are backstops, not your trigger); bug
+  fixes wrote the failing test *first* (red→green); `npm test` + `npm run typecheck` +
+  `npm run build` pass; critical/invariant modules carry their test in the same change
+  (no waiver); DB/permission/shared-endpoint changes pass `coexistence-check.sh`; no
+  `.only`, no orphaned tests. Backend runs the full suite via
+  `php -d memory_limit=-1 vendor/bin/pest` (`php artisan test` OOMs at 128M).
 - **The change→test map** (what test you owe for what change) lives in `TESTING.md` §3.
   Re-read it before writing tests; it's risk-tiered (the invariant map = mandatory regression test).
 - **In-session gate.** `.claude/hooks/test-sync-guard.sh` runs on Stop and blocks finishing
@@ -201,33 +179,15 @@ written if missing, updated if present. This is enforced, not optional.
 ## Branches and team workflow
 
 - The user (Shahid) works on `local shahid` in both repos; default to leaving `local shahid` checked out at the end of every task. Memory: `feedback_default_to_shahid_branch`.
-- Branch model (detail in `project_backend_integration_branch`): **frontend repo** flows `shahid`/`gulraiz` → `frontend` (integration/verify **and** deploy) — **the `crm3` branch was RETIRED 2026-06-05; `main` was already DELETED**. `frontend` is now both the integration AND release branch, exactly like the backend repo's single `backend` branch. **backend repo** integrates + deploys via `origin/backend`. Memory: `project_backend_integration_branch`.
+- Branch model (detail in `project_backend_integration_branch`): **frontend repo** flows `shahid`/`gulraiz` → `frontend` — **there is no `crm3` or `main` branch; `frontend` is the only integration + release branch** (like the backend repo's single `backend`). **backend repo** integrates + deploys via `origin/backend`. Memory: `project_backend_integration_branch`.
 - Teammate Gulraiz works on `gulraiz`; check `..origin/backend` (backend) / `..origin/frontend` (frontend) for overlap before merging. Cross-feature pulls use default merge; feature → integration uses `--no-ff`. Memory: `project_team_branch_workflow`, `project_merge_strategy`.
-- **Backend deploy flow (canonical — always follow this order).** `backend` is the release branch that mirrors what's live on the server. To take backend work from dev to prod: (1) code on `local shahid`; (2) push `local shahid` → `origin shahid` (cloud backup + team visibility); (3) merge `shahid` into `local backend`, then push `local backend` → `origin backend` (keeps the cloud release copy in sync); (4) deploy by git-pushing `local backend` → the live server over SSH (the server can't pull from Bitbucket), then run migrations + clear caches on the server. `local backend` is the hub — it pushes to BOTH `origin backend` (Bitbucket, team/backup) and the live server (deploy); Bitbucket is NOT a pass-through to the server. Every git/SSH step still needs per-action approval. Memory: `project_deploy_pipelines`.
+- **Backend deploy** = `local shahid` → `origin shahid` → merge into `local backend` (push `origin backend`) → git-push `local backend` to the live server over SSH, then migrate + clear caches. `local backend` is the hub (Bitbucket is not a pass-through to the server). Every git/SSH step needs per-action approval. Full steps: `project_deploy_pipelines`.
 - **Sync/integrate runs AUTONOMOUSLY (user directive 2026-06-04):** run the full sync → `frontend` integration end-to-end, NOTIFYING progress, NOT asking per step; STOP only for go-live/deploy and genuine risk (conflict, failing `npm test`/`build`, network failure, ambiguous/destructive). Test at EVERY merge. See `project_team_branch_workflow`.
-- **Frontend deploy flow (SHORTENED 2026-06-05 — mirrors backend).** Frontend repo branches: `shahid`/`gulraiz` (dev) → `frontend` (integration/verify **and** release); **the `crm3` branch was RETIRED — there is no `crm3` or `main`**. (1) code on `local shahid`; (2) push `local shahid` → `origin shahid`; (3) integrate forward `shahid` → `frontend`, **running `npm test` + `npm run build` after the merge (must pass) before pushing to `origin frontend`** — test at EVERY merge (the gulraiz sync AND the integrate-forward); (4) **deploy from `local frontend`** via the gated `bash scripts/deploy-crm3.sh` (the crm3.cutera.pk SPA on the server is static files, no git): the script gates (on `frontend`, clean tree, local == `origin frontend`, crm2 reachable, local ≥ live, `npm test`, stamped `npm run build` with committed `.env.production` → `https://api.cutera.pk`), then `tar` `dist/` **excluding `.htaccess`**, scp up, atomic swap into `~/domains/crm3.cutera.pk/spa` **preserving the server's `.htaccess`** (SPA routing + "under construction" Basic-Auth gate), and verifies crm3 serves the new commit + `crm2.cutera.pk/login`=200. Memory: `project_deploy_pipelines`, `project_backend_integration_branch`.
-- **Golden rule (frontend) — enforce the flow, don't just document it.** NEVER build or deploy straight from `shahid`: prod must only run code that went `shahid` → `frontend` (CI-verified) and was deployed from a clean `local frontend` that equals `origin frontend`. `scripts/deploy-crm3.sh` enforces this — it refuses unless you're on `frontend`, the tree is clean, and local == `origin frontend`. The build is stamped with its commit (`VITE_COMMIT`) and written to `dist/version.json`, so "what's live on crm3?" is a one-second check. Memory: `project_deploy_pipelines`, `project_backend_integration_branch`.
-- **Database migrations (canonical flow + hard invariant).** Schema/permission changes are ALWAYS Laravel migration files in the backend repo — never ad-hoc `ALTER TABLE` or hand-inserted rows on prod. Flow: (1) author the migration locally; (2) run it on the local `crm` DB (MariaDB :3307) via `php artisan migrate`; (3) coexistence-test locally — `../backend/scripts/coexistence-check.sh` must PASS (additive only; never drop/rename a legacy permission/column/response shape crm2 reads); (4) commit so it travels with the code (shahid → backend → origin → server); (5) on deploy, `php artisan migrate --force` on prod runs the SAME files local already ran. **INVARIANT: the local `crm` DB is always ≥ prod and must NEVER be behind** — a migration only reaches prod if it is in `origin` AND was run + coexistence-tested locally first; no ad-hoc prod schema/permission changes, ever. Before any backend deploy, pull `origin backend` into local and `migrate` locally so local has everything headed to / already on prod (this catches drift early). Memory: `project_local_vs_production_db`, `feedback_crm3_must_not_break_crm2`, `project_deploy_pipelines`.
+- **Frontend deploy** = `local shahid` → `origin shahid` → integrate-forward to `frontend` (run `npm test` + `npm run build` after the merge — must pass) → deploy from a clean `local frontend` via the gated `bash scripts/deploy-crm3.sh`. The script does all gating/tar/scp/`.htaccess`-preserve/verify — don't reproduce its steps here. Detail: the script + `project_deploy_pipelines`.
+- **Golden rule:** never build or deploy from `shahid` — prod runs only code that went `shahid` → `frontend` (CI-verified) and was deployed from a clean `local frontend` == `origin frontend`. `scripts/deploy-crm3.sh` enforces this and stamps the build commit into `dist/version.json` (so "what's live on crm3?" is a one-second check). Memory: `project_deploy_pipelines`.
+- **DB migrations** = always Laravel migration files in the backend repo (never ad-hoc `ALTER`/prod row edits). Author + run locally, `../backend/scripts/coexistence-check.sh` must PASS (additive only), commit so it travels to prod (deploy runs the same files via `migrate --force`). **Invariant: the local `crm` DB is always ≥ prod, never behind.** Full flow: `project_local_vs_production_db`, `feedback_crm3_must_not_break_crm2`, `project_deploy_pipelines`.
 - Never run git history/remote actions (commit, push, pull, force-push, reset --hard) without explicit per-action approval. Memory: `feedback_no_git_without_permission`.
-- **SSH server access: READ-only is pre-authorized; WRITE needs explicit per-action approval.** Read-only actions (diagnostics, log tails, `grep`/`cat`/`ls`, SELECT queries, reading config) — just do them when they help and say what you ran. WRITE/mutating actions (config/`.env` edits, `config:clear`, `migrate`, deploys, restarts) — propose the exact command + what it does, then wait for an explicit yes for *that* action; never assume from a prior yes or a general "go ahead". If unsure whether it's read or write, treat it as write. Deploy code via the pipeline (git push), never SSH. Memory: `feedback_prod_ssh_access_step_by_step`, `project_deploy_pipelines`.
 - Always refer to branches as `local shahid` / `origin shahid` in prose — never bare names. Memory: `feedback_branch_naming_local_vs_origin`.
-
-## Do / Don't
-
-Do:
-- Treat the API as the only runtime contract. If it's missing something, add the endpoint in the sibling backend repo — don't work around it in the SPA.
-- Keep route files thin; push logic into hooks and feature components.
-- Use the existing `api.ts`, `auth.tsx`, `toast.ts`, `cn.ts`, `permissions.ts` — don't duplicate their concerns.
-- Write relative `/api/...` URLs.
-- Author DB schema changes as Laravel migrations in the backend repo, not as ad-hoc SQL.
-
-Don't:
-- Don't add backend code, DB access, or server templates to this repo.
-- Don't call `fetch` directly from components.
-- Don't hardcode backend origins in source.
-- Don't store auth tokens in `localStorage` (use `sessionStorage` for bearer/passport, or cookies for Sanctum — already handled).
-- Don't rely on client-side permission checks for security.
-- Don't introduce a new state library, UI kit, or data-fetching lib without a clear reason — the stack above is the stack.
 
 ## Invariant map — re-read before editing
 
@@ -247,7 +207,7 @@ Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Use
 | `/cashflow/movements`, transfers, staff advances/returns, staff↔staff handovers | `project_cashflow_movements_unified` (unified surface — 4 storage tables, one UI) |
 | Staff utilization computation | `project_utilization_rules` |
 | `App\Support\OperatingDays` — "is the clinic open on X?" anywhere | `project_operating_days_helper` |
-| Any Blade-related code, `/admin/*` URLs, legacy controllers, `@deprecated` flags | `project_blade_retirement_imminent`, `project_blade_cutover_blockers`, `feedback_no_new_legacy_dependencies` — **note: `@deprecated` sweep is POST-cutover** |
+| Any Blade-related code, `/admin/*` URLs, legacy controllers, `@deprecated` flags | `project_blade_crm2_coexistence`, `project_blade_cutover_blockers`, `feedback_no_new_legacy_dependencies` — **note: `@deprecated` sweep is POST-cutover** |
 
 Cross-cutting rules that apply to **every** task — not feature-specific:
 - `feedback_prod_ssh_access_step_by_step` — read-only SSH is pre-authorized (default yes); WRITE/mutating SSH actions need EXPLICIT per-action approval each time; if unsure, treat as write. Deploy via the pipeline (git push), never SSH. See `project_deploy_pipelines`.
