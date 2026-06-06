@@ -1,8 +1,8 @@
 import { CentresPill } from '@/components/filters/centres-pill';
 import { useCentreFilterState } from '@/lib/use-centre-filter-state';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
   ChevronLeft,
@@ -102,19 +102,21 @@ export default function DoctorUpsellingReportPage() {
     enabled: canView,
   });
 
-  // The collected endpoint already carries BOTH numbers per doctor
-  // (booked_in_month + collected_amount), so it is the single source here.
-  const collected = useMutation({
-    mutationFn: (m?: string) => fetchDoctorCollectedReport({ location_id: centreIds, month: m ?? month }),
-    onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
+  // Filters are committed on "Load report": the query reads the APPLIED set, so
+  // staging a new month/centre doesn't refetch until you load. The collected
+  // endpoint already carries BOTH numbers per doctor (booked_in_month +
+  // collected_amount), so it is the single source here.
+  const [applied, setApplied] = useState(() => ({ month: currentMonth(), centreIds }));
+
+  const collected = useQuery({
+    queryKey: ['reports', 'upselling', 'collected', applied] as const,
+    queryFn: ({ signal }) =>
+      fetchDoctorCollectedReport({ location_id: applied.centreIds, month: applied.month }, signal),
+    enabled: canView,
+    placeholderData: keepPreviousData, // keep the prior month on screen while the next loads
   });
 
-  // Load on first mount / permission gain.
-  useEffect(() => {
-    if (!canView) return;
-    if (!collected.data && !collected.isPending) collected.mutate(undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView]);
+  const loadReport = () => setApplied({ month, centreIds });
 
   const rows = collected.data?.rows ?? [];
 
@@ -132,17 +134,17 @@ export default function DoctorUpsellingReportPage() {
     return { collectedTotal, bookedTotal, max };
   }, [rows]);
 
-  // Export = the month's upselling SALES (Booked) breakdown, by sale date.
+  // Export = the upselling SALES (Booked) breakdown for what's currently loaded.
   const exportPayload = () => {
-    const { from, to } = monthRange(month);
-    return { location_id: centreIds, date_range: buildDateRange(from, to) };
+    const { from, to } = monthRange(applied.month);
+    return { location_id: applied.centreIds, date_range: buildDateRange(from, to) };
   };
 
   const clearFilters = () => {
     setMonth(currentMonth());
     setCentreIds([]);
     setSearch('');
-    collected.mutate(currentMonth());
+    setApplied({ month: currentMonth(), centreIds: [] });
   };
 
   const hasFilters = centreIds.length > 0 || search.trim() !== '' || month !== currentMonth();
@@ -215,8 +217,8 @@ export default function DoctorUpsellingReportPage() {
             >
               <FileSpreadsheet className="size-3.5" /> Excel
             </Button>
-            <Button size="sm" onClick={() => collected.mutate(undefined)} disabled={collected.isPending}>
-              {collected.isPending && <Spinner />} Load report
+            <Button size="sm" onClick={loadReport} disabled={collected.isFetching}>
+              {collected.isFetching && <Spinner />} Load report
             </Button>
           </div>
         </div>
@@ -225,17 +227,20 @@ export default function DoctorUpsellingReportPage() {
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
+      {collected.isError && (
+        <ErrorBox>Couldn't load report: {(collected.error as Error).message}</ErrorBox>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiTile tone="info" label="Doctors" value={rows.length.toLocaleString()} sub={monthLabel(month)} />
-        <KpiTile tone="info" label="Total booked" value={formatCurrency(totals.bookedTotal)} sub={monthLabel(month)} />
-        <KpiTile tone="success" label="Total collected" value={formatCurrency(totals.collectedTotal)} sub={monthLabel(month)} />
+        <KpiTile tone="info" label="Doctors" value={rows.length.toLocaleString()} sub={monthLabel(applied.month)} />
+        <KpiTile tone="info" label="Total booked" value={formatCurrency(totals.bookedTotal)} sub={monthLabel(applied.month)} />
+        <KpiTile tone="success" label="Total collected" value={formatCurrency(totals.collectedTotal)} sub={monthLabel(applied.month)} />
       </div>
 
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
-            <TrendingUp className="size-4 text-accent-cyan" /> Upselling — {monthLabel(month)}
+            <TrendingUp className="size-4 text-accent-cyan" /> Upselling — {monthLabel(applied.month)}
             <span className="text-[11.5px] font-normal text-fg-subtle">
               {visible.length} of {rows.length} {rows.length === 1 ? 'doctor' : 'doctors'}
             </span>
@@ -255,14 +260,14 @@ export default function DoctorUpsellingReportPage() {
           <TableBody>
             {collected.isPending && rows.length === 0 && <SkeletonRows cols={5} />}
             {!collected.isPending && visible.length === 0 && (
-              <EmptyRow cols={5} search={search} label={`No upselling activity in ${monthLabel(month)}.`} />
+              <EmptyRow cols={5} search={search} label={`No upselling activity in ${monthLabel(applied.month)}.`} />
             )}
             {visible.map((r, i) => {
               const pct = totals.max > 0 ? (Number(r.collected_amount) / totals.max) * 100 : 0;
               const ratio = collectedRatio(r.booked_in_month, r.collected_amount);
               const params = new URLSearchParams();
-              params.set('month', month);
-              if (centreIds.length > 0) params.set('centres', centreIds.join(','));
+              params.set('month', applied.month);
+              if (applied.centreIds.length > 0) params.set('centres', applied.centreIds.join(','));
               return (
                 <TableRow key={r.doctor_id}>
                   <TableCell className="py-2 pl-4 text-[12px] tabular-nums text-fg-subtle">{i + 1}</TableCell>
