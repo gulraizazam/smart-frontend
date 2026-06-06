@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { captureError } from '@/lib/monitoring';
 
 /**
  * Top-level error boundary. Two failure modes worth catching here:
@@ -27,9 +28,10 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
     return { error };
   }
 
-  componentDidCatch(error: Error, _info: ErrorInfo): void {
-    // Production: hook a remote logger here. Local dev: the dev overlay
-    // already shows the stack, so we don't double-log.
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    // Report to Sentry (no-op until initMonitoring runs with a DSN).
+    captureError(error, { componentStack: info.componentStack });
+    // Local dev: the dev overlay already shows the stack, so we don't double-log.
     if (import.meta.env.DEV) {
       // eslint-disable-next-line no-console
       console.error('AppErrorBoundary caught:', error);

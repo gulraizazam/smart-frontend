@@ -9,6 +9,7 @@ import { AuthProvider } from '@/lib/auth';
 import { RequireAuth } from '@/lib/require-auth';
 import { Shell } from '@/components/shell/shell';
 import { AppErrorBoundary } from '@/components/shell/app-error-boundary';
+import { initMonitoring, wrapCreateBrowserRouter } from '@/lib/monitoring';
 import LoginPage from '@/routes/login';
 import VoucherTypesPage from '@/routes/voucher-types';
 import VouchersPage from '@/routes/vouchers';
@@ -118,7 +119,11 @@ const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
 // again, the basename follows it automatically. BASE_URL always ends with a slash.
 const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
-const router = createBrowserRouter([
+// Error + light-tracing monitoring. No-op without VITE_SENTRY_DSN. Init before
+// the tree renders so the global error/rejection handlers catch first-paint errors.
+initMonitoring();
+
+const router = wrapCreateBrowserRouter(createBrowserRouter)([
   { path: '/login', element: <LoginPage /> },
   // Forgot/reset are public so an unauthenticated user from a reset
   // email link can land here. Backend endpoints (/api/password/email

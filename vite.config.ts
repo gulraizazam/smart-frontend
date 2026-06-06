@@ -2,13 +2,37 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const apiTarget = env.VITE_API_PROXY_TARGET ?? 'http://localhost:8000';
 
+  // Source-map upload to Sentry is a BUILD-TIME step gated on these secrets
+  // (set in the deploy/CI env, never committed). Without them the build is
+  // unchanged: minified, no maps emitted, nothing uploaded.
+  const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+  const uploadSourceMaps = Boolean(
+    sentryAuthToken && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT,
+  );
+
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      // Emits + uploads source maps, then deletes them so dist/ never ships a
+      // .map (no source/IP leak). Active only when the build secrets are present.
+      ...(uploadSourceMaps
+        ? sentryVitePlugin({
+            org: process.env.SENTRY_ORG,
+            project: process.env.SENTRY_PROJECT,
+            authToken: sentryAuthToken,
+            release: { name: process.env.VITE_COMMIT },
+            sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+            telemetry: false,
+          })
+        : []),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
@@ -48,6 +72,9 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       emptyOutDir: true,
       assetsDir: 'assets',
+      // 'hidden' = emit maps but no `//# sourceMappingURL` in the bundles; the
+      // Sentry plugin uploads then deletes them, so prod serves no source maps.
+      sourcemap: uploadSourceMaps ? 'hidden' : false,
       rollupOptions: {
         output: {
           // Split heavy single-feature libs into their own chunks so the
