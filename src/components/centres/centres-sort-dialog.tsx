@@ -118,7 +118,7 @@ export function CentresSortDialog({ open, onOpenChange }: Props) {
           )}
 
           {!list.isLoading && items.length === 0 && (
-            <div className="py-10 text-center text-[12.5px] text-fg-muted">
+            <div className="py-10 text-center text-12p5 text-fg-muted">
               No centres to sort.
             </div>
           )}
@@ -218,13 +218,13 @@ function SortableCentreRow({
       >
         <GripVertical className="size-3.5" />
       </button>
-      <span className="mr-1 text-[11px] font-medium tabular-nums text-fg-subtle">
+      <span className="mr-1 text-11 font-medium tabular-nums text-fg-subtle">
         {index + 1}.
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-fg">{centre.name}</div>
+        <div className="truncate text-13 font-medium text-fg">{centre.name}</div>
         {subtitle && (
-          <div className="truncate text-[11px] text-fg-subtle">{subtitle}</div>
+          <div className="truncate text-11 text-fg-subtle">{subtitle}</div>
         )}
       </div>
       <div className="flex items-center gap-1">

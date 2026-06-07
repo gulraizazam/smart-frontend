@@ -41,10 +41,10 @@ export function CentresPill({
     return (
       <span
         title="Your account is assigned to a single centre"
-        className="inline-flex h-8 cursor-default items-center gap-1.5 rounded-lg bg-accent-cyan/10 px-2.5 text-[12.5px] text-fg ring-1 ring-inset ring-accent-cyan/30"
+        className="inline-flex h-8 cursor-default items-center gap-1.5 rounded-lg bg-accent-cyan/10 px-2.5 text-12p5 text-fg ring-1 ring-inset ring-accent-cyan/30"
       >
         <Lock className="size-3 text-fg-subtle" />
-        <span className="font-medium text-fg-subtle text-[11px]">Centre</span>
+        <span className="font-medium text-fg-subtle text-11">Centre</span>
         <span className="text-fg">{name}</span>
       </span>
     );
@@ -68,7 +68,7 @@ export function CentresPill({
           type="button"
           disabled={loading}
           className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset transition-colors',
+            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-12p5 shadow-xs ring-1 ring-inset transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
             !allSelected
               ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
@@ -77,13 +77,13 @@ export function CentresPill({
           )}
         >
           <Filter className="size-3.5" />
-          <span className="font-medium text-fg-subtle text-[11px]">Centres</span>
+          <span className="font-medium text-fg-subtle text-11">Centres</span>
           <span className="text-fg">{triggerLabel}</span>
           <ChevronDown className="size-3 text-fg-subtle" />
         </button>
       </PopoverTrigger>
       <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <div className="border-b border-hairline px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
           Centres
         </div>
         <div className="max-h-[280px] overflow-y-auto py-1">
@@ -91,7 +91,7 @@ export function CentresPill({
             type="button"
             onClick={() => onChange([])}
             className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
+              'flex w-full items-center gap-2 px-3 py-1.5 text-12p5 hover:bg-surface',
               allSelected && 'font-medium text-accent-cyan',
             )}
           >
@@ -105,7 +105,7 @@ export function CentresPill({
                 key={o.id}
                 type="button"
                 onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-12p5 hover:bg-surface"
               >
                 <input type="checkbox" readOnly checked={checked} className="size-3.5" />
                 <span className="truncate text-fg">{o.name}</span>
@@ -113,7 +113,7 @@ export function CentresPill({
             );
           })}
           {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
+            <p className="px-3 py-3 text-center text-12 text-fg-subtle">No centres available.</p>
           )}
         </div>
       </PopoverContent>

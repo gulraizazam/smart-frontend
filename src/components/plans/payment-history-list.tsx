@@ -83,7 +83,7 @@ export function PaymentHistoryList({
 
   if (visibleAdvances.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-[12.5px] text-fg-muted">
+      <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-12p5 text-fg-muted">
         {emptyMessage}
       </div>
     );
@@ -106,7 +106,7 @@ export function PaymentHistoryList({
           <li
             key={a.id}
             className={cn(
-              'flex items-center gap-2 px-3 py-1.5 text-[12.5px]',
+              'flex items-center gap-2 px-3 py-1.5 text-12p5',
               isMarkedForRemoval && 'opacity-60 [&>*:not(:last-child)]:line-through',
             )}
           >
@@ -123,7 +123,7 @@ export function PaymentHistoryList({
                 : <Badge variant="neutral">Service portion</Badge>
             )}
             {(a.paymentmode?.name || a.created_at_formated) && (
-              <span className="min-w-0 truncate text-[11.5px] text-fg-subtle">
+              <span className="min-w-0 truncate text-11p5 text-fg-subtle">
                 {a.paymentmode?.name ?? 'Unknown payment mode'}
                 {a.created_at_formated ? ` · ${a.created_at_formated}` : ''}
               </span>

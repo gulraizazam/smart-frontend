@@ -107,7 +107,7 @@ export default function ResetPasswordPage() {
         <div className="w-full max-w-sm">
           <Link
             to="/login"
-            className="mb-6 inline-flex items-center gap-1 text-[12px] font-medium text-fg-muted hover:text-fg"
+            className="mb-6 inline-flex items-center gap-1 text-12 font-medium text-fg-muted hover:text-fg"
           >
             <ArrowLeft className="size-3.5" /> Back to sign in
           </Link>
@@ -117,7 +117,7 @@ export default function ResetPasswordPage() {
           ) : (
             <>
               <h2 className="text-xl font-semibold tracking-tight">Set a new password</h2>
-              <p className="mt-1 text-[13px] text-fg-muted">
+              <p className="mt-1 text-13 text-fg-muted">
                 Choose a strong password you don&rsquo;t use anywhere else.
               </p>
 
@@ -125,7 +125,7 @@ export default function ResetPasswordPage() {
                 {/* Read-only email reminder — the value lives in the URL */}
                 {/* and the user shouldn't change it here. */}
                 {email && (
-                  <div className="rounded-lg bg-surface/40 px-3 py-2 text-[12.5px] text-fg-muted ring-1 ring-inset ring-hairline">
+                  <div className="rounded-lg bg-surface/40 px-3 py-2 text-12p5 text-fg-muted ring-1 ring-inset ring-hairline">
                     Resetting password for <span className="font-medium text-fg">{email}</span>
                   </div>
                 )}
@@ -152,7 +152,7 @@ export default function ResetPasswordPage() {
                     </button>
                   </div>
                   {errors.password && (
-                    <p id="pwd-err" role="alert" className="text-[12px] text-danger">
+                    <p id="pwd-err" role="alert" className="text-12 text-danger">
                       {errors.password.message}
                     </p>
                   )}
@@ -180,7 +180,7 @@ export default function ResetPasswordPage() {
                     </button>
                   </div>
                   {errors.password_confirmation && (
-                    <p id="confirm-err" role="alert" className="text-[12px] text-danger">
+                    <p id="confirm-err" role="alert" className="text-12 text-danger">
                       {errors.password_confirmation.message}
                     </p>
                   )}
@@ -189,7 +189,7 @@ export default function ResetPasswordPage() {
                 {serverError && (
                   <div
                     role="alert"
-                    className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20"
+                    className="rounded-lg bg-danger-soft px-3 py-2 text-13 text-danger ring-1 ring-inset ring-danger/20"
                   >
                     {serverError}
                   </div>
@@ -215,7 +215,7 @@ function DonePanel({ onContinue }: { onContinue: () => void }) {
         <CheckCircle2 className="size-5" />
       </div>
       <h2 className="text-xl font-semibold tracking-tight">Password reset</h2>
-      <p className="mt-1 text-[13px] text-fg-muted">
+      <p className="mt-1 text-13 text-fg-muted">
         Your password has been updated. Sign in with your new credentials.
       </p>
       <Button onClick={onContinue} size="lg" className="mt-6 w-full">
@@ -236,19 +236,19 @@ function BrandPanel() {
       </div>
 
       <div className="space-y-5">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
+        <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-11 font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
           <Lock className="size-3" /> Set a new password
         </div>
         <h1 className="text-3xl font-semibold leading-tight tracking-tight">
           One link.<br />One new password.
         </h1>
-        <p className="max-w-md text-[14px] leading-relaxed text-white/65">
+        <p className="max-w-md text-14 leading-relaxed text-white/65">
           Single-use link, expires after an hour. Pick something strong —
           we&rsquo;ll require upper-case, lower-case, a number, and a symbol.
         </p>
       </div>
 
-      <div className="text-[12px] text-white/40">
+      <div className="text-12 text-white/40">
         © {new Date().getFullYear()} Cutera Aesthetics — internal use only.
       </div>
 

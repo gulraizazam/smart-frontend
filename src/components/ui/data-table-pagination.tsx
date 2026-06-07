@@ -56,7 +56,7 @@ export function DataTablePagination({
         className,
       )}
     >
-      <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+      <div className="flex items-center gap-2 text-12p5 text-fg-muted">
         <span>Rows per page</span>
         <Select
           value={String(perPage)}
@@ -82,7 +82,7 @@ export function DataTablePagination({
         >
           <ChevronLeft className="size-3.5" /> Prev
         </Button>
-        <div className="px-2 text-[12.5px] text-fg-muted">
+        <div className="px-2 text-12p5 text-fg-muted">
           Page <span className="font-medium text-fg">{page}</span> of {totalPages}
         </div>
         <Button

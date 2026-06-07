@@ -71,7 +71,7 @@ export function FormField({
     <div className={cn(className)}>
       <Label
         htmlFor={fieldId}
-        className="mb-1 block text-[11.5px] font-medium text-fg-muted"
+        className="mb-1 block text-11p5 font-medium text-fg-muted"
       >
         {label}
         {required && (
@@ -85,12 +85,12 @@ export function FormField({
       </Label>
       {wired}
       {description && (
-        <div id={descId} className="mt-1 text-[11px] text-fg-subtle">
+        <div id={descId} className="mt-1 text-11 text-fg-subtle">
           {description}
         </div>
       )}
       {error && (
-        <div id={errorId} role="alert" className="mt-1 text-[11px] text-danger">
+        <div id={errorId} role="alert" className="mt-1 text-11 text-danger">
           {error}
         </div>
       )}

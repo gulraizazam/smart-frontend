@@ -33,13 +33,13 @@ export function RefundHistoryDialog({ packageId, open, onOpenChange }: Props) {
 
         <div className="px-5 py-4 space-y-4">
           {q.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <Loader2 className="size-3.5 animate-spin" /> Loading history…
             </div>
           )}
 
           {errMsg && (
-            <div className="rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/30">
+            <div className="rounded-md bg-danger/10 px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/30">
               {errMsg}
             </div>
           )}
@@ -48,21 +48,21 @@ export function RefundHistoryDialog({ packageId, open, onOpenChange }: Props) {
             <>
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                     Patient
                   </div>
-                  <div className="mt-0.5 text-[15px] font-semibold text-fg">{data.patient_name}</div>
+                  <div className="mt-0.5 text-15 font-semibold text-fg">{data.patient_name}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                     Centre
                   </div>
-                  <div className="mt-0.5 text-[15px] font-semibold text-fg">{data.centre_name}</div>
+                  <div className="mt-0.5 text-15 font-semibold text-fg">{data.centre_name}</div>
                 </div>
               </div>
 
               <div>
-                <div className="mb-1.5 text-[12.5px] font-semibold text-fg">History</div>
+                <div className="mb-1.5 text-12p5 font-semibold text-fg">History</div>
                 <div className="rounded-md border border-hairline bg-elevated">
                   <Table>
                     <TableHeader>
@@ -76,19 +76,19 @@ export function RefundHistoryDialog({ packageId, open, onOpenChange }: Props) {
                     <TableBody>
                       {data.advances.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={4} className="py-6 text-center text-[12.5px] text-fg-muted">
+                          <TableCell colSpan={4} className="py-6 text-center text-12p5 text-fg-muted">
                             No history yet.
                           </TableCell>
                         </TableRow>
                       )}
                       {data.advances.map((a) => (
                         <TableRow key={a.id}>
-                          <TableCell className="py-2 pl-4 text-[12.5px] text-fg">{a.payment_mode}</TableCell>
-                          <TableCell className="text-[12.5px] text-fg-muted">{a.cash_flow_label}</TableCell>
-                          <TableCell className="text-end text-[12.5px] tabular-nums text-fg">
+                          <TableCell className="py-2 pl-4 text-12p5 text-fg">{a.payment_mode}</TableCell>
+                          <TableCell className="text-12p5 text-fg-muted">{a.cash_flow_label}</TableCell>
+                          <TableCell className="text-end text-12p5 tabular-nums text-fg">
                             {a.cash_amount.toLocaleString()}
                           </TableCell>
-                          <TableCell className="pr-4 text-[12px] tabular-nums text-fg-muted">
+                          <TableCell className="pr-4 text-12 tabular-nums text-fg-muted">
                             {a.created_at ?? '—'}
                           </TableCell>
                         </TableRow>

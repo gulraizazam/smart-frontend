@@ -118,22 +118,22 @@ export function PatientInvoicesTable({ patientId }: Props) {
           <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
             <FileText className="size-5" />
           </div>
-          <h3 className="mt-3 text-[14px] font-medium text-fg">No invoices yet</h3>
-          <p className="mt-1 text-[12.5px] text-fg-muted">
+          <h3 className="mt-3 text-14 font-medium text-fg">No invoices yet</h3>
+          <p className="mt-1 text-12p5 text-fg-muted">
             Invoices for this patient will show up here.
           </p>
         </div>
       )}
 
       {dt.query.error && (
-        <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+        <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
           Couldn't load invoices: {(dt.query.error as Error).message}
         </div>
       )}
 
       {total > 0 && (
         <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-          <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+          <div className="flex items-center gap-2 text-12p5 text-fg-muted">
             <span>Rows per page</span>
             <select
               value={perPage}
@@ -141,7 +141,7 @@ export function PatientInvoicesTable({ patientId }: Props) {
                 setPerPage(Number(e.target.value));
                 setPage(1);
               }}
-              className="h-8 rounded-md bg-elevated px-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 rounded-md bg-elevated px-2 text-12p5 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             >
               {PAGE_SIZE_OPTIONS.map((n) => (
                 <option key={n} value={n}>{n}</option>
@@ -155,7 +155,7 @@ export function PatientInvoicesTable({ patientId }: Props) {
             <Button variant="secondary" size="sm" disabled={page <= 1 || dt.isFetching} onClick={() => setPage(page - 1)}>
               <ChevronLeft className="size-3.5" /> Prev
             </Button>
-            <div className="px-2 text-[12.5px] text-fg-muted">
+            <div className="px-2 text-12p5 text-fg-muted">
               Page <span className="font-medium text-fg">{page}</span> of {totalPages}
             </div>
             <Button variant="secondary" size="sm" disabled={page >= totalPages || dt.isFetching} onClick={() => setPage(page + 1)}>
@@ -206,19 +206,19 @@ function InvoiceRow({
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
             <FileText className="size-3.5" />
           </div>
-          <span className="text-[13px] font-medium text-fg nums-tabular">
+          <span className="text-13 font-medium text-fg nums-tabular">
             #{inv.invoice_number}
           </span>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
         <div>{stamp.date}</div>
-        <div className="text-[11px] text-fg-subtle">{stamp.time}</div>
+        <div className="text-11 text-fg-subtle">{stamp.time}</div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {inv.location_name ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {inv.appointment_type_label ?? '—'}
       </TableCell>
       <TableCell className="py-2.5">
@@ -227,7 +227,7 @@ function InvoiceRow({
           name={inv.invoice_status_name ?? null}
         />
       </TableCell>
-      <TableCell className="py-2.5 text-end text-[13px] font-medium text-fg nums-tabular">
+      <TableCell className="py-2.5 text-end text-13 font-medium text-fg nums-tabular">
         {formatCurrency(inv.total_price)}
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
@@ -337,7 +337,7 @@ function CancelInvoiceDialog({
         />
         {invoice && (
           <div className="px-5 py-4">
-            <p className="text-[13px] text-fg-muted">
+            <p className="text-13 text-fg-muted">
               Invoice{' '}
               <span className="font-medium text-fg">#{invoice.invoice_number}</span>
               {' will be cancelled.'}

@@ -37,7 +37,7 @@ export function DropdownMenuItem({
   return (
     <DropdownMenuPrimitive.Item
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none transition-colors',
+        'relative flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-13 outline-none transition-colors',
         'focus:bg-surface focus:text-fg',
         destructive ? 'text-danger focus:bg-danger-soft' : 'text-fg',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
@@ -64,7 +64,7 @@ export function DropdownMenuLabel({ className, ...props }: React.ComponentProps<
   return (
     <div
       className={cn(
-        'px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle',
+        'px-2.5 py-1.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle',
         className,
       )}
       {...props}
@@ -80,7 +80,7 @@ export function DropdownMenuSubTrigger({
   return (
     <DropdownMenuPrimitive.SubTrigger
       className={cn(
-        'flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none focus:bg-surface',
+        'flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-13 outline-none focus:bg-surface',
         className,
       )}
       {...props}
@@ -116,7 +116,7 @@ export function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       checked={checked}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-md py-1.5 pl-8 pr-2 text-[13px] outline-none focus:bg-surface',
+        'relative flex cursor-default select-none items-center gap-2 rounded-md py-1.5 pl-8 pr-2 text-13 outline-none focus:bg-surface',
         className,
       )}
       {...props}

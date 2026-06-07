@@ -308,7 +308,7 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
         />
 
         {isLoading ? (
-          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-13">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading form…
           </div>
         ) : (

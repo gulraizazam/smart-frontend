@@ -169,7 +169,7 @@ export default function ResourcesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Resources</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view resources.
           </p>
         </Card>
@@ -183,7 +183,7 @@ export default function ResourcesPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Resources</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -313,7 +313,7 @@ export default function ResourcesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Boxes className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No resources match your filters' : 'No resources yet'}
             </h3>
             {!hasFilters && canCreate && (
@@ -368,7 +368,7 @@ export default function ResourcesPage() {
           />
           {dialog.kind === 'delete' && (
             <div className="px-5 py-4 space-y-3">
-              <p className="text-[13px] text-fg-muted">
+              <p className="text-13 text-fg-muted">
                 <span className="font-medium text-fg">{dialog.name}</span> will be removed.
               </p>
               {deleteMut.error && (
@@ -447,19 +447,19 @@ function ResourceRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {r.name}
           </button>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {r.location_name ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {r.resource_type_name ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {r.machine_type_name ?? '—'}
       </TableCell>
       <TableCell className="py-2.5">

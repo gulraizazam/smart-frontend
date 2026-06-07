@@ -146,7 +146,7 @@ export function DoctorAllocateDialog({
             <Skeleton className="h-40 w-full" />
           </div>
         ) : lookup.error ? (
-          <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
             {(lookup.error as Error).message}
           </div>
         ) : (
@@ -166,7 +166,7 @@ export function DoctorAllocateDialog({
               className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
             >
               <div className="space-y-1">
-                <Label className="text-[11.5px]">Centre</Label>
+                <Label className="text-11p5">Centre</Label>
                 <Select
                   value={locationId}
                   onChange={(e) => {
@@ -184,7 +184,7 @@ export function DoctorAllocateDialog({
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-[11.5px]">Service</Label>
+                <Label className="text-11p5">Service</Label>
                 <Select
                   value={serviceId}
                   onChange={(e) => setServiceId(e.target.value)}
@@ -218,10 +218,10 @@ export function DoctorAllocateDialog({
             {/* Existing allocations list */}
             <div className="rounded-lg ring-1 ring-inset ring-hairline overflow-hidden">
               <div className="flex items-center justify-between border-b border-hairline px-3 py-2 bg-surface/50">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+                <h3 className="text-11 font-semibold uppercase tracking-wider text-fg-subtle">
                   Current allocations
                 </h3>
-                <span className="text-[11px] text-fg-subtle nums-tabular">
+                <span className="text-11 text-fg-subtle nums-tabular">
                   {existing.length} record{existing.length === 1 ? '' : 's'}
                 </span>
               </div>
@@ -229,8 +229,8 @@ export function DoctorAllocateDialog({
               {existing.length === 0 ? (
                 <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
                   <Building2 className="size-5 text-fg-subtle" />
-                  <div className="mt-2 text-[13px] font-medium text-fg">No allocations yet</div>
-                  <div className="mt-0.5 max-w-xs text-[12px] text-fg-muted">
+                  <div className="mt-2 text-13 font-medium text-fg">No allocations yet</div>
+                  <div className="mt-0.5 max-w-xs text-12 text-fg-muted">
                     Pick a centre and service above to add the first one.
                   </div>
                 </div>
@@ -271,8 +271,8 @@ function AllocationRow({
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-fg">{serviceLabel}</div>
-        <div className="truncate text-[11.5px] text-fg-subtle">{locationLabel}</div>
+        <div className="truncate text-13 font-medium text-fg">{serviceLabel}</div>
+        <div className="truncate text-11p5 text-fg-subtle">{locationLabel}</div>
       </div>
       <button
         type="button"

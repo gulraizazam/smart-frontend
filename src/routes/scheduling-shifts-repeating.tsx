@@ -167,7 +167,7 @@ export default function SchedulingShiftsRepeatingPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Repeating Shifts</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to manage schedules.
           </p>
         </Card>
@@ -180,11 +180,11 @@ export default function SchedulingShiftsRepeatingPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Repeating Shifts</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             Open this page from the Schedule grid's "Set repeating shifts" action so the resource and location are set.
           </p>
           <div className="mt-4">
-            <Link to="/scheduling-shifts" className="inline-flex items-center gap-1 text-[13px] text-accent-cyan-hover hover:text-accent-cyan">
+            <Link to="/scheduling-shifts" className="inline-flex items-center gap-1 text-13 text-accent-cyan-hover hover:text-accent-cyan">
               <ChevronLeft className="size-3.5" /> Back to schedule
             </Link>
           </div>
@@ -295,7 +295,7 @@ export default function SchedulingShiftsRepeatingPage() {
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-4 sm:px-6 lg:px-8">
       <div className="mb-3 flex items-center gap-2">
-        <Link to="/scheduling-shifts" className="inline-flex items-center gap-1 text-[12.5px] text-fg-subtle hover:text-fg">
+        <Link to="/scheduling-shifts" className="inline-flex items-center gap-1 text-12p5 text-fg-subtle hover:text-fg">
           <ChevronLeft className="size-3.5" /> Back to schedule
         </Link>
         <span className="text-fg-subtle">/</span>
@@ -307,16 +307,16 @@ export default function SchedulingShiftsRepeatingPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4">
         <div className="space-y-3">
           <Card className="p-4">
-            <div className="flex items-center gap-2 text-[12.5px] font-medium text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 font-medium text-fg-muted">
               <MapPin className="size-3.5 text-fg-subtle" /> Location
             </div>
-            <div className="mt-1.5 flex items-center gap-2 text-[14px] font-medium text-fg">
+            <div className="mt-1.5 flex items-center gap-2 text-14 font-medium text-fg">
               {locationName || `#${locationId}`}
             </div>
           </Card>
 
           <Card className="p-4 space-y-3">
-            <div className="flex items-center gap-2 text-[12.5px] font-medium text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 font-medium text-fg-muted">
               <Repeat className="size-3.5 text-fg-subtle" /> Schedule
             </div>
 
@@ -348,7 +348,7 @@ export default function SchedulingShiftsRepeatingPage() {
           </Card>
 
           <Card className="p-4 space-y-2">
-            <div className="flex items-center gap-2 text-[12.5px] font-medium text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 font-medium text-fg-muted">
               <Users className="size-3.5 text-fg-subtle" /> Also apply to
             </div>
             <DoctorsMultiSelect
@@ -358,13 +358,13 @@ export default function SchedulingShiftsRepeatingPage() {
               loading={resourcesQuery.isLoading}
               disabled={mut.isPending}
             />
-            <p className="text-[11.5px] text-fg-subtle">
+            <p className="text-11p5 text-fg-subtle">
               Optional. The same weekly pattern will be saved for every selected doctor at this location.
             </p>
           </Card>
 
           <Card className="p-4 bg-accent-cyan/5 ring-accent-cyan/20">
-            <p className="text-[12px] text-fg-muted">
+            <p className="text-12 text-fg-muted">
               Team members will not be scheduled on business closed periods. Existing shifts inside the date range that have linked appointments are kept.
             </p>
           </Card>
@@ -372,10 +372,10 @@ export default function SchedulingShiftsRepeatingPage() {
 
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-hairline bg-surface/30 px-4 py-2.5">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-fg">
+            <div className="flex items-center gap-2 text-13 font-medium text-fg">
               <CalendarClock className="size-3.5 text-fg-subtle" /> Weekly pattern
             </div>
-            <div className="text-[12px] text-fg-muted nums-tabular">
+            <div className="text-12 text-fg-muted nums-tabular">
               Total: <span className="font-medium text-fg">{minutesToHours(totalWeekly)}</span>
             </div>
           </div>
@@ -394,18 +394,18 @@ export default function SchedulingShiftsRepeatingPage() {
                         onChange={(e) => updateDay(d.key, { enabled: e.target.checked })}
                         className="size-3.5 rounded border-hairline"
                       />
-                      <span className={cn('text-[13px] font-medium', state.enabled ? 'text-fg' : 'text-fg-subtle')}>
+                      <span className={cn('text-13 font-medium', state.enabled ? 'text-fg' : 'text-fg-subtle')}>
                         {d.label}
                       </span>
                     </label>
                     {state.enabled && (
-                      <span className="text-[11.5px] text-fg-subtle nums-tabular">{minutesToHours(dayMinutes)}</span>
+                      <span className="text-11p5 text-fg-subtle nums-tabular">{minutesToHours(dayMinutes)}</span>
                     )}
                     {state.enabled && (
                       <button
                         type="button"
                         onClick={() => copyToAllDays(d.key)}
-                        className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] text-fg-subtle hover:bg-surface hover:text-fg"
+                        className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-11p5 text-fg-subtle hover:bg-surface hover:text-fg"
                       >
                         <Copy className="size-3" /> Copy to all days
                       </button>
@@ -429,7 +429,7 @@ export default function SchedulingShiftsRepeatingPage() {
                               </option>
                             ))}
                           </Select>
-                          <span className="text-[11.5px] text-fg-subtle">to</span>
+                          <span className="text-11p5 text-fg-subtle">to</span>
                           <Select
                             value={s.end_time}
                             onChange={(e) => updateShift(d.key, i, { end_time: e.target.value })}
@@ -476,7 +476,7 @@ export default function SchedulingShiftsRepeatingPage() {
       </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+        <div role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
           {error}
         </div>
       )}
@@ -550,7 +550,7 @@ function DoctorsMultiSelect({
           disabled={triggerDisabled}
           aria-label="Select additional doctors"
           className={
-            'flex min-h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 py-1 text-left text-[13px] ring-1 ring-inset ring-hairline ' +
+            'flex min-h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 py-1 text-left text-13 ring-1 ring-inset ring-hairline ' +
             'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 ' +
             'disabled:cursor-not-allowed disabled:opacity-60'
           }
@@ -563,13 +563,13 @@ function DoctorsMultiSelect({
                 {visibleChips.map((o) => (
                   <span
                     key={o.id}
-                    className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-1.5 py-0.5 text-[11.5px] text-brand-blue"
+                    className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-1.5 py-0.5 text-11p5 text-brand-blue"
                   >
                     <span className="truncate max-w-[140px]">{o.name}</span>
                   </span>
                 ))}
                 {overflow > 0 && (
-                  <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-[11.5px] text-fg-muted ring-1 ring-inset ring-hairline">
+                  <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-11p5 text-fg-muted ring-1 ring-inset ring-hairline">
                     +{overflow} more
                   </span>
                 )}
@@ -590,13 +590,13 @@ function DoctorsMultiSelect({
               placeholder="Filter doctors…"
               aria-label="Filter doctors"
               autoFocus
-              className="h-8 w-full rounded-md bg-elevated pl-7 pr-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-full rounded-md bg-elevated pl-7 pr-2 text-12p5 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </div>
         </div>
         <ul className="max-h-60 overflow-y-auto p-1">
           {filtered.length === 0 ? (
-            <li className="px-2 py-1.5 text-[12.5px] text-fg-muted">No matches.</li>
+            <li className="px-2 py-1.5 text-12p5 text-fg-muted">No matches.</li>
           ) : (
             filtered.map((o) => {
               const checked = selectedSet.has(o.id);
@@ -605,7 +605,7 @@ function DoctorsMultiSelect({
                   <button
                     type="button"
                     onClick={() => toggle(o.id)}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors hover:bg-surface"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-12p5 transition-colors hover:bg-surface"
                   >
                     <input
                       type="checkbox"
@@ -621,7 +621,7 @@ function DoctorsMultiSelect({
             })
           )}
         </ul>
-        <div className="flex items-center justify-between border-t border-hairline p-2 text-[11.5px]">
+        <div className="flex items-center justify-between border-t border-hairline p-2 text-11p5">
           <button
             type="button"
             onClick={allChecked ? clearAll : selectAll}

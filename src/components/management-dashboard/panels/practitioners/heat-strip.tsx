@@ -42,10 +42,10 @@ export function HeatStrip({
   return (
     <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3">
       <div className="mb-1.5 flex items-baseline justify-between">
-        <h3 className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <h3 className="text-12 font-semibold uppercase tracking-wide text-fg-subtle">
           Revenue concentration
         </h3>
-        <span className="text-[12px] text-fg-subtle">
+        <span className="text-12 text-fg-subtle">
           width = revenue · colour = composite performance
         </span>
       </div>

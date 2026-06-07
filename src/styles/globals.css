@@ -55,6 +55,27 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 
+  /* Type scale — the single source for every font size in the app.
+     11px is the readability FLOOR; no token is defined below it, so a
+     size smaller than 11px is no longer expressible. Values are px to
+     match the prior hand-typed `text-[Npx]` literals 1:1 (zero visual
+     change on migration). `p` reads as a decimal point (text-12p5 = 12.5px).
+     To restyle a size everywhere, edit it HERE — never re-sweep components. */
+  --text-11: 11px;
+  --text-11p5: 11.5px;
+  --text-12: 12px;
+  --text-12p5: 12.5px;
+  --text-13: 13px;
+  --text-13p5: 13.5px;
+  --text-14: 14px;
+  --text-14p5: 14.5px;
+  --text-15: 15px;
+  --text-16: 16px;
+  --text-17: 17px;
+  --text-18: 18px;
+  --text-20: 20px;
+  --text-22: 22px;
+
   /* Radius */
   --radius-sm: 6px;
   --radius-md: 8px;

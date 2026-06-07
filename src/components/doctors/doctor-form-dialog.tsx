@@ -230,7 +230,7 @@ export function DoctorFormDialog({ mode, doctorId, open, onOpenChange }: DoctorF
         />
 
         {isLookupLoading ? (
-          <div className="flex items-center justify-center py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center py-10 text-fg-muted text-13">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
@@ -354,7 +354,7 @@ function MultiCheckbox({
   return (
     <div className="flex flex-wrap gap-1.5 rounded-lg bg-elevated p-2 ring-1 ring-inset ring-hairline">
       {options.length === 0 ? (
-        <span className="text-[11.5px] text-fg-subtle italic">No roles available.</span>
+        <span className="text-11p5 text-fg-subtle italic">No roles available.</span>
       ) : (
         options.map((opt) => {
           const active = selected.has(opt.id);
@@ -369,7 +369,7 @@ function MultiCheckbox({
                 onChange(Array.from(next));
               }}
               className={cn(
-                'inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium ring-1 ring-inset transition-colors',
+                'inline-flex items-center rounded-full px-3 py-1 text-12 font-medium ring-1 ring-inset transition-colors',
                 active
                   ? 'bg-accent-cyan/10 text-accent-cyan ring-accent-cyan/40'
                   : 'bg-surface text-fg-muted ring-hairline hover:text-fg hover:ring-fg-subtle',

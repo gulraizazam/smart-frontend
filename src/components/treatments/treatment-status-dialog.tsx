@@ -250,13 +250,13 @@ export function TreatmentStatusDialog({ target, onOpenChange }: Props) {
                 className="flex items-center gap-2 rounded-lg bg-surface/40 px-3 py-2 ring-1 ring-inset ring-hairline"
                 aria-label={`Status: ${currentStatus?.name ?? ''} (locked)`}
               >
-                <span className="flex-1 text-[13px] font-medium text-fg">
+                <span className="flex-1 text-13 font-medium text-fg">
                   {currentStatus?.name ?? '—'}
                 </span>
                 <Lock className="size-3.5 text-fg-subtle" aria-hidden />
               </div>
               {lockReason && (
-                <p className="text-[12px] leading-snug text-fg-subtle">{lockReason}</p>
+                <p className="text-12 leading-snug text-fg-subtle">{lockReason}</p>
               )}
             </div>
           ) : (
@@ -347,19 +347,19 @@ export function TreatmentStatusDialog({ target, onOpenChange }: Props) {
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Add a note for this status change…"
-                    className="w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                    className="w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                   />
                 </div>
               )}
 
               {autoOnlyHint && (
-                <div className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] text-amber-800 ring-1 ring-inset ring-amber-200">
+                <div className="rounded-lg bg-amber-50 px-3 py-2 text-12 text-amber-800 ring-1 ring-inset ring-amber-200">
                   {autoOnlyHint}
                 </div>
               )}
 
               {tree.isLoading && (
-                <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+                <div className="flex items-center gap-2 text-12p5 text-fg-muted">
                   <Loader2 className="size-3.5 animate-spin" /> Loading status options…
                 </div>
               )}
@@ -411,7 +411,7 @@ function StatusRadio({
       onClick={onSelect}
       disabled={disabled}
       className={cn(
-        'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] transition-colors ring-1 ring-inset',
+        'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-13 transition-colors ring-1 ring-inset',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         selected
           ? 'bg-accent-cyan/10 ring-accent-cyan/40 text-fg'

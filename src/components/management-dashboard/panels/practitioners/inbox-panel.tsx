@@ -25,12 +25,12 @@ export function InboxPanel({
   return (
     <section className="flex h-full flex-col rounded-lg border border-hairline/60 bg-elevated">
       <header className="flex items-center justify-between border-b border-hairline/60 px-3 py-2">
-        <h3 className="text-[12.5px] font-semibold tracking-tight text-fg">
+        <h3 className="text-12p5 font-semibold tracking-tight text-fg">
           Action Queue
         </h3>
         <span
           className={cn(
-            'rounded-full px-1.5 py-0.5 text-[12px] font-semibold tabular-nums',
+            'rounded-full px-1.5 py-0.5 text-12 font-semibold tabular-nums',
             visible.length === 0 && 'bg-emerald-50 text-emerald-700',
             visible.length > 0 && visible.length <= 3 && 'bg-amber-50 text-amber-700',
             visible.length > 3 && 'bg-rose-50 text-rose-700',
@@ -42,7 +42,7 @@ export function InboxPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {visible.length === 0 ? (
-          <div className="flex h-full items-center justify-center px-4 py-10 text-center text-[12.5px] text-fg-subtle">
+          <div className="flex h-full items-center justify-center px-4 py-10 text-center text-12p5 text-fg-subtle">
             All clear — nothing needs your attention right now.
           </div>
         ) : (
@@ -99,7 +99,7 @@ function AlertCard({
           <button
             type="button"
             onClick={onOpenDoctor}
-            className="truncate text-[12.5px] font-semibold text-fg hover:underline"
+            className="truncate text-12p5 font-semibold text-fg hover:underline"
           >
             {item.doctor_name}
           </button>
@@ -112,7 +112,7 @@ function AlertCard({
             <X className="size-3" />
           </button>
         </div>
-        <div className="mt-0.5 flex items-start gap-1 text-[12px] text-fg-muted">
+        <div className="mt-0.5 flex items-start gap-1 text-12 text-fg-muted">
           <Icon className="mt-px size-3 shrink-0 text-fg-subtle" />
           <span className="leading-snug">{item.detail}</span>
         </div>
@@ -122,7 +122,7 @@ function AlertCard({
               key={a.kind}
               type="button"
               onClick={() => onAction(a.kind)}
-              className="inline-flex items-center gap-1 rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-fg ring-1 ring-inset ring-hairline transition-colors hover:bg-fg hover:text-elevated"
+              className="inline-flex items-center gap-1 rounded-full bg-elevated px-2 py-0.5 text-11 font-medium text-fg ring-1 ring-inset ring-hairline transition-colors hover:bg-fg hover:text-elevated"
             >
               {a.icon ? <a.icon className="size-2.5" /> : null}
               {a.label}

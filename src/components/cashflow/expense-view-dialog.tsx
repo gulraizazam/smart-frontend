@@ -102,13 +102,13 @@ export function ExpenseViewDialog({
             two screens read as the same family. */}
         <div className="border-b border-hairline px-6 py-4">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-accent-cyan-hover">
+            <span className="text-11 font-semibold uppercase tracking-wide text-accent-cyan-hover">
               Payment
             </span>
             {expense.id != null && (
               <>
                 <span aria-hidden className="text-fg-subtle">·</span>
-                <span className="select-all font-mono text-[11px] text-fg-subtle">
+                <span className="select-all font-mono text-11 text-fg-subtle">
                   #{expense.id}
                 </span>
               </>
@@ -121,7 +121,7 @@ export function ExpenseViewDialog({
               NATIONAL STATIONERY MART against Procurement of …" lose
               meaning when truncated, and the body block below would
               duplicate the content. Show it once, in full, here. */}
-          <div className="mt-1 text-[12.5px] text-fg-muted whitespace-pre-wrap break-words">
+          <div className="mt-1 text-12p5 text-fg-muted whitespace-pre-wrap break-words">
             {expense.description}
           </div>
           {(voided || flagged || edited || expense.status === 'pending' || expense.status === 'rejected') && (
@@ -150,14 +150,14 @@ export function ExpenseViewDialog({
               the reason — keeps the line invisible for non-Reused-
               receipt flags. */}
           {flagged && onOpenExpense && matchingIds.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-subtle">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-11 text-fg-subtle">
               <span>Conflicts with:</span>
               {matchingIds.map((id) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => onOpenExpense(id)}
-                  className="inline-flex cursor-pointer items-center rounded-full bg-warning-soft/60 px-2 py-0.5 font-mono text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/30 transition-colors hover:bg-warning-soft hover:ring-warning/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-warning"
+                  className="inline-flex cursor-pointer items-center rounded-full bg-warning-soft/60 px-2 py-0.5 font-mono text-11 font-medium text-warning ring-1 ring-inset ring-warning/30 transition-colors hover:bg-warning-soft hover:ring-warning/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-warning"
                 >
                   #{id}
                 </button>
@@ -268,8 +268,8 @@ export function ExpenseViewDialog({
 function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
-      <dd className={`mt-0.5 text-[13px] text-fg ${mono ? 'tabular-nums font-medium' : ''}`}>{value}</dd>
+      <dt className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dd className={`mt-0.5 text-13 text-fg ${mono ? 'tabular-nums font-medium' : ''}`}>{value}</dd>
     </div>
   );
 }
@@ -277,8 +277,8 @@ function Field({ label, value, mono }: { label: string; value: string; mono?: bo
 function LongField({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
-      <dd className="mt-0.5 whitespace-pre-wrap text-[13px] text-fg">{value}</dd>
+      <dt className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dd className="mt-0.5 whitespace-pre-wrap text-13 text-fg">{value}</dd>
     </div>
   );
 }
@@ -300,8 +300,8 @@ function ReasonBlock({
         : 'border-hairline bg-surface/40 text-fg-muted';
   return (
     <div className={`rounded-lg border px-3 py-2 ${cls}`}>
-      <div className="text-[11px] font-medium uppercase tracking-wide opacity-80">{label}</div>
-      <div className="mt-0.5 whitespace-pre-wrap text-[12.5px] text-fg">{value}</div>
+      <div className="text-11 font-medium uppercase tracking-wide opacity-80">{label}</div>
+      <div className="mt-0.5 whitespace-pre-wrap text-12p5 text-fg">{value}</div>
     </div>
   );
 }
@@ -343,7 +343,7 @@ function AttachmentsBlock({
 
   return (
     <div>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">
+      <dt className="text-11 font-medium uppercase tracking-wide text-fg-subtle">
         Attachments
       </dt>
       {attachments.length > 0 && (
@@ -351,7 +351,7 @@ function AttachmentsBlock({
           {attachments.map((a, i) => (
             <li
               key={a.id}
-              className="flex items-center gap-2 rounded-md bg-elevated px-2.5 py-1.5 text-[12.5px] ring-1 ring-inset ring-hairline"
+              className="flex items-center gap-2 rounded-md bg-elevated px-2.5 py-1.5 text-12p5 ring-1 ring-inset ring-hairline"
             >
               {a.mime_type.startsWith('image/') ? (
                 <ImageIcon className="size-4 shrink-0 text-accent-cyan" aria-hidden />
@@ -372,7 +372,7 @@ function AttachmentsBlock({
               >
                 {a.file_name}
               </button>
-              <span className="shrink-0 text-[11px] text-fg-subtle tabular-nums">
+              <span className="shrink-0 text-11 text-fg-subtle tabular-nums">
                 {formatBytes(a.file_size)}
               </span>
               {/* External-link icon is the explicit "open in a new
@@ -397,7 +397,7 @@ function AttachmentsBlock({
         </ul>
       )}
       {legacyUrl && (
-        <div className="mt-1 text-[12.5px]">
+        <div className="mt-1 text-12p5">
           {onPreviewLegacy ? (
             <button
               type="button"

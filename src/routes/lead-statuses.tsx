@@ -147,7 +147,7 @@ export default function LeadStatusesPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Lead Statuses</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -200,10 +200,10 @@ export default function LeadStatusesPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="w-[26%] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
-                <TableHead className="hidden w-[18%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Parent</TableHead>
-                <TableHead className="w-[36%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Flags</TableHead>
-                <TableHead className="w-[12%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+                <TableHead className="w-[26%] pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
+                <TableHead className="hidden w-[18%] text-11 font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Parent</TableHead>
+                <TableHead className="w-[36%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Flags</TableHead>
+                <TableHead className="w-[12%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
                 <TableHead className="w-[140px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
@@ -220,9 +220,9 @@ export default function LeadStatusesPage() {
               {!isLoading && rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell className="py-2.5 pl-4">
-                    <div className="text-[13px] font-medium text-fg">{row.name}</div>
+                    <div className="text-13 font-medium text-fg">{row.name}</div>
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                  <TableCell className="hidden py-2.5 text-12p5 text-fg-muted lg:table-cell">
                     {row.parent_id}
                   </TableCell>
                   <TableCell className="py-2.5">
@@ -271,8 +271,8 @@ export default function LeadStatusesPage() {
             <div key={row.id} className="p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-medium text-fg">{row.name}</div>
-                  <div className="mt-0.5 text-[11.5px] text-fg-subtle">Parent: {row.parent_id}</div>
+                  <div className="truncate text-14 font-medium text-fg">{row.name}</div>
+                  <div className="mt-0.5 text-11p5 text-fg-subtle">Parent: {row.parent_id}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
                   <RowIconAction
@@ -296,10 +296,10 @@ export default function LeadStatusesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No lead statuses match your filters' : 'No lead statuses yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Add your first lead status to start tracking lead lifecycle stages.'}
@@ -436,7 +436,7 @@ function FlagBadges({ row }: { row: LeadStatusRow }) {
   ];
   const active = flags.filter((f) => f.on);
   if (active.length === 0) {
-    return <span className="text-[12px] text-fg-subtle">—</span>;
+    return <span className="text-12 text-fg-subtle">—</span>;
   }
   return (
     <div className="flex flex-wrap gap-1">

@@ -161,7 +161,7 @@ export default function HrEmployeeDetailPage() {
       <div className="mx-auto max-w-xl px-4 py-12 text-center">
         <Card className="p-5">
           <h2 className="text-base font-semibold">Employee not found</h2>
-          <p className="mt-1 text-[12.5px] text-fg-muted">
+          <p className="mt-1 text-12p5 text-fg-muted">
             {(detail.error as Error | undefined)?.message || `No employee with id ${userId}.`}
           </p>
           <Button variant="secondary" size="sm" className="mt-4" asChild>
@@ -191,12 +191,12 @@ export default function HrEmployeeDetailPage() {
           <button
             type="button"
             onClick={() => navigate('/hr/employees')}
-            className="inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-fg"
+            className="inline-flex items-center gap-1 text-12p5 text-fg-muted transition-colors hover:text-fg"
           >
             <ArrowLeft className="size-3.5" /> Employees
           </button>
           <div className="mx-1 h-4 w-px bg-hairline" aria-hidden />
-          <span className="truncate text-[13px] font-medium text-fg">{p.name}</span>
+          <span className="truncate text-13 font-medium text-fg">{p.name}</span>
           <div className="ml-auto flex items-center gap-1.5">
             {canManage && (
               <Button size="sm" onClick={() => navigate(`/hr/employees/${d.id}/edit`)}>
@@ -279,8 +279,8 @@ export default function HrEmployeeDetailPage() {
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <h1 className="truncate text-[22px] font-semibold tracking-tight text-fg">{p.name}</h1>
-                <span className="text-[13px] text-fg-subtle nums-tabular">#{d.id}</span>
+                <h1 className="truncate text-22 font-semibold tracking-tight text-fg">{p.name}</h1>
+                <span className="text-13 text-fg-subtle nums-tabular">#{d.id}</span>
                 {isActive ? (
                   <Badge variant="success" dot>Active</Badge>
                 ) : (
@@ -290,7 +290,7 @@ export default function HrEmployeeDetailPage() {
                   <Badge variant="brand">HR managed</Badge>
                 ) : null}
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-fg-muted">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-13 text-fg-muted">
                 {e.designation?.name && <span className="font-medium text-fg">{e.designation.name}</span>}
                 {e.designation?.name && e.department?.name && <span aria-hidden>·</span>}
                 {e.department?.name && <span>{e.department.name}</span>}
@@ -449,7 +449,7 @@ export default function HrEmployeeDetailPage() {
                 <Row label="Bank">{e.bank_name || <Empty />}</Row>
                 <Row label="Account">
                   {e.bank_account_last4 ? (
-                    <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[12px]">
+                    <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-12">
                       {e.bank_account_last4}
                     </code>
                   ) : (
@@ -466,8 +466,8 @@ export default function HrEmployeeDetailPage() {
                 <span className="inline-flex size-9 items-center justify-center rounded-full bg-surface text-fg-subtle ring-1 ring-inset ring-hairline">
                   <Heart className="size-4" />
                 </span>
-                <div className="mt-2 text-[13px] font-medium text-fg">No emergency contact</div>
-                <p className="mt-0.5 max-w-xs text-[12px] text-fg-muted">
+                <div className="mt-2 text-13 font-medium text-fg">No emergency contact</div>
+                <p className="mt-0.5 max-w-xs text-12 text-fg-muted">
                   Add one from the edit screen.
                 </p>
               </div>
@@ -516,8 +516,8 @@ export default function HrEmployeeDetailPage() {
             {docs.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center">
                 <FileText className="size-6 text-fg-subtle" />
-                <div className="mt-2 text-[13px] font-medium text-fg">No documents uploaded yet</div>
-                <p className="mt-0.5 max-w-xs text-[12px] text-fg-muted">
+                <div className="mt-2 text-13 font-medium text-fg">No documents uploaded yet</div>
+                <p className="mt-0.5 max-w-xs text-12 text-fg-muted">
                   {canManageDocs
                     ? 'Upload contracts, IDs, or certificates with the button above.'
                     : 'HR will upload contracts, IDs, and certificates here.'}
@@ -573,7 +573,7 @@ export default function HrEmployeeDetailPage() {
 
         {/* Footer metadata — created / updated */}
         {(d.created_at || d.updated_at) && (
-          <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-fg-subtle">
+          <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-11 text-fg-subtle">
             {d.created_at && (
               <span>
                 Created <time dateTime={d.created_at}>{formatDate(d.created_at)}</time>
@@ -611,7 +611,7 @@ export default function HrEmployeeDetailPage() {
                 }
               />
               {statusMut.error && (
-                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                   {(statusMut.error as ApiError).message}
                 </div>
               )}
@@ -654,7 +654,7 @@ export default function HrEmployeeDetailPage() {
             }
           />
           {deleteMut.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(deleteMut.error as ApiError).message}
             </div>
           )}
@@ -690,7 +690,7 @@ export default function HrEmployeeDetailPage() {
             }
           />
           {deleteDocMut.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(deleteDocMut.error as ApiError).message}
             </div>
           )}
@@ -735,7 +735,7 @@ function ContactChip({
       <a
         href={href}
         className={cn(
-          'text-[12px] font-medium text-fg hover:text-accent-cyan-hover',
+          'text-12 font-medium text-fg hover:text-accent-cyan-hover',
           mono && 'nums-tabular',
         )}
       >
@@ -777,11 +777,11 @@ function Stat({
 }) {
   return (
     <div className="bg-elevated p-3">
-      <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3" /> {label}
       </div>
-      <div className="mt-0.5 truncate text-[14px] font-semibold text-fg">{value}</div>
-      {sub && <div className="mt-0.5 truncate text-[11px] text-fg-subtle">{sub}</div>}
+      <div className="mt-0.5 truncate text-14 font-semibold text-fg">{value}</div>
+      {sub && <div className="mt-0.5 truncate text-11 text-fg-subtle">{sub}</div>}
     </div>
   );
 }
@@ -821,9 +821,9 @@ function Section({
         <span className={cn('inline-flex size-7 items-center justify-center rounded-md ring-1 ring-inset', tokens.bg, tokens.text, tokens.ring)}>
           <Icon className="size-3.5" />
         </span>
-        <h2 className="text-[12.5px] font-semibold text-fg">{title}</h2>
+        <h2 className="text-12p5 font-semibold text-fg">{title}</h2>
         <div className="ml-auto flex items-center gap-2">
-          {meta && <span className="text-[11px] text-fg-subtle nums-tabular">{meta}</span>}
+          {meta && <span className="text-11 text-fg-subtle nums-tabular">{meta}</span>}
           {action}
         </div>
       </div>
@@ -834,7 +834,7 @@ function Section({
 
 function Grid({ children }: { children: React.ReactNode }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-5 gap-y-3 text-[13px] sm:grid-cols-2">{children}</dl>
+    <dl className="grid grid-cols-1 gap-x-5 gap-y-3 text-13 sm:grid-cols-2">{children}</dl>
   );
 }
 
@@ -849,8 +849,8 @@ function Row({
 }) {
   return (
     <div className={cn('space-y-0.5', fullWidth && 'sm:col-span-2')}>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
-      <dd className="text-[13px] text-fg break-words leading-snug">{children}</dd>
+      <dt className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dd className="text-13 text-fg break-words leading-snug">{children}</dd>
     </div>
   );
 }
@@ -872,14 +872,14 @@ function DocumentCard({
       <div className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-cyan-soft text-accent-cyan">
         <FileText className="size-5" />
         {ext && (
-          <span className="absolute -bottom-1 -right-1 rounded px-1 py-px text-[11px] font-bold tracking-wide bg-accent-cyan text-white">
+          <span className="absolute -bottom-1 -right-1 rounded px-1 py-px text-11 font-bold tracking-wide bg-accent-cyan text-white">
             {ext}
           </span>
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-fg">{doc.file_name}</div>
-        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-fg-subtle">
+        <div className="truncate text-13 font-medium text-fg">{doc.file_name}</div>
+        <div className="mt-0.5 flex items-center gap-1.5 text-11 text-fg-subtle">
           {doc.uploader?.name && <span className="truncate">By {doc.uploader.name}</span>}
           {doc.uploader?.name && doc.uploaded_at && <span aria-hidden>·</span>}
           {doc.uploaded_at && (

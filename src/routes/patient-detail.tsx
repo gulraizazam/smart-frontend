@@ -216,7 +216,7 @@ export default function PatientDetailPage() {
       <div className="mx-auto max-w-xl px-4 py-12 text-center">
         <Card className="p-6">
           <h2 className="text-base font-semibold">Patient not found</h2>
-          <p className="mt-1 text-[13px] text-fg-muted">
+          <p className="mt-1 text-13 text-fg-muted">
             {(detail.error as ApiError | undefined)?.message || `No patient with id ${id}.`}
           </p>
           <Button variant="secondary" size="sm" className="mt-4" asChild>
@@ -235,7 +235,7 @@ export default function PatientDetailPage() {
       {/* Breadcrumb-ish back link */}
       <button
         onClick={() => navigate('/patients')}
-        className="inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-fg"
+        className="inline-flex items-center gap-1 text-12p5 text-fg-muted transition-colors hover:text-fg"
       >
         <ArrowLeft className="size-3.5" /> All patients
       </button>
@@ -249,7 +249,7 @@ export default function PatientDetailPage() {
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-baseline gap-2">
               <h1 className="text-xl font-semibold tracking-tight">{patient.name}</h1>
-              <span className="text-[13px] text-fg-subtle nums-tabular">C-{patient.id}</span>
+              <span className="text-13 text-fg-subtle nums-tabular">C-{patient.id}</span>
               {isActive ? (
                 <Badge variant="success" dot>Active</Badge>
               ) : (
@@ -262,7 +262,7 @@ export default function PatientDetailPage() {
                 </Badge>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-fg-muted">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-12p5 text-fg-muted">
               {showPhone && patient.phone && <PhoneLink phone={formatPhone(patient.phone)} />}
               {patient.email && <span className="truncate">{patient.email}</span>}
               {patient.gender_label && <span>· {patient.gender_label}</span>}
@@ -305,7 +305,7 @@ export default function PatientDetailPage() {
                 type="button"
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  'flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-[13px] font-medium transition-colors relative',
+                  'flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-13 font-medium transition-colors relative',
                   active ? 'text-fg' : 'text-fg-muted hover:text-fg',
                 )}
               >
@@ -436,10 +436,10 @@ function ProfileTab({
       {/* Left: Personal info */}
       <div className="space-y-5 lg:col-span-2">
         <section>
-          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+          <h3 className="mb-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
             Personal information
           </h3>
-          <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-13 sm:grid-cols-2">
             <DetailRow label="Email" value={patient.email || '—'} />
             <DetailRow label="Gender" value={patient.gender_label || (patient.gender === 1 ? 'Male' : patient.gender === 2 ? 'Female' : '—')} />
             <DetailRow label="Date of birth" value={formatDateOnly(patient.dob)} />
@@ -463,13 +463,13 @@ function ProfileTab({
         <Card className="bg-gradient-to-br from-brand-navy to-brand-navy-2 text-fg-on-dark p-4 ring-0">
           <div className="flex items-center gap-2">
             <Crown className="size-4 text-accent-cyan" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-white/60">Membership</span>
+            <span className="text-11 font-semibold uppercase tracking-wider text-white/60">Membership</span>
           </div>
           {membership?.code ? (
             <>
               <div className="mt-3 text-base font-semibold tracking-tight">{membership.type}</div>
-              <div className="mt-0.5 text-[12.5px] font-mono text-white/60">{membership.code}</div>
-              <div className="mt-3 flex items-center gap-2 text-[11.5px]">
+              <div className="mt-0.5 text-12p5 font-mono text-white/60">{membership.code}</div>
+              <div className="mt-3 flex items-center gap-2 text-11p5">
                 {membership.is_active ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-success/20 px-2 py-px text-success">
                     <span className="size-1.5 rounded-full bg-success" /> Active
@@ -499,7 +499,7 @@ function ProfileTab({
             </>
           ) : (
             <>
-              <div className="mt-3 text-[13px] text-white/70">No active membership.</div>
+              <div className="mt-3 text-13 text-white/70">No active membership.</div>
               {/* Memberships are sold via the Plans screen, not assigned here.
                   A patient with no membership is the typical referral recipient,
                   so the empty state offers "Add referral" — enter the Gold
@@ -542,13 +542,13 @@ function PatientVouchersSummaryCard({
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+        <div className="flex items-center gap-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
           <Gift className="size-3.5" /> Vouchers
         </div>
         {totalIssued > 0 && (
           <Link
             to={`/patients/${patientId}?tab=vouchers`}
-            className="text-[11.5px] text-accent-cyan-hover hover:text-accent-cyan"
+            className="text-11p5 text-accent-cyan-hover hover:text-accent-cyan"
           >
             View all →
           </Link>
@@ -556,10 +556,10 @@ function PatientVouchersSummaryCard({
       </div>
 
       {q.isLoading ? (
-        <div className="mt-3 text-[12px] text-fg-subtle">Loading…</div>
+        <div className="mt-3 text-12 text-fg-subtle">Loading…</div>
       ) : totalIssued === 0 ? (
         <>
-          <div className="mt-3 text-[12.5px] text-fg-muted">No vouchers issued.</div>
+          <div className="mt-3 text-12p5 text-fg-muted">No vouchers issued.</div>
           {canAssign && (
             <Button variant="secondary" size="sm" className="mt-3 w-full justify-center" onClick={onAssignVoucher}>
               <Plus className="size-3.5" /> Assign voucher
@@ -570,14 +570,14 @@ function PatientVouchersSummaryCard({
         <>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div>
-              <div className="text-[11px] text-fg-subtle">Active</div>
-              <div className="text-[14px] font-semibold text-fg nums-tabular">
-                {activeCount} <span className="text-[11px] font-normal text-fg-subtle">/ {totalIssued}</span>
+              <div className="text-11 text-fg-subtle">Active</div>
+              <div className="text-14 font-semibold text-fg nums-tabular">
+                {activeCount} <span className="text-11 font-normal text-fg-subtle">/ {totalIssued}</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-fg-subtle">Balance</div>
-              <div className="text-[14px] font-semibold text-fg nums-tabular">
+              <div className="text-11 text-fg-subtle">Balance</div>
+              <div className="text-14 font-semibold text-fg nums-tabular">
                 {formatCurrency(totalBalance)}
               </div>
             </div>
@@ -596,7 +596,7 @@ function PatientVouchersSummaryCard({
 function DetailRow({ label, value, className }: { label: string; value: React.ReactNode; className?: string }) {
   return (
     <div className={cn('grid grid-cols-[110px_1fr] items-start gap-2', className)}>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dt className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
       <dd className="text-fg break-words">{value}</dd>
     </div>
   );
@@ -606,8 +606,8 @@ function ComingSoonStub({ icon: Icon, label, note }: { icon: typeof CalendarDays
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-hairline px-4 py-12 text-center">
       <Icon className="size-5 text-fg-subtle" />
-      <div className="mt-2 text-[13px] font-medium text-fg">{label}</div>
-      <div className="mt-1 max-w-md text-[12px] text-fg-muted">{note}</div>
+      <div className="mt-2 text-13 font-medium text-fg">{label}</div>
+      <div className="mt-1 max-w-md text-12 text-fg-muted">{note}</div>
     </div>
   );
 }

@@ -187,7 +187,7 @@ export default function DashboardPage() {
 function NoDashboardAccess() {
   return (
     <div className="rounded-xl border border-hairline bg-surface px-6 py-12 text-center">
-      <div className="mx-auto max-w-md text-[13.5px] text-fg-subtle">
+      <div className="mx-auto max-w-md text-13p5 text-fg-subtle">
         You don't have permission to view any dashboard sections. Ask an
         administrator to grant access on your role.
       </div>
@@ -212,7 +212,7 @@ function FdmBootstrapState({
   if (!loading && branches.length === 0) {
     return (
       <div className="rounded-xl border border-hairline bg-surface px-6 py-8 text-center">
-        <div className="mx-auto max-w-md text-[13px] text-fg-subtle">
+        <div className="mx-auto max-w-md text-13 text-fg-subtle">
           No branches assigned. Ask an administrator to attach you to one.
         </div>
       </div>

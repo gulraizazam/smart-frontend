@@ -431,7 +431,7 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={(o) => !o && !saving && onOpenChange(false)}>
       <DialogContent className="max-w-3xl p-0 overflow-hidden">
         <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-3">
-          <DialogTitle className="text-[15px] font-semibold leading-snug">
+          <DialogTitle className="text-15 font-semibold leading-snug">
             {invoice?.patient?.name ?? 'Treatment invoice'}
             {invoice?.doctor?.name && (
               <>
@@ -445,13 +445,13 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
 
         <div className="max-h-[75vh] overflow-y-auto px-5 py-4 space-y-4">
           {invoiceQuery.isLoading && (
-            <div className="flex items-center gap-2 text-[13px] text-fg-muted">
+            <div className="flex items-center gap-2 text-13 text-fg-muted">
               <Loader2 className="size-4 animate-spin" /> Loading invoice…
             </div>
           )}
 
           {errorMsg && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-13 text-danger ring-1 ring-inset ring-danger/20">
               {errorMsg}
             </div>
           )}
@@ -464,11 +464,11 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
               {/* Empty state 1 — the service isn't on any of the
                   patient's plans at all. */}
               {notInAnyPlan && (
-                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-[13px] text-warning ring-1 ring-inset ring-warning/40">
+                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-13 text-warning ring-1 ring-inset ring-warning/40">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <div>
                     <div className="font-semibold">This service isn't in any of the patient's plans.</div>
-                    <p className="mt-0.5 text-[12px] text-warning/90">
+                    <p className="mt-0.5 text-12 text-warning/90">
                       {invoice.service?.name ?? 'This service'} isn't part of any active plan for this patient at this centre. Please add this service to a patient plan to consume it.
                     </p>
                   </div>
@@ -479,11 +479,11 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
                   session of it has already been consumed (no pending
                   session left in any plan). */}
               {allSessionsConsumed && (
-                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-[13px] text-warning ring-1 ring-inset ring-warning/40">
+                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-13 text-warning ring-1 ring-inset ring-warning/40">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <div>
                     <div className="font-semibold">All sessions of this service are already consumed.</div>
-                    <p className="mt-0.5 text-[12px] text-warning/90">
+                    <p className="mt-0.5 text-12 text-warning/90">
                       Every session of {invoice.service?.name ?? 'this service'} in the patient's plans has already been used. Please add the service again in any plan to consume it.
                     </p>
                   </div>
@@ -510,11 +510,11 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
               )}
 
               {!alreadyPaid && !blockedByPlan && pickedService && lockReason && (
-                <div role="alert" className="flex items-start gap-2 rounded-lg bg-danger-soft p-3 text-[13px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="flex items-start gap-2 rounded-lg bg-danger-soft p-3 text-13 text-danger ring-1 ring-inset ring-danger/20">
                   <Lock className="mt-0.5 size-4 shrink-0" />
                   <div>
                     <div className="font-semibold">Cannot consume this service yet.</div>
-                    <p className="mt-0.5 text-[12px]">{lockReason}</p>
+                    <p className="mt-0.5 text-12">{lockReason}</p>
                   </div>
                 </div>
               )}
@@ -531,11 +531,11 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
               )}
 
               {!alreadyPaid && priceQuery.data && liveOutstanding > 0 && !lockReason && (
-                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-[13px] text-warning ring-1 ring-inset ring-warning/40">
+                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-13 text-warning ring-1 ring-inset ring-warning/40">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <div>
                     <div className="font-semibold">Add the related payment to the plan to proceed.</div>
-                    <p className="mt-0.5 text-[12px] text-warning/90">
+                    <p className="mt-0.5 text-12 text-warning/90">
                       Outstanding {fmt(liveOutstanding)} — collect cash or top up the plan balance before invoicing.
                     </p>
                   </div>
@@ -543,7 +543,7 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
               )}
 
               {saveError && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                   {saveError}
                 </div>
               )}
@@ -591,7 +591,7 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
               </div>
 
               {alreadyPaid && (
-                <p className="pt-1 text-center text-[12px] text-fg-muted">
+                <p className="pt-1 text-center text-12 text-fg-muted">
                   This treatment is already invoiced — Print Invoice reprints the saved invoice.
                 </p>
               )}
@@ -611,13 +611,13 @@ function Branding({ invoice }: { invoice: TreatmentInvoice }) {
   return (
     <div className="flex items-start justify-between gap-4 rounded-lg bg-surface/40 px-4 py-3 ring-1 ring-inset ring-hairline">
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] font-bold tracking-wider text-fg uppercase">
+        <div className="text-14 font-bold tracking-wider text-fg uppercase">
           {acct?.name ?? 'Cutera Aesthetics'}
         </div>
         {loc?.address && (
-          <div className="mt-1 text-[12px] text-fg-muted">{loc.address}.</div>
+          <div className="mt-1 text-12 text-fg-muted">{loc.address}.</div>
         )}
-        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11.5px] text-fg-subtle nums-tabular">
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-11p5 text-fg-subtle nums-tabular">
           {loc?.fdo_phone && <span>Phone. {loc.fdo_phone}</span>}
           {acct?.email && <span>| Email. {acct.email}</span>}
           <span>| www.cuteraesthetics.com</span>
@@ -625,7 +625,7 @@ function Branding({ invoice }: { invoice: TreatmentInvoice }) {
           {loc?.stn && <span>| STN. {loc.stn}</span>}
         </div>
       </div>
-      <div className="shrink-0 rounded-md bg-fg px-3 py-1.5 text-[13px] font-semibold tracking-[0.2em] text-elevated">
+      <div className="shrink-0 rounded-md bg-fg px-3 py-1.5 text-13 font-semibold tracking-[0.2em] text-elevated">
         INVOICE
       </div>
     </div>
@@ -634,7 +634,7 @@ function Branding({ invoice }: { invoice: TreatmentInvoice }) {
 
 function DateBlock({ invoice }: { invoice: TreatmentInvoice }) {
   return (
-    <div className="text-[12.5px] text-fg-muted nums-tabular">
+    <div className="text-12p5 text-fg-muted nums-tabular">
       <div>{formatNow()}</div>
       {invoice.patient && (
         <div>
@@ -657,7 +657,7 @@ function PlanPicker({
   disabled: boolean;
 }) {
   return (
-    <label className="block text-[12px] font-medium text-fg-muted">
+    <label className="block text-12 font-medium text-fg-muted">
       Plan <span className="text-danger">*</span>
       <Select
         value={value ? String(value) : ''}
@@ -710,7 +710,7 @@ function BundleTable({
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 rounded-lg bg-surface/30 p-3 text-[12.5px] text-fg-muted ring-1 ring-inset ring-hairline">
+      <div className="flex items-center gap-2 rounded-lg bg-surface/30 p-3 text-12p5 text-fg-muted ring-1 ring-inset ring-hairline">
         <Loader2 className="size-3.5 animate-spin" /> Loading plan details…
       </div>
     );
@@ -718,7 +718,7 @@ function BundleTable({
 
   if (!data || bundleRows.length === 0) {
     return (
-      <div className="rounded-lg bg-surface/30 p-3 text-center text-[12.5px] text-fg-subtle ring-1 ring-inset ring-hairline">
+      <div className="rounded-lg bg-surface/30 p-3 text-center text-12p5 text-fg-subtle ring-1 ring-inset ring-hairline">
         No bundles configured for this plan.
       </div>
     );
@@ -726,8 +726,8 @@ function BundleTable({
 
   return (
     <div className="overflow-hidden rounded-lg ring-1 ring-inset ring-hairline">
-      <table className="min-w-full text-[12.5px]">
-        <thead className="bg-surface/60 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <table className="min-w-full text-12p5">
+        <thead className="bg-surface/60 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
           <tr>
             <th className="px-3 py-2 text-left" style={{ width: '40px' }}></th>
             <th className="px-3 py-2 text-left">Service</th>
@@ -775,13 +775,13 @@ function BundleRow({
         <td className="px-3 py-2 font-semibold text-fg" colSpan={4}>
           {bundle.bundlename ?? `Bundle #${bundle.id}`}
           {bundle.discountname && (
-            <span className="ml-2 inline-flex items-center rounded bg-accent-cyan/10 px-1.5 py-0.5 text-[11px] font-medium text-accent-cyan-hover">
+            <span className="ml-2 inline-flex items-center rounded bg-accent-cyan/10 px-1.5 py-0.5 text-11 font-medium text-accent-cyan-hover">
               {bundle.discountname}
             </span>
           )}
         </td>
         <td className="px-3 py-2 text-right nums-tabular">{fmt(num(bundle.tax_including_price))}</td>
-        <td className="px-3 py-2 text-center text-[11px] text-fg-subtle uppercase">Bundle</td>
+        <td className="px-3 py-2 text-center text-11 text-fg-subtle uppercase">Bundle</td>
       </tr>
       {services.map((svc) => {
         const consumed = !!svc.is_consumed;
@@ -812,7 +812,7 @@ function BundleRow({
             <td className="px-3 py-2 text-right nums-tabular">{fmt(num(svc.tax_exclusive_price))}</td>
             <td className="px-3 py-2 text-right nums-tabular">{fmt(num(svc.tax_percentage), 2)}</td>
             <td className="px-3 py-2 text-right nums-tabular">{fmt(num(svc.tax_including_price))}</td>
-            <td className="px-3 py-2 text-center text-[11px]">
+            <td className="px-3 py-2 text-center text-11">
               {consumed
                 ? <span className="rounded bg-success/10 px-1.5 py-0.5 font-medium text-success">Consumed</span>
                 : <span className="rounded bg-elevated px-1.5 py-0.5 font-medium text-fg-muted ring-1 ring-inset ring-hairline">Available</span>
@@ -870,7 +870,7 @@ function PriceSummary({
       </div>
       {needsCash && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block text-[12px] font-medium text-fg-muted">
+          <label className="block text-12 font-medium text-fg-muted">
             Cash received
             <input
               type="number"
@@ -880,11 +880,11 @@ function PriceSummary({
               onChange={(e) => onCashChange(e.target.value)}
               disabled={disabled}
               placeholder="0"
-              className="mt-1 h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 nums-tabular"
+              className="mt-1 h-9 w-full rounded-lg bg-elevated px-3 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 nums-tabular"
             />
           </label>
           {price.remaining > 0 && (
-            <div className="block text-[11px] text-fg-subtle leading-snug pt-5">
+            <div className="block text-11 text-fg-subtle leading-snug pt-5">
               <span className="font-medium text-fg-muted">Remaining bundle:</span> Rs. {fmt(price.remaining)} — partial bundle consumption.
             </div>
           )}
@@ -911,8 +911,8 @@ function Tile({
         : 'bg-elevated text-fg ring-hairline';
   return (
     <div className={`rounded-lg px-3 py-2 ring-1 ring-inset ${toneClass}`}>
-      <div className="text-[11px] font-medium uppercase tracking-wide opacity-70">{label}</div>
-      <div className="text-[14px] font-semibold nums-tabular">{value}</div>
+      <div className="text-11 font-medium uppercase tracking-wide opacity-70">{label}</div>
+      <div className="text-14 font-semibold nums-tabular">{value}</div>
     </div>
   );
 }

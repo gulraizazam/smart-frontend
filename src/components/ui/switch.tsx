@@ -91,7 +91,7 @@ export const Switch = forwardRef<HTMLSelectElement, SwitchProps>(
         {showLabel && (
           <span
             className={cn(
-              'text-[12.5px] font-medium',
+              'text-12p5 font-medium',
               isOn ? 'text-success' : 'text-fg-muted',
               props.disabled && 'opacity-50',
             )}

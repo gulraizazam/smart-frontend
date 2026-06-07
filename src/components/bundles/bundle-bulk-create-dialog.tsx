@@ -232,7 +232,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
         {/* Config strip — Sessions + Discount, always visible */}
         <div className="flex items-center gap-3 border-b border-hairline bg-surface/40 px-5 py-3">
           <div className="flex items-center gap-2">
-            <Label htmlFor="sb-bulk-sessions" className="text-[12px] font-medium text-fg-muted">
+            <Label htmlFor="sb-bulk-sessions" className="text-12 font-medium text-fg-muted">
               Sessions
             </Label>
             <Input
@@ -248,7 +248,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
             />
           </div>
           <div className="flex items-center gap-2">
-            <Label htmlFor="sb-bulk-discount" className="text-[12px] font-medium text-fg-muted">
+            <Label htmlFor="sb-bulk-discount" className="text-12 font-medium text-fg-muted">
               Discount
             </Label>
             <div className="relative">
@@ -263,12 +263,12 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
                 onChange={(e) => setDiscount(e.target.value)}
                 className="no-spinner h-8 w-24 nums-tabular pr-7"
               />
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12px] text-fg-subtle">
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-12 text-fg-subtle">
                 %
               </span>
             </div>
           </div>
-          <div className="ml-auto text-[11.5px] text-fg-subtle">
+          <div className="ml-auto text-11p5 text-fg-subtle">
             Applied to every selected service
           </div>
         </div>
@@ -289,7 +289,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
             type="button"
             onClick={toggleAllCollapsed}
             disabled={loading || allCategoryNames.size === 0 || isSearching}
-            className="text-[12px] font-medium text-fg-muted hover:text-fg disabled:opacity-50"
+            className="text-12 font-medium text-fg-muted hover:text-fg disabled:opacity-50"
             title={isSearching ? 'Disabled while searching' : undefined}
           >
             {allCollapsed ? 'Expand all' : 'Collapse all'}
@@ -299,7 +299,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
             type="button"
             onClick={toggleAll}
             disabled={loading || allFilteredIds.size === 0}
-            className="text-[12px] font-medium text-accent-cyan-hover hover:underline disabled:opacity-50"
+            className="text-12 font-medium text-accent-cyan-hover hover:underline disabled:opacity-50"
           >
             {allSelected ? 'Clear all' : 'Select all'}
           </button>
@@ -308,12 +308,12 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
         {/* Service list — fills remaining height, scrolls */}
         <div className="min-h-0 flex-1 overflow-y-auto">
           {loading && (
-            <div className="px-5 py-10 text-center text-[13px] text-fg-muted">
+            <div className="px-5 py-10 text-center text-13 text-fg-muted">
               Loading services…
             </div>
           )}
           {!loading && grouped.length === 0 && (
-            <div className="px-5 py-10 text-center text-[13px] text-fg-muted">
+            <div className="px-5 py-10 text-center text-13 text-fg-muted">
               {search ? 'No services match your search.' : 'No services available.'}
             </div>
           )}
@@ -346,10 +346,10 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
                     onClick={(e) => e.stopPropagation()}
                     className="size-4 cursor-pointer"
                   />
-                  <span className="text-[12px] font-semibold uppercase tracking-wider text-fg">
+                  <span className="text-12 font-semibold uppercase tracking-wider text-fg">
                     {cat}
                   </span>
-                  <span className="text-[11.5px] text-fg-subtle">
+                  <span className="text-11p5 text-fg-subtle">
                     {selCount > 0 ? `${selCount} of ${items.length}` : `${items.length}`}
                   </span>
                 </button>
@@ -361,7 +361,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
                         <li key={s.id}>
                           <label
                             className={cn(
-                              'flex cursor-pointer items-center gap-3 px-5 py-2 text-[13px] hover:bg-surface/40',
+                              'flex cursor-pointer items-center gap-3 px-5 py-2 text-13 hover:bg-surface/40',
                               checked && 'bg-accent-cyan/5',
                             )}
                           >
@@ -372,7 +372,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
                               className="size-4 cursor-pointer"
                             />
                             <span className="min-w-0 flex-1 truncate text-fg">{s.name}</span>
-                            <span className="nums-tabular text-[12.5px] text-fg-subtle">
+                            <span className="nums-tabular text-12p5 text-fg-subtle">
                               {fmt(Number(s.price))}
                             </span>
                           </label>
@@ -389,7 +389,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
         {error && (
           <div
             role="alert"
-            className="border-t border-danger/20 bg-danger-soft px-5 py-2 text-[12.5px] text-danger"
+            className="border-t border-danger/20 bg-danger-soft px-5 py-2 text-12p5 text-danger"
           >
             {error}
           </div>
@@ -397,7 +397,7 @@ export function BundleBulkCreateDialog({ open, onOpenChange }: Props) {
 
         {/* Summary + actions — sticky bottom bar */}
         <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3 sm:items-center sm:justify-between">
-          <div className="flex items-baseline gap-3 text-[12.5px]">
+          <div className="flex items-baseline gap-3 text-12p5">
             <span className="font-medium text-fg">
               {selected.size} selected
             </span>

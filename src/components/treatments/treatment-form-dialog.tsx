@@ -612,12 +612,12 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
               )}
             />
             {serviceLocked && (
-              <p className="mt-1 text-[11.5px] text-fg-muted">
+              <p className="mt-1 text-11p5 text-fg-muted">
                 {lockReasonForArrived('service')}
               </p>
             )}
             {errors.service_id && (
-              <p className="mt-1 text-[12px] text-danger">{errors.service_id.message}</p>
+              <p className="mt-1 text-12 text-danger">{errors.service_id.message}</p>
             )}
           </section>
 
@@ -650,12 +650,12 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   )}
                 />
                 {doctorLocked && (
-                  <p className="mt-1 text-[11.5px] text-fg-muted">
+                  <p className="mt-1 text-11p5 text-fg-muted">
                     {lockReasonForArrived('doctor')}
                   </p>
                 )}
                 {errors.doctor_id && (
-                  <p className="mt-1 text-[12px] text-danger">{errors.doctor_id.message}</p>
+                  <p className="mt-1 text-12 text-danger">{errors.doctor_id.message}</p>
                 )}
               </div>
               {/* Machine picker removed — `resource_id` stays in the
@@ -672,7 +672,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                     {...register('scheduled_date')}
                   />
                   {errors.scheduled_date && (
-                    <p className="mt-1 text-[12px] text-danger">{errors.scheduled_date.message}</p>
+                    <p className="mt-1 text-12 text-danger">{errors.scheduled_date.message}</p>
                   )}
                 </div>
                 <div>
@@ -694,12 +694,12 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                     })}
                   />
                   {errors.scheduled_time && (
-                    <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
+                    <p className="mt-1 text-12 text-danger">{errors.scheduled_time.message}</p>
                   )}
                 </div>
               </div>
               {scheduleLocked && (
-                <p className="text-[11.5px] text-fg-muted">
+                <p className="text-11p5 text-fg-muted">
                   {lockReasonForArrived('schedule')}
                 </p>
               )}
@@ -709,7 +709,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
           {/* Patient block — create mode only */}
           {mode === 'create' && (
           <section className="rounded-lg bg-elevated p-3 ring-1 ring-inset ring-hairline space-y-3">
-            <div className="text-[13px] font-medium text-fg">Patient</div>
+            <div className="text-13 font-medium text-fg">Patient</div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -731,23 +731,23 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                     {phoneStatus === 'not-found' && <UserPlus className="size-3.5 text-accent-cyan-hover" />}
                   </div>
                 </div>
-                {errors.phone && <p className="mt-1 text-[12px] text-danger">{errors.phone.message}</p>}
+                {errors.phone && <p className="mt-1 text-12 text-danger">{errors.phone.message}</p>}
                 {phoneStatus === 'searching' && !errors.phone && (
-                  <p className="mt-1 text-[11.5px] text-fg-muted">Searching patient records…</p>
+                  <p className="mt-1 text-11p5 text-fg-muted">Searching patient records…</p>
                 )}
                 {phoneStatus === 'found' && !errors.phone && (
-                  <p className="mt-1 text-[11.5px] text-success">
+                  <p className="mt-1 text-11p5 text-success">
                     Found <span className="font-medium">{foundName || 'patient'}</span> — name filled in below.
                   </p>
                 )}
                 {phoneStatus === 'not-found' && !errors.phone && (
                   <div className="mt-1.5 rounded-md bg-warning-soft px-2 py-1.5 ring-1 ring-inset ring-warning/40">
-                    <p className="text-[11.5px] text-warning">
+                    <p className="text-11p5 text-warning">
                       No registered patient with this phone. Patients can only be added through a consultation booking.
                     </p>
                     <button
                       type="button"
-                      className="mt-1 text-[11.5px] font-medium text-accent-cyan-hover underline-offset-2 hover:underline"
+                      className="mt-1 text-11p5 font-medium text-accent-cyan-hover underline-offset-2 hover:underline"
                       onClick={() => {
                         onOpenChange(false);
                         navigate('/consultations');
@@ -767,7 +767,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   className={lockName ? 'bg-surface cursor-not-allowed' : undefined}
                   {...register('patient_name')}
                 />
-                {errors.patient_name && <p className="mt-1 text-[12px] text-danger">{errors.patient_name.message}</p>}
+                {errors.patient_name && <p className="mt-1 text-12 text-danger">{errors.patient_name.message}</p>}
               </div>
             </div>
 
@@ -800,7 +800,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
                   })}
                 />
                 {errors.scheduled_time && (
-                  <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
+                  <p className="mt-1 text-12 text-danger">{errors.scheduled_time.message}</p>
                 )}
               </div>
             </div>
@@ -878,11 +878,11 @@ function LastTreatmentWarning({
       role="alert"
       className="rounded-lg bg-warning-soft p-3 ring-1 ring-inset ring-warning/40"
     >
-      <div className="text-[13px] font-medium text-warning">
+      <div className="text-13 font-medium text-warning">
         The last session for this treatment was performed by{' '}
         <span className="font-semibold">{lastTreatment.doctor_name}</span>.
       </div>
-      <div className="mt-2 space-y-1.5 text-[12.5px] text-fg">
+      <div className="mt-2 space-y-1.5 text-12p5 text-fg">
         <label className="flex items-start gap-2">
           <input
             type="radio"
@@ -915,7 +915,7 @@ function LastTreatmentWarning({
           </label>
         )}
         {!canEditDoctor && previousDisabled && (
-          <p className="text-[12px] text-danger">
+          <p className="text-12 text-danger">
             You don't have permission to override the previous doctor — pick a different time slot when {lastTreatment.doctor_name} is available.
           </p>
         )}

@@ -192,7 +192,7 @@ export function TimeOffDialog({
 
         <div className="px-5 py-4 space-y-3">
           {isEdit && detail.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+            <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Loading…
             </div>
           )}
@@ -251,11 +251,11 @@ export function TimeOffDialog({
               />
             </div>
           </div>
-          <p className="text-[11.5px] text-fg-subtle">
+          <p className="text-11p5 text-fg-subtle">
             Leave both blank for a full-day absence.
           </p>
 
-          <label className="flex items-center gap-2 text-[12.5px] text-fg">
+          <label className="flex items-center gap-2 text-12p5 text-fg">
             <input
               type="checkbox"
               checked={values.is_repeat}
@@ -288,12 +288,12 @@ export function TimeOffDialog({
               value={values.description}
               onChange={(e) => update('description', e.target.value)}
               placeholder="Optional notes for the team…"
-              className="mt-1 w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="mt-1 w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

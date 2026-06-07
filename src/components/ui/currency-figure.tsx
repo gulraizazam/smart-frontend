@@ -25,7 +25,7 @@ export function CurrencyFigure({
   className?: string;
   /** Size the muted symbol (colour/weight come from the base). */
   symbolClassName?: string;
-  /** Size + tone the number (e.g. `text-[20px] text-warning`). */
+  /** Size + tone the number (e.g. `text-20 text-warning`). */
   valueClassName?: string;
 }) {
   const { symbol, value } = formatCurrencyParts(amount);

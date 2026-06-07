@@ -38,14 +38,14 @@ export function PresetChip({
       onClick={onToggle}
       title={title}
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium transition',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-11 font-medium transition',
         active
           ? cn('ring-1', toneActive)
           : 'bg-elevated text-fg-subtle ring-1 ring-hairline hover:ring-slate-300 hover:text-fg',
       )}
     >
       {label}
-      {active && <span className="text-[11px] opacity-70">✕</span>}
+      {active && <span className="text-11 opacity-70">✕</span>}
     </button>
   );
 }

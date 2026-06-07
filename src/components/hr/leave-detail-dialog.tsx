@@ -92,14 +92,14 @@ export function LeaveDetailDialog({
         />
 
         {detail.isLoading ? (
-          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-13">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : !d ? (
-          <div className="px-5 py-4 text-[12.5px] text-fg-muted">Not found.</div>
+          <div className="px-5 py-4 text-12p5 text-fg-muted">Not found.</div>
         ) : (
           <div className="max-h-[65vh] overflow-y-auto px-5 py-4 space-y-4">
-            <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-2 text-[13px]">
+            <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-2 text-13">
               <Row label="Leave type">{d.leave_type?.name ?? '—'}</Row>
               <Row label="Duration">
                 <span className="text-fg">{d.duration_label ?? d.duration_type ?? '—'}</span>
@@ -139,17 +139,17 @@ export function LeaveDetailDialog({
 
             {canApproveNow && (
               <div className="rounded-lg bg-surface p-3 ring-1 ring-inset ring-hairline space-y-2">
-                <Label className="text-[11.5px]">Review notes (optional)</Label>
+                <Label className="text-11p5">Review notes (optional)</Label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   maxLength={1000}
                   rows={3}
                   placeholder="Message that accompanies the decision — shown to the employee."
-                  className="w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 />
                 {approve.error && (
-                  <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                  <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                     {(approve.error as ApiError).message}
                   </div>
                 )}
@@ -197,7 +197,7 @@ export function LeaveDetailDialog({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle pt-0.5">{label}</dt>
+      <dt className="text-11 font-medium uppercase tracking-wide text-fg-subtle pt-0.5">{label}</dt>
       <dd className="text-fg break-words">{children}</dd>
     </>
   );

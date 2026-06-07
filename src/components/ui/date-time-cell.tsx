@@ -28,20 +28,20 @@ export function DateTimeCell({
   const { date, time } = formatTableDate(value);
 
   if (date === '—') {
-    return <span className="text-[11.5px] text-fg-subtle/60">—</span>;
+    return <span className="text-11p5 text-fg-subtle/60">—</span>;
   }
 
   const showTime = !dateOnly && !!time;
 
   if (inline || !showTime) {
     return (
-      <span className="whitespace-nowrap text-[11.5px] tabular-nums">
+      <span className="whitespace-nowrap text-11p5 tabular-nums">
         {date}
         {showTime && (
           <>
             {' '}
             <span className="text-fg-subtle/60">·</span>{' '}
-            <span className="text-[11px]">{time}</span>
+            <span className="text-11">{time}</span>
           </>
         )}
       </span>
@@ -49,9 +49,9 @@ export function DateTimeCell({
   }
 
   return (
-    <div className="text-[11.5px] tabular-nums">
+    <div className="text-11p5 tabular-nums">
       <div>{date}</div>
-      <div className="text-[11px]">{time}</div>
+      <div className="text-11">{time}</div>
     </div>
   );
 }

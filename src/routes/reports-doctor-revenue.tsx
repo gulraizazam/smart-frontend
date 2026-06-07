@@ -101,7 +101,7 @@ export default function DoctorRevenueReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Doctor Revenue Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -120,7 +120,7 @@ export default function DoctorRevenueReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Doctor Revenue Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Package payments attributed to each doctor, with refunds netted out.
         </p>
       </div>
@@ -160,7 +160,7 @@ export default function DoctorRevenueReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -206,7 +206,7 @@ export default function DoctorRevenueReportPage() {
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
       {report.data?.meta.message && rows.length === 0 && (
-        <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[12.5px] text-warning">
+        <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-12p5 text-warning">
           {report.data.meta.message}
         </div>
       )}
@@ -235,20 +235,20 @@ export default function DoctorRevenueReportPage() {
       {/* Table */}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <Stethoscope className="size-4 text-accent-cyan" /> Doctor revenue
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {filteredRows.length} of {rows.length} {rows.length === 1 ? 'doctor' : 'doctors'}
             </span>
           </h2>
-          <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+          <label className="inline-flex items-center gap-1.5 text-12 text-fg-muted">
             <Search className="size-3.5 text-fg-subtle" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search doctor…"
-              className="h-8 w-56 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-56 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </label>
         </header>
@@ -274,29 +274,29 @@ export default function DoctorRevenueReportPage() {
             )}
             {!report.isPending && filteredRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={3} className="py-12 text-center text-13 text-fg-muted">
                   {search ? `No doctors match "${search}".` : 'No revenue recorded for these filters.'}
                 </TableCell>
               </TableRow>
             )}
             {filteredRows.map((r) => (
               <TableRow key={`d-${r.doctor_id}`}>
-                <TableCell className="py-2 pl-4 text-[13px] font-medium text-fg">
+                <TableCell className="py-2 pl-4 text-13 font-medium text-fg">
                   {r.doctor_name}
                   {r.doctor_id === 0 && (
-                    <Badge variant="neutral" className="ml-2 text-[11px]">
+                    <Badge variant="neutral" className="ml-2 text-11">
                       Unassigned
                     </Badge>
                   )}
                 </TableCell>
-                <TableCell className="text-end text-[13px] font-semibold tabular-nums text-fg">
+                <TableCell className="text-end text-13 font-semibold tabular-nums text-fg">
                   {formatCurrency(r.total_revenue)}
                 </TableCell>
                 <TableCell className="pr-4 text-end">
                   <button
                     type="button"
                     onClick={() => openDoctor(r)}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-accent-cyan hover:bg-accent-cyan/10"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-11p5 font-medium text-accent-cyan hover:bg-accent-cyan/10"
                   >
                     Detail
                   </button>
@@ -337,11 +337,11 @@ function DetailDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium text-fg-muted hover:bg-surface hover:text-fg"
+          className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-12p5 font-medium text-fg-muted hover:bg-surface hover:text-fg"
         >
           <ArrowLeft className="size-3.5" /> Back
         </button>
-        <h2 className="text-[14px] font-semibold text-fg">{doctorName}</h2>
+        <h2 className="text-14 font-semibold text-fg">{doctorName}</h2>
         {isPending && <Spinner />}
       </header>
       {totals && (
@@ -377,7 +377,7 @@ function DetailDrawer({
           )}
           {!isPending && tx.length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="py-10 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={6} className="py-10 text-center text-13 text-fg-muted">
                 No transactions for this doctor in the selected window.
               </TableCell>
             </TableRow>
@@ -386,22 +386,22 @@ function DetailDrawer({
             const isRefund = t.cash_flow === 'out';
             return (
               <TableRow key={`tx-${t.id}`}>
-                <TableCell className="py-2 pl-4 text-[12px] tabular-nums text-fg-muted">
+                <TableCell className="py-2 pl-4 text-12 tabular-nums text-fg-muted">
                   {t.created_at?.slice(0, 16) ?? '—'}
                 </TableCell>
-                <TableCell className="text-[12.5px] text-fg">{t.patient_name ?? '—'}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">
+                <TableCell className="text-12p5 text-fg">{t.patient_name ?? '—'}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">
                   <span className="line-clamp-1">{t.package_name ?? '—'}</span>
                 </TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{t.payment_mode ?? '—'}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{t.payment_mode ?? '—'}</TableCell>
                 <TableCell>
-                  <Badge variant={isRefund ? 'danger' : 'success'} dot className="text-[11px]">
+                  <Badge variant={isRefund ? 'danger' : 'success'} dot className="text-11">
                     {isRefund ? 'Refund' : 'Payment'}
                   </Badge>
                 </TableCell>
                 <TableCell
                   className={cn(
-                    'pr-4 text-end text-[13px] tabular-nums',
+                    'pr-4 text-end text-13 tabular-nums',
                     isRefund ? 'text-danger' : 'text-fg',
                   )}
                 >
@@ -435,8 +435,8 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="mt-0.5 text-18 font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
 }
@@ -457,8 +457,8 @@ function DetailKpi({
         : 'text-accent-cyan';
   return (
     <div>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className={cn('mt-0.5 text-[16px] font-semibold tabular-nums', tone)}>{value}</div>
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className={cn('mt-0.5 text-16 font-semibold tabular-nums', tone)}>{value}</div>
     </div>
   );
 }

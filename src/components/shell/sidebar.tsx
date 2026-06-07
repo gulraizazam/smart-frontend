@@ -85,7 +85,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
           {collapsed ? (
             <div
               aria-label="Cutera"
-              className="flex size-7 items-center justify-center rounded-md bg-gradient-to-br from-brand-blue to-accent-cyan text-[11px] font-bold text-white"
+              className="flex size-7 items-center justify-center rounded-md bg-gradient-to-br from-brand-blue to-accent-cyan text-11 font-bold text-white"
             >
               C
             </div>
@@ -129,7 +129,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter menu…"
-                className="min-w-0 flex-1 bg-transparent text-[13px] text-white/90 placeholder:text-white/40 focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent text-13 text-white/90 placeholder:text-white/40 focus:outline-none"
                 aria-label="Filter menu"
               />
             </label>
@@ -156,7 +156,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                     onMobileClose();
                   }}
                   className={cn(
-                    'group flex items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white',
+                    'group flex items-center gap-3 rounded-lg px-2.5 py-2 text-13 font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white',
                     active && 'bg-white/10 text-white shadow-[inset_3px_0_0_var(--color-accent-cyan)]',
                     collapsed && 'justify-center px-2',
                   )}
@@ -193,7 +193,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                     }
                   }}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white',
+                    'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-13 font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white',
                     (isOpen || groupHasActive) && 'text-white',
                     collapsed && 'justify-center px-2',
                   )}
@@ -222,7 +222,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                       {g.items.map((sub, i) =>
                         isSubsection(sub) ? (
                           <div key={`sub-${i}`}>
-                            <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-white/30">
+                            <div className="px-3 pb-1 pt-3 text-11 font-semibold uppercase tracking-[0.1em] text-white/30">
                               {sub.label}
                             </div>
                             {sub.items.map((leaf) => (
@@ -241,7 +241,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
           })}
 
           {filtered.length === 0 && (
-            <div className="px-3 py-6 text-center text-[12px] text-white/40">
+            <div className="px-3 py-6 text-center text-12 text-white/40">
               No menu matches “{query}”
             </div>
           )}
@@ -255,8 +255,8 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
           <UserAvatar className="size-8 shrink-0" name={userName} />
           {!collapsed && (
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[12.5px] font-medium text-white">{userName}</div>
-              <div className="truncate text-[11px] text-white/40">{userRole}</div>
+              <div className="truncate text-12p5 font-medium text-white">{userName}</div>
+              <div className="truncate text-11 text-white/40">{userRole}</div>
             </div>
           )}
         </div>
@@ -264,7 +264,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
         {/* Build provenance — what commit is live. deploy-crm3.sh stamps the
             git short SHA (VITE_COMMIT); a plain local build shows 'dev'. */}
         {!collapsed && (
-          <div className="shrink-0 px-3 pb-2 text-[11px] text-white/25" title="Deployed build">
+          <div className="shrink-0 px-3 pb-2 text-11 text-white/25" title="Deployed build">
             build {__APP_COMMIT__}
           </div>
         )}
@@ -275,7 +275,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
 
 function SoonPill() {
   return (
-    <span className="ml-auto rounded-full bg-accent-cyan/15 px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide text-accent-cyan">
+    <span className="ml-auto rounded-full bg-accent-cyan/15 px-1.5 py-px text-11 font-semibold uppercase tracking-wide text-accent-cyan">
       Soon
     </span>
   );
@@ -306,7 +306,7 @@ function SubLink({
       onClick={handleClick}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-2 rounded-md py-1.5 pl-9 pr-2.5 text-[12.5px] text-white/65 transition-colors hover:bg-white/5 hover:text-white',
+          'group relative flex items-center gap-2 rounded-md py-1.5 pl-9 pr-2.5 text-12p5 text-white/65 transition-colors hover:bg-white/5 hover:text-white',
           isActive && leaf.implemented !== false && 'bg-white/10 font-medium text-white',
         )
       }

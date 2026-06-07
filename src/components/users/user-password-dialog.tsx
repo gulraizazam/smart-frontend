@@ -123,33 +123,33 @@ export function UserPasswordDialog({
             {submit.error && !(submit.error instanceof ApiError && submit.error.status === 422) && (
               <div
                 role="alert"
-                className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+                className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20"
               >
                 {(submit.error as Error).message}
               </div>
             )}
             <div className="space-y-1">
-              <Label className="text-[11.5px]">New password</Label>
+              <Label className="text-11p5">New password</Label>
               <PasswordInput
                 {...register('password')}
                 autoComplete="new-password"
                 className="h-9"
               />
               {errors.password && (
-                <p role="alert" className="text-[11px] text-danger">
+                <p role="alert" className="text-11 text-danger">
                   {errors.password.message}
                 </p>
               )}
             </div>
             <div className="space-y-1">
-              <Label className="text-[11.5px]">Confirm password</Label>
+              <Label className="text-11p5">Confirm password</Label>
               <PasswordInput
                 {...register('password_confirmation')}
                 autoComplete="new-password"
                 className="h-9"
               />
               {errors.password_confirmation && (
-                <p role="alert" className="text-[11px] text-danger">
+                <p role="alert" className="text-11 text-danger">
                   {errors.password_confirmation.message}
                 </p>
               )}

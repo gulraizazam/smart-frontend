@@ -174,7 +174,7 @@ export function PlanCashEditDialog({
             </div>
 
             {save.error && (
-              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                 {save.error instanceof ApiError ? save.error.message : (save.error as Error).message}
               </div>
             )}

@@ -169,7 +169,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
   const accentBorder = '#e5e7eb';
 
   return (
-    <div className="min-h-screen bg-white text-[13px] text-black antialiased">
+    <div className="min-h-screen bg-white text-13 text-black antialiased">
       <style>{`
         @page { size: A4; margin: 18mm 14mm 14mm 14mm; }
         @media print {
@@ -188,8 +188,8 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
             alt={acc?.name ?? 'Cutera Aesthetics'}
             className="mb-4 h-[22px] w-auto object-contain"
           />
-          <p className="text-[12px] font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-neutral-700">
+          <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
+          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
             <span className="px-2">|</span>
             <span>Email. {acc?.email ?? ''}</span>
@@ -209,28 +209,28 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
         >
           <div className="flex-1 py-3">
             <div
-              className="text-[11px] font-bold uppercase tracking-[0.2em]"
+              className="text-11 font-bold uppercase tracking-[0.2em]"
               style={{ color: accent }}
             >
               {docTypeLabel}
             </div>
-            <div className="mt-0.5 text-[20px] font-bold leading-tight text-black">
+            <div className="mt-0.5 text-20 font-bold leading-tight text-black">
               {d?.service_name ?? docTypeLabel}
             </div>
             {isComplimentary && (
               <div
-                className="mt-1 inline-block rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider"
+                className="mt-1 inline-block rounded px-2 py-0.5 text-11 font-bold uppercase tracking-wider"
                 style={{ background: accentSoft, color: accent, border: `1px solid ${accentBorder}` }}
               >
                 Complimentary
               </div>
             )}
           </div>
-          <div className="flex flex-col items-end justify-center py-3 text-right text-[11px] tabular-nums">
-            <div className="text-neutral-500 uppercase tracking-wider text-[11px]">Reference</div>
-            <div className="text-[14px] font-bold">{invoiceRef}</div>
-            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-[11px]">Issued</div>
-            <div className="text-[11.5px] font-semibold">{dateLine} · {timeLine}</div>
+          <div className="flex flex-col items-end justify-center py-3 text-right text-11 tabular-nums">
+            <div className="text-neutral-500 uppercase tracking-wider text-11">Reference</div>
+            <div className="text-14 font-bold">{invoiceRef}</div>
+            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-11">Issued</div>
+            <div className="text-11p5 font-semibold">{dateLine} · {timeLine}</div>
           </div>
         </section>
 
@@ -241,45 +241,45 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
             style={{ background: accentSoft, border: `1px solid ${accentBorder}` }}
           >
             <div
-              className="text-[11px] font-bold uppercase tracking-[0.18em]"
+              className="text-11 font-bold uppercase tracking-[0.18em]"
               style={{ color: accent }}
             >
               Patient
             </div>
-            <div className="mt-1 text-[14px] font-semibold text-black leading-tight">
+            <div className="mt-1 text-14 font-semibold text-black leading-tight">
               {patientName}
             </div>
             {invoice.patient?.id ? (
-              <div className="mt-0.5 text-[11px] text-neutral-600 tabular-nums">
+              <div className="mt-0.5 text-11 text-neutral-600 tabular-nums">
                 Patient ID · <strong className="text-black">C-{invoice.patient.id}</strong>
               </div>
             ) : null}
             {invoice.patient?.phone ? (
-              <div className="text-[11px] text-neutral-600">{invoice.patient.phone}</div>
+              <div className="text-11 text-neutral-600">{invoice.patient.phone}</div>
             ) : null}
           </div>
           <div
             className="rounded-md p-3"
             style={{ background: '#f8fafc', border: '1px solid #e5e7eb' }}
           >
-            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-neutral-500">
+            <div className="text-11 font-bold uppercase tracking-[0.18em] text-neutral-500">
               {partyLabel}
             </div>
-            <div className="mt-1 text-[14px] font-semibold text-black leading-tight">
+            <div className="mt-1 text-14 font-semibold text-black leading-tight">
               {doctorDisplay ?? loc?.name ?? '—'}
             </div>
             {locationLabel ? (
-              <div className="mt-0.5 text-[11px] text-neutral-600">{locationLabel}</div>
+              <div className="mt-0.5 text-11 text-neutral-600">{locationLabel}</div>
             ) : null}
             {invoice.appointment_type_label ? (
-              <div className="text-[11px] text-neutral-600">{invoice.appointment_type_label}</div>
+              <div className="text-11 text-neutral-600">{invoice.appointment_type_label}</div>
             ) : null}
           </div>
         </section>
 
         {/* Itemised service line. */}
         <section className="mt-5 avoid-break">
-          <table className="w-full border-collapse text-[12px] tabular-nums">
+          <table className="w-full border-collapse text-12 tabular-nums">
             <thead>
               <tr style={{ background: accent, color: 'white' }}>
                 {[
@@ -303,7 +303,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
                   <th
                     key={h.label}
                     className={
-                      'px-2.5 py-2 align-middle font-semibold text-[11px] uppercase tracking-wider ' +
+                      'px-2.5 py-2 align-middle font-semibold text-11 uppercase tracking-wider ' +
                       (h.align === 'right' ? 'text-right ' : 'text-left ') +
                       h.w
                     }
@@ -321,7 +321,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
                     {d?.service_name ?? docTypeLabel}
                   </div>
                   {invoice.appointment_type_label ? (
-                    <div className="mt-0.5 text-[11px] text-neutral-500">
+                    <div className="mt-0.5 text-11 text-neutral-500">
                       {invoice.appointment_type_label} session
                     </div>
                   ) : null}
@@ -333,7 +333,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
                   <>
                     <td className="px-2.5 py-2.5 align-top">
                       <span
-                        className="inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                        className="inline-block rounded px-1.5 py-0.5 text-11 font-semibold"
                         style={{ background: accentSoft, color: accent, border: `1px solid ${accentBorder}` }}
                       >
                         {discountName ?? 'Discount'}
@@ -363,7 +363,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
 
           {/* Totals card, right-aligned. */}
           <div className="mt-4 flex justify-end">
-            <div className="w-[300px] text-[12px] tabular-nums">
+            <div className="w-[300px] text-12 tabular-nums">
               <div className="flex justify-between px-3 py-1.5 text-neutral-600">
                 <span>Service Price</span>
                 <span className="text-black">Rs. {fmt(regularPrice || total)}</span>
@@ -390,7 +390,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
                 </div>
               ) : null}
               <div
-                className="mt-1 flex justify-between rounded px-3 py-2 text-[13.5px] font-bold"
+                className="mt-1 flex justify-between rounded px-3 py-2 text-13p5 font-bold"
                 style={{ background: accent, color: 'white' }}
               >
                 <span>Amount Paid</span>
@@ -401,7 +401,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
         </section>
 
         {/* Signature blocks. */}
-        <section className="mt-10 grid grid-cols-2 gap-6 text-[11px] avoid-break">
+        <section className="mt-10 grid grid-cols-2 gap-6 text-11 avoid-break">
           {[
             { label: 'Patient Signature', sub: patientName },
             { label: signatureLabel, sub: doctorDisplay ?? loc?.name ?? '—' },
@@ -412,10 +412,10 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
                 style={{ border: '1px dashed #cbd5e1' }}
               />
               <div className="mt-1.5 flex items-baseline justify-between">
-                <span className="font-semibold uppercase tracking-wider text-[11px] text-neutral-500">
+                <span className="font-semibold uppercase tracking-wider text-11 text-neutral-500">
                   {s.label}
                 </span>
-                <span className="text-[11px] text-neutral-700">{s.sub}</span>
+                <span className="text-11 text-neutral-700">{s.sub}</span>
               </div>
             </div>
           ))}
@@ -423,7 +423,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
 
         {/* Footer. */}
         <section
-          className="mt-8 pt-3 text-[11px] text-neutral-700 avoid-break"
+          className="mt-8 pt-3 text-11 text-neutral-700 avoid-break"
           style={{ borderTop: `2px solid ${accent}` }}
         >
           <div className="flex items-center justify-between gap-4">

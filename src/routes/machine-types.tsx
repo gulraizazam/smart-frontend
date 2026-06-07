@@ -134,7 +134,7 @@ export default function MachineTypesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Machine Types</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view machine types.
           </p>
         </Card>
@@ -165,7 +165,7 @@ export default function MachineTypesPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by name…"
             aria-label="Search machine types"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {searchInput && (
             <button
@@ -212,7 +212,7 @@ export default function MachineTypesPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -261,7 +261,7 @@ export default function MachineTypesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Cpu className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No machine types match your filters' : 'No machine types yet'}
             </h3>
             {!hasFilters && canCreate && (
@@ -273,14 +273,14 @@ export default function MachineTypesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load machine types: {(query.error as Error).message}
           </div>
         )}
 
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -301,7 +301,7 @@ export default function MachineTypesPage() {
               <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => setPage(page - 1)}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => setPage(page + 1)}>
@@ -368,7 +368,7 @@ function MachineTypeRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {m.name}
           </button>
@@ -376,16 +376,16 @@ function MachineTypeRow({
       </TableCell>
       <TableCell className="py-2.5">
         {serviceNames.length === 0 ? (
-          <span className="text-[12px] text-fg-subtle">—</span>
+          <span className="text-12 text-fg-subtle">—</span>
         ) : (
           <div className="flex flex-wrap gap-1">
             {serviceNames.slice(0, 4).map((name, i) => (
-              <Badge key={i} variant="neutral" className="text-[11px]">
+              <Badge key={i} variant="neutral" className="text-11">
                 {name}
               </Badge>
             ))}
             {serviceNames.length > 4 && (
-              <Badge variant="neutral" className="text-[11px]">
+              <Badge variant="neutral" className="text-11">
                 +{serviceNames.length - 4}
               </Badge>
             )}

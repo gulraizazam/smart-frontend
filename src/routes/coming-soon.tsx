@@ -17,7 +17,7 @@ export default function ComingSoonPage() {
           </div>
           <div>
             <h1 className="text-base font-semibold tracking-tight">Coming soon</h1>
-            <p className="mt-1 text-[13px] text-fg-muted">
+            <p className="mt-1 text-13 text-fg-muted">
               <span className="font-medium text-fg">{label}</span> isn’t in the new SPA yet —
               it ships in a later sprint. The legacy admin still serves it at the original URL.
             </p>

@@ -30,9 +30,13 @@ import { Skeleton } from '@/components/ui/skeleton';
  *     posts them all so a multi-session bundle stays internally
  *     consistent.
  *
- * Eligibility: all active doctors allocated to the centre + all active
- * FDM users assigned to the centre + the current sold-by (always
- * preserved for audit continuity). See PlanService::getSoldByData.
+ * Eligibility (patient-context ONLY, 2026-05-02 rule): the doctor on the
+ * patient's most-recent arrived/converted consultancy at this centre, plus
+ * doctors who treated this patient at this centre in the last 30 days, plus
+ * the current sold-by (always kept for audit continuity on legacy/transferred
+ * plans). NO allocation pool, NO FDM bypass — the Add-row and Reassign
+ * dropdowns share one rule via PlanService::patientContextSoldByUsers
+ * (called by getSoldByData here).
  */
 
 type SoldByResp = {
@@ -172,7 +176,7 @@ export function PlanSoldByDialog({
             </div>
 
             {save.error && (
-              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                 {save.error instanceof ApiError ? save.error.message : (save.error as Error).message}
               </div>
             )}

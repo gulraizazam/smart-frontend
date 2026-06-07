@@ -261,7 +261,7 @@ export default function CashFlowMovementsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Cash Movements</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view cash movements.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view cash movements.</p>
         </Card>
       </div>
     );
@@ -389,7 +389,7 @@ export default function CashFlowMovementsPage() {
               <button
                 type="button"
                 onClick={clearAll}
-                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
               >
                 <X className="size-3.5" /> Clear
               </button>
@@ -402,10 +402,10 @@ export default function CashFlowMovementsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="border-b border-hairline">
-                      <TableHead className="h-10 w-[14%] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
-                      <TableHead className="h-10 w-[54%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Movement</TableHead>
-                      <TableHead className="h-10 w-[14%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Kind</TableHead>
-                      <TableHead className="h-10 w-[18%] pr-4 text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Amount</TableHead>
+                      <TableHead className="h-10 w-[14%] pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
+                      <TableHead className="h-10 w-[54%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Movement</TableHead>
+                      <TableHead className="h-10 w-[14%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Kind</TableHead>
+                      <TableHead className="h-10 w-[18%] pr-4 text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">Amount</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -437,7 +437,7 @@ export default function CashFlowMovementsPage() {
                     <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
                       <ArrowRightLeft className="size-5" />
                     </div>
-                    <h3 className="mt-4 text-[14px] font-medium text-fg">
+                    <h3 className="mt-4 text-14 font-medium text-fg">
                       {hasFilters ? 'No movements match these filters' : 'No cash movements recorded yet'}
                     </h3>
                     {!hasFilters && canCreateAny && (
@@ -613,13 +613,13 @@ function MovementRow({
       </TableCell>
       <TableCell>
         <div className="flex items-center gap-1.5">
-          <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[11px]" dot>
+          <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-11" dot>
             {KIND_LABEL[m.kind]}
           </Badge>
-          {voided && <Badge variant="neutral" className="text-[11px]">voided</Badge>}
+          {voided && <Badge variant="neutral" className="text-11">voided</Badge>}
         </div>
       </TableCell>
-      <TableCell className="pr-4 text-end text-[13px] font-medium tabular-nums">
+      <TableCell className="pr-4 text-end text-13 font-medium tabular-nums">
         {formatCurrency(m.amount)}
       </TableCell>
     </TableRow>
@@ -649,7 +649,7 @@ function WalletLabel({ wallet }: { wallet: MovementWallet }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <Icon className="size-3.5 shrink-0 text-fg-subtle" />
-      <span className="truncate text-[12.5px] font-medium text-fg">
+      <span className="truncate text-12p5 font-medium text-fg">
         {wallet.type === 'pool' ? shortenPoolName(wallet.name) : wallet.name}
       </span>
     </span>
@@ -772,10 +772,10 @@ function PoolLedgerContent({
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="h-10 w-[14%] pl-6 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
-              <TableHead className="h-10 w-[48%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Movement</TableHead>
-              <TableHead className="h-10 w-[16%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Kind</TableHead>
-              <TableHead className="h-10 w-[22%] pr-6 text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Amount</TableHead>
+              <TableHead className="h-10 w-[14%] pl-6 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
+              <TableHead className="h-10 w-[48%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Movement</TableHead>
+              <TableHead className="h-10 w-[16%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Kind</TableHead>
+              <TableHead className="h-10 w-[22%] pr-6 text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">Amount</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -790,7 +790,7 @@ function PoolLedgerContent({
 
             {!ledger.isLoading && rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-12 text-center text-[12.5px] text-fg-muted">
+                <TableCell colSpan={4} className="py-12 text-center text-12p5 text-fg-muted">
                   {anyFilter
                     ? 'No movements match these filters.'
                     : 'No movements have touched this pool yet.'}
@@ -810,7 +810,7 @@ function PoolLedgerContent({
                   return (
                     <span className="inline-flex items-center gap-1.5">
                       <Icon className="size-3.5 shrink-0 text-fg-subtle" />
-                      <span className="text-[12.5px] font-medium text-fg">
+                      <span className="text-12p5 font-medium text-fg">
                         {w.type === 'pool' ? shortenPoolName(w.name) : w.name}
                       </span>
                     </span>
@@ -845,12 +845,12 @@ function PoolLedgerContent({
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[11px]" dot>
+                      <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-11" dot>
                         {KIND_LABEL[m.kind]}
                       </Badge>
                     </TableCell>
                     <TableCell className={cn(
-                      'pr-6 text-end text-[13px] font-medium tabular-nums',
+                      'pr-6 text-end text-13 font-medium tabular-nums',
                       isInflow ? 'text-success' : 'text-danger',
                     )}>
                       {isInflow ? '+' : '-'}{formatCurrency(m.amount)}
@@ -979,16 +979,16 @@ function StaffLedgerContent({
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="h-10 w-[14%] pl-6 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
-              <TableHead className="h-10 w-[48%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Movement</TableHead>
-              <TableHead className="h-10 w-[16%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Kind</TableHead>
-              <TableHead className="h-10 w-[22%] pr-6 text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Amount</TableHead>
+              <TableHead className="h-10 w-[14%] pl-6 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
+              <TableHead className="h-10 w-[48%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Movement</TableHead>
+              <TableHead className="h-10 w-[16%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Kind</TableHead>
+              <TableHead className="h-10 w-[22%] pr-6 text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">Amount</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-12 text-center text-[12.5px] text-fg-muted">
+                <TableCell colSpan={4} className="py-12 text-center text-12p5 text-fg-muted">
                   {anyFilter
                     ? 'No movements match these filters.'
                     : 'No activity for this staff member yet.'}
@@ -1046,23 +1046,23 @@ function StaffLedgerContent({
                         <ArrowRight className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
                         <LedgerEnd endpoint={r.dest} />
                         {r.voided && (
-                          <Badge variant="neutral" className="ml-1 text-[11px]">voided</Badge>
+                          <Badge variant="neutral" className="ml-1 text-11">voided</Badge>
                         )}
                       </div>
                     </TableCell>
                     <TableCell>
                       {m ? (
-                        <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[11px]" dot>
+                        <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-11" dot>
                           {KIND_LABEL[m.kind]}
                         </Badge>
                       ) : (
-                        <Badge variant="brand" className="text-[11px]" dot>
+                        <Badge variant="brand" className="text-11" dot>
                           Expense
                         </Badge>
                       )}
                     </TableCell>
                     <TableCell className={cn(
-                      'pr-6 text-end text-[13px] font-medium tabular-nums',
+                      'pr-6 text-end text-13 font-medium tabular-nums',
                       r.isInflow ? 'text-success' : 'text-danger',
                     )}>
                       {r.isInflow ? '+' : '-'}{formatCurrency(r.amount)}
@@ -1103,7 +1103,7 @@ function LedgerEnd({ endpoint }: { endpoint: LedgerEndpoint }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <Icon className="size-3.5 shrink-0 text-fg-subtle" />
-      <span className="text-[12.5px] font-medium text-fg">
+      <span className="text-12p5 font-medium text-fg">
         {endpoint.kind === 'pool' ? shortenPoolName(endpoint.name) : endpoint.name}
       </span>
     </span>
@@ -1152,19 +1152,19 @@ function SheetHeader({
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold tracking-tight">{title}</h2>
             {subtitle != null && (
-              <p className="mt-0.5 truncate text-[11.5px] text-fg-subtle">{subtitle}</p>
+              <p className="mt-0.5 truncate text-11p5 text-fg-subtle">{subtitle}</p>
             )}
           </div>
         </div>
         <div className="text-end shrink-0">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+          <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
             {statLabel}
           </div>
           <CurrencyFigure
             amount={statAmount}
             className="mt-0.5"
-            symbolClassName="text-[13px]"
-            valueClassName={cn('text-[20px]', valueClass)}
+            symbolClassName="text-13"
+            valueClassName={cn('text-20', valueClass)}
           />
         </div>
       </div>
@@ -1191,7 +1191,7 @@ function CounterpartyLink({
       className="group inline-flex items-center gap-1.5 text-start focus:outline-none"
     >
       <Icon className="size-3.5 shrink-0 text-fg-subtle group-hover:text-accent-cyan" />
-      <span className="text-[12.5px] font-medium text-fg group-hover:text-accent-cyan">
+      <span className="text-12p5 font-medium text-fg group-hover:text-accent-cyan">
         {label}
       </span>
     </button>
@@ -1217,10 +1217,10 @@ function DetailRow({
 }) {
   return (
     <div className="grid grid-cols-[120px_1fr] items-start gap-2">
-      <dt className="text-[11.5px] font-medium uppercase tracking-wide text-fg-subtle">
+      <dt className="text-11p5 font-medium uppercase tracking-wide text-fg-subtle">
         {label}
       </dt>
-      <dd className="text-[13px] text-fg">{value}</dd>
+      <dd className="text-13 text-fg">{value}</dd>
     </div>
   );
 }
@@ -1243,11 +1243,11 @@ function MovementDetailContent({
     <>
       <div className="border-b border-hairline px-6 py-4">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-accent-cyan-hover">
+          <span className="text-11 font-semibold uppercase tracking-wide text-accent-cyan-hover">
             {KIND_LABEL[m.kind]}
           </span>
           <span aria-hidden className="text-fg-subtle">·</span>
-          <span className="select-all font-mono text-[11px] text-fg-subtle">
+          <span className="select-all font-mono text-11 text-fg-subtle">
             #{m.id}
           </span>
         </div>
@@ -1256,7 +1256,7 @@ function MovementDetailContent({
           <span className="text-fg-subtle">→</span>{' '}
           {m.dest.type === 'pool' ? shortenPoolName(m.dest.name) : m.dest.name}
         </h2>
-        <div className="mt-1 text-[15px] font-semibold tabular-nums text-fg">
+        <div className="mt-1 text-15 font-semibold tabular-nums text-fg">
           {formatCurrency(m.amount)}
         </div>
         <div className="mt-2 flex items-center gap-2">
@@ -1319,7 +1319,7 @@ function MovementDetailContent({
                       href={m.attachment_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-12 font-medium text-fg transition-colors hover:text-accent-cyan"
                     >
                       <ExternalLink className="size-3.5" /> Drive link
                     </a>
@@ -1366,7 +1366,7 @@ function MovementDetailContent({
 
         {canAudit && (
           <div className="mt-6 border-t border-hairline pt-4">
-            <h3 className="mb-3 flex items-center gap-2 text-[12.5px] font-semibold text-fg">
+            <h3 className="mb-3 flex items-center gap-2 text-12p5 font-semibold text-fg">
               <History className="size-3.5 text-fg-muted" /> Audit trail
             </h3>
             <AuditTrailTimeline
@@ -1501,7 +1501,7 @@ function CashFlowRail({
             // only rounded element on the page is the shared <Card>
             // frame. Trailing chevron = same master-detail affordance as
             // the wallet rows ("opens the panel on the right").
-            'group flex w-full cursor-pointer items-center gap-2 border-l-2 px-3 py-2 text-left text-[12.5px] font-medium transition-colors',
+            'group flex w-full cursor-pointer items-center gap-2 border-l-2 px-3 py-2 text-left text-12p5 font-medium transition-colors',
             selected == null
               ? 'border-accent-cyan bg-accent-cyan/10 text-fg'
               : 'border-transparent text-fg hover:bg-surface',
@@ -1535,7 +1535,7 @@ function CashFlowRail({
         )}
 
         {nothing && (
-          <div className="px-3 py-4 text-center text-[12px] text-fg-subtle">
+          <div className="px-3 py-4 text-center text-12 text-fg-subtle">
             No pools yet.
           </div>
         )}
@@ -1543,7 +1543,7 @@ function CashFlowRail({
         {filteredPools.length > 0 && (
           <div className="mt-1">
             <div className="px-3 py-1">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Branches
               </h4>
             </div>
@@ -1564,7 +1564,7 @@ function CashFlowRail({
 
         {noMatches && (
           <p
-            className="px-3 py-3 text-[12px] text-fg-subtle"
+            className="px-3 py-3 text-12 text-fg-subtle"
             data-testid="rail-no-match"
           >
             No branches or staff match “{railQuery}”.
@@ -1574,7 +1574,7 @@ function CashFlowRail({
         {filteredStaff.length > 0 && (
           <div className="mt-2 border-t border-hairline pt-2">
             <div className="px-3 py-1">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Staff
               </h4>
             </div>
@@ -1645,7 +1645,7 @@ function RailRow({
         />
         <span
           className={cn(
-            'min-w-0 truncate text-[12.5px] text-fg',
+            'min-w-0 truncate text-12p5 text-fg',
             // Selected row's label firms up — the only weight change
             // needed; tint + accent rail already carry the selection.
             isSelected ? 'font-semibold' : 'font-medium',
@@ -1660,8 +1660,8 @@ function RailRow({
         <CurrencyFigure
           amount={amount}
           className="min-w-[4.75rem] justify-end"
-          symbolClassName="text-[11px]"
-          valueClassName={cn('text-[12.5px]', valueClass)}
+          symbolClassName="text-11"
+          valueClassName={cn('text-12p5', valueClass)}
         />
         <ChevronRight
           aria-hidden

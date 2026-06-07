@@ -36,7 +36,7 @@ export default function DoctorFeedbackDetailPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Doctor feedback</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view this report.
           </p>
         </Card>
@@ -65,7 +65,7 @@ export default function DoctorFeedbackDetailPage() {
               <h1 className="truncate text-xl font-semibold tracking-tight">
                 {breakdown.isLoading ? <Skeleton className="h-6 w-48" /> : doctorName}
               </h1>
-              <p className="text-[12px] text-fg-subtle">Feedback breakdown · all-time</p>
+              <p className="text-12 text-fg-subtle">Feedback breakdown · all-time</p>
             </div>
           </div>
         </div>
@@ -117,7 +117,7 @@ export default function DoctorFeedbackDetailPage() {
         </div>
       ) : services.length === 0 ? (
         <Card className="px-6 py-10 text-center">
-          <p className="text-[13px] text-fg-muted">
+          <p className="text-13 text-fg-muted">
             No category-wise feedback recorded for this doctor yet.
           </p>
         </Card>
@@ -140,22 +140,22 @@ function CategoryCard({ service }: { service: DoctorFeedbackService }) {
       <div className="flex items-center gap-3 border-b border-hairline px-3 py-2.5">
         <span aria-hidden className="h-7 w-1 rounded-full" style={{ backgroundColor: accent }} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13.5px] font-semibold text-fg">{service.name}</div>
-          <div className="mt-0.5 text-[11px] uppercase tracking-wider text-fg-subtle">
+          <div className="truncate text-13p5 font-semibold text-fg">{service.name}</div>
+          <div className="mt-0.5 text-11 uppercase tracking-wider text-fg-subtle">
             {service.treatments.length} {service.treatments.length === 1 ? 'treatment' : 'treatments'}
           </div>
         </div>
         {service.avg_rating > 0 ? (
-          <Badge variant={tone} dot className="text-[11.5px] tabular-nums">
+          <Badge variant={tone} dot className="text-11p5 tabular-nums">
             {service.avg_rating.toFixed(2)}
             <span className="ml-0.5 opacity-60">/ 10</span>
           </Badge>
         ) : (
-          <span className="text-[11px] text-fg-subtle">—</span>
+          <span className="text-11 text-fg-subtle">—</span>
         )}
       </div>
       {service.treatments.length === 0 ? (
-        <div className="px-3 py-2.5 text-[11.5px] text-fg-subtle">
+        <div className="px-3 py-2.5 text-11p5 text-fg-subtle">
           No per-treatment feedback yet.
         </div>
       ) : (
@@ -166,7 +166,7 @@ function CategoryCard({ service }: { service: DoctorFeedbackService }) {
               className="flex items-center gap-3 px-3 py-2"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[12.5px] text-fg" title={t.name}>
+                <div className="truncate text-12p5 text-fg" title={t.name}>
                   {t.name}
                 </div>
                 <div
@@ -184,7 +184,7 @@ function CategoryCard({ service }: { service: DoctorFeedbackService }) {
               </div>
               <span
                 className={cn(
-                  'shrink-0 text-[11.5px] font-medium tabular-nums',
+                  'shrink-0 text-11p5 font-medium tabular-nums',
                   ratingClass(t.avg_rating),
                 )}
               >
@@ -219,10 +219,10 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3" /> {label}
       </div>
-      <div className="mt-0.5 truncate text-[16px] font-semibold tabular-nums text-fg">
+      <div className="mt-0.5 truncate text-16 font-semibold tabular-nums text-fg">
         {value}
       </div>
     </Card>

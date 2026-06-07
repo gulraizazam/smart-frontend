@@ -45,13 +45,13 @@ const TONES = {
  */
 export const dashboardText = {
   /** Tile / column label — small, slate, medium weight. */
-  label: 'text-[12px] font-medium text-slate-500',
+  label: 'text-12 font-medium text-slate-500',
   /** Big tile value — 17px semibold tabular. */
-  value: 'text-[17px] font-semibold tracking-tight tabular-nums',
+  value: 'text-17 font-semibold tracking-tight tabular-nums',
   /** Inline sub-line under a tile (delta hint, "as of …", etc.). */
-  meta: 'text-[12px] text-slate-400',
+  meta: 'text-12 text-slate-400',
   /** Section heading inside a panel — uppercase tracked label. */
-  sectionHeading: 'text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle',
+  sectionHeading: 'text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle',
 } as const;
 
 /**

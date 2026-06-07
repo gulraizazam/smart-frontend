@@ -31,7 +31,7 @@ export function TextFilterEditor({
 
   return (
     <div className="flex flex-col gap-2 p-3 w-[240px]">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         {title}
       </div>
       <input
@@ -47,7 +47,7 @@ export function TextFilterEditor({
             commit();
           }
         }}
-        className="h-9 rounded-lg bg-surface px-2.5 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-accent-cyan/50"
+        className="h-9 rounded-lg bg-surface px-2.5 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-accent-cyan/50"
       />
       <div className="flex items-center justify-between gap-2">
         <button
@@ -56,7 +56,7 @@ export function TextFilterEditor({
             setLocal('');
             onSubmit('');
           }}
-          className="text-[12px] font-medium text-fg-subtle transition-colors hover:text-fg"
+          className="text-12 font-medium text-fg-subtle transition-colors hover:text-fg"
         >
           Clear
         </button>
@@ -64,7 +64,7 @@ export function TextFilterEditor({
           <button
             type="button"
             onClick={commit}
-            className="rounded-md bg-accent-cyan px-3 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-accent-cyan-hover"
+            className="rounded-md bg-accent-cyan px-3 py-1.5 text-12p5 font-medium text-white transition-colors hover:bg-accent-cyan-hover"
           >
             Apply
           </button>

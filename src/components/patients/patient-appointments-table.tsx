@@ -90,8 +90,8 @@ export function PatientAppointmentsTable({
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-danger/30 bg-danger-soft/40 px-4 py-10 text-center">
         <AlertTriangle className="size-5 text-danger" aria-hidden />
         <div className="space-y-0.5">
-          <p className="text-[13px] font-medium text-fg">Couldn’t load this list.</p>
-          <p className="text-[12px] text-fg-muted">{msg}</p>
+          <p className="text-13 font-medium text-fg">Couldn’t load this list.</p>
+          <p className="text-12 text-fg-muted">{msg}</p>
         </div>
         <Button
           variant="secondary"
@@ -110,7 +110,7 @@ export function PatientAppointmentsTable({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center text-[12.5px] text-fg-muted">
+      <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center text-12p5 text-fg-muted">
         {emptyHint ?? 'No records.'}
       </div>
     );
@@ -132,24 +132,24 @@ export function PatientAppointmentsTable({
         <TableBody>
           {rows.map((row: PatientAppointmentRow) => (
             <TableRow key={row.id}>
-              <TableCell className="py-2.5 pl-3 text-[12.5px] text-fg-muted">
+              <TableCell className="py-2.5 pl-3 text-12p5 text-fg-muted">
                 <span className="block truncate" title={String(row.scheduled_date ?? '')}>
                   {String(row.scheduled_date ?? '—')}
                 </span>
               </TableCell>
-              <TableCell className="py-2.5 text-[13px] text-fg">
+              <TableCell className="py-2.5 text-13 text-fg">
                 <span className="line-clamp-2">{readName(row.service_id) || readName(row.service) || '—'}</span>
               </TableCell>
-              <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted md:table-cell">
+              <TableCell className="hidden py-2.5 text-12p5 text-fg-muted md:table-cell">
                 <span className="line-clamp-1">{readName(row.doctor_id) || readName(row.doctor) || '—'}</span>
               </TableCell>
-              <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+              <TableCell className="hidden py-2.5 text-12p5 text-fg-muted lg:table-cell">
                 <span className="line-clamp-1">{readName(row.location_id) || readName(row.location) || '—'}</span>
               </TableCell>
               <TableCell className="py-2.5">
                 <StatusPill label={readName(row.appointment_status_id) || readName(row.status)} />
               </TableCell>
-              <TableCell className="hidden py-2.5 text-end text-[12.5px] xl:table-cell">
+              <TableCell className="hidden py-2.5 text-end text-12p5 xl:table-cell">
                 {row.invoice_id && Number(row.invoice_id) > 0 ? (
                   <span className="font-medium text-brand-blue nums-tabular">#{row.invoice_id}</span>
                 ) : (
@@ -163,7 +163,7 @@ export function PatientAppointmentsTable({
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 px-1">
-          <div className="text-[12px] text-fg-muted nums-tabular">
+          <div className="text-12 text-fg-muted nums-tabular">
             {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total.toLocaleString()}
           </div>
           <div className="flex items-center gap-1">
@@ -175,7 +175,7 @@ export function PatientAppointmentsTable({
             >
               <ChevronLeft className="size-3.5" /> Prev
             </Button>
-            <div className="px-2 text-[12px] text-fg-muted">
+            <div className="px-2 text-12 text-fg-muted">
               Page <span className="font-medium text-fg">{page}</span> of {totalPages}
             </div>
             <Button
@@ -203,7 +203,7 @@ function readName(v: unknown): string {
 }
 
 function StatusPill({ label }: { label: string }) {
-  if (!label) return <span className="text-[12px] text-fg-subtle">—</span>;
+  if (!label) return <span className="text-12 text-fg-subtle">—</span>;
   const l = label.toLowerCase();
   let variant: 'success' | 'warning' | 'danger' | 'brand' | 'neutral' = 'neutral';
   if (l.includes('cancel')) variant = 'danger';

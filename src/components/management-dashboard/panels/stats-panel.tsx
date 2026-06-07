@@ -193,7 +193,7 @@ function RangeSelect({
         value={value}
         onChange={(e) => onChange(e.target.value as RangePreset)}
         className={cn(
-          'rounded-md border border-hairline bg-elevated px-2 py-1 text-[12px] font-medium text-slate-900',
+          'rounded-md border border-hairline bg-elevated px-2 py-1 text-12 font-medium text-slate-900',
           'focus:outline-none focus:ring-2 focus:ring-emerald-500/40',
         )}
       >
@@ -248,7 +248,7 @@ function Tile({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-slate-500">
+          <div className="flex items-center gap-1.5 text-12 font-medium text-slate-500">
             <Icon aria-hidden className={cn('size-3.5', t.icon)} strokeWidth={2} />
             <span>{label}</span>
           </div>
@@ -257,11 +257,11 @@ function Tile({
           ) : (
             <div className="mt-0.5 flex items-baseline gap-1 leading-tight text-slate-900">
               {prefix && (
-                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                <span className="text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
                   {prefix}
                 </span>
               )}
-              <span className="text-[17px] font-semibold tracking-tight tabular-nums">{value}</span>
+              <span className="text-17 font-semibold tracking-tight tabular-nums">{value}</span>
               {secondary}
             </div>
           )}
@@ -282,7 +282,7 @@ function DeltaChip({ pct }: { pct: number | null }) {
     return (
       <span
         title="No prior-period baseline"
-        className="inline-flex items-center gap-0.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-400"
+        className="inline-flex items-center gap-0.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-11 font-semibold text-slate-400"
       >
         <Minus className="size-2.5" />
         n/a
@@ -301,7 +301,7 @@ function DeltaChip({ pct }: { pct: number | null }) {
     <span
       title="vs same window, 1 month earlier"
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-11 font-semibold tabular-nums',
         tone,
       )}
     >
@@ -328,7 +328,7 @@ function arrivalSecondary(arrived: number | null | undefined, total: number | nu
   if (t === 0) return null;
   const pct = (a / t) * 100;
   return (
-    <span className="text-[12px] font-normal text-slate-400">
+    <span className="text-12 font-normal text-slate-400">
       / {t.toLocaleString()} · {pct.toFixed(0)}%
     </span>
   );

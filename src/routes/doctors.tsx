@@ -212,7 +212,7 @@ export default function DoctorsPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Doctors</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -362,7 +362,7 @@ export default function DoctorsPage() {
           pill) keeps them in sync and Clear resets them. Mirrors the
           PresetChip row on Users / Bundles / Discounts. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         {([
@@ -433,24 +433,24 @@ export default function DoctorsPage() {
                                 <button
                                   type="button"
                                   onClick={() => dispatch(openDialog({ kind: 'edit', doctorId: d.id }))}
-                                  className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                                  className="block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                                 >
                                   {d.name || 'Unnamed doctor'}
                                 </button>
                               ) : (
-                                <div className="truncate text-[13px] font-medium text-fg">
+                                <div className="truncate text-13 font-medium text-fg">
                                   {d.name || 'Unnamed doctor'}
                                 </div>
                               )}
                             </div>
-                            <div className="text-[11px] text-fg-subtle nums-tabular">ID {d.id}</div>
+                            <div className="text-11 text-fg-subtle nums-tabular">ID {d.id}</div>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                      <TableCell className="py-2.5 text-12p5 text-fg-muted">
                         <span className="truncate">{d.email}</span>
                       </TableCell>
-                      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+                      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
                         {canViewContact ? (
                           d.phone ? (
                             <span className="inline-flex items-center gap-1">
@@ -466,7 +466,7 @@ export default function DoctorsPage() {
                       <TableCell className="py-2.5">
                         <div className="flex flex-wrap gap-1">
                           {d.roles.length === 0 ? (
-                            <span className="text-[12px] text-fg-subtle">—</span>
+                            <span className="text-12 text-fg-subtle">—</span>
                           ) : (
                             d.roles.slice(0, 2).map((r) => (
                               <Badge key={r} variant="brand">
@@ -475,7 +475,7 @@ export default function DoctorsPage() {
                             ))
                           )}
                           {d.roles.length > 2 && (
-                            <span className="text-[11px] text-fg-subtle">+{d.roles.length - 2}</span>
+                            <span className="text-11 text-fg-subtle">+{d.roles.length - 2}</span>
                           )}
                         </div>
                       </TableCell>
@@ -567,12 +567,12 @@ export default function DoctorsPage() {
                       <button
                         type="button"
                         onClick={() => dispatch(openDialog({ kind: 'edit', doctorId: d.id }))}
-                        className="block min-w-0 flex-1 cursor-pointer truncate text-start text-[14px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                        className="block min-w-0 flex-1 cursor-pointer truncate text-start text-14 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                       >
                         {d.name}
                       </button>
                     ) : (
-                      <div className="truncate text-[14px] font-medium text-fg">{d.name}</div>
+                      <div className="truncate text-14 font-medium text-fg">{d.name}</div>
                     )}
                     {d.active ? (
                       <Badge variant="success" dot>Active</Badge>
@@ -580,7 +580,7 @@ export default function DoctorsPage() {
                       <Badge variant="danger" dot>Inactive</Badge>
                     )}
                   </div>
-                  <div className="mt-0.5 truncate text-[12px] text-fg-subtle">{d.email}</div>
+                  <div className="mt-0.5 truncate text-12 text-fg-subtle">{d.email}</div>
                 </div>
               </div>
             ))}
@@ -591,10 +591,10 @@ export default function DoctorsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Stethoscope className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No doctors match your filters' : 'No doctors yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters ? 'Try clearing filters or adjusting your search.' : 'Add your first doctor to get started.'}
             </p>
             {hasFilters && (
@@ -777,7 +777,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );

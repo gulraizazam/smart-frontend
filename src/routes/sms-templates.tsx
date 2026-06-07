@@ -114,7 +114,7 @@ export default function SMSTemplatesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">SMS Templates</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view SMS templates.
           </p>
         </Card>
@@ -128,7 +128,7 @@ export default function SMSTemplatesPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">SMS Templates</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -209,7 +209,7 @@ export default function SMSTemplatesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <MessageSquare className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No templates match your filters' : 'No SMS templates yet'}
             </h3>
           </div>
@@ -256,7 +256,7 @@ export default function SMSTemplatesPage() {
           />
           {dialog.kind === 'delete' && (
             <div className="px-5 py-4 space-y-3">
-              <p className="text-[13px] text-fg-muted">
+              <p className="text-13 text-fg-muted">
                 <span className="font-medium text-fg">{dialog.name}</span> will be removed.
               </p>
               {deleteMut.error && (
@@ -336,7 +336,7 @@ function TemplateRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {t.name}
           </button>
@@ -346,13 +346,13 @@ function TemplateRow({
         {isCustom ? (
           <Badge variant="neutral">Custom</Badge>
         ) : (
-          <Badge variant="brand" className="font-mono text-[11px]">
+          <Badge variant="brand" className="font-mono text-11">
             {t.slug ?? 'system'}
           </Badge>
         )}
       </TableCell>
       <TableCell className="py-2.5">
-        <div className="line-clamp-2 text-[12.5px] text-fg-muted">
+        <div className="line-clamp-2 text-12p5 text-fg-muted">
           {t.content ?? <span className="text-fg-subtle">—</span>}
         </div>
       </TableCell>

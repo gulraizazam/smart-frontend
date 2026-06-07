@@ -89,7 +89,7 @@ export default function FollowUpReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Follow Up Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -99,7 +99,7 @@ export default function FollowUpReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Follow Up Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Patients who paid but went silent — bring them back before the balance ages out.
         </p>
       </div>
@@ -116,17 +116,17 @@ export default function FollowUpReportPage() {
                 active ? 'border-accent-cyan text-fg' : 'border-transparent text-fg-muted hover:text-fg',
               )}
             >
-              <span className="text-[12.5px] font-medium">{t.label}</span>
-              <span className="text-[11px] text-fg-subtle">{t.sub}</span>
+              <span className="text-12p5 font-medium">{t.label}</span>
+              <span className="text-11 text-fg-subtle">{t.sub}</span>
             </button>
           );
         })}
       </div>
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <label className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline focus-within:ring-accent-cyan/40">
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline focus-within:ring-accent-cyan/40">
             <Search className="size-3.5 text-fg-subtle" />
-            <span className="text-[11px] font-medium text-fg-subtle">Patient</span>
+            <span className="text-11 font-medium text-fg-subtle">Patient</span>
             <input
               type="search"
               value={search}
@@ -176,7 +176,7 @@ export default function FollowUpReportPage() {
                 setDateTo('');
                 report.mutate({ location_id: [], search: '', date_range: '' });
               }}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -227,9 +227,9 @@ export default function FollowUpReportPage() {
       </div>
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <PhoneCall className="size-4 text-accent-cyan" /> Follow up list
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {rows.length} {rows.length === 1 ? 'patient' : 'patients'}
             </span>
           </h2>
@@ -263,7 +263,7 @@ export default function FollowUpReportPage() {
             )}
             {!report.isPending && rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={8} className="py-12 text-center text-13 text-fg-muted">
                   No patients to follow up for these filters.
                 </TableCell>
               </TableRow>
@@ -272,20 +272,20 @@ export default function FollowUpReportPage() {
               const dateField = isMonthly ? r.scheduled_date : r.created_at;
               return (
                 <TableRow key={`${r.patient_id}-${i}`}>
-                  <TableCell className="py-2 pl-4 text-[12.5px] tabular-nums text-fg-muted">{r.patient_id}</TableCell>
-                  <TableCell className="text-[13px] font-medium text-fg">{r.name}</TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">{r.phone ?? '—'}</TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">{r.centre ?? '—'}</TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
+                  <TableCell className="py-2 pl-4 text-12p5 tabular-nums text-fg-muted">{r.patient_id}</TableCell>
+                  <TableCell className="text-13 font-medium text-fg">{r.name}</TableCell>
+                  <TableCell className="text-12p5 text-fg-muted">{r.phone ?? '—'}</TableCell>
+                  <TableCell className="text-12p5 text-fg-muted">{r.centre ?? '—'}</TableCell>
+                  <TableCell className="text-12p5 text-fg-muted nums-tabular">
                     {dateField ? String(dateField).slice(0, 10) : '—'}
                   </TableCell>
-                  <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+                  <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">
                     {formatCurrency(r.cash_receive)}
                   </TableCell>
-                  <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+                  <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">
                     {formatCurrency(r.settle_amount_with_tax)}
                   </TableCell>
-                  <TableCell className="pr-4 text-end text-[13px] font-semibold tabular-nums text-fg">
+                  <TableCell className="pr-4 text-end text-13 font-semibold tabular-nums text-fg">
                     {formatCurrency(r.balance)}
                   </TableCell>
                 </TableRow>
@@ -317,8 +317,8 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="mt-0.5 text-18 font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
 }

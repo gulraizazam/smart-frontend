@@ -209,7 +209,7 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
         />
 
         {isLookupLoading ? (
-          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-13">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (
@@ -218,7 +218,7 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
               {submit.error != null && !(submit.error instanceof ApiError && submit.error.status === 422) && (
                 <div
                   role="alert"
-                  className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+                  className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20"
                 >
                   {(submit.error as Error).message}
                 </div>
@@ -349,7 +349,7 @@ function MultiCheckbox<T extends number | string>({
   return (
     <div className="flex flex-wrap gap-1.5 rounded-lg bg-elevated p-2 ring-1 ring-inset ring-hairline">
       {options.length === 0 ? (
-        <span className="text-[11.5px] text-fg-subtle italic">No options available.</span>
+        <span className="text-11p5 text-fg-subtle italic">No options available.</span>
       ) : (
         options.map((opt) => {
           const key = String(opt.id);
@@ -369,7 +369,7 @@ function MultiCheckbox<T extends number | string>({
                 }));
               }}
               className={
-                'inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium ring-1 ring-inset transition-colors ' +
+                'inline-flex items-center rounded-full px-3 py-1 text-12 font-medium ring-1 ring-inset transition-colors ' +
                 (active
                   ? 'bg-accent-cyan/10 text-accent-cyan ring-accent-cyan/40'
                   : 'bg-surface text-fg-muted ring-hairline hover:text-fg hover:ring-fg-subtle')

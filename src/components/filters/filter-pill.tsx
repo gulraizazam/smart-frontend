@@ -76,7 +76,7 @@ export function FilterPill({
                   ? `${label}: ${resolvedValue}`
                   : label
             }
-            className="flex items-center gap-1.5 px-2.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:bg-surface"
+            className="flex items-center gap-1.5 px-2.5 text-12p5 font-medium focus-visible:outline-none focus-visible:bg-surface"
           >
             <Icon className={cn('size-3.5', active ? 'text-accent-cyan-hover' : 'text-fg-subtle')} />
             {active ? (
@@ -162,12 +162,12 @@ export function ComboPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`Search ${title.toLowerCase()}…`}
-          className="h-9 w-full bg-transparent pl-8 pr-2 text-[13px] text-fg placeholder:text-fg-subtle focus:outline-none"
+          className="h-9 w-full bg-transparent pl-8 pr-2 text-13 text-fg placeholder:text-fg-subtle focus:outline-none"
         />
       </div>
       <ul role="listbox" className="max-h-[240px] overflow-y-auto py-1">
         {filtered.length === 0 ? (
-          <li className="px-3 py-6 text-center text-[12px] text-fg-subtle">
+          <li className="px-3 py-6 text-center text-12 text-fg-subtle">
             No matches
           </li>
         ) : (
@@ -181,7 +181,7 @@ export function ComboPicker({
                   aria-selected={selected}
                   onClick={() => onChange(String(o.id))}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors',
+                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-13 transition-colors',
                     'hover:bg-surface focus-visible:outline-none focus-visible:bg-surface',
                     selected ? 'text-fg font-medium' : 'text-fg-muted',
                   )}
@@ -213,7 +213,7 @@ export function RadioPicker({
 }) {
   return (
     <div className="flex flex-col">
-      <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="border-b border-hairline px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         {title}
       </div>
       <ul role="listbox" className="py-1">
@@ -227,7 +227,7 @@ export function RadioPicker({
                 aria-selected={selected}
                 onClick={() => onChange(String(o.id))}
                 className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors',
+                  'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-13 transition-colors',
                   'hover:bg-surface focus-visible:outline-none focus-visible:bg-surface',
                   selected ? 'text-fg font-medium' : 'text-fg-muted',
                 )}

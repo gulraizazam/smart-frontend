@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
         <div className="w-full max-w-sm">
           <Link
             to="/login"
-            className="mb-6 inline-flex items-center gap-1 text-[12px] font-medium text-fg-muted hover:text-fg"
+            className="mb-6 inline-flex items-center gap-1 text-12 font-medium text-fg-muted hover:text-fg"
           >
             <ArrowLeft className="size-3.5" /> Back to sign in
           </Link>
@@ -75,7 +75,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <>
               <h2 className="text-xl font-semibold tracking-tight">Forgot your password?</h2>
-              <p className="mt-1 text-[13px] text-fg-muted">
+              <p className="mt-1 text-13 text-fg-muted">
                 Enter your email and we&rsquo;ll send a reset link.
               </p>
 
@@ -92,7 +92,7 @@ export default function ForgotPasswordPage() {
                     {...register('email')}
                   />
                   {errors.email && (
-                    <p id="email-err" role="alert" className="text-[12px] text-danger">
+                    <p id="email-err" role="alert" className="text-12 text-danger">
                       {errors.email.message}
                     </p>
                   )}
@@ -118,11 +118,11 @@ function SentPanel({ email }: { email: string }) {
         <CheckCircle2 className="size-5" />
       </div>
       <h2 className="text-xl font-semibold tracking-tight">Check your email</h2>
-      <p className="mt-1 text-[13px] text-fg-muted">
+      <p className="mt-1 text-13 text-fg-muted">
         If an account exists for <span className="font-medium text-fg">{email}</span>, we&rsquo;ve
         sent a password reset link. It expires in 60&nbsp;minutes.
       </p>
-      <p className="mt-4 text-[12px] text-fg-subtle">
+      <p className="mt-4 text-12 text-fg-subtle">
         Didn&rsquo;t see it? Check your spam folder, or wait a minute and try again.
       </p>
     </div>
@@ -140,19 +140,19 @@ function BrandPanel() {
       </div>
 
       <div className="space-y-5">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
+        <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-11 font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
           <Mail className="size-3" /> Reset by email
         </div>
         <h1 className="text-3xl font-semibold leading-tight tracking-tight">
           We&rsquo;ll get you<br />back in.
         </h1>
-        <p className="max-w-md text-[14px] leading-relaxed text-white/65">
+        <p className="max-w-md text-14 leading-relaxed text-white/65">
           Enter your email and we&rsquo;ll send a single-use link to set a new
           password. Links expire after one hour.
         </p>
       </div>
 
-      <div className="text-[12px] text-white/40">
+      <div className="text-12 text-white/40">
         © {new Date().getFullYear()} Cutera Aesthetics — internal use only.
       </div>
 

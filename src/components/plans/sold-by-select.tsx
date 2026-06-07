@@ -5,14 +5,15 @@ import { Select } from '@/components/ui/select';
  * Single source of truth for the "Sold by" picker that lives on every
  * Add-row surface (plan service add, bundle add, membership add). The
  * eligible candidate set is computed server-side by
- * `PlanService::getAppointmentInfo` (see `lib/plan-api.ts:fetchSoldByCandidates`):
+ * `PlanService::getAppointmentInfo` (see `lib/plan-api.ts:fetchSoldByCandidates`),
+ * which shares `PlanService::patientContextSoldByUsers` with the Reassign
+ * pencil so the two dropdowns never diverge. Patient-context ONLY (2026-05-02):
  *
- *   • universe       — doctors with `doctor_has_locations.is_allocated = 1`
- *                      at the chosen centre,
- *   • visible options— the consultation's doctor (if still allocated)
- *                      ∪ doctors who treated this patient at this centre
- *                      in the last 30 days,
- *   • default value  — `selectedDoctorId` (the auto-pick).
+ *   • eligible       — the doctor on the patient's most-recent arrived/converted
+ *                      consultancy at this centre, ∪ doctors who treated this
+ *                      patient at this centre in the last 30 days. NO allocation
+ *                      filter, NO FDM bypass.
+ *   • default value  — `selectedDoctorId` (auto-pick = the consulting doctor).
  *
  * Mirrors the legacy admin's `add_sold_by` / `add_sold_by_bundle` /
  * `add_sold_by_membership` triplet — same data, same auto-pick, same
@@ -20,9 +21,9 @@ import { Select } from '@/components/ui/select';
  * single rule set instead of duplicating selection logic per dialog.
  *
  * Empty options surface a hint instead of a silent disabled select —
- * the centre has no allocated doctors AND no recent treatments for this
- * patient, which means attribution is operationally impossible until
- * the centre's doctor allocations are fixed.
+ * the patient has no qualifying consultancy AND no recent treatment at
+ * this centre, so attribution is impossible until they gain clinical
+ * context here (the create-side `validateSoldBy` requires a pick first).
  */
 interface Props {
   /** Map of user_id (string) → display name, from `SoldByCandidates.users`. */
@@ -92,7 +93,7 @@ export function SoldBySelect({
         ))}
       </Select>
       {isEmpty && (
-        <p className="mt-1 text-[11px] text-warning">
+        <p className="mt-1 text-11 text-warning">
           No eligible staff at this centre.
         </p>
       )}

@@ -249,8 +249,8 @@ function GalleryView({
         <div className="flex shrink-0 items-center gap-3 border-b border-hairline px-4 py-2.5">
           <Paperclip className="size-4 shrink-0 text-accent-cyan" aria-hidden />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-medium text-fg">{current.file_name}</div>
-            <div className="text-[11px] text-fg-subtle">
+            <div className="truncate text-13 font-medium text-fg">{current.file_name}</div>
+            <div className="text-11 text-fg-subtle">
               {formatBytes(current.file_size)}
               {total > 1 && ` · ${safeIndex + 1} of ${total}`}
             </div>
@@ -261,7 +261,7 @@ function GalleryView({
               target="_blank"
               rel="noopener noreferrer"
               download={current.file_name}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] text-fg-muted ring-1 ring-inset ring-hairline transition-colors hover:bg-surface hover:text-accent-cyan"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-12 text-fg-muted ring-1 ring-inset ring-hairline transition-colors hover:bg-surface hover:text-accent-cyan"
               title="Open in new tab / download"
             >
               <Download className="size-3.5" aria-hidden />
@@ -283,9 +283,9 @@ function GalleryView({
           onMouseLeave={endDrag}
         >
           {signedUrlQuery.isLoading || !url ? (
-            <div className="py-20 text-[12px] text-white/60">Loading…</div>
+            <div className="py-20 text-12 text-white/60">Loading…</div>
           ) : signedUrlQuery.isError ? (
-            <div className="px-6 py-20 text-center text-[12px] text-white/70">
+            <div className="px-6 py-20 text-center text-12 text-white/70">
               Couldn't fetch the file. Try again.
             </div>
           ) : isImage ? (
@@ -314,13 +314,13 @@ function GalleryView({
           ) : (
             <div className="flex flex-col items-center gap-3 py-20 text-white/70">
               <FileText className="size-10" aria-hidden />
-              <div className="text-[12px]">Preview not available for this file type.</div>
+              <div className="text-12">Preview not available for this file type.</div>
               <a
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
                 download={current.file_name}
-                className="text-[12px] text-accent-cyan hover:underline"
+                className="text-12 text-accent-cyan hover:underline"
               >
                 Open / download
               </a>
@@ -368,7 +368,7 @@ function GalleryView({
                 onClick={resetZoom}
                 aria-label="Reset zoom"
                 title="Reset zoom"
-                className="min-w-[44px] rounded-full px-1 py-0.5 text-center text-[11px] font-medium tabular-nums transition-colors hover:bg-white/15"
+                className="min-w-[44px] rounded-full px-1 py-0.5 text-center text-11 font-medium tabular-nums transition-colors hover:bg-white/15"
               >
                 {Math.round(zoom * 100)}%
               </button>
@@ -424,14 +424,14 @@ function LegacyUrlView({ open, url, onClose }: { open: boolean; url: string; onC
         <div className="flex shrink-0 items-center gap-3 border-b border-hairline px-4 py-2.5">
           <Paperclip className="size-4 shrink-0 text-accent-cyan" aria-hidden />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-medium text-fg">Legacy receipt</div>
-            <div className="truncate text-[11px] text-fg-subtle">{url}</div>
+            <div className="truncate text-13 font-medium text-fg">Legacy receipt</div>
+            <div className="truncate text-11 text-fg-subtle">{url}</div>
           </div>
           <a
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] text-fg-muted ring-1 ring-inset ring-hairline transition-colors hover:bg-surface hover:text-accent-cyan"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-12 text-fg-muted ring-1 ring-inset ring-hairline transition-colors hover:bg-surface hover:text-accent-cyan"
             title="Open in new tab"
           >
             <ExternalLink className="size-3.5" aria-hidden />
@@ -453,14 +453,14 @@ function LegacyUrlView({ open, url, onClose }: { open: boolean; url: string; onC
           ) : (
             <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-white/70">
               <FileText className="size-10" aria-hidden />
-              <div className="text-[12px]">
+              <div className="text-12">
                 This URL isn't a Google Drive link — preview unavailable.
               </div>
               <a
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[12px] text-accent-cyan hover:underline"
+                className="text-12 text-accent-cyan hover:underline"
               >
                 Open in a new tab
               </a>

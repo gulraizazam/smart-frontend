@@ -254,7 +254,7 @@ export function FdmBranchPicker({
 
   if (branches.length === 0) {
     return (
-      <div className="flex items-center gap-1.5 text-[12px] text-slate-500">
+      <div className="flex items-center gap-1.5 text-12 text-slate-500">
         <Building2 aria-hidden className="size-3.5 text-slate-400" strokeWidth={2} />
         <span>No branches assigned</span>
       </div>
@@ -263,7 +263,7 @@ export function FdmBranchPicker({
 
   if (branches.length === 1) {
     return (
-      <div className="flex items-center gap-1.5 text-[12px]">
+      <div className="flex items-center gap-1.5 text-12">
         <Building2 aria-hidden className="size-3.5 text-slate-400" strokeWidth={2} />
         <span className="font-medium text-slate-900">{branches[0].name}</span>
         <FdmDataLoadingBadge visible={dataLoading} />
@@ -282,7 +282,7 @@ export function FdmBranchPicker({
         value={selectedBranchId ?? branches[0]?.id ?? ''}
         onChange={(e) => onChange(Number(e.target.value))}
         className={cn(
-          'rounded-md border border-hairline bg-elevated px-2 py-1 text-[12px] font-medium text-slate-900',
+          'rounded-md border border-hairline bg-elevated px-2 py-1 text-12 font-medium text-slate-900',
           'focus:outline-none focus:ring-2 focus:ring-emerald-500/40',
         )}
       >
@@ -309,7 +309,7 @@ function FdmDataLoadingBadge({ visible }: { visible: boolean }) {
       aria-live="polite"
       aria-busy={visible}
       className={cn(
-        'inline-flex items-center gap-1 text-[12px] text-slate-500 transition-opacity',
+        'inline-flex items-center gap-1 text-12 text-slate-500 transition-opacity',
         visible ? 'opacity-100' : 'opacity-0',
       )}
     >

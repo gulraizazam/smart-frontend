@@ -195,8 +195,8 @@ function KindChoice({
         )}
       />
       <span className="flex-1">
-        <span className="block text-[12.5px] font-medium text-fg">{label}</span>
-        <span className="block text-[11px] text-fg-subtle">{description}</span>
+        <span className="block text-12p5 font-medium text-fg">{label}</span>
+        <span className="block text-11 text-fg-subtle">{description}</span>
       </span>
     </button>
   );

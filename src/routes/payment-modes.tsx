@@ -175,7 +175,7 @@ export default function PaymentModesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Payment Modes</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view payment modes.
           </p>
         </Card>
@@ -217,7 +217,7 @@ export default function PaymentModesPage() {
             onChange={(e) => setNameInput(e.target.value)}
             placeholder="Search by name…"
             aria-label="Search payment modes"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {nameInput && (
             <button
@@ -267,7 +267,7 @@ export default function PaymentModesPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -328,7 +328,7 @@ export default function PaymentModesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <CreditCard className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No payment modes match your filters' : 'No payment modes yet'}
             </h3>
             {!hasFilters && canCreate && (
@@ -340,14 +340,14 @@ export default function PaymentModesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load payment modes: {(query.error as Error).message}
           </div>
         )}
 
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -368,7 +368,7 @@ export default function PaymentModesPage() {
               <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => dispatch(setPage(page - 1))}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => dispatch(setPage(page + 1))}>
@@ -415,7 +415,7 @@ export default function PaymentModesPage() {
                 description={<><span className="font-medium text-fg">{dialog.name}</span> will be removed. If it's referenced by any transaction, the deletion will be blocked.</>}
               />
               {deleteMut.error && (
-                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                   {(deleteMut.error as ApiError).message}
                 </div>
               )}
@@ -486,16 +486,16 @@ function Row({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan disabled:cursor-default disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {r.name}
           </button>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         <span className="truncate">{r.type || '—'}</span>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         <span className="truncate">{String(r.payment_type) || '—'}</span>
       </TableCell>
       <TableCell className="py-2.5">
@@ -560,7 +560,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );

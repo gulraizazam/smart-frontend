@@ -288,11 +288,11 @@ export function EmployeeForm({ mode, userId }: EmployeeFormProps) {
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex min-h-[calc(100vh-48px)] flex-col">
       <div className="sticky top-0 z-20 border-b border-hairline bg-surface/85 backdrop-blur supports-[backdrop-filter]:bg-surface/70">
         <div className="mx-auto flex max-w-[1100px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <button type="button" onClick={() => navigate('/hr/employees')} className="inline-flex items-center gap-1 text-[12.5px] text-fg-muted transition-colors hover:text-fg">
+          <button type="button" onClick={() => navigate('/hr/employees')} className="inline-flex items-center gap-1 text-12p5 text-fg-muted transition-colors hover:text-fg">
             <ArrowLeft className="size-3.5" /> Employees
           </button>
           <div className="mx-1 h-4 w-px bg-hairline" aria-hidden />
-          <h1 className="truncate text-[15px] font-semibold text-fg">{title}</h1>
+          <h1 className="truncate text-15 font-semibold text-fg">{title}</h1>
           <div className="ml-auto flex items-center gap-1.5">
             <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/hr/employees')}>
               Cancel
@@ -520,13 +520,13 @@ function SaveErrorBox({ error }: { error: unknown }) {
         : 'Could not update employee';
   const status = error instanceof ApiError ? error.status : null;
   return (
-    <ErrorBox className="text-[12.5px]">
+    <ErrorBox className="text-12p5">
       <div className="font-medium">Couldn't save employee</div>
-      <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] leading-snug">
+      <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words font-mono text-11p5 leading-snug">
         {exact}
       </pre>
       {status != null && status > 0 && (
-        <div className="mt-1 text-[11px] opacity-80 nums-tabular">HTTP {status}</div>
+        <div className="mt-1 text-11 opacity-80 nums-tabular">HTTP {status}</div>
       )}
     </ErrorBox>
   );
@@ -535,7 +535,7 @@ function SaveErrorBox({ error }: { error: unknown }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="p-4 sm:p-5">
-      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">{title}</h2>
+      <h2 className="mb-3 text-11 font-semibold uppercase tracking-wider text-fg-subtle">{title}</h2>
       {children}
     </Card>
   );
@@ -588,13 +588,13 @@ function LocationMultiSelect({
           onChange={(e) => setSearch(e.target.value)}
           placeholder={loading ? 'Loading centres…' : 'Search centres…'}
           disabled={loading}
-          className="w-full bg-transparent text-[12.5px] text-fg placeholder:text-fg-subtle focus:outline-none disabled:opacity-50"
+          className="w-full bg-transparent text-12p5 text-fg placeholder:text-fg-subtle focus:outline-none disabled:opacity-50"
         />
         {options.length > 0 && (
           <button
             type="button"
             onClick={value.length === options.length ? clearAll : selectAll}
-            className="text-[11px] font-medium text-accent-cyan hover:underline"
+            className="text-11 font-medium text-accent-cyan hover:underline"
           >
             {value.length === options.length ? 'Clear' : 'Select all'}
           </button>
@@ -602,10 +602,10 @@ function LocationMultiSelect({
       </div>
       <div className="max-h-56 overflow-y-auto p-1.5">
         {loading && (
-          <div className="px-2 py-3 text-center text-[12px] text-fg-subtle">Loading…</div>
+          <div className="px-2 py-3 text-center text-12 text-fg-subtle">Loading…</div>
         )}
         {!loading && filtered.length === 0 && (
-          <div className="px-2 py-3 text-center text-[12px] text-fg-subtle">
+          <div className="px-2 py-3 text-center text-12 text-fg-subtle">
             {options.length === 0 ? 'No centres available.' : 'No centres match.'}
           </div>
         )}
@@ -617,7 +617,7 @@ function LocationMultiSelect({
               type="button"
               onClick={() => toggle(opt.id)}
               className={cn(
-                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors',
+                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-12p5 transition-colors',
                 checked ? 'bg-accent-cyan/10 text-fg' : 'text-fg-muted hover:bg-surface',
               )}
             >
@@ -638,7 +638,7 @@ function LocationMultiSelect({
         })}
       </div>
       {value.length > 0 && (
-        <div className="border-t border-hairline bg-surface/40 px-3 py-1.5 text-[11px] text-fg-subtle">
+        <div className="border-t border-hairline bg-surface/40 px-3 py-1.5 text-11 text-fg-subtle">
           {value.length} selected
         </div>
       )}
@@ -738,7 +738,7 @@ function AvatarUploader({
 
   return (
     <Card className="p-4 sm:p-5">
-      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+      <h2 className="mb-3 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
         Photo
       </h2>
       <div className="flex items-center gap-4">
@@ -769,8 +769,8 @@ function AvatarUploader({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-fg">Profile photo</div>
-          <p className="mt-0.5 text-[12px] text-fg-muted">
+          <div className="text-13 font-medium text-fg">Profile photo</div>
+          <p className="mt-0.5 text-12 text-fg-muted">
             JPG, PNG, GIF, or WebP. Up to 4 MB. Stored on Cloudflare R2.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">

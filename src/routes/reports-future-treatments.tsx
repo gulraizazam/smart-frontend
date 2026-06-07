@@ -76,7 +76,7 @@ export default function FutureTreatmentsReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Future Treatments Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -85,7 +85,7 @@ export default function FutureTreatmentsReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Future Treatments Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Treatments scheduled in the next 7 days. {meta?.start_date && meta?.end_date && (
             <span>
               <span className="text-fg-muted">Period:</span>{' '}
@@ -116,7 +116,7 @@ export default function FutureTreatmentsReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -169,20 +169,20 @@ export default function FutureTreatmentsReportPage() {
       )}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <CalendarClock className="size-4 text-accent-cyan" /> Scheduled treatments
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {filteredRows.length} of {rows.length} {rows.length === 1 ? 'appointment' : 'appointments'}
             </span>
           </h2>
-          <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+          <label className="inline-flex items-center gap-1.5 text-12 text-fg-muted">
             <Search className="size-3.5 text-fg-subtle" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search patient / service…"
-              className="h-8 w-64 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-64 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </label>
         </header>
@@ -211,20 +211,20 @@ export default function FutureTreatmentsReportPage() {
             )}
             {!report.isPending && filteredRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={4} className="py-12 text-center text-13 text-fg-muted">
                   {search ? `No rows match "${search}".` : 'No treatments scheduled in the next 7 days.'}
                 </TableCell>
               </TableRow>
             )}
             {filteredRows.map((r, i) => (
               <TableRow key={`${r.patient_name}-${r.scheduled_date}-${i}`}>
-                <TableCell className="py-2 pl-4 text-[13px] font-medium text-fg">{r.patient_name}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.service_name}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
+                <TableCell className="py-2 pl-4 text-13 font-medium text-fg">{r.patient_name}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.service_name}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted nums-tabular">
                   {r.scheduled_date ? formatDateTime(r.scheduled_date) : '—'}
                 </TableCell>
                 <TableCell className="pr-4">
-                  <Badge variant="neutral" className="text-[11px]">
+                  <Badge variant="neutral" className="text-11">
                     {r.appointment_status}
                   </Badge>
                 </TableCell>
@@ -265,9 +265,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

@@ -78,7 +78,7 @@ export function UtilizationPanel() {
             ariaLabel="Utilization view"
           />
           {view === 'list' && (
-            <span className="text-[12px] font-medium text-fg-subtle">
+            <span className="text-12 font-medium text-fg-subtle">
               {periodLabel(state.from, state.to)}
             </span>
           )}
@@ -189,7 +189,7 @@ function UtilizationFooter({
   }, [rows]);
 
   return (
-    <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-hairline/60 pt-2 text-[12px] text-fg-subtle">
+    <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-hairline/60 pt-2 text-12 text-fg-subtle">
       {totals && totals.util_pct !== null && (
         <span>
           <span>Pool avg </span>
@@ -247,7 +247,7 @@ function Row({ row }: { row: UtilizationRow }) {
         <div className="flex items-baseline gap-1.5">
           <HealthDot health={row.health} />
           <span
-            className="truncate text-[12px] font-medium text-slate-800"
+            className="truncate text-12 font-medium text-slate-800"
             title={row.resource_name}
           >
             {row.resource_name}
@@ -261,17 +261,17 @@ function Row({ row }: { row: UtilizationRow }) {
       <div className="flex flex-col items-end leading-[1.1]" title={hoursTitle}>
         <span
           className={cn(
-            'text-[13px] font-semibold tabular-nums',
+            'text-13 font-semibold tabular-nums',
             row.util_pct === null ? 'text-slate-400' : utilColorClass(row.health),
           )}
         >
           {mdPercent(row.util_pct, 0)}
         </span>
-        <span className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+        <span className="mt-0.5 text-11 tabular-nums text-slate-400">
           {formatHoursCompact(row.busy_minutes)} / {formatHoursCompact(row.available_minutes)}
         </span>
         {mixTotal > 0 && (
-          <span className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+          <span className="mt-0.5 text-11 tabular-nums text-slate-400">
             <span className="text-indigo-500/80">{consultShare}%</span>
             <span> C · </span>
             <span className="text-slate-600">{100 - consultShare}%</span>
@@ -393,7 +393,7 @@ function SparklineTip({
           : 'text-rose-600';
   return (
     <div
-      className="pointer-events-none absolute -top-[34px] z-20 whitespace-nowrap rounded-md border border-hairline bg-elevated px-2 py-1 text-[11px] leading-tight shadow-[0_4px_12px_rgb(15_23_42/0.1)]"
+      className="pointer-events-none absolute -top-[34px] z-20 whitespace-nowrap rounded-md border border-hairline bg-elevated px-2 py-1 text-11 leading-tight shadow-[0_4px_12px_rgb(15_23_42/0.1)]"
       style={{ left: `${anchorFraction * 100}%`, transform: 'translateX(-50%)' }}
       role="tooltip"
     >
@@ -588,7 +588,7 @@ function TrendTooltip({ row }: { row: ChartRow }) {
   const isAttrAnomaly
     = row.util_pct === null && row.busy_minutes > 0 && row.available_minutes === 0;
   return (
-    <div className="pointer-events-none whitespace-nowrap rounded border border-hairline/70 bg-elevated/95 px-1.5 py-1 text-[11px] leading-tight tabular-nums shadow-[0_2px_6px_rgb(15_23_42/0.08)] backdrop-blur">
+    <div className="pointer-events-none whitespace-nowrap rounded border border-hairline/70 bg-elevated/95 px-1.5 py-1 text-11 leading-tight tabular-nums shadow-[0_2px_6px_rgb(15_23_42/0.08)] backdrop-blur">
       <span className="font-semibold text-slate-700">{row.month_label}</span>
       <span className="mx-1 text-slate-300">·</span>
       <span
@@ -792,7 +792,7 @@ function BranchTrendGrid({
     <div className="mt-1 flex flex-col">
       {/* Legend — tells the reader what each bar colour means before
           they start scanning. Tiny swatches, single line. */}
-      <div className="flex items-center gap-2 pb-1 text-[11px] text-slate-500">
+      <div className="flex items-center gap-2 pb-1 text-11 text-slate-500">
         <span className="uppercase tracking-[0.06em] text-slate-400">Legend</span>
         <BandSwatch color="bg-emerald-500" label=">60%" />
         <BandSwatch color="bg-amber-500" label="40–60%" />
@@ -802,7 +802,7 @@ function BranchTrendGrid({
 
       {/* Column header — each value now sits in its own column so the
           header labels align directly above the numbers. */}
-      <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 border-b border-hairline/50 pb-0.5 pt-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+      <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 border-b border-hairline/50 pb-0.5 pt-0.5 text-11 font-semibold uppercase tracking-[0.06em] text-slate-400">
         <span>#</span>
         <span>{rowLabel}</span>
         <span>{months}-month trend</span>
@@ -902,7 +902,7 @@ function BranchRow({
       <span
         className={cn(
           'tabular-nums',
-          isPool ? 'text-[12px] font-semibold text-slate-500' : 'text-[11px] text-slate-400',
+          isPool ? 'text-12 font-semibold text-slate-500' : 'text-11 text-slate-400',
         )}
       >
         {isPool ? 'Σ' : rank}
@@ -910,7 +910,7 @@ function BranchRow({
       <span
         className={cn(
           'truncate',
-          isPool ? 'text-[12px] font-semibold text-fg' : 'text-[12px] font-medium text-slate-800',
+          isPool ? 'text-12 font-semibold text-fg' : 'text-12 font-medium text-slate-800',
         )}
         title={branch.branch_name}
       >
@@ -986,7 +986,7 @@ function BranchRow({
       <span
         className={cn(
           'text-right font-semibold tabular-nums',
-          isPool ? 'text-[13px]' : 'text-[12px]',
+          isPool ? 'text-13' : 'text-12',
           windowUtil === null ? 'text-slate-400' : bandTextClass(windowUtil),
         )}
         title="Utilization across the full window — total busy minutes ÷ total rostered minutes"
@@ -996,7 +996,7 @@ function BranchRow({
       <span
         className={cn(
           'text-right font-semibold tabular-nums',
-          isPool ? 'text-[12px]' : 'text-[11px]',
+          isPool ? 'text-12' : 'text-11',
           deltaPct === null
             ? 'text-slate-300'
             : deltaPct > 0

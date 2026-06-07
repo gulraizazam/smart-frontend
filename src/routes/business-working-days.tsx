@@ -121,7 +121,7 @@ export default function BusinessWorkingDaysPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Business Working Days</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to manage working days.
           </p>
         </Card>
@@ -136,7 +136,7 @@ export default function BusinessWorkingDaysPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Business Working Days</h1>
-          <p className="mt-0.5 text-[12.5px] text-fg-muted">
+          <p className="mt-0.5 text-12p5 text-fg-muted">
             Define the default weekly pattern; override specific dates via exceptions.
           </p>
         </div>
@@ -150,8 +150,8 @@ export default function BusinessWorkingDaysPage() {
               <CalendarDays className="size-4" />
             </div>
             <div>
-              <div className="text-[13px] font-semibold text-fg">Weekly pattern</div>
-              <div className="text-[11px] text-fg-subtle">
+              <div className="text-13 font-semibold text-fg">Weekly pattern</div>
+              <div className="text-11 text-fg-subtle">
                 {query.isLoading ? 'Loading…' : `${activeDays} working day${activeDays === 1 ? '' : 's'} per week`}
               </div>
             </div>
@@ -203,8 +203,8 @@ export default function BusinessWorkingDaysPage() {
               <CalendarX className="size-4" />
             </div>
             <div>
-              <div className="text-[13px] font-semibold text-fg">Exceptions</div>
-              <div className="text-[11px] text-fg-subtle">
+              <div className="text-13 font-semibold text-fg">Exceptions</div>
+              <div className="text-11 text-fg-subtle">
                 Per-date overrides on top of the weekly pattern · {exceptions.length} total
               </div>
             </div>
@@ -249,10 +249,10 @@ export default function BusinessWorkingDaysPage() {
                         {e.is_working ? <Check className="size-3.5" /> : <CalendarX className="size-3.5" />}
                       </div>
                       <div>
-                        <div className="text-[13px] font-medium text-fg">
+                        <div className="text-13 font-medium text-fg">
                           {e.exception_date_formatted}
                         </div>
-                        <div className="text-[11px] text-fg-subtle nums-tabular">{e.exception_date}</div>
+                        <div className="text-11 text-fg-subtle nums-tabular">{e.exception_date}</div>
                       </div>
                     </div>
                   </TableCell>
@@ -261,10 +261,10 @@ export default function BusinessWorkingDaysPage() {
                       {e.is_working ? 'Working' : 'Closed'}
                     </Badge>
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">
                     <span className="truncate">{e.title || '—'}</span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">
                     {e.created_by?.name ?? '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
@@ -296,8 +296,8 @@ export default function BusinessWorkingDaysPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <CalendarCheck className="size-5" />
             </div>
-            <h3 className="mt-3 text-[14px] font-medium text-fg">No exceptions yet</h3>
-            <p className="mt-1 text-[12px] text-fg-muted">
+            <h3 className="mt-3 text-14 font-medium text-fg">No exceptions yet</h3>
+            <p className="mt-1 text-12 text-fg-muted">
               Add a date to override the weekly pattern (e.g. public holidays, ad-hoc open days).
             </p>
             {canEdit && (
@@ -309,7 +309,7 @@ export default function BusinessWorkingDaysPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load working days: {(query.error as Error).message}
           </div>
         )}
@@ -338,7 +338,7 @@ export default function BusinessWorkingDaysPage() {
                 description={<>The override for <span className="font-medium text-fg">{dialog.exception.exception_date_formatted}</span> will be removed. That date will fall back to the weekly pattern.</>}
               />
               {deleteException.error && (
-                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                   {(deleteException.error as ApiError).message}
                 </div>
               )}
@@ -393,11 +393,11 @@ function DayToggle({
         disabled && 'cursor-default opacity-90',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{short}</span>
-      <span className="text-[11px] text-fg-subtle">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{short}</span>
+      <span className="text-11 text-fg-subtle">{label}</span>
       <span
         className={cn(
-          'mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px]',
+          'mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-11',
           active ? 'bg-success text-white' : 'bg-elevated ring-1 ring-inset ring-hairline',
         )}
       >

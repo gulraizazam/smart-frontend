@@ -156,7 +156,7 @@ export default function CashFlowSettingsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Cash Flow Settings</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view cash-flow settings.
           </p>
         </Card>
@@ -337,7 +337,7 @@ function SectionNavRow({
       aria-current={isSelected ? 'page' : undefined}
       data-state={isSelected ? 'selected' : undefined}
       className={cn(
-        'group flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-[12.5px] transition-colors',
+        'group flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-12p5 transition-colors',
         'lg:w-full lg:justify-between lg:rounded-none lg:border-l-2',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-cyan/40',
         isSelected
@@ -401,21 +401,21 @@ function DangerZoneSection({
   return (
     <section className="overflow-hidden">
       <header className="flex items-center justify-between border-b border-hairline px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <TriangleAlert className="size-4 text-danger" /> Danger zone
         </h2>
       </header>
       <div className="px-5 py-4">
         <div className="flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger/5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-fg">Reset cash-flow module</p>
-            <p className="mt-0.5 text-[12.5px] text-fg-muted">
+            <p className="text-13 font-semibold text-fg">Reset cash-flow module</p>
+            <p className="mt-0.5 text-12p5 text-fg-muted">
               Wipes pools, categories, mappings, and ledger configuration back
               to defaults. This cannot be undone.
             </p>
           </div>
           {hasLocks ? (
-            <span className="shrink-0 rounded-md border border-hairline bg-surface px-3 py-1.5 text-[12px] text-fg-muted">
+            <span className="shrink-0 rounded-md border border-hairline bg-surface px-3 py-1.5 text-12 text-fg-muted">
               Unlock all periods before resetting
             </span>
           ) : (
@@ -521,7 +521,7 @@ function GeneralSettingsCard({
   return (
     <section className="overflow-hidden">
       <header className="flex items-center justify-between border-b border-hairline px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <Settings className="size-4 text-fg-muted" /> General settings
         </h2>
         <Button
@@ -671,9 +671,9 @@ function PoolsCard({
   return (
     <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <Wallet className="size-4 text-fg-muted" /> Cash pools
-          <span className="text-[12px] font-normal text-fg-subtle">
+          <span className="text-12 font-normal text-fg-subtle">
             {pools.length} total
           </span>
         </h2>
@@ -726,7 +726,7 @@ function PoolsCard({
             ))}
           {!loading && pools.length === 0 && (
             <TableRow>
-              <TableCell colSpan={7} className="py-8 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={7} className="py-8 text-center text-13 text-fg-muted">
                 No pools yet. Use <span className="font-medium">Initialize branches</span> to create one per active centre.
               </TableCell>
             </TableRow>
@@ -754,25 +754,25 @@ function PoolsCard({
                       <button
                         type="button"
                         onClick={() => onEdit(p)}
-                        className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                        className="block max-w-full truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                       >
                         {p.name}
                       </button>
                       {balanceFrozen && (
-                        <Badge variant="neutral" className="text-[11px]">frozen</Badge>
+                        <Badge variant="neutral" className="text-11">frozen</Badge>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">
+                  <TableCell className="text-12p5 text-fg-muted">
                     {formatPoolType(p.type)}
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">
+                  <TableCell className="text-12p5 text-fg-muted">
                     {p.location?.name ?? (isBranch ? '—' : 'Account-wide')}
                   </TableCell>
-                  <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+                  <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">
                     {formatCurrency(Number(p.opening_balance ?? 0))}
                   </TableCell>
-                  <TableCell className="text-end text-[12.5px] tabular-nums font-medium text-fg">
+                  <TableCell className="text-end text-12p5 tabular-nums font-medium text-fg">
                     {formatCurrency(Number(p.cached_balance ?? 0))}
                   </TableCell>
                   <TableCell>
@@ -824,9 +824,9 @@ function CategoriesCard({
   return (
     <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <Tags className="size-4 text-fg-muted" /> Payment categories
-          <span className="text-[12px] font-normal text-fg-subtle">
+          <span className="text-12 font-normal text-fg-subtle">
             {categories.length} total
           </span>
         </h2>
@@ -857,7 +857,7 @@ function CategoriesCard({
             ))}
           {!loading && categories.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-8 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={5} className="py-8 text-center text-13 text-fg-muted">
                 No categories yet. Add one before staff can log expenses.
               </TableCell>
             </TableRow>
@@ -876,19 +876,19 @@ function CategoriesCard({
                       <button
                         type="button"
                         onClick={() => onEdit(c)}
-                        className="block max-w-full truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                        className="block max-w-full truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                       >
                         {c.name}
                       </button>
                       {!!c.is_system && (
-                        <Badge variant="neutral" className="text-[11px]">system</Badge>
+                        <Badge variant="neutral" className="text-11">system</Badge>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">
+                  <TableCell className="text-12p5 text-fg-muted">
                     <span className="line-clamp-1">{c.description || '—'}</span>
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">
+                  <TableCell className="text-12p5 text-fg-muted">
                     {c.vendor_emphasis ? 'Yes' : '—'}
                   </TableCell>
                   <TableCell>
@@ -975,10 +975,10 @@ function PaymentMethodMappingCard({
     <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <CreditCard className="size-4 text-fg-muted" /> Payment method → pool mapping
           </h2>
-          <p className="mt-0.5 text-[11.5px] text-fg-subtle">
+          <p className="mt-0.5 text-11p5 text-fg-subtle">
             Map each payment method to the cash pool that should be credited when a patient pays. Unmapped methods
             fall through to the default routing in <span className="font-mono">CashflowHelper</span>.
           </p>
@@ -999,7 +999,7 @@ function PaymentMethodMappingCard({
             ))}
           </div>
         ) : paymentModes.length === 0 ? (
-          <p className="text-[13px] text-fg-muted">No active payment methods configured.</p>
+          <p className="text-13 text-fg-muted">No active payment methods configured.</p>
         ) : (
           <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
             {paymentModes.map((pm) => (
@@ -1007,13 +1007,13 @@ function PaymentMethodMappingCard({
                 key={pm.id}
                 className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-surface/40"
               >
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
+                <span className="min-w-0 flex-1 truncate text-13 font-medium text-fg">
                   {pm.name}
                 </span>
                 <select
                   value={draft[pm.id] ?? ''}
                   onChange={(e) => setDraft((d) => ({ ...d, [pm.id]: e.target.value }))}
-                  className="h-8 w-44 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="h-8 w-44 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 >
                   <option value="">— Not mapped —</option>
                   {pools.map((p) => (
@@ -1094,13 +1094,13 @@ function EligibleStaffCard() {
     <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <UserCheck className="size-4 text-fg-muted" /> Advance-eligible staff
-            <span className="text-[12px] font-normal text-fg-subtle">
+            <span className="text-12 font-normal text-fg-subtle">
               {eligibleCount} of {rows.length} eligible
             </span>
           </h2>
-          <p className="mt-0.5 text-[11.5px] text-fg-subtle">
+          <p className="mt-0.5 text-11p5 text-fg-subtle">
             Only eligible users appear in the staff-advance dropdown. Patient-type users are excluded automatically.
           </p>
         </div>
@@ -1112,7 +1112,7 @@ function EligibleStaffCard() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name or email…"
             aria-label="Search staff"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {search && (
             <button
@@ -1145,7 +1145,7 @@ function EligibleStaffCard() {
             ))}
           {!query.isLoading && filtered.length === 0 && (
             <TableRow>
-              <TableCell colSpan={3} className="py-8 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={3} className="py-8 text-center text-13 text-fg-muted">
                 {search ? `No staff matches "${search}".` : 'No staff to show.'}
               </TableCell>
             </TableRow>
@@ -1159,13 +1159,13 @@ function EligibleStaffCard() {
                 <TableRow key={s.id} className="group">
                   <TableCell className="py-2.5 pl-5">
                     <div className="flex items-center gap-2">
-                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-[11px] font-semibold uppercase text-accent-cyan">
+                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-11 font-semibold uppercase text-accent-cyan">
                         {initialsOf(s.name)}
                       </div>
-                      <span className="truncate text-[13px] font-medium text-fg">{s.name}</span>
+                      <span className="truncate text-13 font-medium text-fg">{s.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">
+                  <TableCell className="text-12p5 text-fg-muted">
                     {s.email || '—'}
                   </TableCell>
                   <TableCell className="pr-4 text-end">
@@ -1235,7 +1235,7 @@ function ResetModuleDialog({ open, onClose }: { open: boolean; onClose: () => vo
           description="This deletes every payment, transfer, vendor transaction, and staff advance. Pool balances revert to their opening values. Allowed only before the first period lock."
         />
         <div className="px-5 py-4 space-y-2">
-          <label className="block text-[11.5px] font-medium text-fg-muted" htmlFor="cashflow-reset-confirm">
+          <label className="block text-11p5 font-medium text-fg-muted" htmlFor="cashflow-reset-confirm">
             Type <span className="font-mono text-fg">RESET</span> to confirm
           </label>
           <Input
@@ -1343,9 +1343,9 @@ function PeriodLockManagerCard({
   return (
     <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <Lock className="size-4 text-fg-muted" /> Period locks
-          <span className="text-[12px] font-normal text-fg-subtle">
+          <span className="text-12 font-normal text-fg-subtle">
             {activeLocks.length} active
           </span>
         </h2>
@@ -1369,7 +1369,7 @@ function PeriodLockManagerCard({
       )}
 
       {!locks.isLoading && rows.length === 0 && (
-        <div className="px-5 py-8 text-center text-[13px] text-fg-muted">
+        <div className="px-5 py-8 text-center text-13 text-fg-muted">
           No period locks yet. Locking a month blocks backdated writes against it.
         </div>
       )}
@@ -1390,7 +1390,7 @@ function PeriodLockManagerCard({
               const isActive = !lock.unlocked_at;
               return (
                 <TableRow key={lock.id}>
-                  <TableCell className="pl-5 text-[13px] font-medium text-fg">
+                  <TableCell className="pl-5 text-13 font-medium text-fg">
                     {MONTH_NAMES[lock.month - 1]} {lock.year}
                   </TableCell>
                   <TableCell>
@@ -1402,10 +1402,10 @@ function PeriodLockManagerCard({
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">
+                  <TableCell className="text-12p5 text-fg-muted">
                     {lock.lockedByUser?.name ?? '—'}
                   </TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
+                  <TableCell className="text-12p5 text-fg-muted nums-tabular">
                     <DateTimeCell value={lock.created_at} dateOnly />
                   </TableCell>
                   <TableCell className="pr-5 text-end">
@@ -1419,7 +1419,7 @@ function PeriodLockManagerCard({
                         <Unlock className="size-3.5" /> Unlock
                       </Button>
                     ) : (
-                      <span className="text-[11.5px] text-fg-subtle">
+                      <span className="text-11p5 text-fg-subtle">
                         Reason: {lock.unlock_reason ?? '—'}
                       </span>
                     )}
@@ -1592,10 +1592,10 @@ function AuditLogViewerCard() {
   return (
     <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <History className="size-4 text-fg-muted" /> Audit log
           {meta && (
-            <span className="text-[12px] font-normal text-fg-subtle">
+            <span className="text-12 font-normal text-fg-subtle">
               {meta.total} {meta.total === 1 ? 'entry' : 'entries'}
             </span>
           )}
@@ -1639,7 +1639,7 @@ function AuditLogViewerCard() {
       )}
 
       {!logs.isLoading && rows.length === 0 && !logs.error && (
-        <div className="px-5 py-8 text-center text-[13px] text-fg-muted">
+        <div className="px-5 py-8 text-center text-13 text-fg-muted">
           No audit entries match the current filters.
         </div>
       )}
@@ -1663,7 +1663,7 @@ function AuditLogViewerCard() {
             </TableBody>
           </Table>
           {meta && meta.last_page > 1 && (
-            <footer className="flex items-center justify-between border-t border-hairline px-5 py-2.5 text-[12.5px] text-fg-muted">
+            <footer className="flex items-center justify-between border-t border-hairline px-5 py-2.5 text-12p5 text-fg-muted">
               <span>
                 Page {meta.current_page} of {meta.last_page}
               </span>
@@ -1710,7 +1710,7 @@ function AuditLogRow({ entry }: { entry: CashflowAuditEntry }) {
         className={cn(expandable && 'cursor-pointer')}
         onClick={expandable ? () => setOpen((o) => !o) : undefined}
       >
-        <TableCell className="pl-5 text-[12.5px] text-fg-muted whitespace-nowrap">
+        <TableCell className="pl-5 text-12p5 text-fg-muted whitespace-nowrap">
           <span className="inline-flex items-center gap-1.5">
             {expandable ? (
               <button
@@ -1738,23 +1738,23 @@ function AuditLogRow({ entry }: { entry: CashflowAuditEntry }) {
             {AUDIT_ACTION_LABELS[entry.action] ?? titleCase(entry.action)}
           </Badge>
         </TableCell>
-        <TableCell className="text-[12.5px] text-fg-muted">
+        <TableCell className="text-12p5 text-fg-muted">
           <span>{auditEntityLabel(entry.entity_type)}</span>
           {hasId && (
             <span className="ml-1 text-fg-subtle">#{entry.entity_id}</span>
           )}
         </TableCell>
-        <TableCell className="text-[12.5px] text-fg-muted">
+        <TableCell className="text-12p5 text-fg-muted">
           {entry.user?.name ?? 'system'}
         </TableCell>
-        <TableCell className="pr-5 text-[12px] text-fg-muted">
+        <TableCell className="pr-5 text-12 text-fg-muted">
           {entry.reason || <span className="text-fg-subtle">—</span>}
         </TableCell>
       </TableRow>
       {open && expandable && (
         <TableRow className="bg-surface/40">
           <TableCell colSpan={5} className="px-5 py-3 pl-[2.9rem]">
-            <dl className="grid gap-1.5 text-[12px]">
+            <dl className="grid gap-1.5 text-12">
               {changes.map((c) => (
                 <div
                   key={c.field}
@@ -1851,9 +1851,9 @@ function PendingRequestsCard() {
   return (
     <section className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <Inbox className="size-4 text-fg-muted" /> Pending requests
-          <span className="text-[12px] font-normal text-fg-subtle">
+          <span className="text-12 font-normal text-fg-subtle">
             {pendingTotal} waiting
           </span>
         </h2>
@@ -1877,7 +1877,7 @@ function PendingRequestsCard() {
       {!vendorRequests.isLoading
         && !categorySuggestions.isLoading
         && pendingTotal === 0 && (
-        <div className="px-5 py-8 text-center text-[13px] text-fg-muted">
+        <div className="px-5 py-8 text-center text-13 text-fg-muted">
           No pending vendor or category suggestions.
         </div>
       )}
@@ -1886,7 +1886,7 @@ function PendingRequestsCard() {
         <div className="divide-y divide-hairline">
           {vendorRows.length > 0 && (
             <section>
-              <h3 className="px-5 pt-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h3 className="px-5 pt-3 pb-1 text-11p5 font-semibold uppercase tracking-wide text-fg-subtle">
                 Vendors ({vendorRows.length})
               </h3>
               <Table>
@@ -1917,7 +1917,7 @@ function PendingRequestsCard() {
           )}
           {categoryRows.length > 0 && (
             <section>
-              <h3 className="px-5 pt-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h3 className="px-5 pt-3 pb-1 text-11p5 font-semibold uppercase tracking-wide text-fg-subtle">
                 Categories ({categoryRows.length})
               </h3>
               <Table>
@@ -2004,12 +2004,12 @@ function PendingVendorRow({
 }) {
   return (
     <TableRow>
-      <TableCell className="pl-5 text-[13px] font-medium text-fg">{request.name}</TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
+      <TableCell className="pl-5 text-13 font-medium text-fg">{request.name}</TableCell>
+      <TableCell className="text-12p5 text-fg-muted">
         <div>{request.contact_person ?? '—'}</div>
         {request.phone && <div className="text-fg-subtle">{request.phone}</div>}
       </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
+      <TableCell className="text-12p5 text-fg-muted">
         {request.requester?.name ?? '—'}
       </TableCell>
       <TableCell className="pr-5 text-end">
@@ -2037,7 +2037,7 @@ function PendingVendorRow({
             </Button>
           </div>
         ) : (
-          <span className="text-[11.5px] text-fg-subtle">
+          <span className="text-11p5 text-fg-subtle">
             Needs vendor-manage permission
           </span>
         )}
@@ -2061,11 +2061,11 @@ function PendingCategoryRow({
 }) {
   return (
     <TableRow>
-      <TableCell className="pl-5 text-[13px] font-medium text-fg">{suggestion.name}</TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
+      <TableCell className="pl-5 text-13 font-medium text-fg">{suggestion.name}</TableCell>
+      <TableCell className="text-12p5 text-fg-muted">
         {suggestion.description || <span className="text-fg-subtle">—</span>}
       </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
+      <TableCell className="text-12p5 text-fg-muted">
         {suggestion.requester?.name ?? '—'}
       </TableCell>
       <TableCell className="pr-5 text-end">
@@ -2093,7 +2093,7 @@ function PendingCategoryRow({
             </Button>
           </div>
         ) : (
-          <span className="text-[11.5px] text-fg-subtle">
+          <span className="text-11p5 text-fg-subtle">
             Needs category-manage permission
           </span>
         )}

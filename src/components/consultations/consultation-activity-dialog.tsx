@@ -56,15 +56,15 @@ export function ConsultationActivityDialog({ id, onOpenChange }: Props) {
         />
         <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
           {query.isLoading ? (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <Loader2 className="size-3.5 animate-spin" /> Loading activity…
             </div>
           ) : query.error ? (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(query.error as Error).message}
             </div>
           ) : rows.length === 0 ? (
-            <p className="rounded-lg bg-surface/40 px-3 py-3 text-[12.5px] text-fg-muted ring-1 ring-inset ring-hairline">
+            <p className="rounded-lg bg-surface/40 px-3 py-3 text-12p5 text-fg-muted ring-1 ring-inset ring-hairline">
               No activity recorded for this consultation yet.
             </p>
           ) : (
@@ -82,9 +82,9 @@ export function ConsultationActivityDialog({ id, onOpenChange }: Props) {
 
 function ActivityRow({ row }: { row: ConsultationActivityRow }) {
   return (
-    <li className="grid grid-cols-[140px_1fr] items-start gap-3 px-3 py-2.5 text-[12.5px]">
+    <li className="grid grid-cols-[140px_1fr] items-start gap-3 px-3 py-2.5 text-12p5">
       <div
-        className="text-[11.5px] tabular-nums text-fg-subtle"
+        className="text-11p5 tabular-nums text-fg-subtle"
         title={row.time_formatted ?? undefined}
       >
         {row.time_short ?? row.time_formatted ?? '—'}

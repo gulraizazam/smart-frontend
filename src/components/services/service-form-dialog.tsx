@@ -315,7 +315,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
                 </Label>
                 <Input id="svc-name" autoFocus disabled={loading} {...register('name')} />
                 {errors.name && (
-                  <p role="alert" className="mt-1 text-[12px] text-danger">
+                  <p role="alert" className="mt-1 text-12 text-danger">
                     {errors.name.message}
                   </p>
                 )}
@@ -335,7 +335,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
                   ))}
                 </Select>
                 {errors.parent_id && (
-                  <p role="alert" className="mt-1 text-[12px] text-danger">
+                  <p role="alert" className="mt-1 text-12 text-danger">
                     {errors.parent_id.message}
                   </p>
                 )}
@@ -377,7 +377,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
                       ))}
                     </Select>
                     {errors.duration && (
-                      <p role="alert" className="mt-1 text-[12px] text-danger">
+                      <p role="alert" className="mt-1 text-12 text-danger">
                         {errors.duration.message}
                       </p>
                     )}
@@ -396,7 +396,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
                       {...register('price')}
                     />
                     {errors.price && (
-                      <p role="alert" className="mt-1 text-[12px] text-danger">
+                      <p role="alert" className="mt-1 text-12 text-danger">
                         {errors.price.message}
                       </p>
                     )}
@@ -423,13 +423,13 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
                     )}
                   />
                   {errors.description && (
-                    <p role="alert" className="mt-1 text-[12px] text-danger">
+                    <p role="alert" className="mt-1 text-12 text-danger">
                       {errors.description.message}
                     </p>
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-4 text-[13px]">
+                <div className="flex flex-wrap gap-4 text-13">
                   <label className="inline-flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -453,7 +453,7 @@ export function ServiceFormDialog({ mode, serviceId, open, onOpenChange }: Props
             )}
 
             {mutation.error && !impactRows && (
-              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                 {(mutation.error as Error).message}
               </div>
             )}
@@ -494,7 +494,7 @@ function BundleImpactStep({
 }) {
   return (
     <div className="space-y-4">
-      <div className="flex items-start gap-3 rounded-lg bg-warning-soft p-3 text-[13px] text-warning ring-1 ring-inset ring-warning/20">
+      <div className="flex items-start gap-3 rounded-lg bg-warning-soft p-3 text-13 text-warning ring-1 ring-inset ring-warning/20">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <div>
           Changing the price from <span className="font-semibold">{oldPrice.toLocaleString()}</span> to{' '}
@@ -505,7 +505,7 @@ function BundleImpactStep({
       </div>
 
       <div className="max-h-[320px] overflow-auto rounded-lg ring-1 ring-inset ring-hairline">
-        <table className="w-full text-[12.5px]">
+        <table className="w-full text-12p5">
           <thead className="bg-surface text-fg-subtle">
             <tr className="text-left">
               <th className="px-3 py-2 font-semibold">Sessions</th>
@@ -532,7 +532,7 @@ function BundleImpactStep({
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
           {error}
         </div>
       )}

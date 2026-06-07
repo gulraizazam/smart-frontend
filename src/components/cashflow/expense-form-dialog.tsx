@@ -819,7 +819,7 @@ function ExpenseFormFields({
           required={isCashPm}
         >
           {legacyUrl && (
-            <div className="mb-2 flex items-center gap-2 rounded-md bg-surface/40 px-2.5 py-1.5 text-[12px] ring-1 ring-inset ring-hairline">
+            <div className="mb-2 flex items-center gap-2 rounded-md bg-surface/40 px-2.5 py-1.5 text-12 ring-1 ring-inset ring-hairline">
               <span className="shrink-0 text-fg-subtle" aria-hidden>🔗</span>
               <a
                 href={legacyUrl}
@@ -834,7 +834,7 @@ function ExpenseFormFields({
                 <button
                   type="button"
                   onClick={onRemoveLegacyUrl}
-                  className="inline-flex h-6 items-center rounded-md px-1.5 text-[11px] font-medium text-fg-subtle transition-colors hover:bg-surface hover:text-danger"
+                  className="inline-flex h-6 items-center rounded-md px-1.5 text-11 font-medium text-fg-subtle transition-colors hover:bg-surface hover:text-danger"
                 >
                   Remove
                 </button>
@@ -861,7 +861,7 @@ function ExpenseFormFields({
             <textarea
               rows={2}
               {...register('edit_reason')}
-              className="block w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="block w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </FormField>
         </div>

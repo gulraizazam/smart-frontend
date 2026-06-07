@@ -543,12 +543,12 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
               )}
             />
             {serviceLocked && (
-              <p className="mt-1 text-[11.5px] text-fg-muted">
+              <p className="mt-1 text-11p5 text-fg-muted">
                 {lockReasonForArrived('service')}
               </p>
             )}
             {errors.service_id && (
-              <p className="mt-1 text-[12px] text-danger">{errors.service_id.message}</p>
+              <p className="mt-1 text-12 text-danger">{errors.service_id.message}</p>
             )}
           </section>
 
@@ -581,12 +581,12 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                   )}
                 />
                 {doctorLocked && (
-                  <p className="mt-1 text-[11.5px] text-fg-muted">
+                  <p className="mt-1 text-11p5 text-fg-muted">
                     {lockReasonForArrived('doctor')}
                   </p>
                 )}
                 {errors.doctor_id && (
-                  <p className="mt-1 text-[12px] text-danger">{errors.doctor_id.message}</p>
+                  <p className="mt-1 text-12 text-danger">{errors.doctor_id.message}</p>
                 )}
               </div>
 
@@ -600,7 +600,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                     {...register('scheduled_date')}
                   />
                   {errors.scheduled_date && (
-                    <p className="mt-1 text-[12px] text-danger">{errors.scheduled_date.message}</p>
+                    <p className="mt-1 text-12 text-danger">{errors.scheduled_date.message}</p>
                   )}
                 </div>
                 <div>
@@ -622,12 +622,12 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                     })}
                   />
                   {errors.scheduled_time && (
-                    <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
+                    <p className="mt-1 text-12 text-danger">{errors.scheduled_time.message}</p>
                   )}
                 </div>
               </div>
               {scheduleLocked && (
-                <p className="text-[11.5px] text-fg-muted">
+                <p className="text-11p5 text-fg-muted">
                   {lockReasonForArrived('schedule')}
                 </p>
               )}
@@ -637,7 +637,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
           {/* Patient block — create mode only */}
           {mode === 'create' && (
           <section className="rounded-lg bg-elevated p-3 ring-1 ring-inset ring-hairline space-y-3">
-            <div className="text-[13px] font-medium text-fg">Patient</div>
+            <div className="text-13 font-medium text-fg">Patient</div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -659,11 +659,11 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                     {phoneStatus === 'not-found' && <UserPlus className="size-3.5 text-accent-cyan-hover" />}
                   </div>
                 </div>
-                {errors.phone && <p className="mt-1 text-[12px] text-danger">{errors.phone.message}</p>}
+                {errors.phone && <p className="mt-1 text-12 text-danger">{errors.phone.message}</p>}
                 {phoneStatus !== 'idle' && !errors.phone && (
                   <p
                     className={cn(
-                      'mt-1 text-[11.5px]',
+                      'mt-1 text-11p5',
                       phoneStatus === 'searching' && 'text-fg-muted',
                       phoneStatus === 'found' && 'text-success',
                       phoneStatus === 'not-found' && 'text-accent-cyan-hover',
@@ -684,7 +684,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                   className={lockName ? 'bg-surface cursor-not-allowed' : undefined}
                   {...register('patient_name')}
                 />
-                {errors.patient_name && <p className="mt-1 text-[12px] text-danger">{errors.patient_name.message}</p>}
+                {errors.patient_name && <p className="mt-1 text-12 text-danger">{errors.patient_name.message}</p>}
               </div>
             </div>
 
@@ -705,14 +705,14 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                   <option value="2">Other</option>
                 </Select>
                 {errors.gender && (
-                  <p className="mt-1 text-[12px] text-danger">{errors.gender.message}</p>
+                  <p className="mt-1 text-12 text-danger">{errors.gender.message}</p>
                 )}
               </div>
               {phoneStatus === 'not-found' && (
                 <div>
                   <Label htmlFor="c-email">Email</Label>
                   <Input id="c-email" type="email" {...register('email')} />
-                  {errors.email && <p className="mt-1 text-[12px] text-danger">{errors.email.message}</p>}
+                  {errors.email && <p className="mt-1 text-12 text-danger">{errors.email.message}</p>}
                 </div>
               )}
             </div>
@@ -737,7 +737,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
                   })}
                 />
                 {errors.scheduled_time && (
-                  <p className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
+                  <p className="mt-1 text-12 text-danger">{errors.scheduled_time.message}</p>
                 )}
               </div>
               <div>
@@ -895,15 +895,15 @@ function PatientPhoneSearchField({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {debounced.length < 2 ? (
-          <div className="px-3 py-6 text-center text-[12px] text-fg-subtle">
+          <div className="px-3 py-6 text-center text-12 text-fg-subtle">
             Type at least 2 characters to search.
           </div>
         ) : search.isLoading ? (
-          <div className="flex items-center gap-2 px-3 py-3 text-[12.5px] text-fg-muted">
+          <div className="flex items-center gap-2 px-3 py-3 text-12p5 text-fg-muted">
             <Loader2 className="size-3.5 animate-spin" /> Searching…
           </div>
         ) : !search.data || search.data.length === 0 ? (
-          <div className="px-3 py-6 text-center text-[12px] text-fg-subtle">
+          <div className="px-3 py-6 text-center text-12 text-fg-subtle">
             No patient found.
           </div>
         ) : (
@@ -916,10 +916,10 @@ function PatientPhoneSearchField({
                     e.preventDefault();
                     pick(p);
                   }}
-                  className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+                  className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-13 text-fg-muted transition-colors hover:bg-surface hover:text-fg"
                 >
                   <span className="truncate">{p.name}</span>
-                  <span className="shrink-0 text-[11.5px] nums-tabular text-fg-subtle">{p.phone}</span>
+                  <span className="shrink-0 text-11p5 nums-tabular text-fg-subtle">{p.phone}</span>
                 </button>
               </li>
             ))}

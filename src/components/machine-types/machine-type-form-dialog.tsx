@@ -226,13 +226,13 @@ function MachineTypeFormBody({
         </FormField>
 
         <div>
-          <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
+          <Label className="mb-1 block text-11p5 font-medium text-fg-muted">
             Services <span className="ml-0.5 text-danger">*</span>
           </Label>
           {servicesCatalog.isLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : servicesCatalog.error ? (
-            <div className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger ring-1 ring-inset ring-danger/20">
+            <div className="rounded-lg bg-danger-soft px-3 py-2 text-12 text-danger ring-1 ring-inset ring-danger/20">
               Couldn't load services: {(servicesCatalog.error as Error).message}
             </div>
           ) : (
@@ -244,7 +244,7 @@ function MachineTypeFormBody({
             />
           )}
           {serviceError && (
-            <div className="mt-1 text-[11px] text-danger">{serviceError}</div>
+            <div className="mt-1 text-11 text-danger">{serviceError}</div>
           )}
         </div>
 

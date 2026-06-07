@@ -116,7 +116,7 @@ export function RegionsSortDialog({ open, onOpenChange }: Props) {
           )}
 
           {!list.isLoading && items.length === 0 && (
-            <div className="py-10 text-center text-[12.5px] text-fg-muted">
+            <div className="py-10 text-center text-12p5 text-fg-muted">
               No regions to sort.
             </div>
           )}
@@ -214,13 +214,13 @@ function SortableRegionRow({
       >
         <GripVertical className="size-3.5" />
       </button>
-      <span className="mr-1 text-[11px] font-medium tabular-nums text-fg-subtle">
+      <span className="mr-1 text-11 font-medium tabular-nums text-fg-subtle">
         {index + 1}.
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-fg">{region.name}</div>
+        <div className="truncate text-13 font-medium text-fg">{region.name}</div>
         {typeof region.locations_count === 'number' && (
-          <div className="truncate text-[11px] text-fg-subtle">
+          <div className="truncate text-11 text-fg-subtle">
             {region.locations_count} location{region.locations_count === 1 ? '' : 's'}
           </div>
         )}

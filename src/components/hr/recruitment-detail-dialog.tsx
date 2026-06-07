@@ -135,12 +135,12 @@ export function RecruitmentDetailDialog({
         )}
         {c && (
           <div className="flex items-start gap-3 border-b border-hairline bg-surface/30 px-5 py-3">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-cyan text-white text-[14px] font-semibold shadow-sm">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-cyan text-white text-14 font-semibold shadow-sm">
               {initials(c.name)}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h2 className="truncate text-[16px] font-semibold text-fg">{c.name}</h2>
+                <h2 className="truncate text-16 font-semibold text-fg">{c.name}</h2>
                 <StatusControl
                   current={c.status}
                   label={c.status_label}
@@ -149,7 +149,7 @@ export function RecruitmentDetailDialog({
                   onChange={(s) => statusMut.mutate(s)}
                 />
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-fg-subtle">
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-11p5 text-fg-subtle">
                 {c.designation && (
                   <span className="inline-flex items-center gap-1">
                     <BriefcaseBusiness className="size-3" /> {c.designation.name}
@@ -174,7 +174,7 @@ export function RecruitmentDetailDialog({
         )}
 
         {detail.error && (
-          <div className="mx-5 my-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          <div className="mx-5 my-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
             {(detail.error as Error).message}
           </div>
         )}
@@ -190,10 +190,10 @@ export function RecruitmentDetailDialog({
               </div>
               {c.notes && (
                 <div className="mt-3 rounded-lg bg-surface/60 p-3 ring-1 ring-inset ring-hairline">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <div className="flex items-center gap-1.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                     <MessageSquare className="size-3" /> Notes
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-[13px] text-fg">{c.notes}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-13 text-fg">{c.notes}</p>
                 </div>
               )}
             </section>
@@ -234,7 +234,7 @@ export function RecruitmentDetailDialog({
                   <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-surface text-fg-subtle">
                     <CalendarPlus className="size-4" />
                   </div>
-                  <div className="mt-2 text-[12.5px] text-fg-muted">
+                  <div className="mt-2 text-12p5 text-fg-muted">
                     No interviews scheduled yet.
                   </div>
                   {canManageInterviews && (
@@ -257,20 +257,20 @@ export function RecruitmentDetailDialog({
                       className="rounded-xl bg-surface/40 p-3 ring-1 ring-inset ring-hairline transition-colors hover:bg-surface/70"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-[11px] font-semibold text-accent-cyan">
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-11 font-semibold text-accent-cyan">
                           {initials(iv.interviewer?.name ?? 'TBD')}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[12.5px] font-medium text-fg">
+                            <span className="text-12p5 font-medium text-fg">
                               {iv.interviewer?.name ?? 'Interviewer TBD'}
                             </span>
-                            <Badge variant="neutral" className="text-[11px]">
+                            <Badge variant="neutral" className="text-11">
                               {iv.interview_type_label ?? iv.interview_type ?? '—'}
                             </Badge>
                             {iv.verdict && <VerdictBadge verdict={iv.verdict} />}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-fg-subtle">
+                          <div className="mt-0.5 flex items-center gap-2 text-11p5 text-fg-subtle">
                             <CalendarDays className="size-3" />
                             {iv.interview_date
                               ? new Date(iv.interview_date).toLocaleString()
@@ -283,7 +283,7 @@ export function RecruitmentDetailDialog({
                             )}
                           </div>
                           {iv.interview_notes && (
-                            <p className="mt-1.5 whitespace-pre-wrap rounded-md bg-surface/80 px-2 py-1 text-[11.5px] text-fg-muted">
+                            <p className="mt-1.5 whitespace-pre-wrap rounded-md bg-surface/80 px-2 py-1 text-11p5 text-fg-muted">
                               {iv.interview_notes}
                             </p>
                           )}
@@ -315,7 +315,7 @@ export function RecruitmentDetailDialog({
             </section>
 
             {c.converted_user && (
-              <div className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-3 text-[12.5px] text-success ring-1 ring-inset ring-success/30">
+              <div className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-3 text-12p5 text-success ring-1 ring-inset ring-success/30">
                 <Check className="size-4" />
                 <span>
                   Converted to employee:{' '}
@@ -485,7 +485,7 @@ function SectionHeader({
   title: string;
 }) {
   return (
-    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
+    <div className="mb-2 flex items-center gap-1.5 text-11 font-semibold uppercase tracking-wide text-fg-muted">
       <Icon className="size-3 text-fg-subtle" />
       {title}
     </div>
@@ -505,8 +505,8 @@ function ContactRow({
     <div className="flex items-center gap-2.5 rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-inset ring-hairline">
       <Icon className="size-4 shrink-0 text-fg-subtle" />
       <div className="min-w-0">
-        <div className="text-[11px] uppercase tracking-wide text-fg-subtle">{label}</div>
-        <div className="truncate text-[12.5px] font-medium text-fg">{value || '—'}</div>
+        <div className="text-11 uppercase tracking-wide text-fg-subtle">{label}</div>
+        <div className="truncate text-12p5 font-medium text-fg">{value || '—'}</div>
       </div>
     </div>
   );
@@ -515,7 +515,7 @@ function ContactRow({
 function CvBlock({ candidate }: { candidate: RecruitmentCandidate }) {
   if (!candidate.has_cv) {
     return (
-      <div className="rounded-xl border border-dashed border-hairline bg-surface/30 px-4 py-3 text-center text-[12px] text-fg-subtle">
+      <div className="rounded-xl border border-dashed border-hairline bg-surface/30 px-4 py-3 text-center text-12 text-fg-subtle">
         No CV uploaded.
       </div>
     );
@@ -527,8 +527,8 @@ function CvBlock({ candidate }: { candidate: RecruitmentCandidate }) {
           <FileText className="size-4" />
         </div>
         <div>
-          <div className="text-[12.5px] font-medium text-fg">Candidate CV</div>
-          <div className="text-[11px] text-fg-subtle">On file · PDF / DOC / DOCX</div>
+          <div className="text-12p5 font-medium text-fg">Candidate CV</div>
+          <div className="text-11 text-fg-subtle">On file · PDF / DOC / DOCX</div>
         </div>
       </div>
       <div className="flex items-center gap-1.5">

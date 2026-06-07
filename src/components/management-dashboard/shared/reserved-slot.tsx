@@ -11,7 +11,7 @@ export function ReservedSlot() {
       <span className="flex size-7 items-center justify-center rounded-full bg-slate-100 text-slate-400">
         <Plus className="size-4" strokeWidth={2} />
       </span>
-      <div className="text-[12px] font-medium text-slate-400">Future section to come</div>
+      <div className="text-12 font-medium text-slate-400">Future section to come</div>
     </div>
   );
 }

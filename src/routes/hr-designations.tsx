@@ -115,7 +115,7 @@ export default function HrDesignationsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Designations</h1>
-          <p className="text-[12.5px] text-fg-muted">
+          <p className="text-12p5 text-fg-muted">
             Job titles used across HR employee profiles.
           </p>
         </div>
@@ -151,7 +151,7 @@ export default function HrDesignationsPage() {
           }
         />
         {!list.isLoading && (
-          <span className="ml-auto text-[11.5px] text-fg-subtle nums-tabular">
+          <span className="ml-auto text-11p5 text-fg-subtle nums-tabular">
             {rows.length} of {all.length}
           </span>
         )}
@@ -190,18 +190,18 @@ export default function HrDesignationsPage() {
                           <button
                             type="button"
                             onClick={() => dispatch(openDialog({ kind: 'edit', designationId: r.id }))}
-                            className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                            className="block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                           >
                             {r.name}
                           </button>
                         ) : (
-                          <div className="truncate text-[13px] font-medium text-fg">{r.name}</div>
+                          <div className="truncate text-13 font-medium text-fg">{r.name}</div>
                         )}
-                        <div className="text-[11px] text-fg-subtle nums-tabular">ID {r.id}</div>
+                        <div className="text-11 text-fg-subtle nums-tabular">ID {r.id}</div>
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">
                     {r.department?.name ? (
                       <Badge variant="neutral">{r.department.name}</Badge>
                     ) : r.department_id != null ? (
@@ -261,10 +261,10 @@ export default function HrDesignationsPage() {
         {!list.isLoading && rows.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <Briefcase className="size-5 text-fg-subtle" />
-            <div className="mt-2 text-[13px] font-medium text-fg">
+            <div className="mt-2 text-13 font-medium text-fg">
               {hasFilters ? 'No designations match your filters' : 'No designations yet'}
             </div>
-            <p className="mt-1 max-w-xs text-[12px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Add a designation so employees can be assigned a job title.'}

@@ -103,7 +103,7 @@ export default function PlanLogPage() {
         </Button>
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Plan #{planId} — activity log</h1>
-          <p className="text-[12.5px] text-fg-subtle">
+          <p className="text-12p5 text-fg-subtle">
             Every payment edit, refund, and settlement touching this plan.
           </p>
         </div>
@@ -121,14 +121,14 @@ export default function PlanLogPage() {
           </div>
         )}
         {logQuery.error && (
-          <div className="border-l-4 border-danger bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-l-4 border-danger bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load log: {(logQuery.error as Error).message}
           </div>
         )}
         {!logQuery.isLoading && entries.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <h3 className="text-[14px] font-medium text-fg">No activity recorded</h3>
-            <p className="mt-1 text-[12.5px] text-fg-muted">
+            <h3 className="text-14 font-medium text-fg">No activity recorded</h3>
+            <p className="mt-1 text-12p5 text-fg-muted">
               Activity rows appear once payments, refunds, or settlements are recorded.
             </p>
           </div>
@@ -140,14 +140,14 @@ export default function PlanLogPage() {
               <li key={entry.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={actionTone(entry.action)}>{entry.action}</Badge>
-                  <span className="text-[12.5px] font-medium text-fg">{entry.user_id}</span>
-                  <span className="text-[11.5px] text-fg-subtle">
+                  <span className="text-12p5 font-medium text-fg">{entry.user_id}</span>
+                  <span className="text-11p5 text-fg-subtle">
                     {entry.created_at_orignal}
                   </span>
                 </div>
 
                 {/* Top-level field changes */}
-                <div className="mt-2 grid grid-cols-1 gap-2 text-[12.5px] sm:grid-cols-2">
+                <div className="mt-2 grid grid-cols-1 gap-2 text-12p5 sm:grid-cols-2">
                   {entry.cash_flow && (
                     <FieldChange label="Cash flow" change={entry.cash_flow} />
                   )}
@@ -164,7 +164,7 @@ export default function PlanLogPage() {
 
                 {/* Nested detail_log (granular field-by-field change set) */}
                 {entry.detail_log && Object.keys(entry.detail_log).length > 0 && (
-                  <details className="mt-2 text-[12px] text-fg-subtle">
+                  <details className="mt-2 text-12 text-fg-subtle">
                     <summary className="cursor-pointer">
                       Details ({Object.keys(entry.detail_log).length})
                     </summary>
@@ -172,9 +172,9 @@ export default function PlanLogPage() {
                       {Object.values(entry.detail_log).map((d, i) => (
                         <li key={i} className="flex items-center gap-2">
                           <span className="font-medium">{d.field_name}:</span>
-                          <code className="text-[11px]">{d.field_before ?? '—'}</code>
+                          <code className="text-11">{d.field_before ?? '—'}</code>
                           <span>→</span>
-                          <code className="text-[11px]">{d.field_after ?? '—'}</code>
+                          <code className="text-11">{d.field_after ?? '—'}</code>
                         </li>
                       ))}
                     </ul>
@@ -200,9 +200,9 @@ function FieldChange({
     <div className="flex items-start gap-2">
       <span className="shrink-0 text-fg-subtle">{label}:</span>
       <div className="flex flex-wrap items-center gap-1">
-        <code className="rounded bg-surface px-1 text-[11px]">{change.before ?? '—'}</code>
+        <code className="rounded bg-surface px-1 text-11">{change.before ?? '—'}</code>
         <span className="text-fg-subtle">→</span>
-        <code className="rounded bg-surface px-1 text-[11px]">{change.after ?? '—'}</code>
+        <code className="rounded bg-surface px-1 text-11">{change.after ?? '—'}</code>
       </div>
     </div>
   );

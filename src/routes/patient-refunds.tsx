@@ -66,7 +66,7 @@ export default function PatientRefundsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Patient Refunds</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view patient refunds.
           </p>
         </Card>
@@ -80,7 +80,7 @@ export default function PatientRefundsPage() {
         <div className="flex items-center gap-3">
           <Link
             to="/refunds"
-            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] text-fg-muted hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-12p5 text-fg-muted hover:bg-surface hover:text-fg"
           >
             <ArrowLeft className="size-3.5" /> Refunds
           </Link>
@@ -88,7 +88,7 @@ export default function PatientRefundsPage() {
             <h1 className="text-2xl font-semibold tracking-tight">
               {patient?.name ?? `Patient #${patientId}`}
             </h1>
-            <p className="text-[12.5px] text-fg-subtle">
+            <p className="text-12p5 text-fg-subtle">
               Refunded plans and ledger of advances for this patient.
             </p>
           </div>
@@ -96,7 +96,7 @@ export default function PatientRefundsPage() {
         {patient && (
           <Link
             to={`/patients/${patientId}`}
-            className="inline-flex h-8 items-center rounded-md bg-elevated px-3 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline hover:text-fg"
+            className="inline-flex h-8 items-center rounded-md bg-elevated px-3 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline hover:text-fg"
           >
             Patient profile
           </Link>
@@ -108,10 +108,10 @@ export default function PatientRefundsPage() {
       {/* Refunded plans datatable */}
       <Card className="overflow-hidden">
         <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <RotateCcw className="size-4 text-accent-cyan" /> Refunded plans
             {meta && (
-              <span className="text-[11.5px] font-normal text-fg-subtle">
+              <span className="text-11p5 font-normal text-fg-subtle">
                 {meta.total.toLocaleString()} total
               </span>
             )}
@@ -135,7 +135,7 @@ export default function PatientRefundsPage() {
             {dt.isPending && rows.length === 0 && <TableSkeleton columns={9} rows={4} />}
             {!dt.isPending && rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={9} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={9} className="py-12 text-center text-13 text-fg-muted">
                   No refunded plans for this patient yet.
                 </TableCell>
               </TableRow>
@@ -169,15 +169,15 @@ export default function PatientRefundsPage() {
       {/* Ledger of advances */}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             Ledger
             {ledger.data?.data && (
-              <span className="text-[11.5px] font-normal text-fg-subtle">
+              <span className="text-11p5 font-normal text-fg-subtle">
                 {advances.length} entries
               </span>
             )}
           </h2>
-          <div className="flex items-center gap-3 text-[12px] tabular-nums">
+          <div className="flex items-center gap-3 text-12 tabular-nums">
             <span className="text-fg-muted">
               In: <span className="font-semibold text-fg">{ledgerSummary.cashIn.toLocaleString()}</span>
             </span>
@@ -206,41 +206,41 @@ export default function PatientRefundsPage() {
             {ledger.isPending && advances.length === 0 && <TableSkeleton columns={8} rows={4} />}
             {!ledger.isPending && advances.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={8} className="py-12 text-center text-13 text-fg-muted">
                   No ledger entries.
                 </TableCell>
               </TableRow>
             )}
             {advances.map((a) => (
               <TableRow key={a.id}>
-                <TableCell className="py-2 pl-4 text-[12px] tabular-nums text-fg-subtle">{a.id}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">
+                <TableCell className="py-2 pl-4 text-12 tabular-nums text-fg-subtle">{a.id}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">
                   {a.package_id ? `#${a.package_id}` : '—'}
                 </TableCell>
-                <TableCell className="text-[12.5px]">
+                <TableCell className="text-12p5">
                   <span
                     className={
                       a.cash_flow === 'in'
-                        ? 'rounded bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success'
-                        : 'rounded bg-danger/10 px-1.5 py-0.5 text-[11px] font-medium text-danger'
+                        ? 'rounded bg-success/10 px-1.5 py-0.5 text-11 font-medium text-success'
+                        : 'rounded bg-danger/10 px-1.5 py-0.5 text-11 font-medium text-danger'
                     }
                   >
                     {a.cash_flow.toUpperCase()}
                   </span>
                 </TableCell>
-                <TableCell className="text-end text-[12.5px] tabular-nums text-fg">
+                <TableCell className="text-end text-12p5 tabular-nums text-fg">
                   {Number(a.cash_amount).toLocaleString()}
                 </TableCell>
-                <TableCell className="text-[12px] text-fg-muted">
+                <TableCell className="text-12 text-fg-muted">
                   <span className="line-clamp-2">{a.refund_note ?? '—'}</span>
                 </TableCell>
-                <TableCell className="text-[11.5px] text-fg-muted">
+                <TableCell className="text-11p5 text-fg-muted">
                   {String(a.is_refund) === '1' ? 'Yes' : '—'}
                 </TableCell>
-                <TableCell className="text-[11.5px] text-fg-muted">
+                <TableCell className="text-11p5 text-fg-muted">
                   {String(a.is_setteled) === '1' ? 'Yes' : '—'}
                 </TableCell>
-                <TableCell className="pr-4 text-[11.5px] tabular-nums text-fg-muted">
+                <TableCell className="pr-4 text-11p5 tabular-nums text-fg-muted">
                   {a.created_at?.slice(0, 16).replace('T', ' ') ?? '—'}
                 </TableCell>
               </TableRow>
@@ -275,18 +275,18 @@ function PlanRow({
 }) {
   return (
     <TableRow>
-      <TableCell className="py-2.5 pl-4 text-[12.5px] tabular-nums text-fg-muted">
+      <TableCell className="py-2.5 pl-4 text-12p5 tabular-nums text-fg-muted">
         #{row.plan_id}
       </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">{row.location}</TableCell>
-      <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{row.total}</TableCell>
-      <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{row.cash_in}</TableCell>
-      <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{row.cash_out}</TableCell>
-      <TableCell className="text-end text-[13px] font-semibold tabular-nums text-success">
+      <TableCell className="text-12p5 text-fg-muted">{row.location}</TableCell>
+      <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{row.total}</TableCell>
+      <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{row.cash_in}</TableCell>
+      <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{row.cash_out}</TableCell>
+      <TableCell className="text-end text-13 font-semibold tabular-nums text-success">
         {row.refunded_amount}
       </TableCell>
-      <TableCell className="text-[12px] text-fg-muted">{row.case_setteled}</TableCell>
-      <TableCell className="text-[12px] tabular-nums text-fg-muted">{row.created_at}</TableCell>
+      <TableCell className="text-12 text-fg-muted">{row.case_setteled}</TableCell>
+      <TableCell className="text-12 tabular-nums text-fg-muted">{row.created_at}</TableCell>
       <TableCell className="pr-4 text-end">
         <div className="inline-flex items-center gap-0.5">
           <RowIconAction icon={Pencil} label="Edit latest refund" onClick={onEdit} />

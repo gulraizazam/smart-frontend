@@ -201,11 +201,11 @@ export default function MyLeavesPage() {
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Leave Type</TableHead>
-              <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Duration</TableHead>
-              <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Dates</TableHead>
-              <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Days</TableHead>
-              <TableHead className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+              <TableHead className="pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Leave Type</TableHead>
+              <TableHead className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">Duration</TableHead>
+              <TableHead className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">Dates</TableHead>
+              <TableHead className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">Days</TableHead>
+              <TableHead className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
               <TableHead className="pr-3 text-end" />
             </TableRow>
           </TableHeader>
@@ -227,18 +227,18 @@ export default function MyLeavesPage() {
                 const pending = (a.status ?? '').toLowerCase() === 'pending';
                 return (
                   <TableRow key={a.id} className="transition-colors hover:bg-surface/40">
-                    <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-fg">{a.leave_type?.name ?? '—'}</TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                    <TableCell className="py-2.5 pl-4 text-13 font-medium text-fg">{a.leave_type?.name ?? '—'}</TableCell>
+                    <TableCell className="py-2.5 text-12p5 text-fg-muted">
                       {a.duration_label ?? '—'}
                       {a.duration_type === 'custom' && a.total_hours ? ` · ${a.total_hours}h` : ''}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap py-2.5 text-[12.5px] text-fg-muted">
+                    <TableCell className="whitespace-nowrap py-2.5 text-12p5 text-fg-muted">
                       {fmtDate(a.start_date)}
                       {a.duration_type === 'full' && a.end_date && a.end_date !== a.start_date
                         ? ` → ${fmtDate(a.end_date)}`
                         : ''}
                     </TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] tabular-nums text-fg-muted">{a.total_days}</TableCell>
+                    <TableCell className="py-2.5 text-12p5 tabular-nums text-fg-muted">{a.total_days}</TableCell>
                     <TableCell className="py-2.5">
                       <Badge variant={statusTone(a.status)} dot title={a.review_notes ?? undefined}>
                         {a.status_label ?? a.status ?? '—'}
@@ -278,8 +278,8 @@ export default function MyLeavesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Plane className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">No leave applications yet</h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <h3 className="mt-4 text-14 font-medium text-fg">No leave applications yet</h3>
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               Use “Apply for Leave” to submit a new request.
             </p>
           </div>
@@ -310,7 +310,7 @@ export default function MyLeavesPage() {
           <DialogHeader>
             <DialogTitle>Cancel leave application?</DialogTitle>
           </DialogHeader>
-          <p className="px-1 text-[13px] text-fg-muted">
+          <p className="px-1 text-13 text-fg-muted">
             This will withdraw your {cancelTarget?.leave_type?.name ?? 'leave'} request
             {cancelTarget?.start_date ? ` for ${fmtDate(cancelTarget.start_date)}` : ''}. The balance it
             consumed will be restored.
@@ -360,10 +360,10 @@ function BalancesStrip({ data, loading }: { data: MyLeavesData | undefined; load
     <div className="flex flex-wrap gap-2">
       {rows.map((b) => (
         <Card key={b.leave_type_id} className="px-3 py-2">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{b.name}</div>
+          <div className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{b.name}</div>
           <div className="mt-0.5 flex items-baseline gap-1.5 nums-tabular">
-            <span className="text-[18px] font-semibold text-fg">{b.remaining}</span>
-            <span className="text-[11.5px] text-fg-muted">/ {b.allocated} left</span>
+            <span className="text-18 font-semibold text-fg">{b.remaining}</span>
+            <span className="text-11p5 text-fg-muted">/ {b.allocated} left</span>
           </div>
         </Card>
       ))}
@@ -502,7 +502,7 @@ function ApplyLeaveDialog({
             </Select>
             <FieldError msg={form.formState.errors.leave_type_id?.message} />
             {leaveTypeId > 0 && (
-              <p className={selectedBalance ? 'text-[11.5px] text-fg-subtle' : 'text-[11.5px] text-danger'}>
+              <p className={selectedBalance ? 'text-11p5 text-fg-subtle' : 'text-11p5 text-danger'}>
                 {selectedBalance
                   ? `Balance: ${remaining} of ${selectedBalance.allocated} day(s) remaining${
                       requiredDays != null ? ` · this request: ${requiredDays} day(s)` : ''
@@ -545,7 +545,7 @@ function ApplyLeaveDialog({
                 <Input id="custom_hours" type="number" step="0.5" min="0.5" {...form.register('custom_hours')} />
                 <FieldError msg={form.formState.errors.custom_hours?.message} />
                 {data?.shift_hours != null && (
-                  <p className="text-[11px] text-fg-subtle">Less than your {data.shift_hours}h shift.</p>
+                  <p className="text-11 text-fg-subtle">Less than your {data.shift_hours}h shift.</p>
                 )}
               </div>
             )}
@@ -558,7 +558,7 @@ function ApplyLeaveDialog({
               rows={3}
               maxLength={1000}
               {...form.register('reason')}
-              className="w-full rounded-lg border border-hairline bg-elevated px-3 py-2 text-[13px] text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="w-full rounded-lg border border-hairline bg-elevated px-3 py-2 text-13 text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
               placeholder="Briefly describe the reason for your leave…"
             />
             <FieldError msg={form.formState.errors.reason?.message} />
@@ -588,5 +588,5 @@ function ApplyLeaveDialog({
 
 function FieldError({ msg }: { msg?: string }) {
   if (!msg) return null;
-  return <p className="text-[11.5px] text-danger">{msg}</p>;
+  return <p className="text-11p5 text-danger">{msg}</p>;
 }

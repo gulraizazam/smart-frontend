@@ -205,29 +205,29 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Filter employees…"
-                  className="h-7 w-full rounded-md bg-elevated pl-7 pr-2 text-[12.5px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="h-7 w-full rounded-md bg-elevated pl-7 pr-2 text-12p5 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 />
               </div>
               <button
                 type="button"
                 onClick={toggleAllFiltered}
                 disabled={filteredEmployees.length === 0}
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-fg-muted hover:bg-elevated hover:text-fg disabled:opacity-50"
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-12 font-medium text-fg-muted hover:bg-elevated hover:text-fg disabled:opacity-50"
               >
                 {allFilteredSelected ? 'Unselect all' : 'Select all'}
               </button>
-              <span className="text-[11.5px] text-fg-subtle nums-tabular">
+              <span className="text-11p5 text-fg-subtle nums-tabular">
                 {selectedIds.size} / {employees.length}
               </span>
             </div>
 
             <div className="max-h-[260px] overflow-y-auto">
               {matrix.isLoading ? (
-                <div className="flex items-center justify-center py-8 text-fg-muted text-[12.5px]">
+                <div className="flex items-center justify-center py-8 text-fg-muted text-12p5">
                   <Loader2 className="size-4 animate-spin mr-2" /> Loading employees…
                 </div>
               ) : filteredEmployees.length === 0 ? (
-                <div className="py-8 text-center text-[12.5px] text-fg-muted">
+                <div className="py-8 text-center text-12p5 text-fg-muted">
                   No employees match.
                 </div>
               ) : (
@@ -250,7 +250,7 @@ export function LeaveBalanceBulkAllocateDialog({ open, onOpenChange, fiscalYear 
                             }}
                             className="size-3.5 rounded accent-accent-cyan"
                           />
-                          <span className="truncate text-[13px] text-fg">{e.user_name}</span>
+                          <span className="truncate text-13 text-fg">{e.user_name}</span>
                           {checked && <Check className="ml-auto size-3 text-accent-cyan" />}
                         </label>
                       </li>

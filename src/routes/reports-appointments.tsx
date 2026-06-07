@@ -127,7 +127,7 @@ export default function AppointmentsReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Appointments Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -144,7 +144,7 @@ export default function AppointmentsReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Appointments Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Consultations whose first invoice was raised within the chosen window of the appointment being created.
         </p>
       </div>
@@ -201,7 +201,7 @@ export default function AppointmentsReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -272,20 +272,20 @@ export default function AppointmentsReportPage() {
       {/* Table */}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <CalendarClock className="size-4 text-accent-cyan" /> Appointments
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {filteredRows.length} of {rows.length} {rows.length === 1 ? 'row' : 'rows'}
             </span>
           </h2>
-          <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+          <label className="inline-flex items-center gap-1.5 text-12 text-fg-muted">
             <Search className="size-3.5 text-fg-subtle" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search patient / centre / user…"
-              className="h-8 w-64 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-64 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </label>
         </header>
@@ -321,7 +321,7 @@ export default function AppointmentsReportPage() {
             )}
             {!report.isPending && filteredRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={8} className="py-12 text-center text-13 text-fg-muted">
                   {search ? `No rows match "${search}".` : 'No appointments found for these filters.'}
                 </TableCell>
               </TableRow>
@@ -339,26 +339,26 @@ export default function AppointmentsReportPage() {
 function Row({ row }: { row: AppointmentsReportRow }) {
   return (
     <TableRow className="group">
-      <TableCell className="py-2.5 pl-4 text-[12.5px] tabular-nums text-fg-muted">
+      <TableCell className="py-2.5 pl-4 text-12p5 tabular-nums text-fg-muted">
         {row.patient_id ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[13px] font-medium text-fg">
+      <TableCell className="py-2.5 text-13 font-medium text-fg">
         <div className="truncate">{row.patient_name}</div>
       </TableCell>
-      <TableCell className="text-[12.5px] tabular-nums text-fg-muted">
+      <TableCell className="text-12p5 tabular-nums text-fg-muted">
         {row.scheduled_date ?? '—'}
       </TableCell>
-      <TableCell className="text-[12.5px] tabular-nums text-fg-muted">
+      <TableCell className="text-12p5 tabular-nums text-fg-muted">
         {row.scheduled_time ?? '—'}
       </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">{row.location}</TableCell>
-      <TableCell className="text-[12px] tabular-nums text-fg-muted">
+      <TableCell className="text-12p5 text-fg-muted">{row.location}</TableCell>
+      <TableCell className="text-12 tabular-nums text-fg-muted">
         {row.created_at ?? '—'}
       </TableCell>
-      <TableCell className="text-[12px] tabular-nums text-fg-muted">
+      <TableCell className="text-12 tabular-nums text-fg-muted">
         {row.arrival_date_time ?? '—'}
       </TableCell>
-      <TableCell className="pr-4 text-[12.5px] text-fg-muted">{row.created_by}</TableCell>
+      <TableCell className="pr-4 text-12p5 text-fg-muted">{row.created_by}</TableCell>
     </TableRow>
   );
 }
@@ -386,9 +386,9 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-fg-subtle">{sub}</div>}
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="mt-0.5 text-18 font-semibold tabular-nums text-fg">{value}</div>
+      {sub && <div className="mt-0.5 text-11 text-fg-subtle">{sub}</div>}
     </Card>
   );
 }
@@ -410,9 +410,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

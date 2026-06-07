@@ -96,16 +96,16 @@ function FunnelView({ data }: { data: LeadDeepDiveResponse }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 rounded-md bg-surface px-4 py-3 text-center">
-        <div className="text-[13px] text-fg">{verdict}</div>
+        <div className="text-13 text-fg">{verdict}</div>
         <div className="flex items-center gap-4">
           <div className={cn('flex flex-col items-center', winner.ink)}>
             <span className="text-2xl font-semibold tabular-nums">{winner.rate.toFixed(1)}%</span>
-            <span className="text-[12px] uppercase tracking-wide">{winner.label.charAt(0)} conversion</span>
+            <span className="text-12 uppercase tracking-wide">{winner.label.charAt(0)} conversion</span>
           </div>
           <span className="text-fg-subtle">vs</span>
           <div className={cn('flex flex-col items-center', loser.ink)}>
             <span className="text-2xl font-semibold tabular-nums">{loser.rate.toFixed(1)}%</span>
-            <span className="text-[12px] uppercase tracking-wide">{loser.label.charAt(0)} conversion</span>
+            <span className="text-12 uppercase tracking-wide">{loser.label.charAt(0)} conversion</span>
           </div>
         </div>
       </div>
@@ -149,14 +149,14 @@ function FunnelColumn({
   if (top === 0) {
     return (
       <div className="rounded-md bg-surface p-3 text-center">
-        <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-fg-muted">{label}</div>
-        <div className="py-4 text-[12px] text-fg-subtle">no data</div>
+        <div className="mb-2 text-12 font-semibold uppercase tracking-wide text-fg-muted">{label}</div>
+        <div className="py-4 text-12 text-fg-subtle">no data</div>
       </div>
     );
   }
   return (
     <div className="rounded-md bg-surface p-3">
-      <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-fg-muted">{label} · {top.toLocaleString()}</div>
+      <div className="mb-2 text-12 font-semibold uppercase tracking-wide text-fg-muted">{label} · {top.toLocaleString()}</div>
       <div className="space-y-2">
         {FUNNEL_STAGES.map((s) => {
           const v = stageValue(data[s.key], gender);
@@ -164,14 +164,14 @@ function FunnelColumn({
           const ratePct = s.key === 'generated' ? '100%' : `${pct.toFixed(1)}%`;
           return (
             <div key={s.key}>
-              <div className="flex justify-between text-[12px]">
+              <div className="flex justify-between text-12">
                 <span className="text-fg-subtle">{s.label}</span>
                 <span className="text-fg">{ratePct}</span>
               </div>
               <div className="mt-0.5 h-2 w-full overflow-hidden rounded-full bg-hairline/60">
                 <div className={cn('h-full rounded-full', color)} style={{ width: `${Math.max(3, pct).toFixed(2)}%` }} />
               </div>
-              <div className="mt-0.5 text-right text-[12px] tabular-nums text-fg">{v.toLocaleString()}</div>
+              <div className="mt-0.5 text-right text-12 tabular-nums text-fg">{v.toLocaleString()}</div>
             </div>
           );
         })}
@@ -209,11 +209,11 @@ function LeakCard({
     }
   }
   if (!worst) {
-    return <div className="rounded-md bg-surface p-3 text-[12px] text-fg-subtle">No {gender} data</div>;
+    return <div className="rounded-md bg-surface p-3 text-12 text-fg-subtle">No {gender} data</div>;
   }
   return (
-    <div className={cn('rounded-md bg-surface p-3 text-[12px]', color)}>
-      <div className="text-[12px] font-semibold uppercase tracking-wide text-fg-muted">{label} leak</div>
+    <div className={cn('rounded-md bg-surface p-3 text-12', color)}>
+      <div className="text-12 font-semibold uppercase tracking-wide text-fg-muted">{label} leak</div>
       <div className="mt-1 text-fg">
         <strong>{worst.from} → {worst.to}</strong>
       </div>
@@ -238,9 +238,9 @@ function RescueView({ data }: { data: LeadDeepDiveResponse }) {
   return (
     <div className="space-y-3">
       <div className="rounded-md bg-surface px-4 py-3 text-center">
-        <div className="text-[12px] uppercase tracking-wide text-fg-subtle">Recoverable sales at risk</div>
+        <div className="text-12 uppercase tracking-wide text-fg-subtle">Recoverable sales at risk</div>
         <div className="mt-1 text-2xl font-semibold tracking-tight text-fg">{mdCurrencyFull(total)}</div>
-        <div className="mt-1 text-[12px] text-fg-subtle">
+        <div className="mt-1 text-12 text-fg-subtle">
           {rescue.stuck_total.toLocaleString()} leads stuck in funnel · {rescue.rescue_rate_pct.toFixed(0)}% rescue rate
         </div>
       </div>
@@ -252,7 +252,7 @@ function RescueView({ data }: { data: LeadDeepDiveResponse }) {
         <RescueCol label="Female" side={f} color="text-pink-500" />
         <RescueCol label="Male" side={m} color="text-blue-500" />
       </div>
-      <div className="rounded-md bg-surface p-3 text-[12px] text-fg-muted">
+      <div className="rounded-md bg-surface p-3 text-12 text-fg-muted">
         <strong className="text-fg">How it's computed:</strong> stuck leads × avg sales per converted lead × 20% rescue rate. Conservative estimate — actual recovery depends on re-engagement execution.
       </div>
     </div>
@@ -269,8 +269,8 @@ function RescueCol({
   color: string;
 }) {
   return (
-    <div className="rounded-md bg-surface p-3 text-[12px]">
-      <div className={cn('text-[12px] font-semibold uppercase tracking-wide', color)}>
+    <div className="rounded-md bg-surface p-3 text-12">
+      <div className={cn('text-12 font-semibold uppercase tracking-wide', color)}>
         {label} · {mdCurrencyFull(side.potential)}
       </div>
       <div className="mt-1.5 space-y-1">
@@ -298,7 +298,7 @@ function EconomicsView({ data }: { data: LeadDeepDiveResponse }) {
   return (
     <div className="space-y-3">
       {verdict && (
-        <div className="rounded-md bg-surface px-3 py-2 text-[12px] text-fg">{verdict}</div>
+        <div className="rounded-md bg-surface px-3 py-2 text-12 text-fg">{verdict}</div>
       )}
       <div className="grid grid-cols-2 gap-3">
         <EconomicsCard label="Female" side={f} rate={fRate} ink="text-pink-500" />
@@ -306,7 +306,7 @@ function EconomicsView({ data }: { data: LeadDeepDiveResponse }) {
       </div>
       <EconomicsCategories categories={eco.by_category} />
       {maturity > 0 && (
-        <div className="rounded-md bg-surface p-2.5 text-[12px] text-fg-subtle">
+        <div className="rounded-md bg-surface p-2.5 text-12 text-fg-subtle">
           Category rates &amp; RPL exclude leads younger than {maturity} days (they haven't had time to close yet).
         </div>
       )}
@@ -354,14 +354,14 @@ function EconomicsCard({
   const rplDelta = side.delta?.rev_per_lead_pct;
   return (
     <div className="rounded-md bg-surface p-3">
-      <div className={cn('text-[12px] font-semibold uppercase tracking-wide', ink)}>{pill}</div>
+      <div className={cn('text-12 font-semibold uppercase tracking-wide', ink)}>{pill}</div>
       <div className="mt-1 text-xl font-semibold tracking-tight text-fg tabular-nums">
         {mdCurrencyFull(side.rev_per_lead)}
       </div>
-      <div className="text-[12px] text-fg-subtle">
+      <div className="text-12 text-fg-subtle">
         per lead · {side.leads.toLocaleString()} leads <DeltaChip pct={rplDelta ?? null} />
       </div>
-      <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[12px]">
+      <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-12">
         <dt className="text-fg-subtle">Converted</dt>
         <dd className="text-right tabular-nums">{side.conversions.toLocaleString()} · {rate.toFixed(1)}%</dd>
         <dt className="text-fg-subtle">Sales</dt>
@@ -385,7 +385,7 @@ function DeltaChip({ pct }: { pct: number | null | undefined }) {
 function EconomicsCategories({ categories }: { categories: LeadDeepDiveCategory[] }) {
   const [metric, setMetric] = useState<'rate' | 'rpl'>('rate');
   if (!categories || categories.length === 0) {
-    return <div className="rounded-md bg-surface p-3 text-[12px] text-fg-subtle">No category data</div>;
+    return <div className="rounded-md bg-surface p-3 text-12 text-fg-subtle">No category data</div>;
   }
 
   const MIN_LEADS = 20;
@@ -393,7 +393,7 @@ function EconomicsCategories({ categories }: { categories: LeadDeepDiveCategory[
   const lowVolume = categories.length - significant.length;
 
   if (significant.length === 0) {
-    return <div className="rounded-md bg-surface p-3 text-[12px] text-fg-subtle">No high-volume categories in range</div>;
+    return <div className="rounded-md bg-surface p-3 text-12 text-fg-subtle">No high-volume categories in range</div>;
   }
 
   const getF = metric === 'rpl' ? (c: LeadDeepDiveCategory) => c.female.rev_per_lead || 0 : (c: LeadDeepDiveCategory) => c.female.rate || 0;
@@ -403,7 +403,7 @@ function EconomicsCategories({ categories }: { categories: LeadDeepDiveCategory[
   return (
     <div className="rounded-md bg-surface p-3">
       <div className="mb-2 flex items-center justify-between">
-        <div className="text-[12px] font-semibold uppercase tracking-wide text-fg-muted">By service area</div>
+        <div className="text-12 font-semibold uppercase tracking-wide text-fg-muted">By service area</div>
         <ViewToggle
           value={metric}
           onChange={setMetric}
@@ -422,13 +422,13 @@ function EconomicsCategories({ categories }: { categories: LeadDeepDiveCategory[
           const mW = Math.max(2, (mVal / max) * 100);
           const totalLeads = (c.female.leads || 0) + (c.male.leads || 0);
           return (
-            <li key={c.service_id} className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
+            <li key={c.service_id} className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 text-12">
               <span className="truncate text-fg" title={c.service_name}>
                 {c.service_name}
                 <small className="ml-1 text-fg-subtle">· {totalLeads.toLocaleString()} leads</small>
                 {c.low_confidence && (
                   <span
-                    className="ml-1 rounded bg-warning/15 px-1 py-px text-[11px] font-semibold text-warning"
+                    className="ml-1 rounded bg-warning/15 px-1 py-px text-11 font-semibold text-warning"
                     title="Fewer than 15 leads in at least one gender — result may flip on a handful of new leads"
                   >
                     low confidence
@@ -436,7 +436,7 @@ function EconomicsCategories({ categories }: { categories: LeadDeepDiveCategory[
                 )}
                 {(c.unknown_pct ?? 0) >= 5 && (
                   <span
-                    className="ml-1 rounded bg-hairline/70 px-1 py-px text-[11px] font-semibold text-fg-subtle"
+                    className="ml-1 rounded bg-hairline/70 px-1 py-px text-11 font-semibold text-fg-subtle"
                     title={`${c.unknown_leads ?? 0} leads with unknown gender not shown in the F/M bars`}
                   >
                     {(c.unknown_pct ?? 0).toFixed(0)}% unknown
@@ -451,7 +451,7 @@ function EconomicsCategories({ categories }: { categories: LeadDeepDiveCategory[
         })}
       </ul>
       {lowVolume > 0 && (
-        <div className="mt-2 text-[12px] text-fg-subtle">
+        <div className="mt-2 text-12 text-fg-subtle">
           {lowVolume} low-volume categor{lowVolume === 1 ? 'y' : 'ies'} hidden (&lt;{MIN_LEADS} leads)
         </div>
       )}
@@ -497,16 +497,16 @@ function CategoryBadge({ c, metric }: { c: LeadDeepDiveCategory; metric: 'rate' 
   const gap = c[gapKey] ?? null;
 
   if (metric === 'rpl' && c.female.cross_sold && c.male.cross_sold) {
-    return <span className="rounded bg-warning/20 px-1.5 py-0.5 text-[11px] font-semibold text-warning">Cross-sold</span>;
+    return <span className="rounded bg-warning/20 px-1.5 py-0.5 text-11 font-semibold text-warning">Cross-sold</span>;
   }
   if (winner === 'none' || c.no_conversions) {
-    return <span className="rounded bg-hairline/60 px-1.5 py-0.5 text-[11px] font-semibold text-fg-subtle">No conversions</span>;
+    return <span className="rounded bg-hairline/60 px-1.5 py-0.5 text-11 font-semibold text-fg-subtle">No conversions</span>;
   }
   if (!winner || winner === 'tie') {
-    return <span className="rounded bg-hairline/60 px-1.5 py-0.5 text-[11px] font-semibold text-fg-subtle">Tied</span>;
+    return <span className="rounded bg-hairline/60 px-1.5 py-0.5 text-11 font-semibold text-fg-subtle">Tied</span>;
   }
   const isF = winner === 'female';
   const cls = isF ? 'bg-pink-100 text-pink-600' : 'bg-blue-100 text-blue-600';
   const text = `${isF ? 'F' : 'M'} · ${gap ? `${gap.toFixed(1)}× higher` : 'higher'}`;
-  return <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-semibold', cls)}>{text}</span>;
+  return <span className={cn('rounded px-1.5 py-0.5 text-11 font-semibold', cls)}>{text}</span>;
 }

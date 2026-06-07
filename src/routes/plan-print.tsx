@@ -373,7 +373,7 @@ export default function PlanPrintPage() {
     : '—';
 
   return (
-    <div className="min-h-screen bg-white text-[13px] text-black antialiased">
+    <div className="min-h-screen bg-white text-13 text-black antialiased">
       <style>{`
         @page { size: A4; margin: 21mm 14mm 14mm 14mm; }
         @media print {
@@ -391,10 +391,10 @@ export default function PlanPrintPage() {
             alt="Cutera Aesthetics"
             className="mb-4 h-[22px] w-auto object-contain"
           />
-          <p className="text-[12px] font-semibold leading-snug">
+          <p className="text-12 font-semibold leading-snug">
             {loc?.address ?? ''}
           </p>
-          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-neutral-700">
+          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
             <span className="px-2">|</span>
             <span>Email. {acc?.email ?? ''}</span>
@@ -406,7 +406,7 @@ export default function PlanPrintPage() {
         </header>
 
         {/* ── Customer / Plan# ──────────────────────────────────── */}
-        <section className="mt-6 space-y-0.5 text-[15px]">
+        <section className="mt-6 space-y-0.5 text-15">
           <p>
             {patientName}, <strong>C-{data.package.user?.id ?? ''}</strong>
           </p>
@@ -417,7 +417,7 @@ export default function PlanPrintPage() {
 
         {/* ── Services table ────────────────────────────────────── */}
         <section className="mt-6 avoid-break">
-          <table className="w-full border-collapse text-[12px] tabular-nums">
+          <table className="w-full border-collapse text-12 tabular-nums">
             <thead>
               <tr>
                 {[
@@ -452,7 +452,7 @@ export default function PlanPrintPage() {
                     <td className="px-2 py-2 align-top">
                       <div className="font-medium text-black">{rowName(b)}</div>
                       {validUntil ? (
-                        <div className="text-[11px] text-neutral-600">
+                        <div className="text-11 text-neutral-600">
                           Valid until {validUntil}
                         </div>
                       ) : null}
@@ -487,7 +487,7 @@ export default function PlanPrintPage() {
             </tbody>
           </table>
 
-          <div className="mt-1.5 flex justify-end text-[12px]">
+          <div className="mt-1.5 flex justify-end text-12">
             <p>
               <strong>Total:</strong> PKR {fmtInt(data.grand_total)}
             </p>
@@ -497,8 +497,8 @@ export default function PlanPrintPage() {
         {/* ── Plan Activity ─────────────────────────────────────── */}
         {activityRows.length > 0 ? (
           <section className="mt-7 avoid-break">
-            <h2 className="mb-2 text-[20px] font-bold">Plan Activity</h2>
-            <table className="w-full border-collapse text-[12px] tabular-nums">
+            <h2 className="mb-2 text-20 font-bold">Plan Activity</h2>
+            <table className="w-full border-collapse text-12 tabular-nums">
               <thead>
                 <tr>
                   {[
@@ -558,7 +558,7 @@ export default function PlanPrintPage() {
         ) : null}
 
         {/* ── Footer ────────────────────────────────────────────── */}
-        <section className="mt-7 space-y-2.5 text-[14px] avoid-break">
+        <section className="mt-7 space-y-2.5 text-14 avoid-break">
           <p>Thank you for your business with Cutera Aesthetics.</p>
           <p>
             <strong>Note: </strong>For Privacy, Cancellation, Late and Refund policies,

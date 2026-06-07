@@ -131,7 +131,7 @@ export default function MembershipTypesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Membership Types</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view membership types.
           </p>
         </Card>
@@ -183,7 +183,7 @@ export default function MembershipTypesPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -194,19 +194,19 @@ export default function MembershipTypesPage() {
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="h-10 pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Name
               </TableHead>
-              <TableHead className="hidden h-10 w-[160px] md:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="hidden h-10 w-[160px] md:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Parent
               </TableHead>
-              <TableHead className="h-10 w-[110px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 w-[110px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Period
               </TableHead>
-              <TableHead className="h-10 w-[140px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 w-[140px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Amount
               </TableHead>
-              <TableHead className="h-10 w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Status
               </TableHead>
               <TableHead className="h-10 w-[170px] pr-3 text-end" />
@@ -227,7 +227,7 @@ export default function MembershipTypesPage() {
               <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                 <TableCell className="py-2.5 pl-4">
                   <div className="flex items-center gap-2">
-                    <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
+                    <div className="truncate text-13 font-medium text-fg">{row.name}</div>
                     {row.has_children && (
                       <Badge variant="brand" title="Other tiers renew into this one.">
                         Has children
@@ -235,13 +235,13 @@ export default function MembershipTypesPage() {
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted md:table-cell">
+                <TableCell className="hidden py-2.5 text-12p5 text-fg-muted md:table-cell">
                   {row.parent_name && row.parent_name !== '-' ? row.parent_name : '—'}
                 </TableCell>
-                <TableCell className="py-2.5 text-end nums-tabular text-[12.5px] text-fg">
+                <TableCell className="py-2.5 text-end nums-tabular text-12p5 text-fg">
                   {row.period} {row.period === 1 ? 'month' : 'months'}
                 </TableCell>
-                <TableCell className="py-2.5 text-end nums-tabular text-[13px] text-fg">
+                <TableCell className="py-2.5 text-end nums-tabular text-13 text-fg">
                   {formatAmount(row.amount)}
                 </TableCell>
                 <TableCell className="py-2.5">
@@ -284,10 +284,10 @@ export default function MembershipTypesPage() {
                 <TableCell colSpan={6} className="py-10 text-center">
                   <div className="mx-auto flex max-w-md flex-col items-center justify-center text-center">
                     <Crown className="size-5 text-fg-subtle" />
-                    <div className="mt-2 text-[13px] font-medium text-fg">
+                    <div className="mt-2 text-13 font-medium text-fg">
                       {hasFilters ? 'No membership types match your filters.' : 'No membership types yet.'}
                     </div>
-                    <div className="mt-1 text-[12px] text-fg-muted">
+                    <div className="mt-1 text-12 text-fg-muted">
                       {hasFilters
                         ? 'Try clearing the search or status filter.'
                         : 'Create one with the Add membership type button.'}
@@ -302,12 +302,12 @@ export default function MembershipTypesPage() {
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2 text-[12px] text-fg-muted nums-tabular">
+          <div className="flex items-center gap-2 text-12 text-fg-muted nums-tabular">
             <span>{(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}</span>
             <select
               value={perPage}
               onChange={(e) => setPerPage(Number(e.target.value))}
-              className="h-7 rounded-md bg-elevated px-1.5 text-[12px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-7 rounded-md bg-elevated px-1.5 text-12 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             >
               {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}/page</option>)}
             </select>
@@ -316,7 +316,7 @@ export default function MembershipTypesPage() {
             <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               <ChevronLeft className="size-3.5" /> Prev
             </Button>
-            <div className="px-2 text-[12px] text-fg-muted">
+            <div className="px-2 text-12 text-fg-muted">
               Page <span className="font-medium text-fg">{page}</span> of {totalPages}
             </div>
             <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>

@@ -29,7 +29,7 @@ export function SalesMomentumPanel() {
     <MdPanel
       title="Sales Momentum"
       subtitle={
-        <span className="whitespace-nowrap text-[11px]">
+        <span className="whitespace-nowrap text-11">
           {periodLabel(state.from, state.to)}
         </span>
       }
@@ -38,21 +38,21 @@ export function SalesMomentumPanel() {
       {q.isLoading ? (
         <Skeleton className="h-[130px] w-full" />
       ) : !d ? (
-        <div className="text-[12.5px] text-fg-subtle">No momentum data</div>
+        <div className="text-12p5 text-fg-subtle">No momentum data</div>
       ) : (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-baseline gap-1 leading-tight text-fg">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+              <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
                 PKR
               </span>
-              <span className="text-[17px] font-semibold tracking-tight tabular-nums">
+              <span className="text-17 font-semibold tracking-tight tabular-nums">
                 {Math.round(d.current).toLocaleString()}
               </span>
             </div>
             <DeltaBars current={d.current} mom={d.mom?.previous ?? 0} yoy={d.yoy?.previous ?? 0} />
           </div>
-          <ul className="flex flex-col gap-1 text-[12px]">
+          <ul className="flex flex-col gap-1 text-12">
             <li className="flex items-baseline gap-2 text-fg-subtle">
               <Tag>MoM</Tag>
               <span>{d.mom ? formatRangeLabel(d.mom.from, d.mom.to) : 'prev period'}</span>
@@ -72,7 +72,7 @@ export function SalesMomentumPanel() {
 
 function Tag({ children }: { children: React.ReactNode }) {
   return (
-    <span className="mr-1 inline-block rounded bg-surface px-1 py-0.5 text-[11px] font-semibold tracking-wide text-fg-muted ring-1 ring-inset ring-hairline">
+    <span className="mr-1 inline-block rounded bg-surface px-1 py-0.5 text-11 font-semibold tracking-wide text-fg-muted ring-1 ring-inset ring-hairline">
       {children}
     </span>
   );
@@ -123,10 +123,10 @@ function Bar({ label, height, tone, tip }: { label: string; height: number; tone
       <div className="flex h-7 items-end">
         <div className={cn('w-3 rounded-sm', tone)} style={{ height: `${height.toFixed(1)}%` }} />
       </div>
-      <span className="mt-0.5 flex flex-col items-center text-[11px] font-semibold uppercase leading-[11px] text-fg-subtle">
+      <span className="mt-0.5 flex flex-col items-center text-11 font-semibold uppercase leading-[11px] text-fg-subtle">
         {label.split('').map((c, i) => <span key={i}>{c}</span>)}
       </span>
-      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-[11px] font-medium text-elevated opacity-0 shadow-md transition-opacity duration-100 group-hover:opacity-100">
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-11 font-medium text-elevated opacity-0 shadow-md transition-opacity duration-100 group-hover:opacity-100">
         {tip}
       </div>
     </div>

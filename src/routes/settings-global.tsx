@@ -83,7 +83,7 @@ export default function GlobalSettingsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Global Settings</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view global settings.
           </p>
         </Card>
@@ -104,7 +104,7 @@ export default function GlobalSettingsPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search settings by name…"
             aria-label="Search settings"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {searchInput && (
             <button
@@ -124,7 +124,7 @@ export default function GlobalSettingsPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -167,15 +167,15 @@ export default function GlobalSettingsPage() {
                         <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
                           <Settings2 className="size-3.5" />
                         </div>
-                        <span className="text-[13px] font-medium text-fg">{r.name}</span>
+                        <span className="text-13 font-medium text-fg">{r.name}</span>
                       </div>
                     </TableCell>
                     <TableCell className="py-2.5">
-                      <code className="rounded bg-surface/60 px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
+                      <code className="rounded bg-surface/60 px-1.5 py-0.5 font-mono text-11 text-fg-muted">
                         {r.slug}
                       </code>
                     </TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg">
+                    <TableCell className="py-2.5 text-12p5 text-fg">
                       <div
                         className="max-w-[340px] truncate"
                         title={r.data || ''}
@@ -215,7 +215,7 @@ export default function GlobalSettingsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Settings2 className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {filters.name ? 'No settings match your search' : 'No settings found'}
             </h3>
           </div>
@@ -276,7 +276,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );

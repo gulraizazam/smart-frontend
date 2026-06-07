@@ -484,7 +484,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                 into the draft array which appears here immediately so the
                 operator sees the action had an effect. */}
             <section>
-              <div className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <div className="mb-3 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Allocations{' '}
                 <span className="text-fg-muted">
                   · {existing.length + drafts.length}
@@ -494,13 +494,13 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                 </span>
               </div>
               {existing.length === 0 && drafts.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-hairline px-3 py-6 text-center text-[12.5px] text-fg-muted">
+                <div className="rounded-lg border border-dashed border-hairline px-3 py-6 text-center text-12p5 text-fg-muted">
                   No allocations yet — fill the form below and click Add to list.
                 </div>
               ) : (
                 <ul className="divide-y divide-hairline/60 rounded-lg ring-1 ring-inset ring-hairline">
                   {existing.map((a) => (
-                    <li key={`saved-${a.id}`} className="flex items-start justify-between gap-2 px-3 py-2 text-[12.5px]">
+                    <li key={`saved-${a.id}`} className="flex items-start justify-between gap-2 px-3 py-2 text-12p5">
                       <div className="min-w-0">
                         {/* Configurable rows prioritize the centre as the
                             primary identifier (service is implicit — "All
@@ -541,7 +541,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                   {drafts.map((d) => (
                     <li
                       key={d.key}
-                      className="flex items-center justify-between gap-2 bg-brand-blue-soft/30 px-3 py-2 text-[12.5px]"
+                      className="flex items-center justify-between gap-2 bg-brand-blue-soft/30 px-3 py-2 text-12p5"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -584,7 +584,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                 centre this discount is allocated to. */}
             {isConfigurable && (
               <section>
-                <div className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <div className="mb-3 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                   Buy / Get rules
                   <span className="ml-2 font-normal normal-case text-fg-muted">
                     (applies to every centre under this discount)
@@ -609,7 +609,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
 
             {/* Add new allocation */}
             <section className="rounded-lg ring-1 ring-inset ring-hairline">
-              <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <div className="border-b border-hairline px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Add allocation
               </div>
               <div className="space-y-4 p-4">
@@ -676,7 +676,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                         <button
                           type="button"
                           onClick={() => setSelectedServices(new Set())}
-                          className="text-[11.5px] font-medium text-fg-subtle hover:text-fg"
+                          className="text-11p5 font-medium text-fg-subtle hover:text-fg"
                         >
                           Clear ({selectedServices.size})
                         </button>
@@ -695,12 +695,12 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                 )}
 
                 {stageError && (
-                  <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                  <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                     {stageError}
                   </div>
                 )}
                 {commitDrafts.error && (
-                  <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                  <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                     {(commitDrafts.error as Error).message}
                   </div>
                 )}
@@ -725,7 +725,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
         )}
 
         <DialogFooter className="flex-col items-stretch gap-2 border-t border-hairline bg-surface/30 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-[12px] text-fg-subtle">
+          <div className="text-12 text-fg-subtle">
             {drafts.length > 0 ? (
               <>
                 <span className="font-medium text-fg">{drafts.length}</span>{' '}

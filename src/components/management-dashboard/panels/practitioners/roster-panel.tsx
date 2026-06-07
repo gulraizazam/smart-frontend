@@ -89,10 +89,10 @@ export function RosterPanel({
     <section className="flex h-full flex-col rounded-lg border border-hairline/60 bg-elevated">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/60 px-3 py-2">
         <div>
-          <h3 className="text-[12.5px] font-semibold tracking-tight text-fg">
+          <h3 className="text-12p5 font-semibold tracking-tight text-fg">
             Practitioner roster
           </h3>
-          <p className="mt-0.5 text-[12px] text-fg-subtle">
+          <p className="mt-0.5 text-12 text-fg-subtle">
             {filteredRows.length} of {rows.length} · sorted by{' '}
             <button
               type="button"
@@ -111,7 +111,7 @@ export function RosterPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {sorted.length === 0 ? (
-          <div className="flex h-full items-center justify-center px-4 py-10 text-center text-[12.5px] text-fg-subtle">
+          <div className="flex h-full items-center justify-center px-4 py-10 text-center text-12p5 text-fg-subtle">
             No practitioners match the active filter.
           </div>
         ) : (
@@ -183,7 +183,7 @@ function SortChip({
       onClick={onClick}
       title={title ?? label}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors',
+        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-11 font-medium transition-colors',
         active
           ? 'bg-fg text-elevated'
           : 'bg-transparent text-fg-subtle hover:bg-surface hover:text-fg',

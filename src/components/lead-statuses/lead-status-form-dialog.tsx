@@ -284,7 +284,7 @@ function LeadStatusFormBody({
           </Label>
           <Input id="lst-name" autoFocus {...register('name')} />
           {errors.name && (
-            <p role="alert" className="mt-1 text-[12px] text-danger">
+            <p role="alert" className="mt-1 text-12 text-danger">
               {errors.name.message}
             </p>
           )}
@@ -318,7 +318,7 @@ function LeadStatusFormBody({
             className="size-4 rounded border-hairline"
             {...register('is_comment')}
           />
-          <Label htmlFor="lst-is-comment" className="cursor-pointer text-[13px] font-normal">
+          <Label htmlFor="lst-is-comment" className="cursor-pointer text-13 font-normal">
             Ask for comments
           </Label>
         </div>
@@ -332,7 +332,7 @@ function LeadStatusFormBody({
       </div>
 
       {mutation.error && (
-        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
           {(mutation.error as Error).message}
         </div>
       )}
@@ -363,8 +363,8 @@ function FlagField({
 }) {
   return (
     <div>
-      <Label className="text-[12px]">{label}</Label>
-      <div className="flex gap-3 pt-1 text-[13px]">
+      <Label className="text-12">{label}</Label>
+      <div className="flex gap-3 pt-1 text-13">
         <label className="inline-flex items-center gap-1.5">
           <input type="radio" value="1" defaultChecked={current === '1'} {...register(name)} />
           Yes

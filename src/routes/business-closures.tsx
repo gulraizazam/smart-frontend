@@ -139,7 +139,7 @@ export default function BusinessClosuresPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Business Closed Periods</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view business closures.
           </p>
         </Card>
@@ -170,7 +170,7 @@ export default function BusinessClosuresPage() {
             onChange={(e) => setTitleInput(e.target.value)}
             placeholder="Search title…"
             aria-label="Search closures"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {titleInput && (
             <button
@@ -219,7 +219,7 @@ export default function BusinessClosuresPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -258,15 +258,15 @@ export default function BusinessClosuresPage() {
                       <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
                         <CalendarClock className="size-3.5" />
                       </div>
-                      <span className="truncate text-[13px] font-medium text-fg">{r.title}</span>
+                      <span className="truncate text-13 font-medium text-fg">{r.title}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">
                     <LocationsCell text={r.locations} />
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{r.start_date}</TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{r.end_date}</TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{r.created_by}</TableCell>
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">{r.start_date}</TableCell>
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">{r.end_date}</TableCell>
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">{r.created_by}</TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
                     <div className="flex items-center justify-end gap-0.5">
                       {canEdit && (
@@ -296,7 +296,7 @@ export default function BusinessClosuresPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <CalendarClock className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No closures match your filters' : 'No closures recorded yet'}
             </h3>
             {!hasFilters && canCreate && (
@@ -308,14 +308,14 @@ export default function BusinessClosuresPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load closures: {(query.error as Error).message}
           </div>
         )}
 
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -336,7 +336,7 @@ export default function BusinessClosuresPage() {
               <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => dispatch(setPage(page - 1))}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => dispatch(setPage(page + 1))}>
@@ -377,7 +377,7 @@ export default function BusinessClosuresPage() {
                 description={<><span className="font-medium text-fg">{dialog.title}</span> will be permanently deleted.</>}
               />
               {deleteMut.error && (
-                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                   {(deleteMut.error as ApiError).message}
                 </div>
               )}
@@ -407,7 +407,7 @@ function LocationsCell({ text }: { text: string }) {
   if (!text || text === '-') return <span className="text-fg-subtle">—</span>;
   if (text === 'All Locations') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-brand-blue/10 px-2 py-0.5 text-[11px] font-medium text-brand-blue">
+      <span className="inline-flex items-center gap-1 rounded-full bg-brand-blue/10 px-2 py-0.5 text-11 font-medium text-brand-blue">
         <MapPin className="size-3" /> All locations
       </span>
     );

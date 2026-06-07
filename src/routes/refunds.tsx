@@ -85,7 +85,7 @@ export default function RefundsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Refunds</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view refunds.
           </p>
         </Card>
@@ -98,7 +98,7 @@ export default function RefundsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Refunds</h1>
-          <p className="text-[12.5px] text-fg-subtle">
+          <p className="text-12p5 text-fg-subtle">
             Plans with one or more refund records. Filter by plan, centre, or refund date.
           </p>
         </div>
@@ -111,9 +111,9 @@ export default function RefundsPage() {
 
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <label className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
             <Search className="size-3.5 text-fg-subtle" />
-            <span className="text-[11px] font-medium text-fg-subtle">Plan #</span>
+            <span className="text-11 font-medium text-fg-subtle">Plan #</span>
             <input
               type="text"
               inputMode="numeric"
@@ -148,7 +148,7 @@ export default function RefundsPage() {
                     setLocationId(undefined);
                     setPage(1);
                   }}
-                  className="flex w-full items-center px-3 py-1.5 text-[12.5px] hover:bg-surface"
+                  className="flex w-full items-center px-3 py-1.5 text-12p5 hover:bg-surface"
                 >
                   All centres
                 </button>
@@ -160,13 +160,13 @@ export default function RefundsPage() {
                       setLocationId(l.id);
                       setPage(1);
                     }}
-                    className="flex w-full items-center px-3 py-1.5 text-[12.5px] text-fg hover:bg-surface"
+                    className="flex w-full items-center px-3 py-1.5 text-12p5 text-fg hover:bg-surface"
                   >
                     {l.name}
                   </button>
                 ))}
                 {locations.length === 0 && (
-                  <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
+                  <p className="px-3 py-3 text-center text-12 text-fg-subtle">No centres available.</p>
                 )}
               </div>
             }
@@ -200,7 +200,7 @@ export default function RefundsPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -212,10 +212,10 @@ export default function RefundsPage() {
 
       <Card className="overflow-hidden">
         <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <RotateCcw className="size-4 text-accent-cyan" /> Refunded plans
             {meta && (
-              <span className="text-[11.5px] font-normal text-fg-subtle">
+              <span className="text-11p5 font-normal text-fg-subtle">
                 {meta.total.toLocaleString()} total
               </span>
             )}
@@ -257,7 +257,7 @@ export default function RefundsPage() {
               ))}
             {!dt.isPending && rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={9} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={9} className="py-12 text-center text-13 text-fg-muted">
                   No refunds found for these filters.
                 </TableCell>
               </TableRow>
@@ -342,32 +342,32 @@ function Row({
             {numericPatientId ? (
               <Link
                 to={`/patients/${numericPatientId}`}
-                className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+                className="block truncate text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
               >
                 {row.name}
               </Link>
             ) : (
-              <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
+              <div className="truncate text-13 font-medium text-fg">{row.name}</div>
             )}
             {row.phone && row.phone !== '-' && (
-              <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+              <div className="mt-0.5 truncate text-11p5 text-fg-subtle nums-tabular">
                 {row.phone}
               </div>
             )}
           </div>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] tabular-nums text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 tabular-nums text-fg-muted">
         #{row.package_id}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{row.location_id}</TableCell>
-      <TableCell className="py-2.5 text-end text-[12.5px] tabular-nums text-fg-muted">{row.total}</TableCell>
-      <TableCell className="py-2.5 text-end text-[12.5px] tabular-nums text-fg-muted">{row.cash_receive}</TableCell>
-      <TableCell className="py-2.5 text-end text-[13px] font-semibold tabular-nums text-success">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">{row.location_id}</TableCell>
+      <TableCell className="py-2.5 text-end text-12p5 tabular-nums text-fg-muted">{row.total}</TableCell>
+      <TableCell className="py-2.5 text-end text-12p5 tabular-nums text-fg-muted">{row.cash_receive}</TableCell>
+      <TableCell className="py-2.5 text-end text-13 font-semibold tabular-nums text-success">
         {row.refunded.toLocaleString()}
       </TableCell>
-      <TableCell className="py-2.5 text-[12px] text-fg-muted">{row.case_setteled}</TableCell>
-      <TableCell className="py-2.5 text-[12px] tabular-nums text-fg-muted">{row.created_at}</TableCell>
+      <TableCell className="py-2.5 text-12 text-fg-muted">{row.case_setteled}</TableCell>
+      <TableCell className="py-2.5 text-12 tabular-nums text-fg-muted">{row.created_at}</TableCell>
       <TableCell className="py-2.5 pr-4 text-end">
         <div className="inline-flex items-center gap-0.5">
           {canEdit && <RowIconAction icon={Pencil} label="Edit latest refund" onClick={onEdit} />}

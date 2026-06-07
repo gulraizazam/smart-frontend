@@ -167,7 +167,7 @@ export default function MembershipsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Memberships</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view memberships.
           </p>
         </Card>
@@ -279,7 +279,7 @@ export default function MembershipsPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -290,19 +290,19 @@ export default function MembershipsPage() {
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="h-10 pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Patient
               </TableHead>
-              <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Code
               </TableHead>
-              <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Type
               </TableHead>
-              <TableHead className="hidden h-10 w-[180px] md:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="hidden h-10 w-[180px] md:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Validity
               </TableHead>
-              <TableHead className="h-10 w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Status
               </TableHead>
               <TableHead className="h-10 w-[150px] pr-3 text-end" />
@@ -338,12 +338,12 @@ export default function MembershipsPage() {
                         <div className="min-w-0">
                           <Link
                             to={`/patients/${row.patient_id}`}
-                            className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+                            className="block truncate text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
                           >
                             {row.patient}
                           </Link>
                           {row.patient_phone && (
-                            <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+                            <div className="mt-0.5 truncate text-11p5 text-fg-subtle nums-tabular">
                               {row.patient_phone}
                             </div>
                           )}
@@ -354,13 +354,13 @@ export default function MembershipsPage() {
                         <Avatar className="size-8 shrink-0 opacity-60">
                           <AvatarFallback>—</AvatarFallback>
                         </Avatar>
-                        <span className="text-[13px] text-fg-subtle">Unassigned</span>
+                        <span className="text-13 text-fg-subtle">Unassigned</span>
                       </div>
                     )}
                   </TableCell>
                   <TableCell className="py-2.5">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[12.5px] font-medium text-fg tracking-wide">
+                      <span className="font-mono text-12p5 font-medium text-fg tracking-wide">
                         {row.code}
                       </span>
                       {row.is_student_membership && (
@@ -376,17 +376,17 @@ export default function MembershipsPage() {
                         different from this row's own code, which is the
                         only case where the link is informative. */}
                     {row.parent_membership_code && row.parent_membership_code !== row.code && (
-                      <div className="mt-0.5 text-[11.5px] text-fg-subtle">
+                      <div className="mt-0.5 text-11p5 text-fg-subtle">
                         Referred from <span className="font-mono">{row.parent_membership_code}</span>
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="py-2.5 text-[13px] text-fg-muted">
+                  <TableCell className="py-2.5 text-13 text-fg-muted">
                     <span className="truncate" title={row.membership_type_id}>
                       {row.membership_type_id || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted md:table-cell">
+                  <TableCell className="hidden py-2.5 text-12p5 text-fg-muted md:table-cell">
                     {row.start_date || row.end_date
                       ? `${row.start_date ?? '—'} → ${row.end_date ?? '—'}`
                       : '—'}
@@ -434,10 +434,10 @@ export default function MembershipsPage() {
                 <TableCell colSpan={6} className="py-10 text-center">
                   <div className="mx-auto flex max-w-md flex-col items-center justify-center text-center">
                     <Crown className="size-5 text-fg-subtle" />
-                    <div className="mt-2 text-[13px] font-medium text-fg">
+                    <div className="mt-2 text-13 font-medium text-fg">
                       {hasFilters ? 'No memberships match your filters.' : 'No memberships yet.'}
                     </div>
-                    <div className="mt-1 text-[12px] text-fg-muted">
+                    <div className="mt-1 text-12 text-fg-muted">
                       {hasFilters
                         ? 'Try clearing the search or filters.'
                         : 'Create one with the Add membership button.'}
@@ -452,12 +452,12 @@ export default function MembershipsPage() {
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2 text-[12px] text-fg-muted nums-tabular">
+          <div className="flex items-center gap-2 text-12 text-fg-muted nums-tabular">
             <span>{(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}</span>
             <select
               value={perPage}
               onChange={(e) => setPerPage(Number(e.target.value))}
-              className="h-7 rounded-md bg-elevated px-1.5 text-[12px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-7 rounded-md bg-elevated px-1.5 text-12 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             >
               {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}/page</option>)}
             </select>
@@ -466,7 +466,7 @@ export default function MembershipsPage() {
             <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               <ChevronLeft className="size-3.5" /> Prev
             </Button>
-            <div className="px-2 text-[12px] text-fg-muted">
+            <div className="px-2 text-12 text-fg-muted">
               Page <span className="font-medium text-fg">{page}</span> of {totalPages}
             </div>
             <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>
@@ -636,7 +636,7 @@ function ExportLink({
       rel="noopener noreferrer"
       title={title}
       className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2.5 text-[12.5px] font-medium text-fg-muted ring-1 ring-inset ring-hairline shadow-xs',
+        'inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2.5 text-12p5 font-medium text-fg-muted ring-1 ring-inset ring-hairline shadow-xs',
         'transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
       )}
     >

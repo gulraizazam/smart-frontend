@@ -181,7 +181,7 @@ export default function ActivityLogsReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Activity Logs</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -191,7 +191,7 @@ export default function ActivityLogsReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <Card className="overflow-hidden">
         <header className="border-b border-hairline px-5 py-3.5">
-          <h1 className="text-[18px] font-semibold tracking-tight text-fg">Activity Logs</h1>
+          <h1 className="text-18 font-semibold tracking-tight text-fg">Activity Logs</h1>
         </header>
 
         <Card className="m-4 px-4 py-3.5">
@@ -261,7 +261,7 @@ export default function ActivityLogsReportPage() {
                     if (e.key === 'Enter') report.mutate({ cursor: null });
                   }}
                   placeholder="Patient name, plan #, description…"
-                  className="h-9 w-full rounded-md bg-elevated pl-8 pr-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="h-9 w-full rounded-md bg-elevated pl-8 pr-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 />
               </div>
             </FieldGroup>
@@ -341,7 +341,7 @@ export default function ActivityLogsReportPage() {
                 report.mutate({ search: '', cursor: null });
               },
             })}
-            <span className="ml-auto text-[12px] text-fg-subtle">
+            <span className="ml-auto text-12 text-fg-subtle">
               Total:{' '}
               <strong className="font-semibold text-fg">
                 {total != null ? total.toLocaleString() : rows.length.toLocaleString()}
@@ -428,7 +428,7 @@ function Chip({
   onClear: () => void;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-[11.5px] text-fg-muted ring-1 ring-inset ring-hairline">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-11p5 text-fg-muted ring-1 ring-inset ring-hairline">
       <span className="font-medium text-fg-subtle">{label}:</span>
       <span className="text-fg">{value}</span>
       <button
@@ -454,7 +454,7 @@ function FieldGroup({
 }) {
   return (
     <div className={cn('flex flex-col gap-1', className)}>
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</span>
       {children}
     </div>
   );
@@ -474,7 +474,7 @@ function PresetPill({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex h-8 items-center rounded-full px-3.5 text-[12px] font-medium transition-colors',
+        'inline-flex h-8 items-center rounded-full px-3.5 text-12 font-medium transition-colors',
         active
           ? 'bg-accent-cyan text-white shadow-sm'
           : 'bg-surface text-fg-muted ring-1 ring-inset ring-hairline hover:bg-elevated hover:text-fg',
@@ -509,7 +509,7 @@ function CustomRangePill({
         <button
           type="button"
           className={cn(
-            'inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-[12px] font-medium transition-colors',
+            'inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-12 font-medium transition-colors',
             active
               ? 'bg-accent-cyan text-white shadow-sm'
               : 'bg-surface text-fg-muted ring-1 ring-inset ring-hairline hover:bg-elevated hover:text-fg',
@@ -520,19 +520,19 @@ function CustomRangePill({
       </PopoverTrigger>
       <PopoverContent inline className="w-[280px] p-3">
         <div className="space-y-2">
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">From</label>
+          <label className="block text-11 font-semibold uppercase tracking-wide text-fg-subtle">From</label>
           <input
             type="date"
             value={draftFrom}
             onChange={(e) => setDraftFrom(e.target.value)}
-            className="h-8 w-full rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none"
+            className="h-8 w-full rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none"
           />
-          <label className="block pt-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">To</label>
+          <label className="block pt-1 text-11 font-semibold uppercase tracking-wide text-fg-subtle">To</label>
           <input
             type="date"
             value={draftTo}
             onChange={(e) => setDraftTo(e.target.value)}
-            className="h-8 w-full rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none"
+            className="h-8 w-full rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none"
           />
           <div className="flex justify-end gap-1.5 pt-2">
             <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
@@ -572,7 +572,7 @@ function PlainSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={loading}
-        className="h-9 w-full appearance-none rounded-md bg-elevated px-2.5 pr-7 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
+        className="h-9 w-full appearance-none rounded-md bg-elevated px-2.5 pr-7 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
       >
         <option value="">{placeholder}</option>
         {options.map((o) => (
@@ -609,17 +609,17 @@ function CentresField({
         <button
           type="button"
           disabled={loading}
-          className="inline-flex h-9 w-full items-center gap-1 rounded-md bg-elevated px-2.5 text-[12.5px] shadow-xs ring-1 ring-inset ring-hairline transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
+          className="inline-flex h-9 w-full items-center gap-1 rounded-md bg-elevated px-2.5 text-12p5 shadow-xs ring-1 ring-inset ring-hairline transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
         >
           {!allSelected ? (
-            <span className="flex items-center gap-1 truncate rounded-full bg-surface px-2 py-0.5 text-[11.5px] text-fg ring-1 ring-inset ring-hairline">
+            <span className="flex items-center gap-1 truncate rounded-full bg-surface px-2 py-0.5 text-11p5 text-fg ring-1 ring-inset ring-hairline">
               <X className="size-3" />
               {value.length === 1
                 ? options.find((o) => o.id === value[0])?.name ?? '1 centre'
                 : `${value.length} centres`}
             </span>
           ) : (
-            <span className="flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[11.5px] text-fg ring-1 ring-inset ring-hairline">
+            <span className="flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-11p5 text-fg ring-1 ring-inset ring-hairline">
               <X className="size-3" />
               All Centres
             </span>
@@ -628,7 +628,7 @@ function CentresField({
         </button>
       </PopoverTrigger>
       <PopoverContent inline className="w-[260px] p-0">
-        <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <div className="border-b border-hairline px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
           Centres
         </div>
         <div className="max-h-[280px] overflow-y-auto py-1">
@@ -636,7 +636,7 @@ function CentresField({
             type="button"
             onClick={() => onChange([])}
             className={cn(
-              'flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface',
+              'flex w-full items-center gap-2 px-3 py-1.5 text-12p5 hover:bg-surface',
               allSelected && 'font-medium text-accent-cyan',
             )}
           >
@@ -650,7 +650,7 @@ function CentresField({
                 key={o.id}
                 type="button"
                 onClick={() => toggle(o.id)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-[12.5px] hover:bg-surface"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-12p5 hover:bg-surface"
               >
                 <input type="checkbox" readOnly checked={checked} className="size-3.5" />
                 <span className="truncate text-fg">{o.name}</span>
@@ -658,7 +658,7 @@ function CentresField({
             );
           })}
           {options.length === 0 && (
-            <p className="px-3 py-3 text-center text-[12px] text-fg-subtle">No centres available.</p>
+            <p className="px-3 py-3 text-center text-12 text-fg-subtle">No centres available.</p>
           )}
         </div>
       </PopoverContent>
@@ -689,33 +689,33 @@ function Result({
   return (
     <Card className="overflow-hidden">
       <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <ActivityIcon className="size-4 text-accent-cyan" /> Activity feed
-          <span className="text-[11.5px] font-normal text-fg-subtle">
+          <span className="text-11p5 font-normal text-fg-subtle">
             {rows.length} {rows.length === 1 ? 'entry' : 'entries'}
           </span>
         </h2>
       </header>
 
       {rows.length === 0 ? (
-        <p className="py-12 text-center text-[13px] text-fg-muted">No activity for these filters.</p>
+        <p className="py-12 text-center text-13 text-fg-muted">No activity for these filters.</p>
       ) : (
         <ol className="divide-y divide-hairline">
           {rows.map((row, i) => (
             <li key={`${row.created_at ?? 'r'}-${i}`} className="flex gap-3 px-4 py-2.5">
-              <div className="w-[150px] shrink-0 text-[11.5px] tabular-nums text-fg-subtle">
+              <div className="w-[150px] shrink-0 text-11p5 tabular-nums text-fg-subtle">
                 {row.time_formatted ?? row.time_short ?? '—'}
               </div>
               <div className="w-[140px] shrink-0">
                 {row.type ? (
-                  <Badge variant="neutral" className="text-[11px]">
+                  <Badge variant="neutral" className="text-11">
                     {row.type}
                   </Badge>
                 ) : (
-                  <span className="text-[11px] text-fg-subtle">—</span>
+                  <span className="text-11 text-fg-subtle">—</span>
                 )}
               </div>
-              <div className="min-w-0 flex-1 text-[12.5px] text-fg">
+              <div className="min-w-0 flex-1 text-12p5 text-fg">
                 <DescriptionWithTag text={row.description ?? ''} />
               </div>
             </li>

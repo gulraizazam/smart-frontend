@@ -127,7 +127,7 @@ export function ProductAddStockDialog({ productId, productName, open, onOpenChan
 
         <div className="px-5 py-4 space-y-3">
           {(inventory.isLoading || createData.isLoading) && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+            <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Loading…
             </div>
           )}
@@ -154,12 +154,12 @@ export function ProductAddStockDialog({ productId, productName, open, onOpenChan
               })}
             </Select>
             {chosenInventory && (
-              <p className="mt-1 text-[11.5px] text-fg-subtle">
+              <p className="mt-1 text-11p5 text-fg-subtle">
                 Topping up existing stock at this centre.
               </p>
             )}
             {isFirstAllocation && (
-              <p className="mt-1 text-[11.5px] text-fg-subtle">
+              <p className="mt-1 text-11p5 text-fg-subtle">
                 First receipt for this centre — sets up the centre's allocation along with the receipt.
               </p>
             )}
@@ -191,13 +191,13 @@ export function ProductAddStockDialog({ productId, productName, open, onOpenChan
               value={salePrice}
               onChange={(e) => setSalePrice(e.target.value)}
             />
-            <p className="mt-1 text-[11.5px] text-fg-subtle">
+            <p className="mt-1 text-11p5 text-fg-subtle">
               What the centre charges customers for one unit. {chosenInventory ? 'Update this if the price has changed since the last receipt.' : ''}
             </p>
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

@@ -78,7 +78,7 @@ export function BundleDetailDialog({ open, onOpenChange, bundleId }: Props) {
             <Skeleton className="h-40 w-full" />
           </div>
         ) : (
-          <div className="space-y-3 px-5 py-4 text-[12.5px]">
+          <div className="space-y-3 px-5 py-4 text-12p5">
             {/* Order + labels mirror legacy `detail.blade.php` exactly:
                 Service / Category / Sessions / Unit Price / Regular Price /
                 Bundle Price / Discount / You Save / Status. Discount and

@@ -107,7 +107,7 @@ export default function TaxCalculationReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Tax Calculation Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -148,7 +148,7 @@ export default function TaxCalculationReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Tax Calculation Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Project exempt vs taxable invoice splits across the selected centres and date range.
         </p>
       </div>
@@ -232,7 +232,7 @@ export default function TaxCalculationReportPage() {
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Reset
           </button>
@@ -267,7 +267,7 @@ export default function TaxCalculationReportPage() {
           </div>
         </div>
         {centreIds.length === 0 && (
-          <p className="mt-2 text-[11.5px] text-fg-subtle">
+          <p className="mt-2 text-11p5 text-fg-subtle">
             Pick at least one centre to enable calculation.
           </p>
         )}
@@ -300,7 +300,7 @@ function ResultPanel({
   }
   if (!result) {
     return (
-      <Card className="px-4 py-12 text-center text-[13px] text-fg-muted">
+      <Card className="px-4 py-12 text-center text-13 text-fg-muted">
         Pick centres and a date range, then click <span className="font-medium text-fg">Calculate</span> to project the split.
       </Card>
     );
@@ -327,10 +327,10 @@ function SummaryHero({ result }: { result: TaxCalculationResult }) {
       <div className="rounded-[10px] bg-gradient-to-br from-brand-blue to-accent-cyan px-6 py-5 text-white">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-medium uppercase tracking-wide text-white/80">
+            <div className="text-11 font-medium uppercase tracking-wide text-white/80">
               {parameters.date_from} → {parameters.date_to}
             </div>
-            <h2 className="mt-0.5 text-[18px] font-semibold">Calculation summary</h2>
+            <h2 className="mt-0.5 text-18 font-semibold">Calculation summary</h2>
           </div>
           <FeasibilityBadge feasibility={feasibility} />
         </div>
@@ -349,7 +349,7 @@ function SummaryHero({ result }: { result: TaxCalculationResult }) {
           />
         </div>
         {!summary.verification.match && (
-          <div className="mt-3 flex items-center gap-2 rounded-md bg-warning/20 px-3 py-2 text-[12px] ring-1 ring-inset ring-warning/40">
+          <div className="mt-3 flex items-center gap-2 rounded-md bg-warning/20 px-3 py-2 text-12 ring-1 ring-inset ring-warning/40">
             <AlertTriangle className="size-3.5" />
             Verification mismatch — pool {formatCurrency(summary.verification.pool_total)} vs sum {formatCurrency(summary.verification.sum)}.
           </div>
@@ -361,23 +361,23 @@ function SummaryHero({ result }: { result: TaxCalculationResult }) {
 function HeroTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/10">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-white/80">{label}</div>
-      <div className="mt-1 text-[20px] font-bold tabular-nums">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-white/75">{sub}</div>}
+      <div className="text-11 font-medium uppercase tracking-wide text-white/80">{label}</div>
+      <div className="mt-1 text-20 font-bold tabular-nums">{value}</div>
+      {sub && <div className="mt-0.5 text-11 text-white/75">{sub}</div>}
     </div>
   );
 }
 function FeasibilityBadge({ feasibility }: { feasibility: TaxCalculationResult['feasibility'] }) {
   if (feasibility.is_achievable) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11.5px] font-semibold ring-1 ring-inset ring-white/20">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-11p5 font-semibold ring-1 ring-inset ring-white/20">
         <CheckCircle2 className="size-3.5" />
         Target achievable · max {feasibility.max_possible_percent}%
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-danger/30 px-3 py-1 text-[11.5px] font-semibold ring-1 ring-inset ring-danger/50">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-danger/30 px-3 py-1 text-11p5 font-semibold ring-1 ring-inset ring-danger/50">
       <AlertTriangle className="size-3.5" />
       Short by {formatCurrency(feasibility.shortfall)} · max {feasibility.max_possible_percent}%
     </span>
@@ -391,7 +391,7 @@ function PaymentTotalsCard({ totals }: { totals: TaxCalculationResult['totals'] 
     <Card className="overflow-hidden">
       <header className="flex items-center gap-2 border-b border-hairline px-4 py-3">
         <Receipt className="size-4 text-accent-cyan" />
-        <h3 className="text-[14px] font-semibold text-fg">Payment totals</h3>
+        <h3 className="text-14 font-semibold text-fg">Payment totals</h3>
       </header>
       <dl className="divide-y divide-hairline">
         <PaymentRow label="Bank" amount={totals.bank.total} count={totals.bank.count} />
@@ -432,20 +432,20 @@ function PaymentRow({
   return (
     <div className="grid grid-cols-[1fr_auto] items-start gap-3 px-4 py-2.5">
       <div>
-        <div className={cn('text-[13px]', bold ? 'font-semibold text-fg' : 'text-fg')}>{label}</div>
-        {sub && <div className="mt-0.5 text-[11px] text-fg-subtle">{sub}</div>}
+        <div className={cn('text-13', bold ? 'font-semibold text-fg' : 'text-fg')}>{label}</div>
+        {sub && <div className="mt-0.5 text-11 text-fg-subtle">{sub}</div>}
       </div>
       <div className="text-end">
         <div
           className={cn(
-            'text-[13px] tabular-nums',
+            'text-13 tabular-nums',
             tone === 'negative' ? 'text-danger' : bold ? 'font-semibold text-fg' : 'text-fg-muted',
           )}
         >
           {formatCurrency(amount)}
         </div>
         {count !== undefined && (
-          <div className="mt-0.5 text-[11px] text-fg-subtle tabular-nums">
+          <div className="mt-0.5 text-11 text-fg-subtle tabular-nums">
             {count.toLocaleString()} txns
           </div>
         )}
@@ -467,7 +467,7 @@ function PoolCard({
     <Card className="overflow-hidden">
       <header className="flex items-center gap-2 border-b border-hairline px-4 py-3">
         <Sigma className="size-4 text-accent-cyan" />
-        <h3 className="text-[14px] font-semibold text-fg">Pool & targets</h3>
+        <h3 className="text-14 font-semibold text-fg">Pool & targets</h3>
       </header>
       <dl className="divide-y divide-hairline">
         <KvRow label="Pool total" value={formatCurrency(pool.total)} bold />
@@ -511,10 +511,10 @@ function KvRow({
   return (
     <div className="grid grid-cols-[1fr_auto] items-start gap-3 px-4 py-2.5">
       <div>
-        <div className={cn('text-[13px]', bold ? 'font-semibold text-fg' : 'text-fg')}>{label}</div>
-        {sub && <div className="mt-0.5 text-[11px] text-fg-subtle">{sub}</div>}
+        <div className={cn('text-13', bold ? 'font-semibold text-fg' : 'text-fg')}>{label}</div>
+        {sub && <div className="mt-0.5 text-11 text-fg-subtle">{sub}</div>}
       </div>
-      <div className={cn('text-end text-[13px] tabular-nums', bold ? 'font-semibold text-fg' : 'text-fg-muted')}>
+      <div className={cn('text-end text-13 tabular-nums', bold ? 'font-semibold text-fg' : 'text-fg-muted')}>
         {value}
       </div>
     </div>
@@ -532,7 +532,7 @@ function CapacityCard({
 }) {
   return (
     <Card className="px-4 py-3">
-      <h3 className="text-[12.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <h3 className="text-12p5 font-semibold uppercase tracking-wide text-fg-subtle">
         Capacity
       </h3>
       <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -563,10 +563,10 @@ function CapacityCard({
 function CapacityCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md bg-surface/50 px-3 py-2 ring-1 ring-inset ring-hairline">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">
+      <div className="text-11 font-medium uppercase tracking-wide text-fg-subtle">
         {label}
       </div>
-      <div className="mt-0.5 text-[13px] font-semibold tabular-nums text-fg">{value}</div>
+      <div className="mt-0.5 text-13 font-semibold tabular-nums text-fg">{value}</div>
     </div>
   );
 }
@@ -598,9 +598,9 @@ function PatientDistributionTable({
   return (
     <Card className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-        <h3 className="text-[14px] font-semibold text-fg">
+        <h3 className="text-14 font-semibold text-fg">
           Patient distribution
-          <span className="ml-2 text-[11.5px] font-normal text-fg-subtle">
+          <span className="ml-2 text-11p5 font-normal text-fg-subtle">
             {distribution.length} {distribution.length === 1 ? 'patient' : 'patients'}
           </span>
         </h3>
@@ -609,7 +609,7 @@ function PatientDistributionTable({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter by patient ID…"
-          className="h-8 w-56 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+          className="h-8 w-56 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
         />
       </header>
       <Table>
@@ -626,7 +626,7 @@ function PatientDistributionTable({
         <TableBody>
           {filtered.length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="py-12 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={6} className="py-12 text-center text-13 text-fg-muted">
                 {search
                   ? `No patients match "${search}".`
                   : 'No patient distribution to show — try widening the date range or selecting different centres.'}
@@ -635,22 +635,22 @@ function PatientDistributionTable({
           )}
           {filtered.map((p) => (
             <TableRow key={p.patient_id}>
-              <TableCell className="py-2 pl-4 text-[12.5px] font-medium text-fg">
+              <TableCell className="py-2 pl-4 text-12p5 font-medium text-fg">
                 C-{p.patient_id}
               </TableCell>
               <TableCell>
                 <CategoryBadge category={p.category} />
               </TableCell>
-              <TableCell className="text-end text-[12.5px] tabular-nums text-fg">
+              <TableCell className="text-end text-12p5 tabular-nums text-fg">
                 {formatCurrency(p.pool_share)}
               </TableCell>
-              <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+              <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">
                 {p.exempt_percent}%
               </TableCell>
-              <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+              <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">
                 {formatCurrency(p.exempt_amount)}
               </TableCell>
-              <TableCell className="pr-4 text-end text-[12.5px] tabular-nums text-fg-muted">
+              <TableCell className="pr-4 text-end text-12p5 tabular-nums text-fg-muted">
                 {formatCurrency(p.taxable_amount)}
               </TableCell>
             </TableRow>
@@ -659,17 +659,17 @@ function PatientDistributionTable({
         {filtered.length > 0 && (
           <tfoot>
             <TableRow className="border-t border-hairline bg-surface/30">
-              <TableCell colSpan={2} className="py-2 pl-4 text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableCell colSpan={2} className="py-2 pl-4 text-12 font-semibold uppercase tracking-wide text-fg-subtle">
                 Totals
               </TableCell>
-              <TableCell className="text-end text-[12.5px] font-semibold tabular-nums text-fg">
+              <TableCell className="text-end text-12p5 font-semibold tabular-nums text-fg">
                 {formatCurrency(totals.pool)}
               </TableCell>
               <TableCell />
-              <TableCell className="text-end text-[12.5px] font-semibold tabular-nums text-fg">
+              <TableCell className="text-end text-12p5 font-semibold tabular-nums text-fg">
                 {formatCurrency(totals.exempt)}
               </TableCell>
-              <TableCell className="pr-4 text-end text-[12.5px] font-semibold tabular-nums text-fg">
+              <TableCell className="pr-4 text-end text-12p5 font-semibold tabular-nums text-fg">
                 {formatCurrency(totals.taxable)}
               </TableCell>
             </TableRow>
@@ -689,7 +689,7 @@ function CategoryBadge({ category }: { category: 'capped' | 'medium' | 'small' }
   return (
     <Badge
       variant="neutral"
-      className={cn('text-[11px] font-medium uppercase tracking-wide ring-1 ring-inset', tone)}
+      className={cn('text-11 font-medium uppercase tracking-wide ring-1 ring-inset', tone)}
     >
       {category}
     </Badge>
@@ -717,8 +717,8 @@ function NumberField({
   width: string;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <input
         type="number"
         value={Number.isFinite(value) ? value : ''}
@@ -749,8 +749,8 @@ function SelectField({
   options: { value: string; label: string }[];
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

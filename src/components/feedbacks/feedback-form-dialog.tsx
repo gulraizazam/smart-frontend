@@ -152,7 +152,7 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
               <div>
                 <Label>Patient <span className="text-danger">*</span></Label>
                 {patient ? (
-                  <div className="mt-1 flex items-center justify-between gap-2 rounded-lg bg-surface/50 px-3 py-2 text-[13px]">
+                  <div className="mt-1 flex items-center justify-between gap-2 rounded-lg bg-surface/50 px-3 py-2 text-13">
                     <span className="inline-flex items-center gap-2">
                       <UserIcon className="size-3.5 text-fg-subtle" />
                       <span className="text-fg">{patient.name}</span>
@@ -161,7 +161,7 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
                     <button
                       type="button"
                       onClick={() => { setPatient(null); setTreatmentId(''); }}
-                      className="text-[11.5px] text-fg-subtle hover:text-fg"
+                      className="text-11p5 text-fg-subtle hover:text-fg"
                     >
                       Change
                     </button>
@@ -176,17 +176,17 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
                         onChange={(e) => setPatientQuery(e.target.value)}
                         placeholder="Search by name or phone…"
                         aria-label="Search patient"
-                        className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                        className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                       />
                     </div>
                     {debouncedQuery.length >= 2 && (
                       <div className="max-h-[160px] overflow-y-auto rounded-lg ring-1 ring-inset ring-hairline">
                         {patientSearch.isLoading ? (
-                          <div className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-fg-subtle">
+                          <div className="flex items-center gap-2 px-3 py-2 text-12p5 text-fg-subtle">
                             <Loader2 className="size-3.5 animate-spin" /> Searching…
                           </div>
                         ) : (patientSearch.data?.length ?? 0) === 0 ? (
-                          <div className="px-3 py-2 text-[12.5px] text-fg-subtle">No matches.</div>
+                          <div className="px-3 py-2 text-12p5 text-fg-subtle">No matches.</div>
                         ) : (
                           <ul className="divide-y divide-hairline/60">
                             {patientSearch.data!.map((p) => (
@@ -194,7 +194,7 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
                                 <button
                                   type="button"
                                   onClick={() => { setPatient(p); setPatientQuery(''); }}
-                                  className="flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] hover:bg-surface"
+                                  className="flex w-full items-center justify-between px-3 py-2 text-left text-12p5 hover:bg-surface"
                                 >
                                   <span className="truncate text-fg">{p.name}</span>
                                   {p.phone && <span className="ml-2 shrink-0 text-fg-subtle nums-tabular">{p.phone}</span>}
@@ -234,7 +234,7 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
                   ))}
                 </Select>
                 {patient && !treatments.isLoading && treatmentRows.length === 0 && (
-                  <p className="mt-1 text-[11.5px] text-fg-subtle">
+                  <p className="mt-1 text-11p5 text-fg-subtle">
                     Only completed treatments from the last 7 days without existing feedback can be rated.
                   </p>
                 )}
@@ -274,7 +274,7 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
                   </button>
                 );
               })}
-              <span className="ml-2 self-center text-[12.5px] text-fg-muted nums-tabular">
+              <span className="ml-2 self-center text-12p5 text-fg-muted nums-tabular">
                 {rating > 0 ? `${rating} / ${RATING_MAX}` : '—'}
               </span>
             </div>
@@ -290,9 +290,9 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
               onChange={(e) => setComment(e.target.value)}
               maxLength={1000}
               placeholder="Anything to capture about the visit…"
-              className="mt-1 w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="mt-1 w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
-            <p className="mt-1 text-right text-[11px] text-fg-subtle nums-tabular">{comment.length} / 1000</p>
+            <p className="mt-1 text-right text-11 text-fg-subtle nums-tabular">{comment.length} / 1000</p>
           </div>
         </div>
 

@@ -54,7 +54,7 @@ export function DescriptionWithTag({ text }: { text: string }) {
 
   return (
     <>
-      <Badge variant={variant} className="mr-1.5 text-[11px] font-semibold uppercase">
+      <Badge variant={variant} className="mr-1.5 text-11 font-semibold uppercase">
         {match[1]}
       </Badge>
       {match[2]}

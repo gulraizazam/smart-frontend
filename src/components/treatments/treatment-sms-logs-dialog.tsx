@@ -50,7 +50,7 @@ export function TreatmentSmsLogsDialog({ id, onOpenChange }: Props) {
           title="SMS history"
           description="Messages sent for this treatment."
         />
-        <div className="max-h-[60vh] overflow-y-auto px-5 py-4 space-y-2 text-[13px]">
+        <div className="max-h-[60vh] overflow-y-auto px-5 py-4 space-y-2 text-13">
           {query.isLoading && (
             <div className="flex items-center gap-2 text-fg-muted">
               <Loader2 className="size-4 animate-spin" /> Loading…
@@ -69,7 +69,7 @@ export function TreatmentSmsLogsDialog({ id, onOpenChange }: Props) {
               key={row.id ?? `sms-${idx}`}
               className="rounded-lg bg-elevated p-3 ring-1 ring-inset ring-hairline"
             >
-              <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-fg-subtle">
+              <div className="flex flex-wrap items-center gap-2 text-11p5 text-fg-subtle">
                 <span className="nums-tabular font-medium text-fg-muted">
                   {row.phone ?? row.to ?? '—'}
                 </span>

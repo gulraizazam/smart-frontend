@@ -331,7 +331,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
             </Label>
             <Input id="package-name" autoFocus disabled={loading} {...register('name')} />
             {errors.name && (
-              <p role="alert" className="mt-1 text-[12px] text-danger">
+              <p role="alert" className="mt-1 text-12 text-danger">
                 {errors.name.message}
               </p>
             )}
@@ -345,7 +345,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
                   id="add-service-trigger"
                   type="button"
                   disabled={loading}
-                  className="flex h-9 w-full items-center justify-between gap-2 rounded-lg bg-elevated px-3 text-[13px] ring-1 ring-inset ring-hairline transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="flex h-9 w-full items-center justify-between gap-2 rounded-lg bg-elevated px-3 text-13 ring-1 ring-inset ring-hairline transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 >
                   <span className="flex min-w-0 items-center gap-2 text-fg-subtle">
                     <Search className="size-3.5 shrink-0" />
@@ -373,14 +373,14 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
           </div>
 
           <div className="rounded-lg ring-1 ring-inset ring-hairline overflow-hidden">
-            <div className="grid grid-cols-[1fr_112px_120px_36px] items-center gap-2 border-b border-hairline bg-surface px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+            <div className="grid grid-cols-[1fr_112px_120px_36px] items-center gap-2 border-b border-hairline bg-surface px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
               <div>Service</div>
               <div className="text-center">Qty</div>
               <div className="text-right">Line total</div>
               <div />
             </div>
             {fields.length === 0 && (
-              <div className="px-3 py-6 text-center text-[12.5px] text-fg-muted">
+              <div className="px-3 py-6 text-center text-12p5 text-fg-muted">
                 No services yet — search above to add one.
               </div>
             )}
@@ -399,13 +399,13 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
                 return (
                   <div
                     key={field.id}
-                    className="grid grid-cols-[1fr_112px_120px_36px] items-center gap-2 px-3 py-2 text-[13px]"
+                    className="grid grid-cols-[1fr_112px_120px_36px] items-center gap-2 px-3 py-2 text-13"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-fg">
                         {row?.service_name ?? field.service_name}
                       </div>
-                      <div className="text-[11.5px] text-fg-subtle nums-tabular">
+                      <div className="text-11p5 text-fg-subtle nums-tabular">
                         {fmt(unit)} each
                       </div>
                     </div>
@@ -424,7 +424,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
                         min={1}
                         max={99}
                         aria-label={`Quantity for service ${idx + 1}`}
-                        className="no-spinner h-7 w-10 rounded-md bg-transparent text-center text-[13px] nums-tabular focus:outline-none focus:ring-2 focus:ring-accent-cyan/40"
+                        className="no-spinner h-7 w-10 rounded-md bg-transparent text-center text-13 nums-tabular focus:outline-none focus:ring-2 focus:ring-accent-cyan/40"
                         {...register(`services.${idx}.qty`, { valueAsNumber: true })}
                       />
                       <button
@@ -455,7 +455,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
               })}
             </div>
             {errors.services && (
-              <p role="alert" className="border-t border-hairline bg-danger-soft px-3 py-1.5 text-[12px] text-danger">
+              <p role="alert" className="border-t border-hairline bg-danger-soft px-3 py-1.5 text-12 text-danger">
                 {(errors.services as unknown as { message?: string }).message ?? 'Check the services list.'}
               </p>
             )}
@@ -464,20 +464,20 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
           {/* Summary — read-only stat strip, not inputs */}
           <div className="grid grid-cols-3 divide-x divide-hairline rounded-lg bg-surface/40 ring-1 ring-inset ring-hairline">
             <div className="px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">Regular</div>
-              <div className="mt-0.5 text-[15px] font-semibold nums-tabular text-fg">
+              <div className="text-11 font-semibold uppercase tracking-wider text-fg-subtle">Regular</div>
+              <div className="mt-0.5 text-15 font-semibold nums-tabular text-fg">
                 {fmt(summary.regular)}
               </div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">Sessions</div>
-              <div className="mt-0.5 text-[15px] font-semibold nums-tabular text-fg">
+              <div className="text-11 font-semibold uppercase tracking-wider text-fg-subtle">Sessions</div>
+              <div className="mt-0.5 text-15 font-semibold nums-tabular text-fg">
                 {summary.total}
               </div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-success/80">You save</div>
-              <div className="mt-0.5 text-[15px] font-semibold nums-tabular text-success">
+              <div className="text-11 font-semibold uppercase tracking-wider text-success/80">You save</div>
+              <div className="mt-0.5 text-15 font-semibold nums-tabular text-success">
                 {summary.save > 0 ? fmt(summary.save) : '—'}
               </div>
             </div>
@@ -487,7 +487,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
               types the all-in package price; the derived "% off" hint
               keeps the savings visible without making them author it. */}
           <div className="flex flex-wrap items-center gap-3">
-            <Label htmlFor="package-price" className="text-[12.5px] font-medium">
+            <Label htmlFor="package-price" className="text-12p5 font-medium">
               Net price
             </Label>
             <Input
@@ -502,7 +502,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
               {...register('price')}
             />
             {summary.regular > 0 && (
-              <span className="text-[12px] text-fg-subtle nums-tabular">
+              <span className="text-12 text-fg-subtle nums-tabular">
                 ≈{' '}
                 <span className="font-medium text-fg">
                   {Math.max(
@@ -518,7 +518,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
               </span>
             )}
             {errors.price && (
-              <span role="alert" className="text-[12px] text-danger">
+              <span role="alert" className="text-12 text-danger">
                 {errors.price.message}
               </span>
             )}
@@ -538,7 +538,7 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
                 className="flex-1"
                 {...register('start')}
               />
-              <span aria-hidden className="text-fg-subtle text-[13px]">→</span>
+              <span aria-hidden className="text-fg-subtle text-13">→</span>
               <label htmlFor="package-end" className="sr-only">Valid to</label>
               <Input
                 id="package-end"
@@ -549,14 +549,14 @@ export function PackageFormDialog({ mode, packageId, open, onOpenChange }: Props
               />
             </div>
             {errors.end && (
-              <p role="alert" className="mt-1 text-[12px] text-danger">
+              <p role="alert" className="mt-1 text-12 text-danger">
                 {errors.end.message}
               </p>
             )}
           </div>
 
           {mutation.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(mutation.error as Error).message}
             </div>
           )}

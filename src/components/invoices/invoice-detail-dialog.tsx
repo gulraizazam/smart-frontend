@@ -135,7 +135,7 @@ export function InvoiceDetailDialog({
             </div>
           )}
           {detail.error && (
-            <div className="m-5 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div className="m-5 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               Couldn't load invoice: {(detail.error as Error).message}
             </div>
           )}
@@ -207,7 +207,7 @@ export function InvoiceDetailDialog({
           />
           {data && (
             <div className="px-5 py-4">
-              <p className="text-[13px] text-fg-muted">
+              <p className="text-13 text-fg-muted">
                 Invoice{' '}
                 <span className="font-medium text-fg">#{data.invoice_number}</span>
                 {data.patient?.name ? (
@@ -251,8 +251,8 @@ function SummaryHeader({ data }: { data: InvoiceDetail }) {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <span className="text-[13px] text-fg-muted">Invoice</span>
-          <span className="text-[15px] font-semibold tracking-tight text-fg">
+          <span className="text-13 text-fg-muted">Invoice</span>
+          <span className="text-15 font-semibold tracking-tight text-fg">
             #{data.invoice_number}
           </span>
           <InvoiceStatusBadge
@@ -261,16 +261,16 @@ function SummaryHeader({ data }: { data: InvoiceDetail }) {
           />
           {data.is_settlement && <Badge variant="brand">Settlement</Badge>}
         </div>
-        <div className="text-[12.5px] text-fg-subtle">
+        <div className="text-12p5 text-fg-subtle">
           {createdAt.date} {createdAt.time}
           {data.appointment_type_label ? ` · ${data.appointment_type_label}` : ''}
         </div>
       </div>
       <div className="text-end">
-        <div className="text-[11.5px] uppercase tracking-wide text-fg-subtle">
+        <div className="text-11p5 uppercase tracking-wide text-fg-subtle">
           Total
         </div>
-        <div className="text-[18px] font-semibold tracking-tight text-fg nums-tabular">
+        <div className="text-18 font-semibold tracking-tight text-fg nums-tabular">
           {formatCurrency(data.total_price)}
         </div>
       </div>
@@ -319,18 +319,18 @@ function InfoBlock({
 }) {
   return (
     <div className="rounded-lg bg-surface px-3 py-2.5 ring-1 ring-inset ring-hairline">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3" aria-hidden /> {title}
       </div>
       <div className="mt-1 space-y-0.5">
         {lines.length === 0 ? (
-          <div className="text-[12.5px] text-fg-subtle">—</div>
+          <div className="text-12p5 text-fg-subtle">—</div>
         ) : (
           lines.map((l, i) => (
             <div
               key={i}
               className={cn(
-                'text-[12.5px]',
+                'text-12p5',
                 i === 0 ? 'font-medium text-fg' : 'text-fg-muted',
               )}
             >
@@ -354,7 +354,7 @@ function PricingBreakdown({ data }: { data: InvoiceDetail }) {
   if (!d) return null;
   return (
     <div className="rounded-lg ring-1 ring-inset ring-hairline">
-      <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="border-b border-hairline px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         Pricing
       </div>
       <dl className="divide-y divide-hairline/70">
@@ -392,12 +392,12 @@ function PriceRow({
   bold?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between px-3 py-2 text-[12.5px]">
+    <div className="flex items-center justify-between px-3 py-2 text-12p5">
       <dt className={cn(tone === 'muted' ? 'text-fg-muted' : 'text-fg')}>{label}</dt>
       <dd
         className={cn(
           'nums-tabular',
-          bold ? 'text-[14px] font-semibold text-fg' : 'text-fg',
+          bold ? 'text-14 font-semibold text-fg' : 'text-fg',
         )}
       >
         {value != null ? formatCurrency(value) : '—'}
@@ -454,14 +454,14 @@ function SmsLogs({
   }
   if (error) {
     return (
-      <div className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+      <div className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
         Couldn't load SMS logs: {error.message}
       </div>
     );
   }
   if (logs.length === 0) {
     return (
-      <div className="rounded-lg bg-surface px-3 py-6 text-center text-[12.5px] text-fg-muted">
+      <div className="rounded-lg bg-surface px-3 py-6 text-center text-12p5 text-fg-muted">
         <MessageSquare className="mx-auto mb-2 size-5 text-fg-subtle" aria-hidden />
         No SMS has been sent for this invoice.
       </div>
@@ -478,7 +478,7 @@ function SmsLogs({
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center gap-2 text-[12.5px]">
+                <div className="flex items-center gap-2 text-12p5">
                   <span className="font-medium text-fg nums-tabular">
                     {log.to ? formatPhone(log.to) : '—'}
                   </span>
@@ -492,11 +492,11 @@ function SmsLogs({
                     </Badge>
                   )}
                 </div>
-                <div className="text-[11.5px] text-fg-subtle">
+                <div className="text-11p5 text-fg-subtle">
                   {stamp.date} {stamp.time}
                 </div>
                 {log.text && (
-                  <p className="mt-1 whitespace-pre-wrap text-[12.5px] text-fg-muted">
+                  <p className="mt-1 whitespace-pre-wrap text-12p5 text-fg-muted">
                     {log.text}
                   </p>
                 )}

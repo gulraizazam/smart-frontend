@@ -231,7 +231,7 @@ export function ShiftEditDialog({
               key={i}
               className="flex items-center gap-2 rounded-lg bg-surface/40 px-3 py-2 ring-1 ring-inset ring-hairline"
             >
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle w-8">
+              <span className="text-11 font-semibold uppercase tracking-wide text-fg-subtle w-8">
                 #{i + 1}
               </span>
               <Select
@@ -247,7 +247,7 @@ export function ShiftEditDialog({
                   </option>
                 ))}
               </Select>
-              <span className="text-[11.5px] text-fg-subtle">to</span>
+              <span className="text-11p5 text-fg-subtle">to</span>
               <Select
                 value={row.end_time}
                 onChange={(e) => updateRow(i, { end_time: e.target.value })}
@@ -286,14 +286,14 @@ export function ShiftEditDialog({
               type="button"
               onClick={addRow}
               disabled={busy}
-              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-accent-cyan-hover hover:text-accent-cyan disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-12p5 font-medium text-accent-cyan-hover hover:text-accent-cyan disabled:opacity-50"
             >
               <Plus className="size-3.5" /> Add another shift
             </button>
           )}
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

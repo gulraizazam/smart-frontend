@@ -116,13 +116,13 @@ export function ProductTransferDialog({ productId, productName, open, onOpenChan
 
         <div className="px-5 py-4 space-y-3">
           {(inventory.isLoading || (sourceInventoryId && sourceData.isLoading)) && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+            <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Loading…
             </div>
           )}
 
           {!inventory.isLoading && inventoryRows.length === 0 && (
-            <div className="rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning ring-1 ring-inset ring-warning/30">
+            <div className="rounded-lg bg-warning-soft px-3 py-2 text-12p5 text-warning ring-1 ring-inset ring-warning/30">
               No source inventory exists for this product yet.
             </div>
           )}
@@ -154,8 +154,8 @@ export function ProductTransferDialog({ productId, productName, open, onOpenChan
                 onClick={() => setDestType('in_branch')}
                 className={
                   destType === 'in_branch'
-                    ? 'rounded-md bg-surface px-3 py-1 text-[12.5px] font-medium text-fg shadow-sm ring-1 ring-inset ring-hairline'
-                    : 'rounded-md px-3 py-1 text-[12.5px] text-fg-muted hover:text-fg'
+                    ? 'rounded-md bg-surface px-3 py-1 text-12p5 font-medium text-fg shadow-sm ring-1 ring-inset ring-hairline'
+                    : 'rounded-md px-3 py-1 text-12p5 text-fg-muted hover:text-fg'
                 }
               >
                 Centre
@@ -165,8 +165,8 @@ export function ProductTransferDialog({ productId, productName, open, onOpenChan
                 onClick={() => setDestType('in_warehouse')}
                 className={
                   destType === 'in_warehouse'
-                    ? 'rounded-md bg-surface px-3 py-1 text-[12.5px] font-medium text-fg shadow-sm ring-1 ring-inset ring-hairline'
-                    : 'rounded-md px-3 py-1 text-[12.5px] text-fg-muted hover:text-fg'
+                    ? 'rounded-md bg-surface px-3 py-1 text-12p5 font-medium text-fg shadow-sm ring-1 ring-inset ring-hairline'
+                    : 'rounded-md px-3 py-1 text-12p5 text-fg-muted hover:text-fg'
                 }
               >
                 Warehouse
@@ -223,14 +223,14 @@ export function ProductTransferDialog({ productId, productName, open, onOpenChan
               onChange={(e) => setQuantity(e.target.value)}
             />
             {sourceRow && (
-              <p className="mt-1 text-[11.5px] text-fg-subtle">
+              <p className="mt-1 text-11p5 text-fg-subtle">
                 Source has <span className="font-medium text-fg">{sourceRow.quantity}</span> units available.
               </p>
             )}
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

@@ -231,7 +231,7 @@ export default function UsersPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Application Users</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -398,7 +398,7 @@ export default function UsersPage() {
           pill) keeps them in sync and Clear resets them. Mirrors the
           PresetChip row on Bundles / Discounts. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         {([
@@ -467,17 +467,17 @@ export default function UsersPage() {
                               <button
                                 type="button"
                                 onClick={() => dispatch(openDialog({ kind: 'edit', userId: u.id }))}
-                                className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                                className="block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                               >
                                 {u.name || 'Unnamed user'}
                               </button>
                             ) : (
-                              <div className="truncate text-[13px] font-medium text-fg">
+                              <div className="truncate text-13 font-medium text-fg">
                                 {u.name || 'Unnamed user'}
                               </div>
                             )}
                             {u.locations.length > 0 && (
-                              <div className="mt-0.5 truncate text-[11px] text-fg-subtle">
+                              <div className="mt-0.5 truncate text-11 text-fg-subtle">
                                 {u.locations.slice(0, 2).join(', ')}
                                 {u.locations.length > 2 && ` +${u.locations.length - 2}`}
                               </div>
@@ -485,10 +485,10 @@ export default function UsersPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                      <TableCell className="py-2.5 text-12p5 text-fg-muted">
                         <span className="truncate">{u.email}</span>
                       </TableCell>
-                      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+                      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
                         {canViewContact ? (
                           u.phone ? (
                             <span className="inline-flex items-center gap-1">
@@ -504,7 +504,7 @@ export default function UsersPage() {
                       <TableCell className="py-2.5">
                         <div className="flex flex-wrap gap-1">
                           {u.roles.length === 0 ? (
-                            <span className="text-[12px] text-fg-subtle">—</span>
+                            <span className="text-12 text-fg-subtle">—</span>
                           ) : (
                             u.roles.slice(0, 2).map((r) => (
                               <Badge key={r} variant="brand">
@@ -513,7 +513,7 @@ export default function UsersPage() {
                             ))
                           )}
                           {u.roles.length > 2 && (
-                            <span className="text-[11px] text-fg-subtle">+{u.roles.length - 2}</span>
+                            <span className="text-11 text-fg-subtle">+{u.roles.length - 2}</span>
                           )}
                         </div>
                       </TableCell>
@@ -592,7 +592,7 @@ export default function UsersPage() {
                 <UserAvatar className="size-10 shrink-0" name={u.name} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="truncate text-[14px] font-medium text-fg">{u.name}</div>
+                    <div className="truncate text-14 font-medium text-fg">{u.name}</div>
                     {u.active ? (
                       <Badge variant="success" dot>
                         Active
@@ -603,7 +603,7 @@ export default function UsersPage() {
                       </Badge>
                     )}
                   </div>
-                  <div className="mt-0.5 truncate text-[12px] text-fg-subtle">{u.email}</div>
+                  <div className="mt-0.5 truncate text-12 text-fg-subtle">{u.email}</div>
                 </div>
               </div>
             ))}
@@ -614,10 +614,10 @@ export default function UsersPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No users match your filters' : 'No users yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Add your first user to get started.'}
@@ -795,7 +795,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );

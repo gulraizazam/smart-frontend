@@ -110,7 +110,7 @@ export default function DoctorRatingsReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Doctor Ratings</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -149,7 +149,7 @@ export default function DoctorRatingsReportPage() {
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Doctor Ratings</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Average rating (out of 10) and total feedback count, grouped by doctor by default.
         </p>
       </div>
@@ -210,7 +210,7 @@ export default function DoctorRatingsReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -251,21 +251,21 @@ export default function DoctorRatingsReportPage() {
       {/* Result */}
       <Card className="overflow-hidden">
         <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <Star className="size-4 text-warning" /> Ratings
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {summaryRows.length} {summaryRows.length === 1 ? 'row' : 'rows'}
             </span>
           </h2>
           {showResult && (
-            <span className="text-[11.5px] text-fg-subtle">
+            <span className="text-11p5 text-fg-subtle">
               {`Grouped by `}
               <span className="font-medium text-fg-muted">{groupBy.replace('+', ' + ')}</span>
               {` · ${result?.filters.date_from} → ${result?.filters.date_to}`}
             </span>
           )}
           {!showResult && (
-            <span className="text-[11.5px] text-fg-subtle">All-time summary (filtered view appears after loading)</span>
+            <span className="text-11p5 text-fg-subtle">All-time summary (filtered view appears after loading)</span>
           )}
         </header>
         <Table>
@@ -301,7 +301,7 @@ export default function DoctorRatingsReportPage() {
             )}
             {!filters.isLoading && !report.isPending && summaryRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={4} className="py-12 text-center text-13 text-fg-muted">
                   No ratings recorded {showResult ? 'for the selected filters.' : 'yet.'}
                 </TableCell>
               </TableRow>
@@ -343,7 +343,7 @@ function RatingRow({
               <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
                 <Stethoscope className="size-3.5" />
               </div>
-              <span className="truncate text-[13px] font-medium text-fg transition-colors group-hover:text-accent-cyan-hover group-hover:underline">
+              <span className="truncate text-13 font-medium text-fg transition-colors group-hover:text-accent-cyan-hover group-hover:underline">
                 {row.doctor?.name ?? '—'}
               </span>
               <ChevronRight className="size-3.5 shrink-0 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
@@ -353,7 +353,7 @@ function RatingRow({
               <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
                 <Stethoscope className="size-3.5" />
               </div>
-              <span className="truncate text-[13px] font-medium text-fg">
+              <span className="truncate text-13 font-medium text-fg">
                 {row.doctor?.name ?? '—'}
               </span>
             </div>
@@ -361,17 +361,17 @@ function RatingRow({
         </TableCell>
       )}
       {(groupBy === 'service' || groupBy === 'doctor+service') && (
-        <TableCell className={cn('text-[12.5px] text-fg-muted', groupBy === 'service' && 'pl-4')}>
+        <TableCell className={cn('text-12p5 text-fg-muted', groupBy === 'service' && 'pl-4')}>
           {row.service?.name ?? '—'}
         </TableCell>
       )}
       <TableCell className="text-end">
-        <Badge variant={ratingTone} dot className="text-[11.5px] tabular-nums">
+        <Badge variant={ratingTone} dot className="text-11p5 tabular-nums">
           {row.avg_rating.toFixed(2)}
           <span className="ml-0.5 opacity-60">/ 10</span>
         </Badge>
       </TableCell>
-      <TableCell className="text-end pr-4 text-[13px] tabular-nums text-fg">
+      <TableCell className="text-end pr-4 text-13 tabular-nums text-fg">
         {row.total_feedbacks.toLocaleString()}
       </TableCell>
     </TableRow>
@@ -398,9 +398,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

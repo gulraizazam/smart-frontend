@@ -29,10 +29,10 @@ export function WorkloadBalanceStrip({
   if (data.sorted.length === 0 || data.total === 0) {
     return (
       <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3">
-        <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <div className="mb-1.5 text-12 font-semibold uppercase tracking-wide text-fg-subtle">
           Workload balance
         </div>
-        <div className="text-[12.5px] text-fg-subtle">No utilisation data in scope.</div>
+        <div className="text-12p5 text-fg-subtle">No utilisation data in scope.</div>
       </div>
     );
   }
@@ -40,10 +40,10 @@ export function WorkloadBalanceStrip({
   return (
     <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3">
       <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <h3 className="text-12 font-semibold uppercase tracking-wide text-fg-subtle">
           Workload balance
         </h3>
-        <span className="text-[12px] text-fg-subtle">
+        <span className="text-12 text-fg-subtle">
           width ∝ busy minutes · uneven = unfair load
         </span>
       </div>
@@ -104,7 +104,7 @@ function UtilRow({
       type="button"
       onClick={() => onSelect(row.resource_id)}
       className={cn(
-        'flex flex-col gap-1 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors',
+        'flex flex-col gap-1 rounded-md px-2 py-1.5 text-left text-12 transition-colors',
         'hover:bg-surface',
         selected && 'bg-surface ring-1 ring-inset ring-hairline',
       )}
@@ -113,7 +113,7 @@ function UtilRow({
         <span className="truncate font-medium text-fg">{row.resource_name}</span>
         <span
           className={cn(
-            'shrink-0 text-[12px] font-semibold tabular-nums',
+            'shrink-0 text-12 font-semibold tabular-nums',
             util >= 60 ? 'text-emerald-700' : util >= 40 ? 'text-amber-700' : 'text-rose-700',
           )}
         >

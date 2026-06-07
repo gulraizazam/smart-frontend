@@ -28,7 +28,7 @@ export function BriefingStrip({
 }) {
   if (counts.total === 0) {
     return (
-      <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3 text-[12.5px] text-fg-subtle">
+      <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3 text-12p5 text-fg-subtle">
         No practitioners in scope. Adjust date or branch filters.
       </div>
     );
@@ -38,7 +38,7 @@ export function BriefingStrip({
     onFilterChange(filter === next ? null : next);
 
   return (
-    <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3 text-[13px] leading-relaxed text-fg">
+    <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3 text-13 leading-relaxed text-fg">
       Across{' '}
       <Strong>{counts.total} practitioners</Strong>, you have{' '}
       <Pill active={filter === 'stars'} onClick={() => toggle('stars')} tone="good">

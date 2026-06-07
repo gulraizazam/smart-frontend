@@ -71,7 +71,7 @@ export default function DoctorCollectedDetailPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Collected Detail</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -84,7 +84,7 @@ export default function DoctorCollectedDetailPage() {
       <div className="flex flex-wrap items-center gap-3">
         <Link
           to={backHref}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2.5 text-[12.5px] font-medium text-fg-muted shadow-xs ring-1 ring-inset ring-hairline transition-colors hover:text-fg"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-elevated px-2.5 text-12p5 font-medium text-fg-muted shadow-xs ring-1 ring-inset ring-hairline transition-colors hover:text-fg"
         >
           <ArrowLeft className="size-3.5" /> Back
         </Link>
@@ -92,7 +92,7 @@ export default function DoctorCollectedDetailPage() {
           <h1 className="text-2xl font-semibold tracking-tight">
             {ledger.data?.doctor_name || 'Collected Detail'}
           </h1>
-          <p className="text-[12.5px] text-fg-subtle">
+          <p className="text-12p5 text-fg-subtle">
             Cash collected against this doctor's upsells in{' '}
             <span className="text-fg">{monthLabel(month)}</span>
             {centreIds.length > 0 && (
@@ -133,20 +133,20 @@ export default function DoctorCollectedDetailPage() {
 
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <Wallet className="size-4 text-success" /> Collected ledger — {monthLabel(month)}
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {filteredRows.length} of {rows.length} {rows.length === 1 ? 'line' : 'lines'}
             </span>
           </h2>
-          <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+          <label className="inline-flex items-center gap-1.5 text-12 text-fg-muted">
             <Search className="size-3.5 text-fg-subtle" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search service / patient…"
-              className="h-8 w-64 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-64 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </label>
         </header>
@@ -178,7 +178,7 @@ export default function DoctorCollectedDetailPage() {
             )}
             {!ledger.isLoading && filteredRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={7} className="py-12 text-center text-13 text-fg-muted">
                   {search
                     ? `No lines match "${search}".`
                     : `No collections recorded for this doctor in ${monthLabel(month)}.`}
@@ -187,10 +187,10 @@ export default function DoctorCollectedDetailPage() {
             )}
             {filteredRows.map((r, i) => (
               <TableRow key={r.line_id}>
-                <TableCell className="py-2 pl-4 text-[12px] tabular-nums text-fg-subtle">{i + 1}</TableCell>
-                <TableCell className="text-[13px] font-medium text-fg">{r.patient_name || '—'}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.service_name || '—'}</TableCell>
-                <TableCell className="text-[12.5px] tabular-nums text-fg-muted">
+                <TableCell className="py-2 pl-4 text-12 tabular-nums text-fg-subtle">{i + 1}</TableCell>
+                <TableCell className="text-13 font-medium text-fg">{r.patient_name || '—'}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.service_name || '—'}</TableCell>
+                <TableCell className="text-12p5 tabular-nums text-fg-muted">
                   {r.sold_at ? r.sold_at.slice(0, 10) : '—'}
                 </TableCell>
                 <TableCell className="text-center">
@@ -200,12 +200,12 @@ export default function DoctorCollectedDetailPage() {
                     <Circle className="mx-auto size-4 text-fg-subtle" aria-label="not delivered" />
                   )}
                 </TableCell>
-                <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+                <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">
                   {formatCurrency(r.line_value)}
                 </TableCell>
                 <TableCell
                   className={cn(
-                    'pr-4 text-end text-[13px] font-semibold tabular-nums',
+                    'pr-4 text-end text-13 font-semibold tabular-nums',
                     r.collected_in_month < 0 ? 'text-warning' : 'text-fg',
                   )}
                 >
@@ -241,10 +241,10 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={`border-l-4 px-3 py-2.5 ${accent}`}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3.5" /> {label}
       </div>
-      <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
+      <div className="mt-0.5 text-18 font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
 }

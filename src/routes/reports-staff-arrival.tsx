@@ -116,7 +116,7 @@ export default function StaffArrivalReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Staff Wise Arrival Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -126,7 +126,7 @@ export default function StaffArrivalReportPage() {
     <div className="mx-auto max-w-[1200px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Staff Wise Arrival Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Scheduled vs arrived appointments per staff member, with walk-in adjustments and arrival ratios.
         </p>
       </div>
@@ -187,7 +187,7 @@ export default function StaffArrivalReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -209,7 +209,7 @@ export default function StaffArrivalReportPage() {
       )}
 
       {!stats && !report.isPending && (
-        <Card className="px-4 py-12 text-center text-[13px] text-fg-muted">
+        <Card className="px-4 py-12 text-center text-13 text-fg-muted">
           Choose a date range and click <span className="font-medium text-fg">Load report</span> to fetch results.
         </Card>
       )}
@@ -228,7 +228,7 @@ function StatsPanel({ stats }: { stats: StaffArrivalStats }) {
   return (
     <div className="space-y-3">
       <Card className="px-4 py-3">
-        <h2 className="text-[15px] font-semibold text-fg">{heading || 'All centres'}</h2>
+        <h2 className="text-15 font-semibold text-fg">{heading || 'All centres'}</h2>
       </Card>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -297,10 +297,10 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-3', accent)}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3.5" /> {label}
       </div>
-      <div className="mt-1 text-[20px] font-semibold tabular-nums text-fg">{value}</div>
+      <div className="mt-1 text-20 font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
 }
@@ -308,8 +308,8 @@ function KpiTile({
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2 border-b border-hairline pb-1.5 last:border-b-0 last:pb-0">
-      <span className="text-[11.5px] font-medium text-fg-subtle">{label}</span>
-      <span className="text-[13px] font-semibold tabular-nums text-fg">{value}</span>
+      <span className="text-11p5 font-medium text-fg-subtle">{label}</span>
+      <span className="text-13 font-semibold tabular-nums text-fg">{value}</span>
     </div>
   );
 }
@@ -336,9 +336,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

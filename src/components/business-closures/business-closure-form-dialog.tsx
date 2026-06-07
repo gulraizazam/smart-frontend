@@ -216,19 +216,19 @@ function LocationMultiSelect({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search locations…"
-          className="w-full bg-transparent text-[12.5px] text-fg placeholder:text-fg-subtle focus:outline-none"
+          className="w-full bg-transparent text-12p5 text-fg placeholder:text-fg-subtle focus:outline-none"
         />
         <button
           type="button"
           onClick={value.length === options.length ? clearAll : selectAll}
-          className="text-[11px] font-medium text-accent-cyan hover:underline"
+          className="text-11 font-medium text-accent-cyan hover:underline"
         >
           {value.length === options.length ? 'Clear' : 'Select all'}
         </button>
       </div>
       <div className="max-h-56 overflow-y-auto p-1.5">
         {filtered.length === 0 && (
-          <div className="px-2 py-3 text-center text-[12px] text-fg-subtle">
+          <div className="px-2 py-3 text-center text-12 text-fg-subtle">
             No locations match.
           </div>
         )}
@@ -240,7 +240,7 @@ function LocationMultiSelect({
               type="button"
               onClick={() => toggle(opt.id)}
               className={cn(
-                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors',
+                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-12p5 transition-colors',
                 checked ? 'bg-accent-cyan/10 text-fg' : 'text-fg-muted hover:bg-surface',
               )}
             >
@@ -261,7 +261,7 @@ function LocationMultiSelect({
         })}
       </div>
       {value.length > 0 && (
-        <div className="border-t border-hairline bg-surface/40 px-3 py-1.5 text-[11px] text-fg-subtle">
+        <div className="border-t border-hairline bg-surface/40 px-3 py-1.5 text-11 text-fg-subtle">
           {value.length} selected
         </div>
       )}

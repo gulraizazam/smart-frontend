@@ -274,12 +274,12 @@ export function BundleFormDialog({ open, onOpenChange, bundleId }: Props) {
               ))}
             </Select>
             {errors.service_id && (
-              <p role="alert" className="mt-1 text-[12px] text-danger">
+              <p role="alert" className="mt-1 text-12 text-danger">
                 {errors.service_id.message}
               </p>
             )}
             {mode === 'edit' && (
-              <p className="mt-1 text-[11.5px] text-fg-subtle">
+              <p className="mt-1 text-11p5 text-fg-subtle">
                 Service can&rsquo;t change after a bundle is created — delete and re-add to switch.
               </p>
             )}
@@ -301,7 +301,7 @@ export function BundleFormDialog({ open, onOpenChange, bundleId }: Props) {
                 {...register('sessions', { valueAsNumber: true })}
               />
               {errors.sessions && (
-                <p role="alert" className="mt-1 text-[12px] text-danger">
+                <p role="alert" className="mt-1 text-12 text-danger">
                   {errors.sessions.message}
                 </p>
               )}
@@ -320,7 +320,7 @@ export function BundleFormDialog({ open, onOpenChange, bundleId }: Props) {
                 {...register('discount_percentage', { valueAsNumber: true })}
               />
               {errors.discount_percentage && (
-                <p role="alert" className="mt-1 text-[12px] text-danger">
+                <p role="alert" className="mt-1 text-12 text-danger">
                   {errors.discount_percentage.message}
                 </p>
               )}
@@ -345,7 +345,7 @@ export function BundleFormDialog({ open, onOpenChange, bundleId }: Props) {
                 })}
               />
               {errors.price && (
-                <p role="alert" className="mt-1 text-[12px] text-danger">
+                <p role="alert" className="mt-1 text-12 text-danger">
                   {errors.price.message}
                 </p>
               )}
@@ -357,7 +357,7 @@ export function BundleFormDialog({ open, onOpenChange, bundleId }: Props) {
               picked so create mode doesn't show "0.00 · 0.00" before
               the operator does anything. */}
           {selectedService && (
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-md bg-elevated px-3 py-2 text-[12.5px] ring-1 ring-inset ring-hairline">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-md bg-elevated px-3 py-2 text-12p5 ring-1 ring-inset ring-hairline">
               <Stat label="Unit price" value={fmt(unitPrice)} />
               <Stat label="Regular total" value={fmt(regularTotal)} />
               <Stat
@@ -369,7 +369,7 @@ export function BundleFormDialog({ open, onOpenChange, bundleId }: Props) {
           )}
 
           {mutation.error && !((mutation.error as ApiError)?.fieldErrors) && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(mutation.error as Error).message}
             </div>
           )}
@@ -406,7 +406,7 @@ function Stat({
         : 'text-fg';
   return (
     <div className="inline-flex items-baseline gap-1.5">
-      <span className="text-[11px] uppercase tracking-wider text-fg-subtle">{label}</span>
+      <span className="text-11 uppercase tracking-wider text-fg-subtle">{label}</span>
       <span className={'nums-tabular font-medium ' + valueClass}>{value}</span>
     </div>
   );

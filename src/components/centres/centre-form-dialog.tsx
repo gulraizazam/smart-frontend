@@ -452,13 +452,13 @@ function CentreFormBody({
         </div>
 
         <div>
-          <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
+          <Label className="mb-1 block text-11p5 font-medium text-fg-muted">
             Services
           </Label>
           {servicesCatalog.isLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : servicesCatalog.error ? (
-            <div className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger ring-1 ring-inset ring-danger/20">
+            <div className="rounded-lg bg-danger-soft px-3 py-2 text-12 text-danger ring-1 ring-inset ring-danger/20">
               Couldn't load services: {(servicesCatalog.error as Error).message}
             </div>
           ) : (
@@ -472,7 +472,7 @@ function CentreFormBody({
         </div>
 
         <div>
-          <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">Logo</Label>
+          <Label className="mb-1 block text-11p5 font-medium text-fg-muted">Logo</Label>
           <div className="flex items-center gap-3">
             <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface ring-1 ring-inset ring-hairline">
               {logoPreview ? (
@@ -501,7 +501,7 @@ function CentreFormBody({
                   </Button>
                 )}
               </div>
-              <p className="text-[11px] text-fg-subtle">
+              <p className="text-11 text-fg-subtle">
                 PNG, JPG, WEBP or SVG, up to 5MB.
               </p>
             </div>

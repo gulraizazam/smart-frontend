@@ -154,7 +154,7 @@ export default function DoctorUpsellingReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Doctor Upselling Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -183,7 +183,7 @@ export default function DoctorUpsellingReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -239,9 +239,9 @@ export default function DoctorUpsellingReportPage() {
 
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <TrendingUp className="size-4 text-accent-cyan" /> Upselling — {monthLabel(applied.month)}
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {visible.length} of {rows.length} {rows.length === 1 ? 'doctor' : 'doctors'}
             </span>
           </h2>
@@ -270,8 +270,8 @@ export default function DoctorUpsellingReportPage() {
               if (applied.centreIds.length > 0) params.set('centres', applied.centreIds.join(','));
               return (
                 <TableRow key={r.doctor_id}>
-                  <TableCell className="py-2 pl-4 text-[12px] tabular-nums text-fg-subtle">{i + 1}</TableCell>
-                  <TableCell className="text-[13px] font-medium text-fg">
+                  <TableCell className="py-2 pl-4 text-12 tabular-nums text-fg-subtle">{i + 1}</TableCell>
+                  <TableCell className="text-13 font-medium text-fg">
                     <Link
                       to={`/reports/upselling/collected/${r.doctor_id}?${params.toString()}`}
                       className="text-accent-cyan hover:underline"
@@ -280,13 +280,13 @@ export default function DoctorUpsellingReportPage() {
                     </Link>
                     <Bar pct={pct} tone="success" />
                   </TableCell>
-                  <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">
+                  <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">
                     {formatCurrency(r.booked_in_month)}
                   </TableCell>
-                  <TableCell className="text-end text-[13px] font-semibold tabular-nums text-fg">
+                  <TableCell className="text-end text-13 font-semibold tabular-nums text-fg">
                     {formatCurrency(r.collected_amount)}
                   </TableCell>
-                  <TableCell className="pr-4 text-end text-[12.5px] tabular-nums text-fg-subtle">
+                  <TableCell className="pr-4 text-end text-12p5 tabular-nums text-fg-subtle">
                     {ratio !== null ? `${ratio}%` : '—'}
                   </TableCell>
                 </TableRow>
@@ -322,7 +322,7 @@ function MonthNavigator({
   const atMax = shiftMonth(value, 1, max) === value;
 
   return (
-    <div className="inline-flex h-8 items-stretch overflow-hidden rounded-lg bg-elevated text-[12.5px] font-medium text-fg ring-1 ring-inset ring-hairline">
+    <div className="inline-flex h-8 items-stretch overflow-hidden rounded-lg bg-elevated text-12p5 font-medium text-fg ring-1 ring-inset ring-hairline">
       <button
         type="button"
         onClick={() => shift(-1)}
@@ -386,7 +386,7 @@ function MonthGrid({
         >
           <ChevronLeft className="size-4" />
         </button>
-        <span className="text-[13px] font-semibold tabular-nums text-fg">{year}</span>
+        <span className="text-13 font-semibold tabular-nums text-fg">{year}</span>
         <button
           type="button"
           onClick={() => setYear((y) => y + 1)}
@@ -408,7 +408,7 @@ function MonthGrid({
               disabled={disabled}
               onClick={() => onPick(`${year}-${String(mi + 1).padStart(2, '0')}`)}
               className={cn(
-                'rounded-md py-1.5 text-[12.5px] font-medium transition-colors',
+                'rounded-md py-1.5 text-12p5 font-medium transition-colors',
                 selected
                   ? 'bg-accent-cyan text-white'
                   : disabled
@@ -427,14 +427,14 @@ function MonthGrid({
 
 function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+    <label className="inline-flex items-center gap-1.5 text-12 text-fg-muted">
       <Search className="size-3.5 text-fg-subtle" />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search doctor…"
-        className="h-8 w-56 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+        className="h-8 w-56 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
       />
     </label>
   );
@@ -470,7 +470,7 @@ function SkeletonRows({ cols }: { cols: number }) {
 function EmptyRow({ cols, search, label }: { cols: number; search: string; label: string }) {
   return (
     <TableRow>
-      <TableCell colSpan={cols} className="py-12 text-center text-[13px] text-fg-muted">
+      <TableCell colSpan={cols} className="py-12 text-center text-13 text-fg-muted">
         {search ? `No doctors match "${search}".` : label}
       </TableCell>
     </TableRow>
@@ -498,9 +498,9 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className="mt-0.5 truncate text-[18px] font-semibold tabular-nums text-fg">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-fg-subtle">{sub}</div>}
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="mt-0.5 truncate text-18 font-semibold tabular-nums text-fg">{value}</div>
+      {sub && <div className="mt-0.5 text-11 text-fg-subtle">{sub}</div>}
     </Card>
   );
 }

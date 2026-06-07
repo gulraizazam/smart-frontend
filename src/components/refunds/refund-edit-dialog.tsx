@@ -130,7 +130,7 @@ export function RefundEditDialog({ packageId, open, onOpenChange }: Props) {
 
         <div className="px-5 py-4 space-y-4">
           {formQ.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <Loader2 className="size-3.5 animate-spin" /> Loading refund data…
             </div>
           )}
@@ -171,7 +171,7 @@ export function RefundEditDialog({ packageId, open, onOpenChange }: Props) {
                     id="payment-mode"
                     value={paymentModeId}
                     onChange={(e) => setPaymentModeId(e.target.value)}
-                    className="block h-9 w-full rounded-md bg-elevated px-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                    className="block h-9 w-full rounded-md bg-elevated px-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                   >
                     <option value="">Select Payment Mode</option>
                     {paymentModes.map((m) => (
@@ -197,7 +197,7 @@ export function RefundEditDialog({ packageId, open, onOpenChange }: Props) {
                   />
                 </div>
                 <div className="flex items-end">
-                  <label className="inline-flex h-9 items-center gap-2 text-[13px] text-fg-muted">
+                  <label className="inline-flex h-9 items-center gap-2 text-13 text-fg-muted">
                     <span>Case Setteled</span>
                     <input
                       type="checkbox"
@@ -218,7 +218,7 @@ export function RefundEditDialog({ packageId, open, onOpenChange }: Props) {
                   rows={4}
                   value={refundNote}
                   onChange={(e) => setRefundNote(e.target.value)}
-                  className="block w-full rounded-md bg-elevated px-2 py-1.5 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="block w-full rounded-md bg-elevated px-2 py-1.5 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                   placeholder="Enter Reason Here"
                 />
               </div>
@@ -226,7 +226,7 @@ export function RefundEditDialog({ packageId, open, onOpenChange }: Props) {
           )}
 
           {error && (
-            <div className="rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/30">
+            <div className="rounded-md bg-danger/10 px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/30">
               {error}
             </div>
           )}

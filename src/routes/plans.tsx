@@ -293,7 +293,7 @@ export default function PlansPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Plans</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view plans.
           </p>
         </Card>
@@ -420,7 +420,7 @@ export default function PlansPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -432,7 +432,7 @@ export default function PlansPage() {
           (e.g. "Stale 90d+ × Has balance" = ignored plans with money
           still owed). */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip
@@ -470,35 +470,35 @@ export default function PlansPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="w-[100px] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[100px] pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader field="created_at" label="Plan #" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="min-w-[220px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient</TableHead>
-                <TableHead className="hidden w-[160px] whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Centre</TableHead>
+                <TableHead className="min-w-[220px] whitespace-nowrap text-11 font-semibold uppercase tracking-wide text-fg-subtle">Patient</TableHead>
+                <TableHead className="hidden w-[160px] whitespace-nowrap text-11 font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Centre</TableHead>
                 <TableHead
-                  className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right md:table-cell"
+                  className="hidden w-[100px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right md:table-cell"
                   title="Consumed sessions / total sessions on this plan"
                 >
                   <SortHeader field="consumed_count" label="Sessions" align="right" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">
+                <TableHead className="w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right">
                   <SortHeader field="total" label="Total" align="right" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead
-                  className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell"
+                  className="hidden w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell"
                   title="Sum of all payments received against this plan (cash_flow=in, excluding cancelled)"
                 >
                   <SortHeader field="cash_receive" label="Cash in" align="right" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead
-                  className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell"
+                  className="hidden w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell"
                   title="Sum of amounts settled against this plan (cash_flow=out, excluding refunds)"
                 >
                   <SortHeader field="settle_amount" label="Settled" align="right" sort={sortState} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Outstanding</TableHead>
+                <TableHead className="hidden w-[100px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Outstanding</TableHead>
                 <TableHead
-                  className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell"
+                  className="hidden w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle md:table-cell"
                   title="Latest payment, bundle update, or session consumed"
                 >
                   <SortHeader field="latest_activity" label="Activity" sort={sortState} onToggle={toggleSort} />
@@ -545,7 +545,7 @@ export default function PlansPage() {
                       });
                     }}
                   >
-                    <TableCell className="py-2.5 pl-4 nums-tabular text-[12.5px] text-fg-muted">
+                    <TableCell className="py-2.5 pl-4 nums-tabular text-12p5 text-fg-muted">
                       #{highlightDigits(row.package_id, debouncedSearch)}
                     </TableCell>
                     <TableCell className="py-2 min-w-[200px]">
@@ -558,22 +558,22 @@ export default function PlansPage() {
                         canSeePhone={canSeePhone}
                       />
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted xl:table-cell">
+                    <TableCell className="hidden py-2.5 text-12p5 text-fg-muted xl:table-cell">
                       <div className="truncate">{row.city_name}</div>
-                      <div className="truncate text-[11px] text-fg-subtle">{row.location_name}</div>
+                      <div className="truncate text-11 text-fg-subtle">{row.location_name}</div>
                     </TableCell>
                     <TableCell
-                      className="hidden py-2.5 text-right nums-tabular text-[12px] md:table-cell"
+                      className="hidden py-2.5 text-right nums-tabular text-12 md:table-cell"
                       title={`${row.consumed_count} of ${row.session_count} sessions consumed`}
                     >
                       <SessionsCell consumed={row.consumed_count} total={row.session_count} />
                     </TableCell>
-                    <TableCell className="py-2.5 text-right nums-tabular text-[13px] font-medium text-fg">
+                    <TableCell className="py-2.5 text-right nums-tabular text-13 font-medium text-fg">
                       {row.total}
                     </TableCell>
                     <TableCell
                       className={cn(
-                        'hidden py-2.5 text-right nums-tabular text-[12.5px] lg:table-cell',
+                        'hidden py-2.5 text-right nums-tabular text-12p5 lg:table-cell',
                         row.cash_receive_raw > 0 ? 'text-fg' : 'text-fg-subtle',
                       )}
                       title="Sum of all payments received on this plan"
@@ -582,7 +582,7 @@ export default function PlansPage() {
                     </TableCell>
                     <TableCell
                       className={cn(
-                        'hidden py-2.5 text-right nums-tabular text-[12.5px] lg:table-cell',
+                        'hidden py-2.5 text-right nums-tabular text-12p5 lg:table-cell',
                         row.settle_amount_raw > 0 ? 'text-fg' : 'text-fg-subtle',
                       )}
                       title="Sum of settled amounts on this plan"
@@ -591,7 +591,7 @@ export default function PlansPage() {
                     </TableCell>
                     <TableCell
                       className={cn(
-                        'hidden py-2.5 text-right nums-tabular text-[12.5px] lg:table-cell',
+                        'hidden py-2.5 text-right nums-tabular text-12p5 lg:table-cell',
                         balanceNum > 0
                           ? 'text-warning font-medium'
                           : balanceNum < 0
@@ -667,14 +667,14 @@ export default function PlansPage() {
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-[14px] font-medium text-fg">{row.name}</span>
+                  <span className="truncate text-14 font-medium text-fg">{row.name}</span>
                   <Badge variant={typeTone(row.plan_type)}>{row.plan_type}</Badge>
                 </div>
-                <div className="mt-0.5 truncate text-[12px] text-fg-subtle nums-tabular">
+                <div className="mt-0.5 truncate text-12 text-fg-subtle nums-tabular">
                   C-{row.patient_id} · #{row.package_id}
                   {canSeePhone && row.phone && <> · {row.phone}</>}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-12 text-fg-subtle">
                   <span className="nums-tabular text-fg">{row.total}</span>
                   {Number(String(row.balance).replace(/,/g, '')) > 0 && (
                     <span className="nums-tabular text-warning">Balance: {row.balance}</span>
@@ -690,10 +690,10 @@ export default function PlansPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No plans match your filters' : 'No plans yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Plans sold to patients will appear here. Create flow is in the legacy admin while the SPA catches up.'}
@@ -892,7 +892,7 @@ function NewMenuItem({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors hover:bg-surface"
+      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-12p5 transition-colors hover:bg-surface"
     >
       <Icon className="size-3.5 text-fg-subtle" />
       <span>{label}</span>
@@ -934,14 +934,14 @@ function PatientCell({
       <UserAvatar className="size-8 shrink-0" name={name} />
       <div className="min-w-0">
       <div
-        className="truncate text-[13px] font-medium text-fg"
+        className="truncate text-13 font-medium text-fg"
         title={canSeePhone && phone ? `${name} · ${phone}` : name}
       >
         {shape.type === 'text'
           ? highlightMatch(name, search, { tokens: true })
           : name}
       </div>
-      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-11 text-fg-subtle">
         <CopyableId
           value={String(patientId)}
           ariaLabel={`Copy patient id C-${patientId}`}
@@ -975,7 +975,7 @@ function PatientCell({
  */
 function LastActivityCell({ iso }: { iso: string | null }) {
   if (!iso) {
-    return <span className="text-[11.5px] text-fg-subtle/60">—</span>;
+    return <span className="text-11p5 text-fg-subtle/60">—</span>;
   }
   const ms = Date.now() - new Date(iso).getTime();
   const days = Math.max(0, Math.floor(ms / 86400000));
@@ -990,9 +990,9 @@ function LastActivityCell({ iso }: { iso: string | null }) {
         : 'text-rose-600';
   const dateStr = new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' });
   return (
-    <div className={cn('text-[11.5px] tabular-nums', tone)} title={`Last activity: ${dateStr} (${days}d ago)`}>
+    <div className={cn('text-11p5 tabular-nums', tone)} title={`Last activity: ${dateStr} (${days}d ago)`}>
       <div>{dateStr}</div>
-      <div className="text-[11px]">{days}d ago</div>
+      <div className="text-11">{days}d ago</div>
     </div>
   );
 }

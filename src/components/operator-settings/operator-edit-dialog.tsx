@@ -317,8 +317,8 @@ function ModeChoice({
     >
       <span className={cn('mt-1 size-2 shrink-0 rounded-full', active ? toneDot : 'bg-fg-subtle')} />
       <span className="flex-1">
-        <span className="block text-[12.5px] font-medium text-fg">{label}</span>
-        <span className="block text-[11px] text-fg-subtle">{description}</span>
+        <span className="block text-12p5 font-medium text-fg">{label}</span>
+        <span className="block text-11 text-fg-subtle">{description}</span>
       </span>
     </button>
   );
@@ -332,7 +332,7 @@ function SectionHeader({
   title: string;
 }) {
   return (
-    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
+    <div className="mb-2 flex items-center gap-1.5 text-11 font-semibold uppercase tracking-wide text-fg-muted">
       <Icon className="size-3 text-fg-subtle" />
       {title}
     </div>

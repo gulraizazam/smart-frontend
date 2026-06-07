@@ -173,7 +173,7 @@ export default function ConversionReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Conversion Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -183,7 +183,7 @@ export default function ConversionReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Conversion Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Consultancies that converted to spend in the selected window. KPIs, per-service breakdown, and the full conversion ledger.
         </p>
       </div>
@@ -245,7 +245,7 @@ export default function ConversionReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -335,7 +335,7 @@ function ReportResult({
   }
   if (!response) {
     return (
-      <Card className="px-4 py-12 text-center text-[13px] text-fg-muted">
+      <Card className="px-4 py-12 text-center text-13 text-fg-muted">
         Click <span className="font-medium text-fg">Load report</span> to fetch results.
       </Card>
     );
@@ -357,15 +357,15 @@ function ReportResult({
 
       {category_data.length > 0 && (
         <section className="space-y-2">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <ListChecks className="size-4 text-accent-cyan" /> Service breakdown
-            <span className="text-[11.5px] font-normal text-fg-subtle">{category_data.length} services</span>
+            <span className="text-11p5 font-normal text-fg-subtle">{category_data.length} services</span>
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {category_data.map((c, i) => (
               <Card key={`${c.service}-${i}`} className="border-l-4 border-l-accent-cyan px-4 py-3">
-                <div className="text-[13.5px] font-semibold text-fg">{c.service}</div>
-                <dl className="mt-2 space-y-1.5 text-[12.5px]">
+                <div className="text-13p5 font-semibold text-fg">{c.service}</div>
+                <dl className="mt-2 space-y-1.5 text-12p5">
                   <Stat
                     label="Conversions / Arrivals"
                     value={`${c.total_conversion.toLocaleString()} / ${c.total_arrival.toLocaleString()}`}
@@ -381,15 +381,15 @@ function ReportResult({
 
       {location_data.length > 0 && (
         <section className="space-y-2">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <TrendingUp className="size-4 text-accent-cyan" /> Centre summary
-            <span className="text-[11.5px] font-normal text-fg-subtle">{location_data.length} centres</span>
+            <span className="text-11p5 font-normal text-fg-subtle">{location_data.length} centres</span>
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {location_data.map((l, i) => (
               <Card key={`${l.centre}-${i}`} className="border-l-4 border-l-success px-4 py-3">
-                <div className="text-[13.5px] font-semibold text-fg">{l.centre}</div>
-                <dl className="mt-2 space-y-1.5 text-[12.5px]">
+                <div className="text-13p5 font-semibold text-fg">{l.centre}</div>
+                <dl className="mt-2 space-y-1.5 text-12p5">
                   <Stat label="Conversions" value={l.total_count.toLocaleString()} />
                   <Stat label="Total value" value={formatCurrency(l.total)} bold />
                 </dl>
@@ -401,20 +401,20 @@ function ReportResult({
 
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <TrendingUp className="size-4 text-accent-cyan" /> Conversions
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {filteredRows.length} of {rows.length} {rows.length === 1 ? 'row' : 'rows'}
             </span>
           </h2>
-          <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+          <label className="inline-flex items-center gap-1.5 text-12 text-fg-muted">
             <Search className="size-3.5 text-fg-subtle" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search client / doctor / service…"
-              className="h-8 w-64 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-64 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </label>
         </header>
@@ -434,23 +434,23 @@ function ReportResult({
           <TableBody>
             {filteredRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={8} className="py-12 text-center text-13 text-fg-muted">
                   {search ? `No rows match "${search}".` : 'No conversions for these filters.'}
                 </TableCell>
               </TableRow>
             )}
             {filteredRows.map((r, i) => (
               <TableRow key={`${r.appointment_id ?? 'a'}-${i}`}>
-                <TableCell className="py-2 pl-4 text-[12.5px] tabular-nums text-fg-muted">{r.patient_id ?? '—'}</TableCell>
-                <TableCell className="text-[13px] font-medium text-fg">{r.client ?? '—'}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.doctor ?? '—'}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.service ?? '—'}</TableCell>
-                <TableCell className="text-end text-[13px] tabular-nums text-fg">{formatCurrency(r.conversion_spend)}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
+                <TableCell className="py-2 pl-4 text-12p5 tabular-nums text-fg-muted">{r.patient_id ?? '—'}</TableCell>
+                <TableCell className="text-13 font-medium text-fg">{r.client ?? '—'}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.doctor ?? '—'}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.service ?? '—'}</TableCell>
+                <TableCell className="text-end text-13 tabular-nums text-fg">{formatCurrency(r.conversion_spend)}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted nums-tabular">
                   {r.conversion_date ? r.conversion_date.slice(0, 10) : '—'}
                 </TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.centre ?? '—'}</TableCell>
-                <TableCell className="pr-4 text-end text-[13px] tabular-nums text-fg-muted">{formatCurrency(r.client_value)}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.centre ?? '—'}</TableCell>
+                <TableCell className="pr-4 text-end text-13 tabular-nums text-fg-muted">{formatCurrency(r.client_value)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -490,8 +490,8 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="mt-0.5 text-18 font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
 }
@@ -514,9 +514,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

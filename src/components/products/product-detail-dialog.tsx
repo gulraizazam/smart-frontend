@@ -105,7 +105,7 @@ function TabButton({
       aria-selected={active}
       onClick={onClick}
       className={cn(
-        'relative px-3 py-2.5 text-[13px] font-medium transition-colors',
+        'relative px-3 py-2.5 text-13 font-medium transition-colors',
         active ? 'text-fg' : 'text-fg-muted hover:text-fg',
       )}
     >
@@ -130,7 +130,7 @@ function InventoryPanel({
 }) {
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+      <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
         <Loader2 className="size-3.5 animate-spin" /> Loading…
       </div>
     );
@@ -146,30 +146,30 @@ function InventoryPanel({
   }
   return (
     <>
-      <p className="mb-2 text-[11.5px] text-fg-subtle">
+      <p className="mb-2 text-11p5 text-fg-subtle">
         Sale price here is what the centre charges customers — it's set when you allocate the product and is independent of stock additions. Adding stock only updates quantity.
       </p>
       <Table>
       <TableHeader>
         <TableRow className="border-b border-hairline">
-          <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Location</TableHead>
-          <TableHead className="h-9 w-[140px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Quantity</TableHead>
-          <TableHead className="h-9 w-[140px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Sale price</TableHead>
+          <TableHead className="h-9 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Location</TableHead>
+          <TableHead className="h-9 w-[140px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">Quantity</TableHead>
+          <TableHead className="h-9 w-[140px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">Sale price</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.id}>
-            <TableCell className="py-2 text-[12.5px] text-fg">
+            <TableCell className="py-2 text-12p5 text-fg">
               {row.centre?.name ?? row.warehouse?.name ?? `Inventory #${row.id}`}
-              <div className="text-[11px] text-fg-subtle">
+              <div className="text-11 text-fg-subtle">
                 {row.warehouse_id ? 'Warehouse' : row.location_id ? 'Centre' : '—'}
               </div>
             </TableCell>
-            <TableCell className="py-2 text-end text-[12.5px] nums-tabular text-fg">
+            <TableCell className="py-2 text-end text-12p5 nums-tabular text-fg">
               {row.quantity}
             </TableCell>
-            <TableCell className="py-2 text-end text-[12.5px] nums-tabular text-fg-muted">
+            <TableCell className="py-2 text-end text-12p5 nums-tabular text-fg-muted">
               {row.sale_price ?? '—'}
             </TableCell>
           </TableRow>
@@ -193,7 +193,7 @@ function StockPanel({
 }) {
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+      <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
         <Loader2 className="size-3.5 animate-spin" /> Loading…
       </div>
     );
@@ -211,9 +211,9 @@ function StockPanel({
     <Table>
       <TableHeader>
         <TableRow className="border-b border-hairline">
-          <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">When</TableHead>
-          <TableHead className="h-9 w-[100px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
-          <TableHead className="h-9 w-[140px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Quantity</TableHead>
+          <TableHead className="h-9 text-11 font-semibold uppercase tracking-wide text-fg-subtle">When</TableHead>
+          <TableHead className="h-9 w-[100px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
+          <TableHead className="h-9 w-[140px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">Quantity</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -221,28 +221,28 @@ function StockPanel({
           const ts = formatTableDate(row.created_at);
           return (
             <TableRow key={row.id}>
-              <TableCell className="py-2 text-[12.5px] text-fg-muted">
+              <TableCell className="py-2 text-12p5 text-fg-muted">
                 {ts.date === '—' ? (
                   '—'
                 ) : (
                   <div className="flex flex-col leading-tight">
                     <span className="text-fg">{ts.date}</span>
-                    {ts.time && <span className="text-[11.5px] text-fg-subtle nums-tabular">{ts.time}</span>}
+                    {ts.time && <span className="text-11p5 text-fg-subtle nums-tabular">{ts.time}</span>}
                   </div>
                 )}
               </TableCell>
-              <TableCell className="py-2 text-[12.5px]">
+              <TableCell className="py-2 text-12p5">
                 <span
                   className={
                     row.stock_type === 'in'
-                      ? 'inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11.5px] font-medium text-success'
-                      : 'inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11.5px] font-medium text-warning'
+                      ? 'inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-11p5 font-medium text-success'
+                      : 'inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-11p5 font-medium text-warning'
                   }
                 >
                   {row.stock_type ?? '—'}
                 </span>
               </TableCell>
-              <TableCell className="py-2 text-end text-[12.5px] nums-tabular text-fg">
+              <TableCell className="py-2 text-end text-12p5 nums-tabular text-fg">
                 {row.quantity}
               </TableCell>
             </TableRow>
@@ -265,8 +265,8 @@ function EmptyState({
   return (
     <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center">
       <Icon className="mx-auto size-5 text-fg-subtle" />
-      <div className="mt-2 text-[13px] font-medium text-fg">{title}</div>
-      <div className="mt-1 text-[12px] text-fg-muted">{message}</div>
+      <div className="mt-2 text-13 font-medium text-fg">{title}</div>
+      <div className="mt-1 text-12 text-fg-muted">{message}</div>
     </div>
   );
 }

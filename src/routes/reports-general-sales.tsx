@@ -197,7 +197,7 @@ export default function GeneralSalesReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">General Sales Reports</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view these reports.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view these reports.</p>
         </Card>
       </div>
     );
@@ -228,7 +228,7 @@ export default function GeneralSalesReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">General Sales Reports</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Five views of revenue: summary, per-patient detail, doctor-wise, gender-wise, and services sold.
         </p>
       </div>
@@ -245,7 +245,7 @@ export default function GeneralSalesReportPage() {
               type="button"
               onClick={() => setActiveTab(t.key)}
               className={cn(
-                '-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-[12.5px] font-medium transition-colors',
+                '-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-12p5 font-medium transition-colors',
                 active ? 'border-accent-cyan text-fg' : 'border-transparent text-fg-muted hover:text-fg',
               )}
             >
@@ -305,7 +305,7 @@ export default function GeneralSalesReportPage() {
             // FDM is locked to today — show a static, non-interactive chip
             // instead of the date-range picker. The server enforces this too.
             <div
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface px-2.5 text-[12.5px] font-medium text-fg-muted ring-1 ring-inset ring-hairline"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface px-2.5 text-12p5 font-medium text-fg-muted ring-1 ring-inset ring-hairline"
               title="Your role can view today's figures only"
             >
               <CalendarDays className="size-3.5" /> Today only
@@ -338,7 +338,7 @@ export default function GeneralSalesReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -414,7 +414,7 @@ function ReportResult({
   }
   if (!response) {
     return (
-      <Card className="px-4 py-12 text-center text-[13px] text-fg-muted">
+      <Card className="px-4 py-12 text-center text-13 text-fg-muted">
         Click <span className="font-medium text-fg">Load report</span> to fetch results.
       </Card>
     );
@@ -467,8 +467,8 @@ function TotalsBreakdownPanel({
         <BreakdownRow label="Bank/Wire Transfer" value={bank} />
         <BreakdownRow label="Gross Sales" value={gross} bold />
         <div className="grid grid-cols-[1fr_auto] items-start gap-x-3 px-4 py-3">
-          <div className="text-[13px] font-semibold text-fg">Refund Out</div>
-          <div className="text-end text-[13px] tabular-nums text-fg-muted">
+          <div className="text-13 font-semibold text-fg">Refund Out</div>
+          <div className="text-end text-13 tabular-nums text-fg-muted">
             ({formatCurrency(refund)})
           </div>
           <div className="col-span-2 mt-2 ml-auto w-full max-w-[420px] rounded-md border border-hairline bg-surface/40">
@@ -493,8 +493,8 @@ function BreakdownRow({
 }) {
   return (
     <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-3">
-      <dt className={cn('text-[13px] text-fg', bold && 'font-semibold')}>{label}</dt>
-      <dd className={cn('text-end text-[13px] tabular-nums text-fg', bold && 'font-semibold')}>
+      <dt className={cn('text-13 text-fg', bold && 'font-semibold')}>{label}</dt>
+      <dd className={cn('text-end text-13 tabular-nums text-fg', bold && 'font-semibold')}>
         {formatCurrency(value)}
       </dd>
     </div>
@@ -503,8 +503,8 @@ function BreakdownRow({
 function RefundBucket({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center justify-between border-b border-hairline px-3 py-1.5 last:border-b-0">
-      <span className="text-[12px] font-medium text-fg-subtle">{label}</span>
-      <span className="text-[12px] tabular-nums text-fg-subtle">{formatCurrency(value)}</span>
+      <span className="text-12 font-medium text-fg-subtle">{label}</span>
+      <span className="text-12 tabular-nums text-fg-subtle">{formatCurrency(value)}</span>
     </div>
   );
 }
@@ -533,16 +533,16 @@ function SummaryTable({ response }: { response: GeneralSalesResponse<SalesSummar
         <TableBody>
           {rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={8} className="py-12 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={8} className="py-12 text-center text-13 text-fg-muted">
                 No sales recorded for these filters.
               </TableCell>
             </TableRow>
           )}
           {rows.map((r) => (
             <TableRow key={r.id}>
-              <TableCell className="py-2 pl-4 text-[13px] font-medium text-fg">{r.name}</TableCell>
-              <TableCell className="text-[12.5px] text-fg-muted">{r.city ?? '—'}</TableCell>
-              <TableCell className="text-[12.5px] text-fg-muted">{r.region ?? '—'}</TableCell>
+              <TableCell className="py-2 pl-4 text-13 font-medium text-fg">{r.name}</TableCell>
+              <TableCell className="text-12p5 text-fg-muted">{r.city ?? '—'}</TableCell>
+              <TableCell className="text-12p5 text-fg-muted">{r.region ?? '—'}</TableCell>
               <Money value={r.revenue_cash_in} />
               <Money value={r.revenue_card_in} />
               <Money value={r.revenue_bank_in} />
@@ -554,7 +554,7 @@ function SummaryTable({ response }: { response: GeneralSalesResponse<SalesSummar
         {rows.length > 0 && t.total_revenue !== undefined && (
           <tfoot>
             <TableRow className="border-t border-hairline bg-surface/30">
-              <TableCell colSpan={3} className="py-2 pl-4 text-[12.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableCell colSpan={3} className="py-2 pl-4 text-12p5 font-semibold uppercase tracking-wide text-fg-subtle">
                 Totals
               </TableCell>
               <Money value={t.total_revenue_cash_in ?? 0} bold />
@@ -587,7 +587,7 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
     <Card className="overflow-hidden">
       <ResultHeader response={response} title="Sales detail" />
       {rows.length === 0 && (
-        <p className="py-12 text-center text-[13px] text-fg-muted">No transactions for these filters.</p>
+        <p className="py-12 text-center text-13 text-fg-muted">No transactions for these filters.</p>
       )}
       {rows.map((centre) => {
         const isOpen = expanded.has(centre.id);
@@ -601,12 +601,12 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
             >
               <div className="flex items-center gap-2">
                 {isOpen ? <ChevronDown className="size-4 text-fg-subtle" /> : <ChevronRight className="size-4 text-fg-subtle" />}
-                <span className="text-[13.5px] font-semibold text-fg">{centre.name}</span>
-                <span className="text-[11.5px] text-fg-subtle">
+                <span className="text-13p5 font-semibold text-fg">{centre.name}</span>
+                <span className="text-11p5 text-fg-subtle">
                   {centre.city ?? '—'} · {centre.region ?? '—'}
                 </span>
               </div>
-              <Badge variant="neutral" className="text-[11px]">
+              <Badge variant="neutral" className="text-11">
                 {txns.length} transaction{txns.length === 1 ? '' : 's'}
               </Badge>
             </button>
@@ -630,23 +630,23 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
                   <TableBody>
                     {txns.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={10} className="py-6 text-center text-[12.5px] text-fg-muted">
+                        <TableCell colSpan={10} className="py-6 text-center text-12p5 text-fg-muted">
                           No transactions in this centre.
                         </TableCell>
                       </TableRow>
                     )}
                     {txns.map((tx, idx) => (
                       <TableRow key={`${centre.id}-${idx}-${tx.patient_id ?? idx}`}>
-                        <TableCell className="py-2 pl-4 text-[12px] text-fg-muted nums-tabular">
+                        <TableCell className="py-2 pl-4 text-12 text-fg-muted nums-tabular">
                           {tx.created_at?.slice(0, 10) ?? '—'}
                         </TableCell>
-                        <TableCell className="text-[12.5px] text-fg">
+                        <TableCell className="text-12p5 text-fg">
                           <div className="truncate">{tx.patient ?? '—'}</div>
-                          {tx.gender && <div className="text-[11px] text-fg-subtle">{tx.gender}</div>}
+                          {tx.gender && <div className="text-11 text-fg-subtle">{tx.gender}</div>}
                         </TableCell>
-                        <TableCell className="text-[12px] text-fg-muted">{tx.phone ?? '—'}</TableCell>
-                        <TableCell className="text-[12px] text-fg-muted">{tx.transtype ?? '—'}</TableCell>
-                        <TableCell className="text-[12px] text-fg-muted">{tx.payment_mode ?? '—'}</TableCell>
+                        <TableCell className="text-12 text-fg-muted">{tx.phone ?? '—'}</TableCell>
+                        <TableCell className="text-12 text-fg-muted">{tx.transtype ?? '—'}</TableCell>
+                        <TableCell className="text-12 text-fg-muted">{tx.payment_mode ?? '—'}</TableCell>
                         <Money value={tx.revenue_cash_in} />
                         <Money value={tx.revenue_card_in} />
                         <Money value={tx.revenue_bank_in} />
@@ -684,7 +684,7 @@ function DoctorWiseTable({ response }: { response: GeneralSalesResponse<DoctorWi
         <TableBody>
           {rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={3} className="py-12 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={3} className="py-12 text-center text-13 text-fg-muted">
                 No data for these filters.
               </TableCell>
             </TableRow>
@@ -696,8 +696,8 @@ function DoctorWiseTable({ response }: { response: GeneralSalesResponse<DoctorWi
             if (records.length === 0) {
               return [
                 <TableRow key={`doc-${doc.id}-empty`}>
-                  <TableCell className="py-2 pl-4 text-[13px] font-medium text-fg">{doc.name}</TableCell>
-                  <TableCell colSpan={2} className="py-2 pr-4 text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2 pl-4 text-13 font-medium text-fg">{doc.name}</TableCell>
+                  <TableCell colSpan={2} className="py-2 pr-4 text-12p5 text-fg-muted">
                     No services in range
                   </TableCell>
                 </TableRow>,
@@ -707,12 +707,12 @@ function DoctorWiseTable({ response }: { response: GeneralSalesResponse<DoctorWi
               <TableRow key={`doc-${doc.id}-rec-${r.id}-${idx}`} className="group">
                 <TableCell className="py-2 pl-4">
                   {idx === 0 ? (
-                    <span className="text-[13px] font-medium text-fg">{doc.name}</span>
+                    <span className="text-13 font-medium text-fg">{doc.name}</span>
                   ) : (
-                    <span className="text-[11.5px] text-fg-subtle">↳</span>
+                    <span className="text-11p5 text-fg-subtle">↳</span>
                   )}
                 </TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.name}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.name}</TableCell>
                 <Money value={r.amount} className="pr-4 text-fg" bold />
               </TableRow>
             ));
@@ -756,7 +756,7 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
     return (
       <Card className="overflow-hidden">
         <ResultHeader response={response} title="Gender-wise revenue" />
-        <div className="py-12 text-center text-[13px] text-fg-muted">
+        <div className="py-12 text-center text-13 text-fg-muted">
           No data for these filters.
         </div>
       </Card>
@@ -768,7 +768,7 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
       {/* Overall summary hero */}
       <div className="overflow-hidden rounded-xl bg-gradient-to-br from-brand-blue via-accent-cyan/80 to-accent-cyan p-1 shadow-sm">
         <div className="rounded-[10px] bg-gradient-to-br from-brand-blue to-accent-cyan px-6 py-5">
-          <h3 className="text-center text-[14px] font-semibold tracking-wide text-white">
+          <h3 className="text-center text-14 font-semibold tracking-wide text-white">
             Overall Summary
           </h3>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -802,9 +802,9 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
 function SummaryTile({ label, amount, count }: { label: string; amount: number; count: number }) {
   return (
     <div className="rounded-lg bg-white/10 px-4 py-3 text-center text-white ring-1 ring-inset ring-white/10">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-white/80">{label}</div>
-      <div className="mt-1 text-[22px] font-bold tabular-nums">{formatCurrency(amount)}</div>
-      <div className="mt-0.5 text-[11px] text-white/70">
+      <div className="text-11 font-medium uppercase tracking-wide text-white/80">{label}</div>
+      <div className="mt-1 text-22 font-bold tabular-nums">{formatCurrency(amount)}</div>
+      <div className="mt-0.5 text-11 text-white/70">
         {count.toLocaleString()} transactions
       </div>
     </div>
@@ -817,7 +817,7 @@ function GenderRowCard({ row }: { row: GenderWiseRevenueRow }) {
   const total = Number(row.total_revenue ?? 0);
   return (
     <Card className="px-4 py-4">
-      <h4 className="mb-3 text-[14px] font-semibold text-fg">{row.name}</h4>
+      <h4 className="mb-3 text-14 font-semibold text-fg">{row.name}</h4>
       <div className="space-y-2">
         {male > 0 && (
           <GenderStat
@@ -876,16 +876,16 @@ function GenderStat({
   return (
     <div className={cn('flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 ring-1 ring-inset', palette)}>
       <div className="flex items-center gap-1.5">
-        <span className="text-[14px]" aria-hidden>
+        <span className="text-14" aria-hidden>
           {icon}
         </span>
-        <span className="text-[12px] font-medium">{label}</span>
+        <span className="text-12 font-medium">{label}</span>
       </div>
       <div className="text-end">
-        <div className="text-[13px] font-semibold tabular-nums text-fg">
+        <div className="text-13 font-semibold tabular-nums text-fg">
           {formatCurrency(amount)}
         </div>
-        <div className="text-[11px] text-fg-subtle tabular-nums">
+        <div className="text-11 text-fg-subtle tabular-nums">
           {count.toLocaleString()} transactions
         </div>
       </div>
@@ -913,7 +913,7 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
     <div className="space-y-4">
       {/* Title band */}
       <div className="rounded-t-lg bg-fg px-5 py-3 text-white">
-        <h2 className="text-[15px] font-semibold">Services Sales Count Report</h2>
+        <h2 className="text-15 font-semibold">Services Sales Count Report</h2>
       </div>
       {/* Most / Least sold */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -931,7 +931,7 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
       {/* Duration & search */}
       <Card className="px-5 py-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="text-[12.5px] text-fg-muted">
+          <div className="text-12p5 text-fg-muted">
             <div>
               <span className="font-semibold text-fg">Duration:</span>{' '}
               {response.meta.start_date && response.meta.end_date
@@ -943,14 +943,14 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
               {new Date().toISOString().slice(0, 10)}
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 text-[12.5px] text-fg-muted">
+          <label className="inline-flex items-center gap-2 text-12p5 text-fg-muted">
             Search:
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter rows…"
-              className="h-8 w-56 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-56 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </label>
         </div>
@@ -969,23 +969,23 @@ function ServicesSoldTable({ response }: { response: GeneralSalesResponse<Servic
           <TableBody>
             {filteredRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={4} className="py-12 text-center text-13 text-fg-muted">
                   {search ? `No services match "${search}".` : 'No services sold for these filters.'}
                 </TableCell>
               </TableRow>
             )}
             {filteredRows.map((r, i) => (
               <TableRow key={`${r.service_id}-${r.location_id ?? 'all'}-${i}`}>
-                <TableCell className="py-2 pl-4 text-[12.5px] font-medium text-accent-cyan">
+                <TableCell className="py-2 pl-4 text-12p5 font-medium text-accent-cyan">
                   {r.service_name ?? `Service #${r.service_id}`}
                 </TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">
+                <TableCell className="text-12p5 text-fg-muted">
                   {r.centre_name ?? (r.location_id == null ? 'All centres' : `Centre #${r.location_id}`)}
                 </TableCell>
-                <TableCell className="text-end text-[13px] font-medium tabular-nums text-fg">
+                <TableCell className="text-end text-13 font-medium tabular-nums text-fg">
                   {Number(r.total_sold ?? 0).toLocaleString()}
                 </TableCell>
-                <TableCell className="pr-4 text-end text-[13px] tabular-nums text-fg-muted">
+                <TableCell className="pr-4 text-end text-13 tabular-nums text-fg-muted">
                   {formatCurrency(Number(r.service_price ?? 0))}
                 </TableCell>
               </TableRow>
@@ -1007,10 +1007,10 @@ function RankCard({
 }) {
   return (
     <Card className="px-4 py-4 text-center">
-      <div className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="text-12 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
       <div
         className={cn(
-          'mt-1 text-[16px] font-semibold tabular-nums',
+          'mt-1 text-16 font-semibold tabular-nums',
           tone === 'positive' ? 'text-accent-cyan' : 'text-fg-muted',
         )}
       >
@@ -1047,13 +1047,13 @@ function ResultHeader({
           : 'border-b border-hairline px-4 py-3',
       )}
     >
-      <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+      <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
         <TrendingUp className="size-4 text-accent-cyan" /> {title}
-        <span className="text-[11.5px] font-normal text-fg-subtle">
+        <span className="text-11p5 font-normal text-fg-subtle">
           {response.rows.length} {response.rows.length === 1 ? 'row' : 'rows'}
         </span>
       </h2>
-      {range && <span className="text-[11.5px] text-fg-subtle">{range}</span>}
+      {range && <span className="text-11p5 text-fg-subtle">{range}</span>}
     </header>
   );
 }
@@ -1071,7 +1071,7 @@ function Money({
   return (
     <TableCell
       className={cn(
-        'text-end text-[12.5px] tabular-nums',
+        'text-end text-12p5 tabular-nums',
         negative ? 'text-danger' : 'text-fg-muted',
         bold && 'font-semibold text-fg',
         className,
@@ -1099,9 +1099,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

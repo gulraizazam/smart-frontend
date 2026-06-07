@@ -296,7 +296,7 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
             <div className="flex items-center justify-between">
               <SectionHeader icon={Star} title="Scorecard" subtitle="Rate 1–5, optional" />
               {avg != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-[11.5px] font-semibold text-warning">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-11p5 font-semibold text-warning">
                   <Star className="size-3 fill-warning" />
                   Avg {avg.toFixed(1)} / 5
                 </div>
@@ -306,8 +306,8 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
               {SCORE_AXES.map((axis) => (
                 <div key={axis.key} className="flex items-center gap-3 px-4 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12.5px] font-medium text-fg">{axis.label}</div>
-                    <div className="text-[11px] text-fg-subtle">{axis.hint}</div>
+                    <div className="text-12p5 font-medium text-fg">{axis.label}</div>
+                    <div className="text-11 text-fg-subtle">{axis.hint}</div>
                   </div>
                   <Controller
                     control={control}
@@ -332,10 +332,10 @@ export function InterviewFormDialog({ mode, candidateId, interview, open, onOpen
               rows={3}
               maxLength={150}
               placeholder="Impressions, follow-ups, red flags…"
-              className="w-full resize-none rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="w-full resize-none rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
             {errors.interview_notes?.message && (
-              <div className="mt-1 text-[11px] text-danger">{errors.interview_notes.message}</div>
+              <div className="mt-1 text-11 text-danger">{errors.interview_notes.message}</div>
             )}
           </section>
         </form>
@@ -397,7 +397,7 @@ function StarRating({
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="ml-1 text-[11px] font-medium text-fg-subtle hover:text-fg"
+          className="ml-1 text-11 font-medium text-fg-subtle hover:text-fg"
           aria-label="Clear rating"
         >
           clear
@@ -422,10 +422,10 @@ function SectionHeader({
         <Icon className="size-3.5" />
       </div>
       <div className="flex items-baseline gap-2">
-        <span className="text-[11.5px] font-semibold uppercase tracking-wide text-fg-muted">
+        <span className="text-11p5 font-semibold uppercase tracking-wide text-fg-muted">
           {title}
         </span>
-        {subtitle && <span className="text-[11px] text-fg-subtle">· {subtitle}</span>}
+        {subtitle && <span className="text-11 text-fg-subtle">· {subtitle}</span>}
       </div>
     </div>
   );
