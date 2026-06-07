@@ -40,6 +40,18 @@ export function formatCurrency(n: number | null | undefined, currency = 'PKR'): 
 }
 
 /**
+ * "PKR 1,234" with an explicit currency prefix and a leading minus for
+ * negatives — the cash-panel display convention (deliberately the "PKR"
+ * literal, not the Intl "Rs" symbol {@link formatCurrency} produces).
+ * Single source for the cash flow / FDM cash panels.
+ */
+export function formatPkr(n: number): string {
+  if (Number.isNaN(n)) return '—';
+  const sign = n < 0 ? '-' : '';
+  return `${sign}PKR ${Math.abs(n).toLocaleString('en-PK', { maximumFractionDigits: 0 })}`;
+}
+
+/**
  * Split a currency value into its symbol ("Rs") and the numeric text
  * ("1,234", "-500") so a caller can style them independently — e.g. a
  * small muted symbol next to a bold tabular figure. Same locale and
@@ -109,6 +121,16 @@ export function formatDateOnly(input: string | Date | null | undefined): string 
     month: 'short',
     day: 'numeric',
   });
+}
+
+/**
+ * Short "5 Apr 26" visit-date label (day-month-year2) — the at-risk panels'
+ * last/next-visit convention. Single source for the at-risk overview panel
+ * and modal. (Distinct from {@link formatTableDate}'s "Apr 5, 26" cell form.)
+ */
+export function formatVisitDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: '2-digit' });
 }
 
 export function formatRelativeTime(input: string | Date | null | undefined): string {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { mdApi } from '@/lib/management-dashboard/api';
 import { mdCurrencyCompact, mdCurrencyFull, stripBranchPrefix } from '@/lib/management-dashboard/format';
+import { formatVisitDate } from '@/lib/format';
 import { useSingleBranchScope } from '@/lib/management-dashboard/use-single-branch-scope';
 import type {
   AtRiskBranchRow,
@@ -666,10 +667,5 @@ function MiniToggle<T extends string>({
       })}
     </div>
   );
-}
-
-function formatVisitDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: '2-digit' });
 }
 

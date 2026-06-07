@@ -8,7 +8,7 @@ import {
   type FdmTransfer,
 } from '@/lib/cashflow-api';
 import { ApiError } from '@/lib/api';
-import { formatCompact } from '@/lib/format';
+import { formatCompact, formatPkr } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { MdEmpty, MdPanel } from '../shared/panel';
@@ -165,14 +165,14 @@ function CompactCashColumn({
             negative ? 'text-rose-700' : 'text-slate-900',
           )}
         >
-          {balance == null ? '—' : pkr(balance)}
+          {balance == null ? '—' : formatPkr(balance)}
         </div>
       )}
       {!loading && data && (
         <div className="mt-2 space-y-1 text-12 tabular-nums">
           <div className="flex items-baseline justify-between gap-2">
             <span className={dashboardText.meta}>Opening</span>
-            <span className="font-semibold text-slate-700">{pkr(data.opening_balance)}</span>
+            <span className="font-semibold text-slate-700">{formatPkr(data.opening_balance)}</span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className={dashboardText.meta}>Services in</span>
@@ -374,7 +374,7 @@ function Hero({ data, loading }: { data: FdmCashData | undefined; loading: boole
                 negative ? 'text-rose-700' : 'text-slate-900',
               )}
             >
-              {balance == null ? '—' : pkr(balance)}
+              {balance == null ? '—' : formatPkr(balance)}
             </div>
           )}
         </div>
@@ -382,7 +382,7 @@ function Hero({ data, loading }: { data: FdmCashData | undefined; loading: boole
           <div className="text-right tabular-nums">
             <div className={dashboardText.meta}>Opening</div>
             <div className="text-12 font-semibold text-slate-700">
-              {pkr(data.opening_balance)}
+              {formatPkr(data.opening_balance)}
             </div>
             <div className={dashboardText.meta}>{formatDate(data.week_start)}</div>
           </div>
@@ -461,7 +461,7 @@ function ExpensesSection({ rows, loading }: { rows: FdmExpense[]; loading: boole
                 <td className="py-1 text-slate-800">{e.description ?? '—'}</td>
                 <td className="py-1 text-slate-600">{e.category}</td>
                 <td className="py-1 text-slate-600">{e.pool}</td>
-                <td className="py-1 text-right tabular-nums font-semibold text-rose-700">{pkr(e.amount)}</td>
+                <td className="py-1 text-right tabular-nums font-semibold text-rose-700">{formatPkr(e.amount)}</td>
                 <td className="py-1">
                   <StatusPill status={e.status} />
                 </td>
@@ -536,7 +536,7 @@ function TransfersTable({ rows }: { rows: FdmTransfer[] }) {
             <td className="py-1 text-slate-700">{t.to_pool}</td>
             <td className={cn('py-1 text-right tabular-nums font-semibold', t.direction === 'in' ? 'text-emerald-700' : 'text-rose-700')}>
               {t.direction === 'in' ? '+' : '−'}
-              {pkr(t.amount)}
+              {formatPkr(t.amount)}
             </td>
             <td className="py-1 text-slate-600 text-11 uppercase tracking-[0.06em]">
               {t.method === 'bank_deposit' ? 'Bank deposit' : 'Cash'}
@@ -567,7 +567,7 @@ function AdvancesTable({ rows }: { rows: FdmStaffAdvance[] }) {
             <td className="py-1 text-slate-500 tabular-nums">{formatDate(a.date)}</td>
             <td className="py-1 text-slate-800">{a.staff_name}</td>
             <td className="py-1 text-slate-600">{a.pool}</td>
-            <td className="py-1 text-right tabular-nums font-semibold text-amber-700">{pkr(a.amount)}</td>
+            <td className="py-1 text-right tabular-nums font-semibold text-amber-700">{formatPkr(a.amount)}</td>
             <td className="py-1 text-slate-600">{a.description ?? '—'}</td>
           </tr>
         ))}
@@ -627,12 +627,6 @@ function StatusPill({ status }: { status: string }) {
       {status}
     </span>
   );
-}
-
-function pkr(n: number): string {
-  if (Number.isNaN(n)) return '—';
-  const sign = n < 0 ? '-' : '';
-  return `${sign}PKR ${Math.abs(n).toLocaleString('en-PK', { maximumFractionDigits: 0 })}`;
 }
 
 function pkrCompact(n: number): string {
