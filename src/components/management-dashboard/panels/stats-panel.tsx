@@ -69,9 +69,11 @@ function presetRange(preset: RangePreset): { from: string; to: string } {
  * it come from" (per-branch list). Keeping them in one card also
  * reclaims the vertical space the tiles previously left blank.
  *
- * `showSalesByCentre` (default `true`) lets callers opt out of the
- * leaderboard — the FDM dashboard sets it `false` because a single-
- * branch FDM doesn't benefit from a per-branch ranked list.
+ * `showSalesBreakdown` (default `true`) renders the sales breakdown under
+ * the tiles. The breakdown is scope-aware: it shows the per-branch "Sales
+ * by Centre" ranking normally, and auto-swaps to a per-doctor "Sales by
+ * Practitioner" list when scoped to a single branch (e.g. the FDM
+ * dashboard) — so a single-branch view still gets a meaningful ranking.
  *
  * `showRangePicker` (default `false`) adds a Today/Yesterday/This Week/
  * This Month/Last 7 Days dropdown to the panel header. When on, the
@@ -81,9 +83,9 @@ function presetRange(preset: RangePreset): { from: string; to: string } {
  * defaults to today rather than the whole-week/month global window.
  */
 export function StatsPanel({
-  showSalesByCentre = true,
+  showSalesBreakdown = true,
   showRangePicker = false,
-}: { showSalesByCentre?: boolean; showRangePicker?: boolean } = {}) {
+}: { showSalesBreakdown?: boolean; showRangePicker?: boolean } = {}) {
   const { committed } = useManagementFilters();
   const [preset, setPreset] = useState<RangePreset>('today');
 
@@ -156,10 +158,11 @@ export function StatsPanel({
         />
       </div>
 
-      {/* Sales by Centre keeps its own sub-heading — the tiles above
-          don't need one (the panel title "Stats" already labels them).
-          Suppressed on the FDM dashboard via `showSalesByCentre`. */}
-      {showSalesByCentre && (
+      {/* The breakdown keeps its own sub-heading — the tiles above don't
+          need one (the panel title "Stats" already labels them). The
+          section auto-swaps between Sales-by-Centre and Sales-by-Practitioner
+          by scope; opt out entirely via `showSalesBreakdown`. */}
+      {showSalesBreakdown && (
         <div className="mt-3">
           <SalesByCentreSection />
         </div>

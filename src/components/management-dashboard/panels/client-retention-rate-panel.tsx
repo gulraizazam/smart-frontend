@@ -99,9 +99,17 @@ export function ClientRetentionRatePanel() {
         }
       >
         {/* Same body sizing pattern as the at-risk panel + Resource
-            Utilization: fixed 480px viewport, internal scroll if the
-            list overflows. */}
-        <div className="max-h-[480px] min-h-[480px] overflow-y-auto pr-1">
+            Utilization: 480px viewport with internal scroll if the list
+            overflows. The 480px floor is reserved only in the multi-branch
+            (By Branch) view, where it balances the equally-tall At-Risk
+            panel on Overview; in the single-branch (By Doctor) view the
+            short list hugs its content instead of leaving a tall gap. */}
+        <div
+          className={cn(
+            'max-h-[480px] overflow-y-auto pr-1',
+            singleBranchId === null && 'min-h-[480px]',
+          )}
+        >
           {view === 'trend' ? (
             <RetentionTrendView singleBranchId={singleBranchId} />
           ) : singleBranchId !== null ? (

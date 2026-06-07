@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { mdApi } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
+import { useSingleBranchScope } from '@/lib/management-dashboard/use-single-branch-scope';
 import { mdCurrencyFull, mdPercent, stripBranchPrefix } from '@/lib/management-dashboard/format';
 import { MdEmpty } from '../shared/panel';
 import { ViewToggle } from '../shared/view-toggle';
@@ -26,23 +27,46 @@ type MetricKey = 'net_revenue' | 'conversion_rate' | 'avg_value';
  * this panel is the canonical home for that breakdown.
  */
 /**
- * Embeddable Sales-by-Centre content — no outer MdPanel, no title. Used
+ * Embeddable Sales breakdown content — no outer MdPanel, no title. Used
  * inside other panels (currently the Stats panel) so the leaderboard
  * can sit under the tiles without introducing a second card frame.
  * Carries its own pill toggle and sub-heading so callers just render
  * <SalesByCentreSection /> and everything else is self-contained.
+ *
+ * Scope-aware (same auto-swap idiom as the at-risk / branch-feedback /
+ * utilization / client-retention panels via `useSingleBranchScope`):
+ *   - Multi-branch (or none) → "Sales by Centre" ranked branch table.
+ *   - Exactly one branch (e.g. the FDM dashboard) → "Sales by
+ *     Practitioner": the per-doctor breakdown for that branch, rendered
+ *     inline from the SAME `branchDoctorBreakdown` data the per-row hover
+ *     card uses. The branch list collapses to one row when scoped to a
+ *     single centre, so the doctor breakdown is the meaningful view.
+ *
+ * Both queries are declared unconditionally and gated with `enabled` so
+ * only the in-scope one fetches (no wasted request, no conditional hook).
  */
 export function SalesByCentreSection() {
-  const { committed } = useManagementFilters();
+  const { committed, singleBranchId, isBranchScope } = useSingleBranchScope();
   const [metric, setMetric] = useState<MetricKey>('net_revenue');
 
-  const q = useQuery({
+  const branchesQ = useQuery({
     queryKey: ['md', 'branches', committed],
     queryFn: () => mdApi.branches(committed),
+    enabled: isBranchScope,
     placeholderData: keepPreviousData,
   });
 
-  const rows = q.data?.rows ?? [];
+  // Reuses the hover card's query key, so the inline single-branch view
+  // shares the cache with any branch-doctor hover already fetched.
+  const doctorsQ = useQuery({
+    enabled: !isBranchScope && (singleBranchId ?? 0) > 0,
+    queryKey: ['md', 'branch-doctor-breakdown', singleBranchId, committed],
+    queryFn: () => mdApi.branchDoctorBreakdown(committed, singleBranchId as number),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+  const rows = branchesQ.data?.rows ?? [];
 
   // Sort follows the selected pill so the ranking always reflects the
   // current lens. Nulls sink to the bottom (e.g. branches with no
@@ -61,11 +85,13 @@ export function SalesByCentreSection() {
     return rows.reduce((s, r) => s + (r[key] ?? 0), 0);
   }, [rows, metric]);
 
+  const doctorRows = doctorsQ.data?.rows ?? [];
+
   return (
     <section>
       <header className="mb-2 flex items-baseline justify-between gap-2">
         <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
-          Sales by Centre
+          {isBranchScope ? 'Sales by Centre' : 'Sales by Practitioner'}
         </h3>
         <ViewToggle<MetricKey>
           value={metric}
@@ -75,25 +101,38 @@ export function SalesByCentreSection() {
             { value: 'conversion_rate', label: 'Conversion' },
             { value: 'avg_value', label: 'Avg value' },
           ]}
-          ariaLabel="Per-branch metric"
+          ariaLabel={isBranchScope ? 'Per-branch metric' : 'Per-practitioner metric'}
         />
       </header>
-      {q.isLoading ? (
-        <div className="space-y-1.5">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-6 w-full" />
-          ))}
-        </div>
-      ) : sorted.length === 0 ? (
-        <MdEmpty>No branches in scope</MdEmpty>
+      {isBranchScope ? (
+        branchesQ.isLoading ? (
+          <BreakdownSkeleton />
+        ) : sorted.length === 0 ? (
+          <MdEmpty>No branches in scope</MdEmpty>
+        ) : (
+          <BranchTable rows={sorted} metric={metric} metricTotal={metricTotal} />
+        )
+      ) : doctorsQ.isLoading ? (
+        <BreakdownSkeleton />
+      ) : doctorsQ.isError ? (
+        <MdEmpty>Unable to load practitioner breakdown</MdEmpty>
+      ) : doctorRows.length === 0 ? (
+        <MdEmpty>No practitioner activity in range</MdEmpty>
       ) : (
-        <BranchTable
-          rows={sorted}
-          metric={metric}
-          metricTotal={metricTotal}
-        />
+        <DoctorBreakdownTable rows={doctorRows} metric={metric} fluid />
       )}
     </section>
+  );
+}
+
+/** Shared loading shimmer for both the branch and practitioner tables. */
+function BreakdownSkeleton() {
+  return (
+    <div className="space-y-1.5">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Skeleton key={i} className="h-6 w-full" />
+      ))}
+    </div>
   );
 }
 
@@ -303,13 +342,6 @@ function BranchDoctorHoverCard({
 
   const rows = q.data?.rows ?? [];
   const totals = q.data?.totals;
-  const sortedRows = useMemo(() => {
-    const key: keyof BranchDoctorPerformanceRow =
-      metric === 'net_revenue' ? 'total_sales' : metric === 'conversion_rate' ? 'conversion_rate' : 'avg_value';
-    return rows.slice().sort((a, b) => numericDesc(a[key] as number | null, b[key] as number | null));
-  }, [rows, metric]);
-  const shown = sortedRows.slice(0, 10);
-  const extra = sortedRows.length - shown.length;
 
   return (
     <div
@@ -345,39 +377,78 @@ function BranchDoctorHoverCard({
           </div>
         ) : q.isError ? (
           <div className="py-1.5 text-center text-fg-subtle">Unable to load breakdown</div>
-        ) : shown.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="py-2 text-center text-fg-subtle">No doctor activity in range</div>
         ) : (
-          <>
-            <div className="grid grid-cols-[0.8rem_minmax(0,7rem)_3rem_3rem_4rem_3rem] gap-1.5 pb-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">
-              <span>#</span>
-              <span>Doctor</span>
-              <span className={cn('text-right', metric === 'net_revenue' && 'text-fg')}>Sales</span>
-              <span
-                className="text-right"
-                title="Validated conversion revenue"
-              >
-                Conv $
-              </span>
-              <span className={cn('text-right', metric === 'conversion_rate' && 'text-fg')}>
-                Conv %
-              </span>
-              <span className={cn('text-right', metric === 'avg_value' && 'text-fg')}>Avg</span>
-            </div>
-            <ul className="divide-y divide-hairline/40">
-              {shown.map((d, i) => (
-                <DoctorBreakdownRow key={d.doctor_id} row={d} rank={i + 1} metric={metric} />
-              ))}
-            </ul>
-            {extra > 0 && (
-              <div className="mt-1 border-t border-hairline/40 pt-1 text-center text-[10px] text-fg-subtle">
-                +{extra} more
-              </div>
-            )}
-          </>
+          <DoctorBreakdownTable rows={rows} metric={metric} maxRows={10} />
         )}
       </div>
     </div>
+  );
+}
+
+// Two column templates: `compact` for the narrow (400px) hover popup,
+// `fluid` for the inline "Sales by Practitioner" view where the Doctor
+// column flexes to fill the panel (mirrors the branch table) instead of
+// leaving dead space on the right.
+const DOCTOR_GRID_COMPACT = 'grid-cols-[0.8rem_minmax(0,7rem)_3rem_3rem_4rem_3rem]';
+const DOCTOR_GRID_FLUID = 'grid-cols-[1.25rem_minmax(0,1fr)_5rem_4rem_4.5rem_4.5rem]';
+
+/**
+ * Per-doctor breakdown table (header + ranked rows). Shared by the branch
+ * hover card (`maxRows` cap, compact widths) and the inline single-branch
+ * "Sales by Practitioner" view (`fluid`, all rows). Sorts by the active
+ * metric so the ranking matches the selected pill.
+ */
+function DoctorBreakdownTable({
+  rows,
+  metric,
+  maxRows,
+  fluid = false,
+}: {
+  rows: BranchDoctorPerformanceRow[];
+  metric: MetricKey;
+  maxRows?: number;
+  fluid?: boolean;
+}) {
+  const sorted = useMemo(() => {
+    const key: keyof BranchDoctorPerformanceRow =
+      metric === 'net_revenue' ? 'total_sales' : metric === 'conversion_rate' ? 'conversion_rate' : 'avg_value';
+    return rows.slice().sort((a, b) => numericDesc(a[key] as number | null, b[key] as number | null));
+  }, [rows, metric]);
+  const shown = maxRows ? sorted.slice(0, maxRows) : sorted;
+  const extra = sorted.length - shown.length;
+  const gridCols = fluid ? DOCTOR_GRID_FLUID : DOCTOR_GRID_COMPACT;
+
+  return (
+    <>
+      <div
+        className={cn(
+          'grid gap-1.5 pb-0.5 font-semibold uppercase tracking-[0.06em] text-fg-subtle',
+          gridCols,
+          fluid ? 'text-[9.5px]' : 'text-[9px]',
+        )}
+      >
+        <span>#</span>
+        <span>Doctor</span>
+        <span className={cn('text-right', metric === 'net_revenue' && 'text-fg')}>Sales</span>
+        <span className="text-right" title="Validated conversion revenue">
+          Conv $
+        </span>
+        <span className={cn('text-right', metric === 'conversion_rate' && 'text-fg')}>Conv %</span>
+        <span className={cn('text-right', metric === 'avg_value' && 'text-fg')}>Avg</span>
+      </div>
+      <ul className="divide-y divide-hairline/40">
+        {shown.map((d, i) => (
+          <DoctorBreakdownRow key={d.doctor_id} row={d} rank={i + 1} metric={metric} gridCols={gridCols} fluid={fluid} />
+        ))}
+      </ul>
+      {extra > 0 && (
+        <div className="mt-1 border-t border-hairline/40 pt-1 text-center text-[10px] text-fg-subtle">
+          +{extra} more
+        </div>
+      )}
+    </>
   );
 }
 
@@ -385,15 +456,19 @@ function DoctorBreakdownRow({
   row,
   rank,
   metric,
+  gridCols,
+  fluid,
 }: {
   row: BranchDoctorPerformanceRow;
   rank: number;
   metric: MetricKey;
+  gridCols: string;
+  fluid: boolean;
 }) {
   const isLowSignal = row.appts_arrived < 3;
   return (
     <li
-      className="grid grid-cols-[0.8rem_minmax(0,7rem)_3rem_3rem_4rem_3rem] items-center gap-1.5 py-0.5 text-[11px] tabular-nums"
+      className={cn('grid items-center gap-1.5 py-0.5 tabular-nums', gridCols, fluid ? 'text-[11.5px]' : 'text-[11px]')}
     >
       <span className="text-fg-subtle">{rank}</span>
       <span
