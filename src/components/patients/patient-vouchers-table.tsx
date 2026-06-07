@@ -7,6 +7,7 @@ import { toast } from '@/lib/toast';
 import { formatCurrency } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DateTimeCell } from '@/components/ui/date-time-cell';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -158,7 +159,7 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
                       )}
                     </TableCell>
                     <TableCell className="hidden py-2.5 text-12p5 text-fg-muted lg:table-cell">
-                      {row.created_at || '—'}
+                      <DateTimeCell value={row.created_at} dateOnly />
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
                       <div className="inline-flex items-center gap-1">
