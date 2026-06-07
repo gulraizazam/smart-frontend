@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { FileText, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import { sanitizeHtml } from '@/lib/sanitize';
 import {
   Dialog,
   DialogContent,
@@ -57,9 +58,11 @@ export function ServiceInstructionsDialog({ serviceId, serviceName, open, onOpen
             <div
               className="prose prose-sm max-w-none break-words text-fg [&_img]:max-w-full [&_img]:h-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
               // Legacy instructions are stored as rich HTML authored via Trix
-              // by staff; rendering requires dangerouslySetInnerHTML. Authors
-              // are privileged admin users gated by services.edit permission.
-              dangerouslySetInnerHTML={{ __html: description }}
+              // by staff; rendering requires dangerouslySetInnerHTML. Even
+              // though authors are privileged (services.edit), the stored HTML
+              // is sanitized at render via the shared sanitizeHtml (DOMPurify)
+              // so a stored-XSS payload can't execute (GUIDELINES Part B web).
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(description) }}
             />
           )}
         </div>
