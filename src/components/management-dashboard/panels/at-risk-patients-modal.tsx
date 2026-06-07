@@ -186,15 +186,15 @@ export function AtRiskPatientsModal({
                   <th className="px-2 py-2 text-left">Tier</th>
                   <th
                     className="px-2 py-2 text-right"
-                    title="Total recoverable inventory — abandoned packages only; falls back to 12mo spend for other signals"
+                    title="Outstanding balance owed on undelivered sessions (net of refunds) — money to collect. Falls back to 12-month spend when there's no package."
                   >
-                    Recoverable
+                    Collectable
                   </th>
                   <th
                     className="px-2 py-2 text-right"
-                    title="Already paid for these unused sessions — easiest to convert (just needs a booking call)"
+                    title="Cash already paid for unused sessions — refund exposure; recover by booking them back in."
                   >
-                    Prepaid
+                    Prepaid at risk
                   </th>
                 </tr>
               </thead>
@@ -279,7 +279,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
       </td>
       <td className="px-2 py-2 align-top text-right">
         {row.recoverable_value > 0 ? (
-          <RecoverableCell row={row} />
+          <CollectableCell row={row} />
         ) : (
           <div className="tabular-nums">
             <div className="font-semibold text-fg">
@@ -291,7 +291,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
       </td>
       <td className="px-2 py-2 align-top text-right tabular-nums">
         {row.prepaid_unused > 0 ? (
-          <PrepaidCell row={row} />
+          <PrepaidAtRiskCell row={row} />
         ) : (
           <span className="text-[11px] text-fg-subtle/60">—</span>
         )}
@@ -300,38 +300,43 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
   );
 }
 
-function RecoverableCell({ row }: { row: AtRiskRow }) {
-  const tooltip = `Total recoverable: ${mdCurrencyFull(row.recoverable_value)}\n· Prepaid (already paid): ${mdCurrencyFull(row.prepaid_unused)}\n· Unbilled (still owed): ${mdCurrencyFull(row.unbilled_commitment)}\n${row.abandoned_package_count} package${row.abandoned_package_count === 1 ? '' : 's'}`;
+/**
+ * Collectable column — the outstanding balance the patient still OWES on
+ * undelivered sessions (net of refunds). This is the money the branch can
+ * still bring in; it matches the panel strip's "Collectable" figure.
+ */
+function CollectableCell({ row }: { row: AtRiskRow }) {
+  const pkgs = row.abandoned_package_count;
   return (
-    <div className="tabular-nums" title={tooltip}>
+    <div
+      className="tabular-nums"
+      title={`Collectable: ${mdCurrencyFull(row.recoverable_value)} owed on ${pkgs} package${pkgs === 1 ? '' : 's'} of undelivered sessions (net of refunds).`}
+    >
       <div className="font-semibold text-emerald-700">
         {mdCurrencyCompact(row.recoverable_value)}
       </div>
       <div className="mt-0.5 text-[10px] text-fg-subtle">
-        {mdCurrencyCompact(row.unbilled_commitment)} unbilled
+        {pkgs} pkg{pkgs === 1 ? '' : 's'}
       </div>
     </div>
   );
 }
 
 /**
- * Prepaid column — money already received from the patient that we still
- * owe service against. The higher this number, the easier the recovery
- * (no collections conversation, just a booking call). Coloured like the
- * recoverable cell to read as a "good news" signal at a glance.
+ * Prepaid-at-risk column — cash already received from the patient that we
+ * still owe service against (refund exposure). The higher this number, the
+ * easier the recovery: no collections conversation, just a booking call.
+ * Matches the panel strip's "Prepaid at risk" figure.
  */
-function PrepaidCell({ row }: { row: AtRiskRow }) {
-  const sharePct = row.recoverable_value > 0
-    ? Math.round((row.prepaid_unused / row.recoverable_value) * 100)
-    : 0;
+function PrepaidAtRiskCell({ row }: { row: AtRiskRow }) {
   return (
     <div
-      title={`Patient already paid for ${mdCurrencyFull(row.prepaid_unused)} of unused sessions (${sharePct}% of recoverable). The rest (${mdCurrencyFull(row.unbilled_commitment)}) is still owed.`}
+      title={`Patient already paid ${mdCurrencyFull(row.prepaid_unused)} for unused sessions — refund exposure; recover by booking them back in.`}
     >
       <div className="font-semibold text-emerald-700">
         {mdCurrencyCompact(row.prepaid_unused)}
       </div>
-      <div className="mt-0.5 text-[10px] text-fg-subtle">{sharePct}% of total</div>
+      <div className="mt-0.5 text-[10px] text-fg-subtle">already paid</div>
     </div>
   );
 }
