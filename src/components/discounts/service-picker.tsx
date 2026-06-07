@@ -67,7 +67,7 @@ export function ServicePicker({ nodes, selected, onToggle, placeholder = 'Filter
 
   if (nodes.length === 0) {
     return (
-      <div className="rounded-lg bg-surface px-3 py-4 text-center text-12p5 text-fg-muted">
+      <div className="rounded-lg bg-surface px-3 py-4 text-center text-[12.5px] text-fg-muted">
         {emptyText ?? 'No services available.'}
       </div>
     );
@@ -83,7 +83,7 @@ export function ServicePicker({ nodes, selected, onToggle, placeholder = 'Filter
           onChange={(e) => setQuery(e.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="h-8 w-full rounded-lg bg-elevated pl-8 pr-2 text-12p5 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+          className="h-8 w-full rounded-lg bg-elevated pl-8 pr-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
         />
       </div>
 
@@ -94,7 +94,7 @@ export function ServicePicker({ nodes, selected, onToggle, placeholder = 'Filter
             return (
               <span
                 key={id}
-                className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-2 py-0.5 text-11p5 text-brand-blue"
+                className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-2 py-0.5 text-[11.5px] text-brand-blue"
               >
                 <span className="truncate max-w-[160px]">{node?.name ?? `#${id}`}</span>
                 <button
@@ -177,7 +177,7 @@ function ServiceTreeLevel({
   const visible = nodes.filter(matches);
   if (visible.length === 0) {
     return depth === 0 ? (
-      <div className="px-2 py-3 text-center text-12 text-fg-muted">No matches.</div>
+      <div className="px-2 py-3 text-center text-[12px] text-fg-muted">No matches.</div>
     ) : null;
   }
 
@@ -190,7 +190,7 @@ function ServiceTreeLevel({
         return (
           <li key={n.id}>
             <div
-              className="flex items-center gap-1 rounded-md px-1 py-1 text-12p5 transition-colors hover:bg-elevated"
+              className="flex items-center gap-1 rounded-md px-1 py-1 text-[12.5px] transition-colors hover:bg-elevated"
               style={{ paddingLeft: 4 + depth * 14 }}
             >
               {hasChildren ? (

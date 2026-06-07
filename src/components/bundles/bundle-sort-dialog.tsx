@@ -128,7 +128,7 @@ export function BundleSortDialog({ open, onOpenChange }: Props) {
               </div>
             )}
             {!tree.isLoading && items.length === 0 && (
-              <div className="p-6 text-center text-13 text-fg-muted">No categories to sort.</div>
+              <div className="p-6 text-center text-[13px] text-fg-muted">No categories to sort.</div>
             )}
             {!tree.isLoading && items.length > 0 && (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -144,7 +144,7 @@ export function BundleSortDialog({ open, onOpenChange }: Props) {
           </div>
 
           {save.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               Couldn’t save order: {(save.error as Error).message}
             </div>
           )}
@@ -193,13 +193,13 @@ function CategoryRow({ category }: { category: CategorySortItem }) {
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="truncate text-13 font-medium text-fg">{category.name}</span>
-            <span className="shrink-0 text-11 text-fg-subtle">
+            <span className="truncate text-[13px] font-medium text-fg">{category.name}</span>
+            <span className="shrink-0 text-[11px] text-fg-subtle">
               · {category.count} {category.count === 1 ? 'bundle' : 'bundles'}
             </span>
           </div>
           {peek && (
-            <div className="mt-0.5 truncate text-11p5 text-fg-subtle">
+            <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle">
               {peek}
               {more}
             </div>

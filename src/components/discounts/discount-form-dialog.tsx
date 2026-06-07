@@ -385,7 +385,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
                 Name <span className="text-danger">*</span>
               </Label>
               <Input id="disc-name" autoFocus disabled={loading} {...register('name')} />
-              {errors.name && <p role="alert" className="mt-1 text-12 text-danger">{errors.name.message}</p>}
+              {errors.name && <p role="alert" className="mt-1 text-[12px] text-danger">{errors.name.message}</p>}
             </div>
 
             <div>
@@ -408,16 +408,16 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
                 // radios out of the DOM in edit mode preserves the value
                 // from `reset()` and lets the form actually submit.
                 <>
-                  <div className="pt-1 text-13 text-fg">
+                  <div className="pt-1 text-[13px] text-fg">
                     {type === 'Configurable' ? 'Configurable (Buy/Get)' : 'Simple'}
                   </div>
-                  <p className="mt-1 text-11p5 text-fg-subtle">
+                  <p className="mt-1 text-[11.5px] text-fg-subtle">
                     Type is locked after creation. Create a new discount to change this.
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="flex flex-wrap gap-3 pt-1 text-13">
+                  <div className="flex flex-wrap gap-3 pt-1 text-[13px]">
                     <label className="inline-flex items-center gap-2">
                       <input
                         type="radio"
@@ -437,7 +437,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
                       Configurable (Buy/Get)
                     </label>
                   </div>
-                  <p className="mt-1 text-11p5 text-fg-subtle">
+                  <p className="mt-1 text-[11.5px] text-fg-subtle">
                     {type === 'Configurable'
                       ? 'Configurable — buy N of one service, get M of another at a discount.'
                       : 'Simple — a fixed amount or percentage off, set per centre.'}
@@ -472,7 +472,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
                 )}
               />
               {(errors.start || errors.end) && (
-                <p role="alert" className="mt-1 text-12 text-danger">
+                <p role="alert" className="mt-1 text-[12px] text-danger">
                   {errors.start?.message ?? errors.end?.message}
                 </p>
               )}
@@ -524,14 +524,14 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
                   />
                 )}
               />
-              <p className="mt-1 text-11p5 text-fg-subtle">
+              <p className="mt-1 text-[11.5px] text-fg-subtle">
                 Only users in these roles can apply the discount.
               </p>
-              {errors.roles && <p role="alert" className="mt-1 text-12 text-danger">{errors.roles.message}</p>}
+              {errors.roles && <p role="alert" className="mt-1 text-[12px] text-danger">{errors.roles.message}</p>}
             </div>
 
             <div className="sm:col-span-2">
-              <label className="inline-flex items-center gap-2 text-13">
+              <label className="inline-flex items-center gap-2 text-[13px]">
                 <span className="text-fg-muted">Status</span>
                 <Controller
                   control={control}
@@ -550,7 +550,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
           </div>
 
           {type === 'Configurable' && mode === 'create' && (
-            <div className="rounded-lg bg-brand-blue-soft/40 px-3 py-2 text-12 text-brand-blue ring-1 ring-inset ring-brand-blue/30">
+            <div className="rounded-lg bg-brand-blue-soft/40 px-3 py-2 text-[12px] text-brand-blue ring-1 ring-inset ring-brand-blue/30">
               Buy/Get rules are defined on the allocation screen after save,
               so different centres can inherit the same rule set.
             </div>
@@ -558,7 +558,7 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
 
 
           {mutation.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
               {(mutation.error as Error).message}
             </div>
           )}
@@ -610,7 +610,7 @@ function ValidRangePopover({
           disabled={disabled}
           aria-label="Valid date range"
           className={
-            'flex h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 text-left text-13 ring-1 ring-inset ring-hairline ' +
+            'flex h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 text-left text-[13px] ring-1 ring-inset ring-hairline ' +
             'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 ' +
             'disabled:cursor-not-allowed disabled:opacity-60'
           }
@@ -622,7 +622,7 @@ function ValidRangePopover({
       <PopoverContent className="w-[240px] p-3">
         <div className="space-y-2">
           <div>
-            <div className="mb-0.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">From</div>
+            <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">From</div>
             <Input
               type="date"
               aria-label="From"
@@ -631,7 +631,7 @@ function ValidRangePopover({
             />
           </div>
           <div>
-            <div className="mb-0.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">To</div>
+            <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">To</div>
             <Input
               type="date"
               aria-label="To"
@@ -646,7 +646,7 @@ function ValidRangePopover({
                 onStartChange('');
                 onEndChange('');
               }}
-              className="mt-1 text-11p5 font-medium text-fg-subtle hover:text-fg"
+              className="mt-1 text-[11.5px] font-medium text-fg-subtle hover:text-fg"
             >
               Clear
             </button>
@@ -716,7 +716,7 @@ function RolesMultiSelect({
           disabled={disabled}
           aria-label="Select roles"
           className={
-            'mt-1 flex min-h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 py-1 text-left text-13 ring-1 ring-inset ring-hairline ' +
+            'mt-1 flex min-h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 py-1 text-left text-[13px] ring-1 ring-inset ring-hairline ' +
             'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 ' +
             'disabled:cursor-not-allowed disabled:opacity-60'
           }
@@ -729,13 +729,13 @@ function RolesMultiSelect({
                 {visibleChips.map(([id, name]) => (
                   <span
                     key={id}
-                    className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-1.5 py-0.5 text-11p5 text-brand-blue"
+                    className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-1.5 py-0.5 text-[11.5px] text-brand-blue"
                   >
                     <span className="truncate max-w-[140px]">{name}</span>
                   </span>
                 ))}
                 {overflow > 0 && (
-                  <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-11p5 text-fg-muted ring-1 ring-inset ring-hairline">
+                  <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-[11.5px] text-fg-muted ring-1 ring-inset ring-hairline">
                     +{overflow} more
                   </span>
                 )}
@@ -756,13 +756,13 @@ function RolesMultiSelect({
               placeholder="Filter roles…"
               aria-label="Filter roles"
               autoFocus
-              className="h-8 w-full rounded-md bg-elevated pl-7 pr-2 text-12p5 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-8 w-full rounded-md bg-elevated pl-7 pr-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </div>
         </div>
         <ul className="max-h-60 overflow-y-auto p-1">
           {filtered.length === 0 ? (
-            <li className="px-2 py-1.5 text-12p5 text-fg-muted">No matches.</li>
+            <li className="px-2 py-1.5 text-[12.5px] text-fg-muted">No matches.</li>
           ) : (
             filtered.map(([id, name]) => {
               const idNum = Number(id);
@@ -772,7 +772,7 @@ function RolesMultiSelect({
                   <button
                     type="button"
                     onClick={() => toggle(idNum)}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-12p5 transition-colors hover:bg-surface"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors hover:bg-surface"
                   >
                     <input
                       type="checkbox"
@@ -788,7 +788,7 @@ function RolesMultiSelect({
             })
           )}
         </ul>
-        <div className="flex items-center justify-between border-t border-hairline p-2 text-11p5">
+        <div className="flex items-center justify-between border-t border-hairline p-2 text-[11.5px]">
           <button
             type="button"
             onClick={allChecked ? clearAll : selectAll}

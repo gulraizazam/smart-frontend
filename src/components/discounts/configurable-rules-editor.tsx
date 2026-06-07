@@ -130,7 +130,7 @@ export function ConfigurableRulesEditor({ value, onChange, catalog, disabled }: 
 
   return (
     <div className="space-y-4 rounded-lg ring-1 ring-inset ring-hairline">
-      <div className="border-b border-hairline px-4 py-2.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="border-b border-hairline px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
         Buy
       </div>
 
@@ -172,7 +172,7 @@ export function ConfigurableRulesEditor({ value, onChange, catalog, disabled }: 
       </div>
 
       <div className="flex items-center justify-between gap-2 border-y border-hairline px-4 py-2.5">
-        <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
           Get <span className="text-fg-muted">· {value.get_rows.length}</span>
         </div>
         <Button type="button" variant="secondary" size="sm" onClick={addRow} disabled={disabled}>
@@ -181,7 +181,7 @@ export function ConfigurableRulesEditor({ value, onChange, catalog, disabled }: 
       </div>
 
       {value.get_rows.length === 0 && (
-        <div className="px-4 pb-4 text-center text-12p5 text-fg-muted">
+        <div className="px-4 pb-4 text-center text-[12.5px] text-fg-muted">
           Add at least one GET row.
         </div>
       )}
@@ -190,7 +190,7 @@ export function ConfigurableRulesEditor({ value, onChange, catalog, disabled }: 
         {value.get_rows.map((row, idx) => (
           <div key={idx} className="grid grid-cols-[70px_1fr_140px_auto] items-center gap-3 px-4 py-3">
             <div>
-              <Label className="text-11">Sessions</Label>
+              <Label className="text-[11px]">Sessions</Label>
               <Select
                 aria-label={`GET row ${idx + 1} sessions`}
                 disabled={disabled}
@@ -203,7 +203,7 @@ export function ConfigurableRulesEditor({ value, onChange, catalog, disabled }: 
               </Select>
             </div>
             <div>
-              <Label className="text-11">Service</Label>
+              <Label className="text-[11px]">Service</Label>
               <ServicePickerPopover
                 catalog={catalog}
                 flatLookup={flatCatalog}
@@ -220,7 +220,7 @@ export function ConfigurableRulesEditor({ value, onChange, catalog, disabled }: 
               />
             </div>
             <div>
-              <Label className="text-11">Discount</Label>
+              <Label className="text-[11px]">Discount</Label>
               <Select
                 aria-label={`GET row ${idx + 1} disc type`}
                 disabled={disabled}
@@ -426,7 +426,7 @@ function ServicePickerPopover({
           type="button"
           disabled={disabled}
           className={
-            'flex h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 text-left text-13 ring-1 ring-inset ring-hairline ' +
+            'flex h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 text-left text-[13px] ring-1 ring-inset ring-hairline ' +
             'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 ' +
             'disabled:cursor-not-allowed disabled:opacity-60'
           }
