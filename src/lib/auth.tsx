@@ -151,6 +151,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     if (AUTH_MODE === 'cookie') {
+      // Optimistic boot: if a cached user is already present (a returning
+      // admin / a page refresh), render the app IMMEDIATELY and confirm or
+      // refresh the session via /api/user in the BACKGROUND. This avoids a
+      // blank "Loading…" while a slow /api/user resolves — the admin sees
+      // the dashboard (with per-panel skeletons) at once. A 401 from the
+      // background refresh still drops to login via the auth:expired
+      // listener; a network blip leaves the cached user in place. With no
+      // cached user we must confirm the session before showing anything.
+      if (cachedUser) finish();
+
       // Cookie mode: confirm or refresh the session via /api/user.
       // A 401 here clears the cache and drops to login; any network
       // error leaves the cached user in place so transient flaps
