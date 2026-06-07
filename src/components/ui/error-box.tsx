@@ -18,7 +18,7 @@ import { cn } from '@/lib/cn';
  *     is closed, no announcement needed: pass `aria-live="off"`).
  */
 const errorBoxVariants = cva(
-  'rounded-lg px-3 py-2 text-[12.5px] ring-1 ring-inset',
+  'rounded-lg px-3 py-2 text-12p5 ring-1 ring-inset',
   {
     variants: {
       tone: {

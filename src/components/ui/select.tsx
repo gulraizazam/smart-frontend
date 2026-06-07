@@ -216,7 +216,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => handleListKeyDown(e, filtered, activeIdx, setActiveIdx, commit, setOpen)}
                   placeholder="Search…"
-                  className="h-8 w-full rounded-md bg-surface pl-7 pr-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="h-8 w-full rounded-md bg-surface pl-7 pr-2 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 />
               </div>
             </div>
@@ -254,7 +254,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             className="overflow-y-auto overscroll-contain py-1 focus:outline-none"
           >
             {filtered.length === 0 ? (
-              <li className="px-3 py-6 text-center text-[12.5px] text-fg-subtle">No matches.</li>
+              <li className="px-3 py-6 text-center text-12p5 text-fg-subtle">No matches.</li>
             ) : (
               renderOptions(filtered, selectedValue, activeIdx, setActiveIdx, commit)
             )}
@@ -353,7 +353,7 @@ function renderOptions(
         <li
           key={`g-${opt.group}-${i}`}
           role="presentation"
-          className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle"
+          className="px-3 pt-2 pb-1 text-11 font-semibold uppercase tracking-wide text-fg-subtle"
         >
           {opt.group}
         </li>,
@@ -379,7 +379,7 @@ function renderOptions(
           if (!opt.disabled) commit(opt.value);
         }}
         className={cn(
-          'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px]',
+          'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-13',
           opt.disabled && 'opacity-50 cursor-not-allowed',
           !opt.disabled && active && 'bg-surface',
           selected && 'text-accent-cyan font-medium',

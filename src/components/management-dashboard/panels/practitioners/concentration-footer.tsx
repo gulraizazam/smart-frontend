@@ -35,15 +35,15 @@ export function ConcentrationFooter({ rows }: { rows: PeopleRow[] }) {
 
   return (
     <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3">
-      <div className="mb-2 flex items-baseline justify-between text-[12px] uppercase tracking-wide text-fg-subtle">
+      <div className="mb-2 flex items-baseline justify-between text-12 uppercase tracking-wide text-fg-subtle">
         <span>Concentration</span>
-        <span className="text-[12px] normal-case tracking-normal text-fg-subtle/80">
+        <span className="text-12 normal-case tracking-normal text-fg-subtle/80">
           cumulative share of revenue
         </span>
       </div>
       <div className="space-y-1.5">
         {cuts.map((c) => (
-          <div key={c.label} className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-3 text-[12px]">
+          <div key={c.label} className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-3 text-12">
             <span className="text-fg-subtle">{c.label}</span>
             <div className="relative h-2 rounded-full bg-slate-100">
               <div

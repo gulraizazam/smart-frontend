@@ -112,7 +112,7 @@ function ToastRow({ toast: t }: { toast: ToastItem }) {
             success/danger/warning, so there's no fixed "Something went
             wrong" header (which got confusing when a red toast is used
             for a *successful* destructive action, e.g. "User deleted"). */}
-        <div className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-white break-words">
+        <div className="min-w-0 flex-1 text-13 font-medium leading-snug text-white break-words">
           {t.message}
         </div>
         <button

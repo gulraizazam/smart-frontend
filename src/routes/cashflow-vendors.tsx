@@ -176,7 +176,7 @@ export default function CashFlowVendorsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Vendors</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view vendors.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view vendors.</p>
         </Card>
       </div>
     );
@@ -329,7 +329,7 @@ export default function CashFlowVendorsPage() {
               data-testid="quick-filters"
               className="flex flex-wrap items-center gap-1.5"
             >
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+              <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
                 Quick filters
               </span>
               <PresetChip
@@ -571,7 +571,7 @@ function VendorRail({
               aria-pressed={active}
               onClick={() => setSort(id)}
               className={cn(
-                'text-[11.5px] transition-colors focus:outline-none focus-visible:underline',
+                'text-11p5 transition-colors focus:outline-none focus-visible:underline',
                 active
                   ? 'font-semibold text-accent-cyan'
                   : 'text-fg-subtle hover:text-fg',
@@ -590,7 +590,7 @@ function VendorRail({
           aria-current={selectedVendorId == null ? 'true' : undefined}
           data-testid="rail-all-vendors"
           className={cn(
-            'group flex w-full cursor-pointer items-center gap-2 border-l-2 px-3 py-2 text-left text-[12.5px] font-medium transition-colors',
+            'group flex w-full cursor-pointer items-center gap-2 border-l-2 px-3 py-2 text-left text-12p5 font-medium transition-colors',
             selectedVendorId == null
               ? 'border-accent-cyan bg-accent-cyan/10 text-fg'
               : 'border-transparent text-fg hover:bg-surface',
@@ -623,7 +623,7 @@ function VendorRail({
         {!vendorsQuery.isLoading && vendors.length > 0 && (
           <div className="mt-1">
             <div className="px-3 py-1">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Vendors
               </h4>
             </div>
@@ -652,16 +652,16 @@ function VendorRail({
                   >
                     <Store className={cn('size-3.5 shrink-0', selected ? 'text-accent-cyan' : 'text-fg-subtle')} />
                     <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                      <span className="min-w-0 truncate text-[12.5px] font-medium text-fg">{v.name}</span>
-                      {!v.is_active && <Badge variant="neutral" className="text-[11px]">inactive</Badge>}
+                      <span className="min-w-0 truncate text-12p5 font-medium text-fg">{v.name}</span>
+                      {!v.is_active && <Badge variant="neutral" className="text-11">inactive</Badge>}
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <CurrencyFigure
                         amount={Number(v.cached_balance ?? 0)}
                         className="justify-end"
-                        symbolClassName="text-[11px]"
+                        symbolClassName="text-11"
                         valueClassName={cn(
-                          'text-[12px]',
+                          'text-12',
                           Number(v.cached_balance ?? 0) > 0 ? 'text-danger' : 'text-fg-muted',
                         )}
                       />
@@ -686,13 +686,13 @@ function VendorRail({
         )}
 
         {!vendorsQuery.isLoading && vendors.length === 0 && (
-          <p className="px-3 py-6 text-center text-[12px] text-fg-subtle">No vendors match.</p>
+          <p className="px-3 py-6 text-center text-12 text-fg-subtle">No vendors match.</p>
         )}
 
         {requests.length > 0 && (
           <div className="mt-2 border-t border-hairline pt-2">
             <div className="flex items-center justify-between px-3 py-1">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Pending requests
                 <span className="ml-1 text-fg-subtle/70">{requests.length}</span>
               </h4>
@@ -700,7 +700,7 @@ function VendorRail({
                 <button
                   type="button"
                   onClick={onAddRequest}
-                  className="text-[11px] font-medium text-accent-cyan hover:underline"
+                  className="text-11 font-medium text-accent-cyan hover:underline"
                 >
                   + Request
                 </button>
@@ -717,8 +717,8 @@ function VendorRail({
                 >
                   <Inbox className="size-3.5 shrink-0 text-fg-subtle" />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="min-w-0 truncate text-[12.5px] font-medium text-fg">{r.name}</span>
-                    <span className="truncate text-[11px] text-fg-subtle">
+                    <span className="min-w-0 truncate text-12p5 font-medium text-fg">{r.name}</span>
+                    <span className="truncate text-11 text-fg-subtle">
                       by {r.requester?.name ?? '—'}
                     </span>
                   </span>
@@ -727,7 +727,7 @@ function VendorRail({
               ))}
             </div>
             {!canManage && (
-              <p className="px-3 py-1 text-[11px] text-fg-subtle">Review-only — an admin approves these.</p>
+              <p className="px-3 py-1 text-11 text-fg-subtle">Review-only — an admin approves these.</p>
             )}
           </div>
         )}
@@ -765,7 +765,7 @@ function KpiStat({
 }) {
   return (
     <div className={cn('min-w-0', className)}>
-      <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+      <div className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         {label}
       </div>
       <div className="mt-0.5">{children}</div>
@@ -776,7 +776,7 @@ function KpiStat({
 /** The +/-/= glyphs that make the Opening→Outstanding math explicit. */
 function KpiOp({ children }: { children: React.ReactNode }) {
   return (
-    <span aria-hidden className="self-end pb-1 text-[15px] font-medium text-fg-subtle/60">
+    <span aria-hidden className="self-end pb-1 text-15 font-medium text-fg-subtle/60">
       {children}
     </span>
   );
@@ -820,13 +820,13 @@ function VendorPanelHeader({
               </span>
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-semibold tracking-tight">{vendor.name}</h2>
-                <p className="mt-0.5 flex flex-wrap gap-x-3 truncate text-[11.5px] text-fg-subtle">
+                <p className="mt-0.5 flex flex-wrap gap-x-3 truncate text-11p5 text-fg-subtle">
                   {vendor.contact_person && <span>{vendor.contact_person}</span>}
                   {vendor.phone && <span>{vendor.phone}</span>}
                   {vendor.payment_terms && (
                     <span className="capitalize">Terms: {vendor.payment_terms.replace(/_/g, ' ')}</span>
                   )}
-                  {!vendor.is_active && <Badge variant="neutral" className="text-[11px]">Inactive</Badge>}
+                  {!vendor.is_active && <Badge variant="neutral" className="text-11">Inactive</Badge>}
                 </p>
               </div>
             </div>
@@ -868,29 +868,29 @@ function VendorPanelHeader({
             <KpiStat label="Opening balance">
               <CurrencyFigure
                 amount={Number(data.opening_balance ?? 0)}
-                symbolClassName="text-[11px]"
-                valueClassName="text-[16px] text-fg-muted"
+                symbolClassName="text-11"
+                valueClassName="text-16 text-fg-muted"
               />
             </KpiStat>
             <KpiOp>+</KpiOp>
             <KpiStat label="Period orders">
               <span className="inline-flex items-baseline text-danger">
-                <span className="mr-0.5 text-[13px]">+</span>
+                <span className="mr-0.5 text-13">+</span>
                 <CurrencyFigure
                   amount={Number(data.period_stats.total_purchases ?? 0)}
-                  symbolClassName="text-[11px]"
-                  valueClassName="text-[16px] text-danger"
+                  symbolClassName="text-11"
+                  valueClassName="text-16 text-danger"
                 />
               </span>
             </KpiStat>
             <KpiOp>−</KpiOp>
             <KpiStat label="Period payments">
               <span className="inline-flex items-baseline text-success">
-                <span className="mr-0.5 text-[13px]">−</span>
+                <span className="mr-0.5 text-13">−</span>
                 <CurrencyFigure
                   amount={Number(data.period_stats.total_payments ?? 0)}
-                  symbolClassName="text-[11px]"
-                  valueClassName="text-[16px] text-success"
+                  symbolClassName="text-11"
+                  valueClassName="text-16 text-success"
                 />
               </span>
             </KpiStat>
@@ -901,8 +901,8 @@ function VendorPanelHeader({
             >
               <CurrencyFigure
                 amount={Number(data.closing_balance ?? 0)}
-                symbolClassName="text-[12px]"
-                valueClassName="text-[22px] font-bold text-fg"
+                symbolClassName="text-12"
+                valueClassName="text-22 font-bold text-fg"
               />
             </KpiStat>
           </div>
@@ -948,18 +948,18 @@ function VendorTxTable({
                 overflow into Vendor. Vendor's extra width comes from
                 Description (the only column that truncates), never from
                 a fixed-content column. */}
-            <TableHead className="h-10 w-[12%] pl-5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
+            <TableHead className="h-10 w-[12%] pl-5 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
             {unified && (
-              <TableHead className="h-10 w-[20%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Vendor</TableHead>
+              <TableHead className="h-10 w-[20%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Vendor</TableHead>
             )}
-            <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Description</TableHead>
-            <TableHead className="h-10 w-[10%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+            <TableHead className="h-10 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Description</TableHead>
+            <TableHead className="h-10 w-[10%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
             {!unified && (
-              <TableHead className="h-10 w-[11%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Branch</TableHead>
+              <TableHead className="h-10 w-[11%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Branch</TableHead>
             )}
-            <TableHead className={cn('h-10 text-end whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-fg-subtle', unified ? 'w-[15%]' : 'w-[13%]')}>Amount</TableHead>
+            <TableHead className={cn('h-10 text-end whitespace-nowrap text-11 font-semibold uppercase tracking-wide text-fg-subtle', unified ? 'w-[15%]' : 'w-[13%]')}>Amount</TableHead>
             {!unified && (
-              <TableHead className="h-10 w-[14%] pr-5 text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Balance</TableHead>
+              <TableHead className="h-10 w-[14%] pr-5 text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">Balance</TableHead>
             )}
           </TableRow>
         </TableHeader>
@@ -975,7 +975,7 @@ function VendorTxTable({
 
           {!loading && rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={cols} className="py-12 text-center text-[12.5px] text-fg-muted">
+              <TableCell colSpan={cols} className="py-12 text-center text-12p5 text-fg-muted">
                 {anyFilter ? 'No transactions match these filters.' : 'No vendor transactions yet.'}
               </TableCell>
             </TableRow>
@@ -1009,7 +1009,7 @@ function VendorTxTable({
                     <DateTimeCell value={tx.transaction_date} dateOnly />
                   </TableCell>
                   {unified && (
-                    <TableCell className="text-[12.5px] font-medium text-fg">
+                    <TableCell className="text-12p5 font-medium text-fg">
                       {/* Wider column + hard 2-line clamp keeps every row
                           the same height; long names ellipsize with the
                           full value on hover (matches the patient tables'
@@ -1024,8 +1024,8 @@ function VendorTxTable({
                   )}
                   <TableCell>
                     <div className="min-w-0">
-                      <div className="truncate text-[13px] font-medium text-fg">{primaryDesc}</div>
-                      <div className="truncate text-[11px] text-fg-subtle">
+                      <div className="truncate text-13 font-medium text-fg">{primaryDesc}</div>
+                      <div className="truncate text-11 text-fg-subtle">
                         {expense
                           ? `Payment #${tx.expense_id}`
                           : tx.reference_no && `Ref: ${tx.reference_no}`}
@@ -1040,39 +1040,39 @@ function VendorTxTable({
                     {isPurchase ? (
                       <Badge
                         variant={tx.status === 'delivered' ? 'success' : 'warning'}
-                        className="text-[11px]"
+                        className="text-11"
                       >
                         {tx.status === 'delivered' ? 'Delivered' : 'Awaiting delivery'}
                       </Badge>
                     ) : (
-                      <span className="text-[12px] text-fg-subtle">—</span>
+                      <span className="text-12 text-fg-subtle">—</span>
                     )}
                   </TableCell>
                   {!unified && (
-                    <TableCell className="text-[12px] text-fg-muted">{branchLabel}</TableCell>
+                    <TableCell className="text-12 text-fg-muted">{branchLabel}</TableCell>
                   )}
                   <TableCell className={cn('whitespace-nowrap text-end tabular-nums', unified && 'pr-5')}>
                     <span className="sr-only">{txTypeLabel(tx)}</span>
                     <span className={cn('inline-flex items-baseline justify-end', tone)}>
-                      <span className="mr-px text-[12px]" aria-hidden>
+                      <span className="mr-px text-12" aria-hidden>
                         {sign}
                       </span>
                       <CurrencyFigure
                         amount={Number(tx.amount)}
-                        symbolClassName="text-[11px]"
-                        valueClassName={cn('text-[13px]', tone)}
+                        symbolClassName="text-11"
+                        valueClassName={cn('text-13', tone)}
                       />
                     </span>
                   </TableCell>
                   {!unified && (
-                    <TableCell className="pr-5 text-end text-[12.5px] tabular-nums text-fg-muted">
+                    <TableCell className="pr-5 text-end text-12p5 tabular-nums text-fg-muted">
                       {tx.running_balance != null ? (
                         <CurrencyFigure
                           amount={Number(tx.running_balance)}
                           className="justify-end"
-                          symbolClassName="text-[11px]"
+                          symbolClassName="text-11"
                           valueClassName={cn(
-                            'text-[12.5px]',
+                            'text-12p5',
                             Number(tx.running_balance) > 0 ? 'text-warning' : 'text-fg-muted',
                           )}
                         />
@@ -1092,7 +1092,7 @@ function VendorTxTable({
         </TableBody>
       </Table>
       {!loading && rows.length > 0 && (
-        <p className="px-5 py-2 text-[11px] text-fg-subtle">
+        <p className="px-5 py-2 text-11 text-fg-subtle">
           <span className="text-danger">+</span> order (increases what we owe) ·{' '}
           <span className="text-success">-</span> payment
           {!unified &&
@@ -1113,8 +1113,8 @@ function VendorTxTable({
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[120px_1fr] items-start gap-2">
-      <dt className="text-[11.5px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
-      <dd className="text-[13px] text-fg">{value}</dd>
+      <dt className="text-11p5 font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dd className="text-13 text-fg">{value}</dd>
     </div>
   );
 }
@@ -1143,7 +1143,7 @@ function VendorTxDetailContent({
     <>
       <div className="border-b border-hairline px-6 py-4">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-accent-cyan-hover">
+          <span className="text-11 font-semibold uppercase tracking-wide text-accent-cyan-hover">
             {txTypeLabel(tx)}
           </span>
         </div>
@@ -1151,7 +1151,7 @@ function VendorTxDetailContent({
         <div className="mt-1">
           <CurrencyFigure
             amount={Number(tx.amount)}
-            valueClassName={cn('text-[15px] font-semibold', txTone(tx))}
+            valueClassName={cn('text-15 font-semibold', txTone(tx))}
           />
         </div>
         {/* The type is already the eyebrow above (txTypeLabel → "Order"
@@ -1201,7 +1201,7 @@ function VendorTxDetailContent({
               value={
                 <Link
                   to={`/cashflow/expenses?focus=${tx.expense_id}`}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-12 font-medium text-fg transition-colors hover:text-accent-cyan"
                 >
                   <Receipt className="size-3.5" /> Payment #{tx.expense_id} — manage it there
                 </Link>
@@ -1218,7 +1218,7 @@ function VendorTxDetailContent({
                       href={tx.attachment_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan"
+                      className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-12 font-medium text-fg transition-colors hover:text-accent-cyan"
                     >
                       <ExternalLink className="size-3.5" /> Drive link
                     </a>
@@ -1253,7 +1253,7 @@ function VendorTxDetailContent({
 
         {canAudit && (
           <div className="mt-6 border-t border-hairline pt-4">
-            <h3 className="mb-3 flex items-center gap-2 text-[12.5px] font-semibold text-fg">
+            <h3 className="mb-3 flex items-center gap-2 text-12p5 font-semibold text-fg">
               <History className="size-3.5 text-fg-muted" /> Audit trail
             </h3>
             <AuditTrailTimeline

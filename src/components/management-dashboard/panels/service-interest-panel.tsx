@@ -44,7 +44,7 @@ export function ServiceInterestPanel() {
             return (
               <li
                 key={r.service_id}
-                className="grid grid-cols-[minmax(0,5rem)_minmax(0,1fr)_auto] items-center gap-2 text-[12px] leading-tight"
+                className="grid grid-cols-[minmax(0,5rem)_minmax(0,1fr)_auto] items-center gap-2 text-12 leading-tight"
               >
                 <span className="truncate font-medium text-slate-700" title={r.service_name}>
                   {r.service_name}

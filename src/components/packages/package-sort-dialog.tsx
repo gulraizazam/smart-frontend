@@ -104,7 +104,7 @@ export function PackageSortDialog({ open, onOpenChange }: Props) {
             </div>
           )}
           {!tree.isLoading && items.length === 0 && (
-            <div className="p-6 text-center text-[13px] text-fg-muted">No packages to sort.</div>
+            <div className="p-6 text-center text-13 text-fg-muted">No packages to sort.</div>
           )}
           {!tree.isLoading && items.length > 0 && (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -120,7 +120,7 @@ export function PackageSortDialog({ open, onOpenChange }: Props) {
         </div>
 
         {save.error && (
-          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
             Couldn’t save order: {(save.error as Error).message}
           </div>
         )}
@@ -163,7 +163,7 @@ function PackageRow({ pkg }: { pkg: PackageSortItem }) {
         >
           <GripVertical className="size-3.5" />
         </button>
-        <div className="flex-1 truncate text-[13px] font-medium text-fg">{pkg.name}</div>
+        <div className="flex-1 truncate text-13 font-medium text-fg">{pkg.name}</div>
       </div>
     </li>
   );

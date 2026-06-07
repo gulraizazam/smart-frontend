@@ -135,7 +135,7 @@ export default function VouchersPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Vouchers</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view vouchers.
           </p>
         </Card>
@@ -149,7 +149,7 @@ export default function VouchersPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Vouchers</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> issued
             </span>
           )}
@@ -218,7 +218,7 @@ export default function VouchersPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -229,22 +229,22 @@ export default function VouchersPage() {
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="h-10 pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Patient
               </TableHead>
-              <TableHead className="h-10 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Voucher type
               </TableHead>
-              <TableHead className="h-10 w-[120px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 w-[120px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Total
               </TableHead>
-              <TableHead className="hidden h-10 w-[120px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle md:table-cell">
+              <TableHead className="hidden h-10 w-[120px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle md:table-cell">
                 Consumed
               </TableHead>
-              <TableHead className="h-10 w-[140px] text-end text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableHead className="h-10 w-[140px] text-end text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Balance
               </TableHead>
-              <TableHead className="hidden h-10 w-[180px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
+              <TableHead className="hidden h-10 w-[180px] text-11 font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
                 Issued
               </TableHead>
               <TableHead className="h-10 w-[150px] pr-3 text-end" />
@@ -281,34 +281,34 @@ export default function VouchersPage() {
                       <div className="min-w-0">
                         <Link
                           to={`/patients/${row.patient_id}?tab=vouchers`}
-                          className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+                          className="block truncate text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
                         >
                           {row.name || `#${row.patient_id}`}
                         </Link>
                         {row.phone && (
-                          <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+                          <div className="mt-0.5 truncate text-11p5 text-fg-subtle nums-tabular">
                             {row.phone}
                           </div>
                         )}
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5 text-[13px] text-fg-muted">
+                  <TableCell className="py-2.5 text-13 text-fg-muted">
                     <div className="truncate" title={row.voucher_type ?? undefined}>
                       {row.voucher_type || '—'}
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end text-[12.5px] nums-tabular text-fg">
+                  <TableCell className="py-2.5 text-end text-12p5 nums-tabular text-fg">
                     {formatCurrency(total)}
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-end text-[12.5px] nums-tabular md:table-cell">
+                  <TableCell className="hidden py-2.5 text-end text-12p5 nums-tabular md:table-cell">
                     {consumed > 0 ? (
                       <span className="text-fg-muted">{formatCurrency(consumed)}</span>
                     ) : (
                       <span className="text-fg-subtle">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="py-2.5 text-end text-[12.5px] nums-tabular">
+                  <TableCell className="py-2.5 text-end text-12p5 nums-tabular">
                     {consumed === 0 ? (
                       <Badge variant="success" dot>{formatCurrency(balance)}</Badge>
                     ) : balance <= 0 ? (
@@ -317,7 +317,7 @@ export default function VouchersPage() {
                       <span className="font-medium text-fg">{formatCurrency(balance)}</span>
                     )}
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted xl:table-cell">
+                  <TableCell className="hidden py-2.5 text-12p5 text-fg-muted xl:table-cell">
                     {row.created_at || '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
@@ -358,10 +358,10 @@ export default function VouchersPage() {
                 <TableCell colSpan={7} className="py-10 text-center">
                   <div className="mx-auto flex max-w-md flex-col items-center justify-center text-center">
                     <Ticket className="size-5 text-fg-subtle" />
-                    <div className="mt-2 text-[13px] font-medium text-fg">
+                    <div className="mt-2 text-13 font-medium text-fg">
                       {hasFilters ? 'No vouchers match your filters.' : 'No vouchers issued yet.'}
                     </div>
-                    <div className="mt-1 text-[12px] text-fg-muted">
+                    <div className="mt-1 text-12 text-fg-muted">
                       {hasFilters
                         ? 'Try clearing the search or filter.'
                         : 'Issue one with the button above, or assign from a patient profile.'}
@@ -376,12 +376,12 @@ export default function VouchersPage() {
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2 text-[12px] text-fg-muted nums-tabular">
+          <div className="flex items-center gap-2 text-12 text-fg-muted nums-tabular">
             <span>{(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}</span>
             <select
               value={perPage}
               onChange={(e) => setPerPage(Number(e.target.value))}
-              className="h-7 rounded-md bg-elevated px-1.5 text-[12px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-7 rounded-md bg-elevated px-1.5 text-12 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             >
               {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}/page</option>)}
             </select>
@@ -390,7 +390,7 @@ export default function VouchersPage() {
             <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               <ChevronLeft className="size-3.5" /> Prev
             </Button>
-            <div className="px-2 text-[12px] text-fg-muted">
+            <div className="px-2 text-12 text-fg-muted">
               Page <span className="font-medium text-fg">{page}</span> of {totalPages}
             </div>
             <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>

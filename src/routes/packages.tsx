@@ -148,7 +148,7 @@ export default function PackagesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Packages</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view packages.
           </p>
         </Card>
@@ -162,7 +162,7 @@ export default function PackagesPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Packages</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -250,12 +250,12 @@ export default function PackagesPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
-                <TableHead className="w-[90px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Services</TableHead>
-                <TableHead className="hidden w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Regular</TableHead>
-                <TableHead className="w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Price</TableHead>
-                <TableHead className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right xl:table-cell">You save</TableHead>
-                <TableHead className="w-[110px] pl-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+                <TableHead className="pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
+                <TableHead className="w-[90px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right">Services</TableHead>
+                <TableHead className="hidden w-[130px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Regular</TableHead>
+                <TableHead className="w-[130px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right">Price</TableHead>
+                <TableHead className="hidden w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right xl:table-cell">You save</TableHead>
+                <TableHead className="w-[110px] pl-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
                 <TableHead className="w-[140px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
@@ -276,26 +276,26 @@ export default function PackagesPage() {
                   <TableCell className="py-2.5 pl-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-[13px] font-medium text-fg">{row.name}</span>
+                        <span className="truncate text-13 font-medium text-fg">{row.name}</span>
                         {row.apply_discount === 'Yes' && <Badge variant="brand">Discount</Badge>}
                       </div>
                       {(row.start || row.end) && (
-                        <div className="mt-0.5 text-[11.5px] text-fg-subtle">
+                        <div className="mt-0.5 text-11p5 text-fg-subtle">
                           {row.start ?? '—'} → {row.end ?? '—'}
                         </div>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5 text-right nums-tabular text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-right nums-tabular text-12p5 text-fg-muted">
                     {row.total_services}
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-right nums-tabular text-[12.5px] text-fg-subtle line-through lg:table-cell">
+                  <TableCell className="hidden py-2.5 text-right nums-tabular text-12p5 text-fg-subtle line-through lg:table-cell">
                     {row.regular_price}
                   </TableCell>
-                  <TableCell className="py-2.5 text-right nums-tabular text-[13px] font-medium text-fg">
+                  <TableCell className="py-2.5 text-right nums-tabular text-13 font-medium text-fg">
                     {row.price}
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-right nums-tabular text-[12.5px] text-success xl:table-cell">
+                  <TableCell className="hidden py-2.5 text-right nums-tabular text-12p5 text-success xl:table-cell">
                     {row.you_save || '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pl-2">
@@ -345,10 +345,10 @@ export default function PackagesPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <div className="truncate text-[14px] font-medium text-fg">{row.name}</div>
+                    <div className="truncate text-14 font-medium text-fg">{row.name}</div>
                     {row.apply_discount === 'Yes' && <Badge variant="brand">Discount</Badge>}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-12 text-fg-subtle">
                     <span>{row.total_services} services</span>
                     <span className="nums-tabular line-through">{row.regular_price}</span>
                     <span className="nums-tabular font-medium text-fg">{row.price}</span>
@@ -380,10 +380,10 @@ export default function PackagesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No packages match your filters' : 'No packages yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Package multiple services at a discounted price to offer as a package.'}
@@ -534,7 +534,7 @@ function SingleDateEditor({
   useEffect(() => setLocal(value), [value]);
   return (
     <div className="flex flex-col">
-      <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="border-b border-hairline px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
         {title}
       </div>
       <div className="flex flex-col gap-2 p-3">
@@ -542,7 +542,7 @@ function SingleDateEditor({
           type="date"
           value={local}
           onChange={(e) => setLocal(e.target.value)}
-          className="h-9 rounded-lg bg-surface px-2.5 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-accent-cyan/50"
+          className="h-9 rounded-lg bg-surface px-2.5 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-accent-cyan/50"
         />
         <div className="flex items-center justify-between gap-2 pt-1">
           <button
@@ -551,7 +551,7 @@ function SingleDateEditor({
               setLocal('');
               onApply('');
             }}
-            className="text-[12px] font-medium text-fg-subtle transition-colors hover:text-fg"
+            className="text-12 font-medium text-fg-subtle transition-colors hover:text-fg"
           >
             Clear
           </button>
@@ -560,7 +560,7 @@ function SingleDateEditor({
               type="button"
               disabled={!local}
               onClick={() => onApply(local)}
-              className="rounded-md bg-accent-cyan px-3 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-accent-cyan-hover disabled:opacity-50 disabled:pointer-events-none"
+              className="rounded-md bg-accent-cyan px-3 py-1.5 text-12p5 font-medium text-white transition-colors hover:bg-accent-cyan-hover disabled:opacity-50 disabled:pointer-events-none"
             >
               Apply
             </button>

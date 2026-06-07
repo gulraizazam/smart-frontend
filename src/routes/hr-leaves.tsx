@@ -204,7 +204,7 @@ export default function HrLeavesPage() {
                 type="button"
                 onClick={() => dispatch(setView('list'))}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
+                  'inline-flex h-7 items-center gap-1 rounded-md px-2 text-12 font-medium transition-colors',
                   view === 'list' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
                 )}
               >
@@ -214,7 +214,7 @@ export default function HrLeavesPage() {
                 type="button"
                 onClick={() => dispatch(setView('calendar'))}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium transition-colors',
+                  'inline-flex h-7 items-center gap-1 rounded-md px-2 text-12 font-medium transition-colors',
                   view === 'calendar' ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg',
                 )}
               >
@@ -278,7 +278,7 @@ export default function HrLeavesPage() {
             onChange={(e) => setNameInput(e.target.value)}
             placeholder="Search employee name…"
             aria-label="Filter by employee"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {nameInput && (
             <button
@@ -341,7 +341,7 @@ export default function HrLeavesPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -412,26 +412,26 @@ export default function HrLeavesPage() {
                         <button
                           type="button"
                           onClick={() => dispatch(openDialog({ kind: 'detail', applicationId: r.id }))}
-                          className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                          className="block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                         >
                           {employeeName}
                         </button>
                         {designation && (
-                          <div className="truncate text-[11px] text-fg-subtle">{designation}</div>
+                          <div className="truncate text-11 text-fg-subtle">{designation}</div>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                    <TableCell className="py-2.5 text-12p5 text-fg-muted">
                       <span className="truncate">{leaveTypeName}</span>
                       {r.duration_label && (
-                        <div className="text-[11px] text-fg-subtle">{r.duration_label}</div>
+                        <div className="text-11 text-fg-subtle">{r.duration_label}</div>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{formatDate(r.start_date)}</TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted">{formatDate(r.end_date)}</TableCell>
-                    <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+                    <TableCell className="py-2.5 text-12p5 text-fg-muted">{formatDate(r.start_date)}</TableCell>
+                    <TableCell className="py-2.5 text-12p5 text-fg-muted">{formatDate(r.end_date)}</TableCell>
+                    <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
                       {r.total_days}
-                      {hoursDisplay && <span className="ml-1 text-[11px] text-fg-subtle">· {hoursDisplay}</span>}
+                      {hoursDisplay && <span className="ml-1 text-11 text-fg-subtle">· {hoursDisplay}</span>}
                     </TableCell>
                     <TableCell className="py-2.5">
                       <StatusBadge status={r.status} />
@@ -476,7 +476,7 @@ export default function HrLeavesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Calendar className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No applications match your filters' : 'No leave applications yet'}
             </h3>
           </div>
@@ -612,7 +612,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );
@@ -644,11 +644,11 @@ function SummaryCard({
         <Icon className="size-4" />
       </div>
       <div className="min-w-0">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
+        <div className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
         {loading ? (
           <Skeleton className="mt-0.5 h-5 w-10" />
         ) : (
-          <div className="text-[16px] font-semibold nums-tabular text-fg">
+          <div className="text-16 font-semibold nums-tabular text-fg">
             {(value ?? 0).toLocaleString()}
           </div>
         )}

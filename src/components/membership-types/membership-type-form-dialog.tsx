@@ -172,7 +172,7 @@ export function MembershipTypeFormDialog({ membershipTypeId, open, onOpenChange 
 
         <div className="px-5 py-4 space-y-3 max-h-[65vh] overflow-y-auto">
           {isEdit && editData.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+            <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Loading…
             </div>
           )}
@@ -232,7 +232,7 @@ export function MembershipTypeFormDialog({ membershipTypeId, open, onOpenChange 
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </Select>
-            <p className="mt-1 text-[11.5px] text-fg-subtle">
+            <p className="mt-1 text-11p5 text-fg-subtle">
               Optional. Set this when the new tier is a renewal of an existing one — patients with the parent will be offered this as a renewal option.
             </p>
           </div>
@@ -240,7 +240,7 @@ export function MembershipTypeFormDialog({ membershipTypeId, open, onOpenChange 
           {isEdit && activeDiscounts.length > 0 && (
             <div>
               <Label>Discounts</Label>
-              <p className="mb-1.5 text-[11.5px] text-fg-subtle">
+              <p className="mb-1.5 text-11p5 text-fg-subtle">
                 Discounts members of this tier qualify for. Only currently-active discounts are listed.
               </p>
               <div className="max-h-[200px] overflow-y-auto rounded-lg ring-1 ring-inset ring-hairline">
@@ -249,7 +249,7 @@ export function MembershipTypeFormDialog({ membershipTypeId, open, onOpenChange 
                   return (
                     <label
                       key={d.id}
-                      className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] text-fg hover:bg-surface"
+                      className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-13 text-fg hover:bg-surface"
                     >
                       <input
                         type="checkbox"
@@ -266,7 +266,7 @@ export function MembershipTypeFormDialog({ membershipTypeId, open, onOpenChange 
           )}
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

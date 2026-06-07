@@ -106,20 +106,20 @@ export function OrderRefundDialog({ orderId, open, onOpenChange }: Props) {
 
         <div className="px-5 py-4 space-y-3 max-h-[60vh] overflow-y-auto">
           {data.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+            <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Loading order…
             </div>
           )}
 
           {!data.isLoading && lines.length === 0 && (
-            <div className="rounded-lg border border-dashed border-hairline px-4 py-8 text-center text-[12.5px] text-fg-muted">
+            <div className="rounded-lg border border-dashed border-hairline px-4 py-8 text-center text-12p5 text-fg-muted">
               No refundable lines on this order.
             </div>
           )}
 
           {lines.length > 0 && (
             <div className="rounded-lg ring-1 ring-inset ring-hairline">
-              <div className="grid grid-cols-[1fr_90px_90px] gap-2 border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <div className="grid grid-cols-[1fr_90px_90px] gap-2 border-b border-hairline px-3 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 <div>Item</div>
                 <div className="text-end">Available</div>
                 <div className="text-end">Refund qty</div>
@@ -129,11 +129,11 @@ export function OrderRefundDialog({ orderId, open, onOpenChange }: Props) {
                 return (
                   <div
                     key={(line.id ?? i) + '-' + i}
-                    className="grid grid-cols-[1fr_90px_90px] items-center gap-2 px-3 py-2 text-[12.5px]"
+                    className="grid grid-cols-[1fr_90px_90px] items-center gap-2 px-3 py-2 text-12p5"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-fg">{line.product_name ?? `Product #${line.product_id ?? '—'}`}</div>
-                      <div className="text-[11.5px] text-fg-subtle nums-tabular">
+                      <div className="text-11p5 text-fg-subtle nums-tabular">
                         @ {Number(line.price ?? 0).toLocaleString()}
                       </div>
                     </div>
@@ -166,14 +166,14 @@ export function OrderRefundDialog({ orderId, open, onOpenChange }: Props) {
           </div>
 
           {totalRefund > 0 && (
-            <div className="rounded-lg bg-surface/50 px-3 py-2 text-[12.5px] flex items-center justify-between">
+            <div className="rounded-lg bg-surface/50 px-3 py-2 text-12p5 flex items-center justify-between">
               <span className="text-fg-muted">Refund total</span>
               <span className="font-medium text-fg nums-tabular">{totalRefund.toLocaleString()}</span>
             </div>
           )}
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

@@ -131,7 +131,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
                 setFile(e.target.files?.[0] ?? null);
                 setErrorMessage(null);
               }}
-              className="block w-full text-[13px] file:mr-3 file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-fg hover:file:bg-elevated"
+              className="block w-full text-13 file:mr-3 file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-13 file:font-medium file:text-fg hover:file:bg-elevated"
             />
             <a
               // SPA-owned copy under /SampleLeads.csv (was
@@ -141,13 +141,13 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
               href={`${import.meta.env.BASE_URL}SampleLeads.csv`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[12px] text-accent-cyan hover:underline"
+              className="inline-flex items-center gap-1 text-12 text-accent-cyan hover:underline"
             >
               <Download className="size-3" /> Download sample template
             </a>
           </div>
 
-          <label className="flex items-start gap-2 text-[13px]">
+          <label className="flex items-start gap-2 text-13">
             <input
               type="checkbox"
               checked={updateRecords}
@@ -162,7 +162,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
             />
             <span>
               <span className="font-medium">Update existing records</span>
-              <span className="block text-[12px] text-fg-muted">
+              <span className="block text-12 text-fg-muted">
                 When phone matches an existing lead, overwrite its fields instead of skipping.
               </span>
             </span>
@@ -170,7 +170,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
 
           <label
             className={
-              'flex items-start gap-2 text-[13px] transition-opacity ' +
+              'flex items-start gap-2 text-13 transition-opacity ' +
               (updateRecords ? '' : 'opacity-50')
             }
           >
@@ -183,7 +183,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
             />
             <span>
               <span className="font-medium">Skip lead statuses</span>
-              <span className="block text-[12px] text-fg-muted">
+              <span className="block text-12 text-fg-muted">
                 Preserve each existing lead's current status during update.
                 {!updateRecords && ' Enable "Update existing records" to use this.'}
               </span>
@@ -193,7 +193,7 @@ export function LeadImportDialog({ open, onOpenChange }: LeadImportDialogProps) 
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger"
+              className="rounded-md bg-danger/10 px-3 py-2 text-12p5 text-danger"
             >
               {errorMessage}
             </div>

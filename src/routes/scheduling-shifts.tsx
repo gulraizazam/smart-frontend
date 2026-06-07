@@ -219,7 +219,7 @@ export default function SchedulingShiftsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Scheduling Shifts</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to manage schedules.
           </p>
         </Card>
@@ -235,7 +235,7 @@ export default function SchedulingShiftsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Scheduling Shifts</h1>
-          <span className="text-[13px] text-fg-subtle">Plan when each resource is available.</span>
+          <span className="text-13 text-fg-subtle">Plan when each resource is available.</span>
         </div>
         {(canCreate || canDelete) && (
           <DropdownMenu>
@@ -296,7 +296,7 @@ export default function SchedulingShiftsPage() {
             <Button variant="secondary" size="sm" onClick={goPrev} aria-label="Previous week">
               <ChevronLeft className="size-3.5" />
             </Button>
-            <div className="px-2 min-w-[200px] text-center text-[13px] font-medium text-fg nums-tabular">
+            <div className="px-2 min-w-[200px] text-center text-13 font-medium text-fg nums-tabular">
               {label}
             </div>
             <Button variant="secondary" size="sm" onClick={goNext} aria-label="Next week">
@@ -315,15 +315,15 @@ export default function SchedulingShiftsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <MapPin className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">Pick a location to view the schedule</h3>
-            <p className="mt-1 text-[12.5px] text-fg-subtle">
+            <h3 className="mt-4 text-14 font-medium text-fg">Pick a location to view the schedule</h3>
+            <p className="mt-1 text-12p5 text-fg-subtle">
               Each centre keeps its own resource roster and rotas.
             </p>
           </div>
         ) : shiftsQ.isLoading ? (
           <ScheduleGridSkeleton />
         ) : shiftsQ.error ? (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load schedule: {(shiftsQ.error as Error).message}
           </div>
         ) : resources.length === 0 ? (
@@ -331,10 +331,10 @@ export default function SchedulingShiftsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Stethoscope className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               No doctors allocated to this location yet
             </h3>
-            <p className="mt-1 text-[12.5px] text-fg-subtle">
+            <p className="mt-1 text-12p5 text-fg-subtle">
               Allocate a doctor to this centre first, then come back to set their schedule.
             </p>
           </div>
@@ -349,7 +349,7 @@ export default function SchedulingShiftsPage() {
               </colgroup>
               <thead>
                 <tr className="border-b border-hairline bg-surface/30">
-                  <th className="sticky left-0 z-[1] bg-surface/30 px-3 py-2.5 text-start text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <th className="sticky left-0 z-[1] bg-surface/30 px-3 py-2.5 text-start text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                     Team member
                   </th>
                   {days.map((d, i) => {
@@ -361,7 +361,7 @@ export default function SchedulingShiftsPage() {
                       <th
                         key={k}
                         className={cn(
-                          'px-2 py-2 text-start text-[11px] font-semibold uppercase tracking-wide text-fg-subtle min-w-[140px]',
+                          'px-2 py-2 text-start text-11 font-semibold uppercase tracking-wide text-fg-subtle min-w-[140px]',
                           today && 'bg-accent-cyan/5 text-accent-cyan-hover',
                           closed && 'bg-warning-soft/40',
                           nonWorking && !closed && 'bg-surface/60',
@@ -378,7 +378,7 @@ export default function SchedulingShiftsPage() {
                           <ClosureBadge closures={closuresByDate.get(k) ?? []} />
                         )}
                         {!closed && nonWorking && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-fg/5 px-2 py-0.5 text-[11px] font-medium text-fg-subtle">
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-fg/5 px-2 py-0.5 text-11 font-medium text-fg-subtle">
                             Closed
                           </span>
                         )}
@@ -395,7 +395,7 @@ export default function SchedulingShiftsPage() {
                         <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
                           <Stethoscope className="size-3.5" />
                         </div>
-                        <span className="truncate text-[13px] font-medium text-fg">{r.name}</span>
+                        <span className="truncate text-13 font-medium text-fg">{r.name}</span>
                       </div>
                     </td>
                     {days.map((d) => {
@@ -623,12 +623,12 @@ function ShiftCell({
           key={t.id}
           type="button"
           onClick={() => onEditTimeOff(t.id)}
-          className="flex w-full items-center gap-1.5 rounded-md bg-warning-soft px-2 py-1 text-start text-[11.5px] font-medium text-warning ring-1 ring-inset ring-warning/30 hover:brightness-105"
+          className="flex w-full items-center gap-1.5 rounded-md bg-warning-soft px-2 py-1 text-start text-11p5 font-medium text-warning ring-1 ring-inset ring-warning/30 hover:brightness-105"
           title={t.description ?? t.type_label}
         >
           <CalendarOff className="size-3" />
           <span className="truncate">{t.type_label}</span>
-          <span className="ml-auto text-[11px] text-warning/80">All day</span>
+          <span className="ml-auto text-11 text-warning/80">All day</span>
         </button>
       ))}
 
@@ -642,11 +642,11 @@ function ShiftCell({
               type="button"
               onClick={() => onEditTimeOff(b.ref.id)}
               title={b.ref.description ?? b.ref.type_label}
-              className="flex w-full items-center gap-1.5 rounded-md bg-warning-soft px-2 py-1 text-start text-[11.5px] font-medium text-warning ring-1 ring-inset ring-warning/30 hover:brightness-105"
+              className="flex w-full items-center gap-1.5 rounded-md bg-warning-soft px-2 py-1 text-start text-11p5 font-medium text-warning ring-1 ring-inset ring-warning/30 hover:brightness-105"
             >
               <CalendarOff className="size-3" />
               <span className="truncate">{b.ref.type_label}</span>
-              <span className="ml-auto text-[11px] text-warning/80 nums-tabular">
+              <span className="ml-auto text-11 text-warning/80 nums-tabular">
                 {fromLabel}–{toLabel}
               </span>
             </button>
@@ -657,7 +657,7 @@ function ShiftCell({
             key={`s-${i}-${b.start}`}
             type="button"
             onClick={onEditShift}
-            className="flex w-full items-center gap-1.5 rounded-md bg-accent-cyan/10 px-2 py-1 text-start text-[11.5px] font-medium text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/25 hover:bg-accent-cyan/15"
+            className="flex w-full items-center gap-1.5 rounded-md bg-accent-cyan/10 px-2 py-1 text-start text-11p5 font-medium text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/25 hover:bg-accent-cyan/15"
           >
             <Clock className="size-3" />
             <span className="nums-tabular">
@@ -673,7 +673,7 @@ function ShiftCell({
             <button
               type="button"
               className={cn(
-                'inline-flex items-center justify-center gap-1 rounded-md py-1 text-[11.5px] font-medium text-fg-subtle hover:bg-surface hover:text-fg',
+                'inline-flex items-center justify-center gap-1 rounded-md py-1 text-11p5 font-medium text-fg-subtle hover:bg-surface hover:text-fg',
                 !hasContent
                   ? 'border border-dashed border-hairline'
                   : 'opacity-0 group-hover/row:opacity-100 transition-opacity',
@@ -687,21 +687,21 @@ function ShiftCell({
             <button
               type="button"
               onClick={onAddShift}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[12.5px] text-fg hover:bg-surface"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-12p5 text-fg hover:bg-surface"
             >
               <Clock className="size-3.5" /> Add shift
             </button>
             <button
               type="button"
               onClick={onSetRepeating}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[12.5px] text-fg hover:bg-surface"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-12p5 text-fg hover:bg-surface"
             >
               <Repeat className="size-3.5" /> Set repeating shifts
             </button>
             <button
               type="button"
               onClick={onAddTimeOff}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[12.5px] text-fg hover:bg-surface"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-12p5 text-fg hover:bg-surface"
             >
               <CalendarOff className="size-3.5" /> Add time off
             </button>
@@ -710,10 +710,10 @@ function ShiftCell({
       )}
 
       {closed && !hasContent && (
-        <div className="text-center text-[11px] text-warning">Closed</div>
+        <div className="text-center text-11 text-warning">Closed</div>
       )}
       {!closed && nonWorking && !hasContent && (
-        <div className="text-center text-[11px] text-fg-subtle">Closed</div>
+        <div className="text-center text-11 text-fg-subtle">Closed</div>
       )}
     </div>
   );
@@ -727,7 +727,7 @@ function ClosureBadge({ closures }: { closures: ScheduleClosure[] }) {
       type="button"
       onClick={() => navigate('/business-closures')}
       title={titles}
-      className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning hover:brightness-105"
+      className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-11 font-medium text-warning hover:brightness-105"
     >
       <ShieldOff className="size-3" />
       <span className="truncate max-w-[100px]">{titles}</span>

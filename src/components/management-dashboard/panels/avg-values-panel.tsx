@@ -28,7 +28,7 @@ export function AvgValuesPanel() {
   return (
     <MdPanel
       title="Avg Transaction Value"
-      subtitle={<span className="whitespace-nowrap text-[11px]">Trailing 12 mo</span>}
+      subtitle={<span className="whitespace-nowrap text-11">Trailing 12 mo</span>}
       inlineSubtitle
     >
       <div className="flex flex-col gap-3">
@@ -39,7 +39,7 @@ export function AvgValuesPanel() {
           color="#6366f1"
           deltaSuffix="vs 3mo"
         />
-        <div className="text-[14px] font-semibold tracking-tight text-fg">
+        <div className="text-14 font-semibold tracking-tight text-fg">
           Avg Conversion Value
         </div>
         <AvgHalf
@@ -114,19 +114,19 @@ function AvgHalf({
           <div className="flex items-baseline gap-1 text-fg">
             {latestValue ? (
               <>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+                <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
                   PKR
                 </span>
-                <span className="text-[14px] font-semibold tracking-tight tabular-nums">
+                <span className="text-14 font-semibold tracking-tight tabular-nums">
                   {Math.round(latestValue).toLocaleString()}
                 </span>
               </>
             ) : (
-              <span className="text-[14px] font-semibold text-fg">—</span>
+              <span className="text-14 font-semibold text-fg">—</span>
             )}
           </div>
           {latestMonth && (
-            <div className="text-[11px] uppercase tracking-wide text-fg-subtle">
+            <div className="text-11 uppercase tracking-wide text-fg-subtle">
               {shortMonth(latestMonth)}
             </div>
           )}
@@ -134,7 +134,7 @@ function AvgHalf({
         {pct !== null && pct !== undefined && (
           <div
             className={cn(
-              'text-[12px] tabular-nums',
+              'text-12 tabular-nums',
               pct > 0 ? 'text-success' : pct < 0 ? 'text-danger' : 'text-fg-subtle',
             )}
           >

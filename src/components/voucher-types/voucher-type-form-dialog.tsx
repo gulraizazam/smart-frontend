@@ -131,7 +131,7 @@ export function VoucherTypeFormDialog({ voucherId, open, onOpenChange }: Props) 
 
         <div className="px-5 py-4 space-y-3">
           {isEdit && editData.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+            <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Loading…
             </div>
           )}
@@ -149,7 +149,7 @@ export function VoucherTypeFormDialog({ voucherId, open, onOpenChange }: Props) 
               placeholder="e.g. Welcome 5,000"
             />
             {isAssigned && (
-              <p className="mt-1 text-[11.5px] text-fg-subtle">
+              <p className="mt-1 text-11p5 text-fg-subtle">
                 Locked — this voucher type is already issued to one or more patients.
               </p>
             )}
@@ -166,7 +166,7 @@ export function VoucherTypeFormDialog({ voucherId, open, onOpenChange }: Props) 
               onChange={(e) => update('amount', e.target.value)}
               placeholder="Optional"
             />
-            <p className="mt-1 text-[11.5px] text-fg-subtle">
+            <p className="mt-1 text-11p5 text-fg-subtle">
               The actual credit is set per-patient when the voucher is issued.
             </p>
           </div>
@@ -197,9 +197,9 @@ export function VoucherTypeFormDialog({ voucherId, open, onOpenChange }: Props) 
           </div>
 
           <div className="flex items-center justify-between rounded-lg bg-surface/40 px-3 py-2">
-            <div className="text-[12.5px]">
+            <div className="text-12p5">
               <div className="font-medium text-fg">Active</div>
-              <div className="text-[11.5px] text-fg-subtle">Inactive types can't be issued.</div>
+              <div className="text-11p5 text-fg-subtle">Inactive types can't be issued.</div>
             </div>
             <Switch
               value={values.active ? '1' : '0'}
@@ -209,7 +209,7 @@ export function VoucherTypeFormDialog({ voucherId, open, onOpenChange }: Props) 
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

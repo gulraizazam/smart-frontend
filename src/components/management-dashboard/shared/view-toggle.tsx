@@ -31,7 +31,7 @@ export function ViewToggle<T extends string>({
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[12px] font-medium transition-colors',
+              'whitespace-nowrap rounded-[5px] px-2.5 py-1 text-12 font-medium transition-colors',
               active
                 ? 'bg-elevated text-fg shadow-xs'
                 : 'text-fg-muted hover:text-fg',

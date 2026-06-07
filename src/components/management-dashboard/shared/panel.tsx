@@ -37,9 +37,9 @@ export function MdPanel({
         )}
       >
         <div className={cn('min-w-0 flex-1', inlineSubtitle ? 'flex items-baseline justify-between gap-3' : '')}>
-          <h3 className="text-[14px] font-semibold tracking-tight text-fg">{title}</h3>
+          <h3 className="text-14 font-semibold tracking-tight text-fg">{title}</h3>
           {subtitle && (
-            <div className={cn('text-[12px] text-fg-subtle', inlineSubtitle ? '' : 'mt-0.5')}>
+            <div className={cn('text-12 text-fg-subtle', inlineSubtitle ? '' : 'mt-0.5')}>
               {subtitle}
             </div>
           )}

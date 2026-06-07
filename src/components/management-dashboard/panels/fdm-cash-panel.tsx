@@ -67,7 +67,7 @@ export function FdmCashPanel({
           : 'Failed to load FDM cash view.';
     return (
       <MdPanel title="FDM Cash">
-        <div className="rounded-md border border-rose-200 bg-rose-50/60 px-3 py-3 text-[12.5px] text-rose-700">
+        <div className="rounded-md border border-rose-200 bg-rose-50/60 px-3 py-3 text-12p5 text-rose-700">
           {msg}
           {status != null && <span className="ml-1 text-rose-500/80">({status})</span>}
         </div>
@@ -161,7 +161,7 @@ function CompactCashColumn({
         <div
           className={cn(
             dashboardText.value,
-            'mt-0.5 text-[20px] leading-tight',
+            'mt-0.5 text-20 leading-tight',
             negative ? 'text-rose-700' : 'text-slate-900',
           )}
         >
@@ -169,7 +169,7 @@ function CompactCashColumn({
         </div>
       )}
       {!loading && data && (
-        <div className="mt-2 space-y-1 text-[12px] tabular-nums">
+        <div className="mt-2 space-y-1 text-12 tabular-nums">
           <div className="flex items-baseline justify-between gap-2">
             <span className={dashboardText.meta}>Opening</span>
             <span className="font-semibold text-slate-700">{pkr(data.opening_balance)}</span>
@@ -216,7 +216,7 @@ function CompactExpensesColumn({
       ) : latest.length === 0 ? (
         <span className={dashboardText.meta}>none in the last 7 days</span>
       ) : (
-        <ul className="divide-y divide-hairline/30 text-[12px]">
+        <ul className="divide-y divide-hairline/30 text-12">
           {latest.map((e) => (
             <li
               key={e.id}
@@ -264,7 +264,7 @@ function CompactTransfersAdvancesColumn({
         ) : topTransfers.length === 0 ? (
           <span className={dashboardText.meta}>none in the last 7 days</span>
         ) : (
-          <ul className="divide-y divide-hairline/30 text-[12px]">
+          <ul className="divide-y divide-hairline/30 text-12">
             {topTransfers.map((t) => (
               <li
                 key={t.id}
@@ -301,7 +301,7 @@ function CompactTransfersAdvancesColumn({
         ) : topAdvances.length === 0 ? (
           <span className={dashboardText.meta}>none in the last 7 days</span>
         ) : (
-          <ul className="divide-y divide-hairline/30 text-[12px]">
+          <ul className="divide-y divide-hairline/30 text-12">
             {topAdvances.map((a) => (
               <li
                 key={a.id}
@@ -344,7 +344,7 @@ function CompactColumnHeader({
         {count > 0 && <span className="ml-1 font-normal text-slate-400">· {count}</span>}
       </span>
       {count > 0 && (
-        <span className={cn('text-[11px] font-semibold tabular-nums', COMPACT_TONE_VALUE[tone])}>
+        <span className={cn('text-11 font-semibold tabular-nums', COMPACT_TONE_VALUE[tone])}>
           {pkrCompact(total)}
         </span>
       )}
@@ -381,7 +381,7 @@ function Hero({ data, loading }: { data: FdmCashData | undefined; loading: boole
         {!loading && data && (
           <div className="text-right tabular-nums">
             <div className={dashboardText.meta}>Opening</div>
-            <div className="text-[12px] font-semibold text-slate-700">
+            <div className="text-12 font-semibold text-slate-700">
               {pkr(data.opening_balance)}
             </div>
             <div className={dashboardText.meta}>{formatDate(data.week_start)}</div>
@@ -443,8 +443,8 @@ function ExpensesSection({ rows, loading }: { rows: FdmExpense[]; loading: boole
       ) : rows.length === 0 ? (
         <CollapsedEmpty text="No payments in the last 7 days." />
       ) : (
-        <table className="w-full text-[12px]">
-          <thead className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+        <table className="w-full text-12">
+          <thead className="text-11 font-semibold uppercase tracking-[0.06em] text-slate-400">
             <tr>
               <th className="w-16 py-1 text-left">Date</th>
               <th className="py-1 text-left">Description</th>
@@ -517,8 +517,8 @@ function CollapsibleActivity<T>({
 
 function TransfersTable({ rows }: { rows: FdmTransfer[] }) {
   return (
-    <table className="w-full text-[12px]">
-      <thead className="text-[11px] uppercase tracking-[0.06em] text-slate-400">
+    <table className="w-full text-12">
+      <thead className="text-11 uppercase tracking-[0.06em] text-slate-400">
         <tr>
           <th className="w-16 py-1 text-left">Date</th>
           <th className="py-1 text-left">From</th>
@@ -538,7 +538,7 @@ function TransfersTable({ rows }: { rows: FdmTransfer[] }) {
               {t.direction === 'in' ? '+' : '−'}
               {pkr(t.amount)}
             </td>
-            <td className="py-1 text-slate-600 text-[11px] uppercase tracking-[0.06em]">
+            <td className="py-1 text-slate-600 text-11 uppercase tracking-[0.06em]">
               {t.method === 'bank_deposit' ? 'Bank deposit' : 'Cash'}
             </td>
             <td className="py-1 text-slate-600">{t.created_by}</td>
@@ -551,8 +551,8 @@ function TransfersTable({ rows }: { rows: FdmTransfer[] }) {
 
 function AdvancesTable({ rows }: { rows: FdmStaffAdvance[] }) {
   return (
-    <table className="w-full text-[12px]">
-      <thead className="text-[11px] uppercase tracking-[0.06em] text-slate-400">
+    <table className="w-full text-12">
+      <thead className="text-11 uppercase tracking-[0.06em] text-slate-400">
         <tr>
           <th className="w-16 py-1 text-left">Date</th>
           <th className="py-1 text-left">Staff</th>
@@ -620,7 +620,7 @@ function StatusPill({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'inline-block rounded px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] ring-1 ring-inset',
+        'inline-block rounded px-1.5 py-0.5 text-11 font-medium uppercase tracking-[0.06em] ring-1 ring-inset',
         tone,
       )}
     >

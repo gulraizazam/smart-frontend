@@ -102,7 +102,7 @@ export function DialogDescription({
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn('text-[13px] text-fg-muted', className)}
+      className={cn('text-13 text-fg-muted', className)}
       {...props}
     />
   );
@@ -167,9 +167,9 @@ export function DialogHero({
           <Icon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <DialogTitle className="text-[15px]">{title}</DialogTitle>
+          <DialogTitle className="text-15">{title}</DialogTitle>
           {description && (
-            <p className="text-[11.5px] text-fg-subtle">{description}</p>
+            <p className="text-11p5 text-fg-subtle">{description}</p>
           )}
         </div>
       </div>

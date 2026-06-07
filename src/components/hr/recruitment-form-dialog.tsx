@@ -271,7 +271,7 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
             <textarea
               {...register('notes')}
               rows={3}
-              className="w-full resize-none rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="w-full resize-none rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </FormField>
 
@@ -288,7 +288,7 @@ export function RecruitmentFormDialog({ mode, candidateId, open, onOpenChange }:
 
           {mode === 'create' && (
             <div className="rounded-lg bg-surface/50 p-3 ring-1 ring-inset ring-hairline">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <div className="mb-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 First interview
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -376,7 +376,7 @@ function CvFileInput({
   return (
     <div
       className={cn(
-        'flex items-center gap-2 rounded-lg border border-dashed border-hairline bg-elevated px-3 py-2 text-[12.5px]',
+        'flex items-center gap-2 rounded-lg border border-dashed border-hairline bg-elevated px-3 py-2 text-12p5',
       )}
     >
       <Paperclip className="size-3.5 text-fg-subtle" />

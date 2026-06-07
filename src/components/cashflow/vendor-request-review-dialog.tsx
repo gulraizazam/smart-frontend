@@ -15,7 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[110px_1fr] gap-2 py-1 text-[12.5px]">
+    <div className="grid grid-cols-[110px_1fr] gap-2 py-1 text-12p5">
       <dt className="text-fg-subtle">{label}</dt>
       <dd className="min-w-0 break-words text-fg">{value || '—'}</dd>
     </div>
@@ -106,7 +106,7 @@ export function VendorRequestReviewDialog({
 
             {canManage && (
               <div className="px-5 pb-3">
-                <label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
+                <label className="mb-1 block text-11p5 font-medium text-fg-muted">
                   Admin note (shown to the submitter on dismiss)
                 </label>
                 <textarea
@@ -114,7 +114,7 @@ export function VendorRequestReviewDialog({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Optional — why this is being dismissed."
-                  className="block w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="block w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 />
               </div>
             )}

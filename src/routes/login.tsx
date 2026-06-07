@@ -143,13 +143,13 @@ export default function LoginPage() {
         <div className="max-w-md space-y-6">
           {/* "What's new" — refresh per release, drop items as they age out. */}
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-11 font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
               <Sparkles className="size-3" /> Latest release
             </div>
             <h1 className="text-2xl font-semibold leading-tight tracking-tight">
               What&rsquo;s new
             </h1>
-            <ul className="space-y-2 text-[13.5px] leading-relaxed text-white/75">
+            <ul className="space-y-2 text-13p5 leading-relaxed text-white/75">
               <li>
                 <span className="font-medium text-white/95">Cashflow dashboard</span> &mdash; live cash position across all centres
               </li>
@@ -165,7 +165,7 @@ export default function LoginPage() {
             </ul>
           </div>
 
-          <div className="space-y-1.5 rounded-lg bg-white/5 p-4 text-[12.5px] leading-relaxed text-white/70 ring-1 ring-inset ring-white/10">
+          <div className="space-y-1.5 rounded-lg bg-white/5 p-4 text-12p5 leading-relaxed text-white/70 ring-1 ring-inset ring-white/10">
             <p>
               <span className="font-medium text-white/90">Browser:</span> Chrome or Edge work best. Bookmark this page for quick access.
             </p>
@@ -175,7 +175,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="text-[12px] text-white/40">
+        <div className="text-12 text-white/40">
           © {new Date().getFullYear()} Cutera Aesthetics — internal use only.
         </div>
 
@@ -199,7 +199,7 @@ export default function LoginPage() {
           </div>
 
           <h2 className="text-xl font-semibold tracking-tight">Welcome back</h2>
-          <p className="mt-1 text-[13px] text-fg-muted">Sign in to your Cutera admin account.</p>
+          <p className="mt-1 text-13 text-fg-muted">Sign in to your Cutera admin account.</p>
 
           <form className="mt-8 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
             <div className="space-y-1.5">
@@ -214,7 +214,7 @@ export default function LoginPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <p id="email-err" role="alert" className="text-[12px] text-danger">
+                <p id="email-err" role="alert" className="text-12 text-danger">
                   {errors.email.message}
                 </p>
               )}
@@ -225,7 +225,7 @@ export default function LoginPage() {
                 <Label htmlFor="password">Password</Label>
                 <Link
                   to="/forgot-password"
-                  className="text-[12px] font-medium text-brand-blue hover:underline"
+                  className="text-12 font-medium text-brand-blue hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -250,7 +250,7 @@ export default function LoginPage() {
                 </button>
               </div>
               {errors.password && (
-                <p id="pwd-err" role="alert" className="text-[12px] text-danger">
+                <p id="pwd-err" role="alert" className="text-12 text-danger">
                   {errors.password.message}
                 </p>
               )}
@@ -259,7 +259,7 @@ export default function LoginPage() {
             {lockout && secondsLeft > 0 && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20"
+                className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-13 text-danger ring-1 ring-inset ring-danger/20"
               >
                 <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <div>
@@ -268,7 +268,7 @@ export default function LoginPage() {
                   {/* lockout, so the error does not confirm whether the */}
                   {/* targeted account exists. */}
                   <div className="font-medium">Too many attempts.</div>
-                  <div className="text-[12px] text-danger/80">
+                  <div className="text-12 text-danger/80">
                     Try again in {formatCountdown(secondsLeft)}.
                   </div>
                 </div>
@@ -276,7 +276,7 @@ export default function LoginPage() {
             )}
 
             {serverError && !lockout && (
-              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20">
+              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-13 text-danger ring-1 ring-inset ring-danger/20">
                 {serverError}
               </div>
             )}
@@ -299,7 +299,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-8 text-center text-[12px] text-fg-subtle">
+          <p className="mt-8 text-center text-12 text-fg-subtle">
             Trouble signing in? Contact your administrator.
           </p>
         </div>

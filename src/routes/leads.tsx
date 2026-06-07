@@ -387,7 +387,7 @@ export default function LeadsPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span>{' '}
               {tab === 'junk' ? 'junk' : 'active'}
             </span>
@@ -395,9 +395,9 @@ export default function LeadsPage() {
         </div>
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'active' | 'junk')}>
           <TabsList className="h-8">
-            <TabsTrigger value="active" className="px-3 py-0.5 text-[12.5px]">Active</TabsTrigger>
+            <TabsTrigger value="active" className="px-3 py-0.5 text-12p5">Active</TabsTrigger>
             {canViewJunk && (
-              <TabsTrigger value="junk" className="px-3 py-0.5 text-[12.5px]">Junk</TabsTrigger>
+              <TabsTrigger value="junk" className="px-3 py-0.5 text-12p5">Junk</TabsTrigger>
             )}
           </TabsList>
         </Tabs>
@@ -465,10 +465,10 @@ export default function LeadsPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
-            <span className="ml-0.5 rounded-full bg-surface px-1.5 py-px text-[11px] font-semibold text-fg-muted">
+            <span className="ml-0.5 rounded-full bg-surface px-1.5 py-px text-11 font-semibold text-fg-muted">
               {filtersCount + (debouncedSearch ? 1 : 0) + (statusId ? 1 : 0)}
             </span>
           </button>
@@ -486,12 +486,12 @@ export default function LeadsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="w-[34%] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Lead</TableHead>
-                <TableHead className="w-[14%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
-                <TableHead className="w-[20%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Category</TableHead>
-                <TableHead className="hidden w-[16%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Centre</TableHead>
-                <TableHead className="hidden w-[12%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Agent</TableHead>
-                <TableHead className="w-[14%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Received</TableHead>
+                <TableHead className="w-[34%] pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Lead</TableHead>
+                <TableHead className="w-[14%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+                <TableHead className="w-[20%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Category</TableHead>
+                <TableHead className="hidden w-[16%] text-11 font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Centre</TableHead>
+                <TableHead className="hidden w-[12%] text-11 font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">Agent</TableHead>
+                <TableHead className="w-[14%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Received</TableHead>
                 <TableHead className="w-[140px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
@@ -520,9 +520,9 @@ export default function LeadsPage() {
                     <div className="flex items-center gap-3">
                       <UserAvatar className="size-8 shrink-0" name={lead.name} />
                       <div className="min-w-0">
-                        <div className="truncate text-[13px] font-medium text-fg">{lead.name || 'Unnamed lead'}</div>
+                        <div className="truncate text-13 font-medium text-fg">{lead.name || 'Unnamed lead'}</div>
                         {lead.phone && (
-                          <div className="mt-0.5 flex items-center gap-1 text-[11.5px] text-fg-subtle nums-tabular">
+                          <div className="mt-0.5 flex items-center gap-1 text-11p5 text-fg-subtle nums-tabular">
                             <Phone className="size-3 shrink-0" /> {formatPhone(lead.phone)}
                           </div>
                         )}
@@ -530,7 +530,7 @@ export default function LeadsPage() {
                     </div>
                   </TableCell>
                   <TableCell className="py-2.5"><StatusBadge label={lead.lead_status_id} active={lead.active} /></TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">
                     {/* Show only the latest (status=1) category so the column
                         reflects the client's current interest, not every
                         historical inquiry. Fall back to the full list in the
@@ -539,19 +539,19 @@ export default function LeadsPage() {
                       {lead.service_active || lead.service_id || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                  <TableCell className="hidden py-2.5 text-12p5 text-fg-muted lg:table-cell">
                     <span className="line-clamp-2">{lead.location || '—'}</span>
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted xl:table-cell">
+                  <TableCell className="hidden py-2.5 text-12p5 text-fg-muted xl:table-cell">
                     <span className="line-clamp-1">{lead.created_by || '—'}</span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-subtle">
+                  <TableCell className="py-2.5 text-12p5 text-fg-subtle">
                     {(() => {
                       const d = formatTableDate(lead.created_at);
                       return (
                         <div className="leading-tight">
                           <div className="whitespace-nowrap text-fg">{d.date}</div>
-                          {d.time && <div className="whitespace-nowrap text-[11px] text-fg-subtle">{d.time}</div>}
+                          {d.time && <div className="whitespace-nowrap text-11 text-fg-subtle">{d.time}</div>}
                         </div>
                       );
                     })()}
@@ -639,10 +639,10 @@ export default function LeadsPage() {
               <UserAvatar className="size-10 shrink-0" name={lead.name} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="truncate text-[14px] font-medium text-fg">{lead.name || 'Unnamed lead'}</div>
+                  <div className="truncate text-14 font-medium text-fg">{lead.name || 'Unnamed lead'}</div>
                   <StatusBadge label={lead.lead_status_id} active={lead.active} />
                 </div>
-                <div className="mt-0.5 flex items-center gap-2 text-[12px] text-fg-subtle">
+                <div className="mt-0.5 flex items-center gap-2 text-12 text-fg-subtle">
                   {lead.phone && <span className="inline-flex items-center gap-1 nums-tabular"><Phone className="size-3" /> {formatPhone(lead.phone)}</span>}
                   {lead.created_at && (() => {
                     const d = formatTableDate(lead.created_at);
@@ -660,10 +660,10 @@ export default function LeadsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No leads match your filters' : 'No leads yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters ? 'Try clearing filters or adjusting your search.' : 'New leads from your campaigns will appear here.'}
             </p>
             {hasFilters && (
@@ -675,7 +675,7 @@ export default function LeadsPage() {
         )}
 
         {leads.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn’t load leads: {(leads.error as Error).message}
           </div>
         )}
@@ -683,7 +683,7 @@ export default function LeadsPage() {
         {/* Pagination */}
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -707,7 +707,7 @@ export default function LeadsPage() {
               >
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button
@@ -1123,13 +1123,13 @@ function LeadDrawer({
             there collides with it. Monospaced + selectable so agents
             can copy/paste the ID from the header. */}
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-accent-cyan-hover">
+          <span className="text-11 font-semibold uppercase tracking-wide text-accent-cyan-hover">
             Lead
           </span>
           {lead?.id != null && (
             <>
               <span aria-hidden className="text-fg-subtle">·</span>
-              <span className="select-all font-mono text-[11px] text-fg-subtle">
+              <span className="select-all font-mono text-11 text-fg-subtle">
                 #{lead.id}
               </span>
             </>
@@ -1139,7 +1139,7 @@ function LeadDrawer({
           {lead?.name || (detail.isLoading ? <Skeleton className="h-6 w-40" /> : 'Untitled')}
         </h2>
         {lead?.phone && (
-          <div className="mt-1 flex items-center gap-1 text-[12.5px] text-fg-muted nums-tabular">
+          <div className="mt-1 flex items-center gap-1 text-12p5 text-fg-muted nums-tabular">
             <Phone className="size-3" /> {formatPhone(lead.phone)}
           </div>
         )}
@@ -1155,7 +1155,7 @@ function LeadDrawer({
 
       <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
         {feedback && (
-          <div role="status" className="flex items-center gap-2 rounded-lg bg-success-soft px-3 py-2 text-[12.5px] text-success ring-1 ring-inset ring-success/20">
+          <div role="status" className="flex items-center gap-2 rounded-lg bg-success-soft px-3 py-2 text-12p5 text-success ring-1 ring-inset ring-success/20">
             <Check className="size-3.5" /> {feedback}
           </div>
         )}
@@ -1168,7 +1168,7 @@ function LeadDrawer({
           </div>
         )}
         {detail.error && (
-          <div className="rounded-lg bg-danger-soft p-3 text-[12.5px] text-danger">
+          <div className="rounded-lg bg-danger-soft p-3 text-12p5 text-danger">
             Couldn’t load lead: {(detail.error as Error).message}
           </div>
         )}
@@ -1186,7 +1186,7 @@ function LeadDrawer({
                 avoiding the false affordance is the cleanest UX. */}
             {canUpdateStatus && (
               <section>
-                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+                <h3 className="mb-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
                   Status
                 </h3>
                 {isLockedStage ? (
@@ -1194,7 +1194,7 @@ function LeadDrawer({
                     className="flex items-center gap-2 rounded-lg bg-surface/40 px-3 py-2 ring-1 ring-inset ring-hairline"
                     aria-label={`Status: ${lead.lead_status?.name ?? ''} (locked)`}
                   >
-                    <span className="flex-1 text-[13px] font-medium text-fg">
+                    <span className="flex-1 text-13 font-medium text-fg">
                       {lead.lead_status?.name ?? '—'}
                     </span>
                     <Lock className="size-3.5 text-fg-subtle" aria-hidden />
@@ -1212,7 +1212,7 @@ function LeadDrawer({
                             updateStatus.mutate(Number(v));
                           }
                         }}
-                        className="h-9 text-[13px]"
+                        className="h-9 text-13"
                         aria-label="Change status"
                       >
                         <option value="">Select status…</option>
@@ -1223,7 +1223,7 @@ function LeadDrawer({
                       {updateStatus.isPending && <Loader2 className="size-4 animate-spin text-fg-subtle" />}
                     </div>
                     {updateStatus.error && (
-                      <p role="alert" className="mt-1 text-[12px] text-danger">
+                      <p role="alert" className="mt-1 text-12 text-danger">
                         {(updateStatus.error as Error).message}
                       </p>
                     )}
@@ -1233,10 +1233,10 @@ function LeadDrawer({
             )}
 
             <section>
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+              <h3 className="mb-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
                 Details
               </h3>
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-[13px]">
+              <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-13">
                 <DetailRow label="Centre" value={lead.towns?.name || '—'} />
                 <DetailRow label="City" value={lead.city?.name || '—'} />
                 <DetailRow label="Gender" value={lead.gender_label || '—'} />
@@ -1304,7 +1304,7 @@ function LeadDrawer({
                           return Array.from(grouped.entries()).map(([name, { count, first, last }]) => (
                             <span
                               key={name}
-                              className="cursor-help text-[12.5px] text-fg-subtle"
+                              className="cursor-help text-12p5 text-fg-subtle"
                               title={formatInquiryTooltip({ inquiry_count: count, created_at: first, updated_at: last })}
                             >
                               <span aria-hidden className="mx-0.5">·</span>
@@ -1331,16 +1331,16 @@ function LeadDrawer({
             </section>
 
             <section>
-              <h3 className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+              <h3 className="mb-2 flex items-center gap-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
                 Comments
                 {comments.length > 0 && (
-                  <span className="rounded-full bg-surface px-1.5 py-px text-[11px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
+                  <span className="rounded-full bg-surface px-1.5 py-px text-11 font-medium text-fg-muted ring-1 ring-inset ring-hairline">
                     {comments.length}
                   </span>
                 )}
               </h3>
               {comments.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-[12.5px] text-fg-muted">
+                <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-12p5 text-fg-muted">
                   No comments yet.
                 </div>
               ) : (
@@ -1348,12 +1348,12 @@ function LeadDrawer({
                   {comments.map((c, i) => (
                     <li key={c.id ?? i} className="rounded-lg bg-surface p-3 ring-1 ring-inset ring-hairline">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-[12px] font-medium text-fg">{c.created_by || 'Unknown'}</div>
+                        <div className="text-12 font-medium text-fg">{c.created_by || 'Unknown'}</div>
                         {c.created_at && (
-                          <div className="text-[11px] text-fg-subtle whitespace-nowrap">{c.created_at}</div>
+                          <div className="text-11 text-fg-subtle whitespace-nowrap">{c.created_at}</div>
                         )}
                       </div>
-                      {c.comment && <div className="mt-1 text-[13px] text-fg-muted">{c.comment}</div>}
+                      {c.comment && <div className="mt-1 text-13 text-fg-muted">{c.comment}</div>}
                     </li>
                   ))}
                 </ul>
@@ -1380,7 +1380,7 @@ function LeadDrawer({
                       placeholder="Add a comment…"
                       rows={2}
                       disabled={addComment.isPending}
-                      className="flex-1 rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
+                      className="flex-1 rounded-lg bg-elevated px-3 py-2 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
                     />
                     <Button
                       type="submit"
@@ -1393,7 +1393,7 @@ function LeadDrawer({
                     </Button>
                   </form>
                   {addComment.error && (
-                    <p role="alert" className="mt-1 text-[12px] text-danger">
+                    <p role="alert" className="mt-1 text-12 text-danger">
                       {(addComment.error as Error).message}
                     </p>
                   )}
@@ -1467,7 +1467,7 @@ function LeadDrawer({
             description="This lead will be marked as Junk and removed from the active list. You can restore it later from the Junk tab."
           />
           {moveToJunk.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(moveToJunk.error as Error).message}
             </div>
           )}
@@ -1505,7 +1505,7 @@ function LeadDrawer({
           {deleteLead.error && (
             <div
               role="alert"
-              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20"
             >
               {(deleteLead.error as Error).message}
             </div>
@@ -1608,7 +1608,7 @@ function formatInquiryTooltip(inq: {
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[120px_1fr] items-start gap-2">
-      <dt className="text-[11.5px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dt className="text-11p5 font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
       <dd className="text-fg">{value}</dd>
     </div>
   );

@@ -127,7 +127,7 @@ function TableView({
   // rather than mushed-together numbers.
   return (
     <div className="overflow-x-auto">
-      <div className="mb-1.5 text-[11px] font-medium tracking-[0.04em] text-slate-400">{unitNote}</div>
+      <div className="mb-1.5 text-11 font-medium tracking-[0.04em] text-slate-400">{unitNote}</div>
       <div
         className={
           scrollable
@@ -135,9 +135,9 @@ function TableView({
             : ''
         }
       >
-      <table className="w-full min-w-[640px] text-[12px]">
+      <table className="w-full min-w-[640px] text-12">
         <thead className={scrollable ? 'sticky top-0 z-10 bg-elevated' : undefined}>
-          <tr className="border-b border-hairline/70 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+          <tr className="border-b border-hairline/70 text-11 font-semibold uppercase tracking-[0.06em] text-slate-400">
             <th className="w-[34%] min-w-[160px] py-1 pr-2 text-left">{itemLabel}</th>
             {data.months.map((m, i) => {
               const isCurrent = i === data.months.length - 1 && isCurrentMonth(m);
@@ -149,7 +149,7 @@ function TableView({
                 >
                   {shortMonth(m)}
                   {isCurrent && (
-                    <span className="ml-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-600">
+                    <span className="ml-1 text-11 font-semibold uppercase tracking-[0.06em] text-amber-600">
                       MTD
                     </span>
                   )}
@@ -190,7 +190,7 @@ function TableView({
           })}
         </tbody>
         <tfoot className={scrollable ? 'sticky bottom-0 z-10 bg-elevated' : undefined}>
-          <tr className="border-t border-hairline/70 text-[12px] font-semibold text-slate-900">
+          <tr className="border-t border-hairline/70 text-12 font-semibold text-slate-900">
             <td className="py-1.5 pr-2 text-left">Total</td>
             {monthTotals.map((v, i) => (
               <td key={i} className="py-1.5 pl-3 pr-2 text-right tabular-nums whitespace-nowrap">

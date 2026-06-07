@@ -98,7 +98,7 @@ export default function HrDashboardPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">HR Dashboard</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view the HR dashboard.
           </p>
         </Card>
@@ -111,7 +111,7 @@ export default function HrDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">HR Dashboard</h1>
-          <p className="mt-0.5 text-[12.5px] text-fg-muted">
+          <p className="mt-0.5 text-12p5 text-fg-muted">
             {generatedAt ? (
               <>Snapshot generated {new Date(generatedAt).toLocaleString()}</>
             ) : (
@@ -176,7 +176,7 @@ export default function HrDashboardPage() {
           action={
             <Link
               to="/hr/leave-applications"
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-cyan hover:underline"
+              className="inline-flex items-center gap-1 text-12 font-medium text-accent-cyan hover:underline"
             >
               View all <ArrowRight className="size-3" />
             </Link>
@@ -195,7 +195,7 @@ export default function HrDashboardPage() {
           subtitle={`Next ${upcomingDays} days`}
           action={
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-fg-subtle">Window</span>
+              <span className="text-11 text-fg-subtle">Window</span>
               <Select
                 value={String(upcomingDays)}
                 onChange={(e) => setUpcomingDays(Number(e.target.value))}
@@ -225,7 +225,7 @@ export default function HrDashboardPage() {
         subtitle={`Joined in the last ${recentHireDays} days`}
         action={
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-fg-subtle">Window</span>
+            <span className="text-11 text-fg-subtle">Window</span>
             <Select
               value={String(recentHireDays)}
               onChange={(e) => setRecentHireDays(Number(e.target.value))}
@@ -277,11 +277,11 @@ function KpiCard({
         <Icon className="size-4" />
       </div>
       <div className="min-w-0">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
+        <div className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
         {loading ? (
           <Skeleton className="mt-0.5 h-6 w-16" />
         ) : (
-          <div className="text-[20px] font-semibold nums-tabular text-fg">
+          <div className="text-20 font-semibold nums-tabular text-fg">
             {(value ?? 0).toLocaleString()}
           </div>
         )}
@@ -318,8 +318,8 @@ function PanelCard({
             <Icon className="size-3.5" />
           </div>
           <div>
-            <div className="text-[13px] font-semibold text-fg">{title}</div>
-            {subtitle && <div className="text-[11px] text-fg-subtle">{subtitle}</div>}
+            <div className="text-13 font-semibold text-fg">{title}</div>
+            {subtitle && <div className="text-11 text-fg-subtle">{subtitle}</div>}
           </div>
         </div>
         {action}
@@ -358,7 +358,7 @@ function LeaveList({
   }
   if (items.length === 0) {
     return (
-      <div className="px-4 py-8 text-center text-[12.5px] text-fg-muted">{emptyLabel}</div>
+      <div className="px-4 py-8 text-center text-12p5 text-fg-muted">{emptyLabel}</div>
     );
   }
   return (
@@ -383,19 +383,19 @@ function LeaveRow({ leave, showDates }: { leave: LeaveDetail; showDates?: boolea
         to="/hr/leave-applications"
         className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface/50"
       >
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-[11px] font-semibold text-accent-cyan">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-11 font-semibold text-accent-cyan">
           {initials(name)}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium text-fg">{name}</div>
-          <div className="truncate text-[11px] text-fg-subtle">
+          <div className="truncate text-13 font-medium text-fg">{name}</div>
+          <div className="truncate text-11 text-fg-subtle">
             {leaveType}
             {designation && <> · {designation}</>}
             {showDates && dateLabel && <> · {dateLabel}</>}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden text-[11px] text-fg-subtle nums-tabular sm:inline">
+          <span className="hidden text-11 text-fg-subtle nums-tabular sm:inline">
             {leave.total_days} {leave.total_days === 1 ? 'day' : 'days'}
           </span>
           <Badge variant={statusVariant} dot>
@@ -425,7 +425,7 @@ function RecentHiresList({ items, loading }: { items: HrRecentHire[]; loading?: 
   }
   if (items.length === 0) {
     return (
-      <div className="px-4 py-8 text-center text-[12.5px] text-fg-muted">
+      <div className="px-4 py-8 text-center text-12p5 text-fg-muted">
         No one has joined in this window.
       </div>
     );
@@ -438,16 +438,16 @@ function RecentHiresList({ items, loading }: { items: HrRecentHire[]; loading?: 
             to={`/hr/employees/${hire.id}`}
             className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface/50"
           >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-[11px] font-semibold text-success">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-11 font-semibold text-success">
               {initials(hire.name)}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium text-fg">{hire.name}</div>
-              <div className="truncate text-[11px] text-fg-subtle">
+              <div className="truncate text-13 font-medium text-fg">{hire.name}</div>
+              <div className="truncate text-11 text-fg-subtle">
                 {[hire.designation, hire.department].filter(Boolean).join(' · ') || '—'}
               </div>
             </div>
-            <div className="shrink-0 text-[11px] text-fg-subtle">
+            <div className="shrink-0 text-11 text-fg-subtle">
               {hire.hire_date ? new Date(hire.hire_date).toLocaleDateString() : '—'}
             </div>
           </Link>

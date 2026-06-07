@@ -100,14 +100,14 @@ export function CategoryFormDialog({ mode, category, open, onOpenChange }: Props
             <textarea
               {...register('description')}
               rows={3}
-              className="block w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="block w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
           </FormField>
           <FormField
             label="Vendor emphasis"
             description="When this category is selected on a payment, highlight the vendor field — useful for stock or supplier categories where a vendor is mandatory."
           >
-            <label className="flex items-center gap-2 text-[13px] text-fg">
+            <label className="flex items-center gap-2 text-13 text-fg">
               <input type="checkbox" {...register('vendor_emphasis')} className="size-4 rounded border-hairline" />
               <span>Highlight vendor field for this category</span>
             </label>

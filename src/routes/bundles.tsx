@@ -215,7 +215,7 @@ export default function BundlesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Bundles</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view bundles.
           </p>
         </Card>
@@ -229,7 +229,7 @@ export default function BundlesPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Bundles</h1>
           {bundleCount > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{bundleCount.toLocaleString()}</span> total
             </span>
           )}
@@ -318,7 +318,7 @@ export default function BundlesPage() {
           like the Status pill (status filtering is a no-op without it). */}
       {canViewInactive && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
             Quick filters
           </span>
           <PresetChip
@@ -343,12 +343,12 @@ export default function BundlesPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Bundle</TableHead>
-                <TableHead className="w-[90px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Sessions</TableHead>
-                <TableHead className="hidden w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Regular</TableHead>
-                <TableHead className="w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Price</TableHead>
-                <TableHead className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right xl:table-cell">You save</TableHead>
-                <TableHead className="w-[110px] pl-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+                <TableHead className="pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Bundle</TableHead>
+                <TableHead className="w-[90px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right">Sessions</TableHead>
+                <TableHead className="hidden w-[130px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right lg:table-cell">Regular</TableHead>
+                <TableHead className="w-[130px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right">Price</TableHead>
+                <TableHead className="hidden w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right xl:table-cell">You save</TableHead>
+                <TableHead className="w-[110px] pl-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
                 <TableHead className="w-[140px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
@@ -387,10 +387,10 @@ export default function BundlesPage() {
                           <ChevronDown
                             className={'size-3.5 text-fg-subtle transition-transform ' + (isCollapsed ? '-rotate-90' : '')}
                           />
-                          <span className="text-[12px] font-semibold uppercase tracking-wider text-fg">
+                          <span className="text-12 font-semibold uppercase tracking-wider text-fg">
                             {row.name}
                           </span>
-                          <span className="text-[11.5px] text-fg-subtle">
+                          <span className="text-11p5 text-fg-subtle">
                             · {childCount} {childCount === 1 ? 'bundle' : 'bundles'}
                           </span>
                         </div>
@@ -402,19 +402,19 @@ export default function BundlesPage() {
                 <TableRow key={row.id}>
                   <TableCell className="py-2.5 pl-4">
                     <div className="min-w-0 pl-5">
-                      <span className="truncate text-[13px] font-medium text-fg">{row.name}</span>
+                      <span className="truncate text-13 font-medium text-fg">{row.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="py-2.5 text-right nums-tabular text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-right nums-tabular text-12p5 text-fg-muted">
                     {row.sessions}
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-right nums-tabular text-[12.5px] text-fg-subtle line-through lg:table-cell">
+                  <TableCell className="hidden py-2.5 text-right nums-tabular text-12p5 text-fg-subtle line-through lg:table-cell">
                     {row.regular_price}
                   </TableCell>
-                  <TableCell className="py-2.5 text-right nums-tabular text-[13px] font-medium text-fg">
+                  <TableCell className="py-2.5 text-right nums-tabular text-13 font-medium text-fg">
                     {row.price}
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-right nums-tabular text-[12.5px] text-success xl:table-cell">
+                  <TableCell className="hidden py-2.5 text-right nums-tabular text-12p5 text-success xl:table-cell">
                     {row.you_save || '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pl-2">
@@ -472,10 +472,10 @@ export default function BundlesPage() {
                   <ChevronDown
                     className={'size-3.5 text-fg-subtle transition-transform ' + (isCollapsed ? '-rotate-90' : '')}
                   />
-                  <span className="text-[12px] font-semibold uppercase tracking-wider text-fg">
+                  <span className="text-12 font-semibold uppercase tracking-wider text-fg">
                     {row.name}
                   </span>
-                  <span className="text-[11.5px] text-fg-subtle">
+                  <span className="text-11p5 text-fg-subtle">
                     · {childCount} {childCount === 1 ? 'bundle' : 'bundles'}
                   </span>
                 </button>
@@ -485,8 +485,8 @@ export default function BundlesPage() {
             <div key={row.id} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-medium text-fg">{row.name}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
+                  <div className="truncate text-14 font-medium text-fg">{row.name}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-12 text-fg-subtle">
                     <span>{row.sessions} sessions</span>
                     <span className="nums-tabular line-through">{row.regular_price}</span>
                     <span className="nums-tabular font-medium text-fg">{row.price}</span>
@@ -523,10 +523,10 @@ export default function BundlesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No bundles match your filters' : 'No bundles yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Bundle multiple services at a discounted price to offer as a package.'}

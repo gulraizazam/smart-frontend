@@ -248,12 +248,12 @@ export function AttachmentDropZone({
           aria-hidden
         />
         <div className="min-w-0 flex-1">
-          <div className="text-[12.5px] font-medium text-fg">
+          <div className="text-12p5 font-medium text-fg">
             {inputDisabled && remaining <= 0
               ? `Maximum ${maxFiles} files reached`
               : 'Drop files here, or click to browse'}
           </div>
-          <div className="text-[11px] text-fg-subtle">
+          <div className="text-11 text-fg-subtle">
             PDF, JPG, PNG, HEIC, WEBP · up to 10 MB each · {remaining} slot{remaining === 1 ? '' : 's'} left
           </div>
         </div>
@@ -274,12 +274,12 @@ export function AttachmentDropZone({
           {uploading.map((u) => (
             <li
               key={u.tempId}
-              className="flex items-center gap-2 rounded-md bg-surface/40 px-2.5 py-1.5 text-[12px] text-fg-muted ring-1 ring-inset ring-hairline"
+              className="flex items-center gap-2 rounded-md bg-surface/40 px-2.5 py-1.5 text-12 text-fg-muted ring-1 ring-inset ring-hairline"
             >
               <UploadCloud className="size-3.5 shrink-0 animate-pulse text-accent-cyan" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{u.name}</span>
               <span className="shrink-0 text-fg-subtle">{formatBytes(u.size)}</span>
-              <span className="shrink-0 text-[11px] text-fg-subtle">Uploading…</span>
+              <span className="shrink-0 text-11 text-fg-subtle">Uploading…</span>
             </li>
           ))}
         </ul>
@@ -291,7 +291,7 @@ export function AttachmentDropZone({
           {value.map((a) => (
             <li
               key={a.id}
-              className="flex items-center gap-2 rounded-md bg-elevated px-2.5 py-1.5 text-[12px] ring-1 ring-inset ring-hairline"
+              className="flex items-center gap-2 rounded-md bg-elevated px-2.5 py-1.5 text-12 ring-1 ring-inset ring-hairline"
             >
               {isImage(a.mime_type) && a.signed_url ? (
                 <img
@@ -317,7 +317,7 @@ export function AttachmentDropZone({
                 ) : (
                   <span className="block truncate font-medium text-fg">{a.file_name}</span>
                 )}
-                <span className="text-[11px] text-fg-subtle">{formatBytes(a.file_size)}</span>
+                <span className="text-11 text-fg-subtle">{formatBytes(a.file_size)}</span>
               </div>
               {!disabled && (
                 <button

@@ -104,7 +104,7 @@ function Configured({
         <div className="text-right">
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[12px] font-semibold tabular-nums shadow-xs ring-1 ring-inset ring-slate-200',
+              'inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-12 font-semibold tabular-nums shadow-xs ring-1 ring-inset ring-slate-200',
               tone.text,
             )}
           >
@@ -156,7 +156,7 @@ function Unconfigured() {
   return (
     <div className="rounded-md border border-dashed border-hairline bg-surface/60 px-4 py-5 text-center">
       <Target aria-hidden className="mx-auto size-4 text-slate-400" strokeWidth={2} />
-      <div className="mt-1 text-[12px] font-medium text-slate-600">Target not configured</div>
+      <div className="mt-1 text-12 font-medium text-slate-600">Target not configured</div>
       <div className={cn('mt-0.5', dashboardText.meta)}>
         Set this branch's monthly target via Targets → Centre Targets.
       </div>

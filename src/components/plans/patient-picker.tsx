@@ -40,9 +40,9 @@ export function PatientPicker({
     // search input it replaces — otherwise picking a patient bumps the
     // dialog by ~12px and the frame "jumps and settles".
     return (
-      <div className="mt-1 flex h-9 items-center gap-2 rounded-md bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline">
+      <div className="mt-1 flex h-9 items-center gap-2 rounded-md bg-elevated px-3 text-13 text-fg ring-1 ring-inset ring-hairline">
         <span className="truncate">{value.name}</span>
-        {value.phone && <span className="text-[12px] text-fg-subtle">· {value.phone}</span>}
+        {value.phone && <span className="text-12 text-fg-subtle">· {value.phone}</span>}
         <button
           type="button"
           aria-label="Clear patient"
@@ -74,7 +74,7 @@ export function PatientPicker({
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder="Search patient name or phone…"
           autoComplete="off"
-          className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+          className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-13 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
         />
       </div>
       {open && debounced.length >= 2 && (
@@ -82,7 +82,7 @@ export function PatientPicker({
           {results.isLoading ? (
             <div className="p-3"><Skeleton className="h-8 w-full" /></div>
           ) : (results.data ?? []).length === 0 ? (
-            <div className="px-3 py-2 text-[12.5px] text-fg-muted">No matches</div>
+            <div className="px-3 py-2 text-12p5 text-fg-muted">No matches</div>
           ) : (
             (results.data ?? []).map((p) => (
               <button
@@ -92,7 +92,7 @@ export function PatientPicker({
                   onChange(p);
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] transition-colors hover:bg-surface"
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-12p5 transition-colors hover:bg-surface"
               >
                 <span className="truncate text-fg">{p.name}</span>
                 {p.phone && <span className="text-fg-subtle">· {p.phone}</span>}

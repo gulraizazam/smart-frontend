@@ -154,7 +154,7 @@ export default function InventoryReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Inventory Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view this report.
           </p>
         </Card>
@@ -165,7 +165,7 @@ export default function InventoryReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Inventory Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Stock movement, sales, doctor-attributed sales, and stock additions across centres.
         </p>
       </div>
@@ -177,7 +177,7 @@ export default function InventoryReportPage() {
               type="button"
               onClick={() => setReportType(t.key)}
               className={cn(
-                'h-8 rounded-md px-3 text-[12.5px] font-medium transition-colors',
+                'h-8 rounded-md px-3 text-12p5 font-medium transition-colors',
                 reportType === t.key
                   ? 'bg-accent-cyan/10 text-accent-cyan ring-1 ring-inset ring-accent-cyan/30'
                   : 'text-fg-muted hover:bg-surface hover:text-fg',
@@ -249,7 +249,7 @@ export default function InventoryReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -355,12 +355,12 @@ function StockResult({
             )}
             {filtered.map((r, i) => (
               <TableRow key={`${r.product_name}-${i}`}>
-                <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-fg">{r.product_name}</TableCell>
-                <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{r.opening_stock}</TableCell>
-                <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{r.addition}</TableCell>
-                <TableCell className="text-end text-[12.5px] tabular-nums text-fg">{r.total_stock}</TableCell>
-                <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{r.sold_stock}</TableCell>
-                <TableCell className="pr-4 text-end text-[13px] font-semibold tabular-nums text-fg">
+                <TableCell className="py-2.5 pl-4 text-13 font-medium text-fg">{r.product_name}</TableCell>
+                <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{r.opening_stock}</TableCell>
+                <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{r.addition}</TableCell>
+                <TableCell className="text-end text-12p5 tabular-nums text-fg">{r.total_stock}</TableCell>
+                <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{r.sold_stock}</TableCell>
+                <TableCell className="pr-4 text-end text-13 font-semibold tabular-nums text-fg">
                   {r.remaining_stock}
                 </TableCell>
               </TableRow>
@@ -427,16 +427,16 @@ function SalesResult({
             )}
             {filtered.map((r) => (
               <TableRow key={r.order_id}>
-                <TableCell className="py-2.5 pl-4 text-[12.5px] tabular-nums text-fg-muted">{r.order_id}</TableCell>
-                <TableCell className="text-[12px] tabular-nums text-fg-muted">
+                <TableCell className="py-2.5 pl-4 text-12p5 tabular-nums text-fg-muted">{r.order_id}</TableCell>
+                <TableCell className="text-12 tabular-nums text-fg-muted">
                   {r.order_date ? r.order_date.slice(0, 10) : '—'}
                 </TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.location_name}</TableCell>
-                <TableCell className="text-[13px] font-medium text-fg">{r.purchased_by}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.product_name}</TableCell>
-                <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{r.quantity}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{paymentModeLabel(r.payment_mode)}</TableCell>
-                <TableCell className="pr-4 text-end text-[13px] font-semibold tabular-nums text-fg">
+                <TableCell className="text-12p5 text-fg-muted">{r.location_name}</TableCell>
+                <TableCell className="text-13 font-medium text-fg">{r.purchased_by}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.product_name}</TableCell>
+                <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{r.quantity}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{paymentModeLabel(r.payment_mode)}</TableCell>
+                <TableCell className="pr-4 text-end text-13 font-semibold tabular-nums text-fg">
                   {formatCurrency(r.total_revenue)}
                 </TableCell>
               </TableRow>
@@ -506,8 +506,8 @@ function DoctorSalesGroup({ doctor }: { doctor: DoctorSalesResponse['rows'][numb
   if (products.length === 0) {
     return (
       <TableRow>
-        <TableCell className="pl-4 py-2.5 text-[13px] font-medium text-fg">{doctor.doctor_name}</TableCell>
-        <TableCell colSpan={4} className="text-[12.5px] text-fg-muted">No products</TableCell>
+        <TableCell className="pl-4 py-2.5 text-13 font-medium text-fg">{doctor.doctor_name}</TableCell>
+        <TableCell colSpan={4} className="text-12p5 text-fg-muted">No products</TableCell>
       </TableRow>
     );
   }
@@ -515,22 +515,22 @@ function DoctorSalesGroup({ doctor }: { doctor: DoctorSalesResponse['rows'][numb
     <>
       {products.map((p, i) => (
         <TableRow key={`${doctor.doctor_name}-${i}`}>
-          <TableCell className="pl-4 py-2 text-[13px] font-medium text-fg">
+          <TableCell className="pl-4 py-2 text-13 font-medium text-fg">
             {i === 0 ? doctor.doctor_name : ''}
           </TableCell>
-          <TableCell className="text-[12.5px] text-fg-muted">{p.product_name}</TableCell>
-          <TableCell className="text-end text-[12.5px] tabular-nums text-fg-muted">{p.total_quantity}</TableCell>
-          <TableCell className="text-end text-[12.5px] tabular-nums text-fg">{formatCurrency(p.subtotal)}</TableCell>
-          <TableCell className="pr-4 text-[12px] text-fg-subtle">
+          <TableCell className="text-12p5 text-fg-muted">{p.product_name}</TableCell>
+          <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{p.total_quantity}</TableCell>
+          <TableCell className="text-end text-12p5 tabular-nums text-fg">{formatCurrency(p.subtotal)}</TableCell>
+          <TableCell className="pr-4 text-12 text-fg-subtle">
             {p.order_dates.length > 0 ? p.order_dates.join(', ') : '—'}
           </TableCell>
         </TableRow>
       ))}
       <TableRow className="bg-surface/40">
-        <TableCell colSpan={3} className="pl-4 py-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <TableCell colSpan={3} className="pl-4 py-1.5 text-11p5 font-semibold uppercase tracking-wide text-fg-subtle">
           Subtotal — {doctor.doctor_name}
         </TableCell>
-        <TableCell className="text-end text-[13px] font-semibold tabular-nums text-fg">
+        <TableCell className="text-end text-13 font-semibold tabular-nums text-fg">
           {formatCurrency(doctor.grand_total)}
         </TableCell>
         <TableCell className="pr-4" />
@@ -586,10 +586,10 @@ function AdditionResult({
             )}
             {filtered.map((r, i) => (
               <TableRow key={`${r.product_name}-${i}`}>
-                <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-fg">{r.product_name}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted">{r.location_name}</TableCell>
-                <TableCell className="text-end text-[13px] font-semibold tabular-nums text-fg">{r.quantity}</TableCell>
-                <TableCell className="pr-4 text-[12px] tabular-nums text-fg-muted">
+                <TableCell className="py-2.5 pl-4 text-13 font-medium text-fg">{r.product_name}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted">{r.location_name}</TableCell>
+                <TableCell className="text-end text-13 font-semibold tabular-nums text-fg">{r.quantity}</TableCell>
+                <TableCell className="pr-4 text-12 tabular-nums text-fg-muted">
                   {r.created_at ? r.created_at.slice(0, 10) : '—'}
                 </TableCell>
               </TableRow>
@@ -623,18 +623,18 @@ function ResultCard({
   return (
     <Card className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+        <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
           <Icon className="size-4 text-accent-cyan" /> {title}
-          <span className="text-[11.5px] font-normal text-fg-subtle">{countLabel}</span>
+          <span className="text-11p5 font-normal text-fg-subtle">{countLabel}</span>
         </h2>
-        <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-muted">
+        <label className="inline-flex items-center gap-1.5 text-12 text-fg-muted">
           <Search className="size-3.5 text-fg-subtle" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder}
-            className="h-8 w-72 rounded-md bg-elevated px-2 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-72 rounded-md bg-elevated px-2 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
         </label>
       </header>
@@ -660,7 +660,7 @@ function SkeletonRows({ columns }: { columns: number }) {
 function EmptyRow({ columns, search, fallback }: { columns: number; search: string; fallback: string }) {
   return (
     <TableRow>
-      <TableCell colSpan={columns} className="py-12 text-center text-[13px] text-fg-muted">
+      <TableCell colSpan={columns} className="py-12 text-center text-13 text-fg-muted">
         {search ? `No rows match "${search}".` : fallback}
       </TableCell>
     </TableRow>
@@ -684,9 +684,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

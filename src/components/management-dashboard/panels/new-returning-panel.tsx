@@ -98,7 +98,7 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
   return (
     <div className="overflow-x-auto">
       {summary && <CompanySummary summary={summary} />}
-      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] gap-2 border-b border-hairline/60 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
         <span>#</span>
         <span>Branch</span>
         <span className="text-right">New / Ret</span>
@@ -114,7 +114,7 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
           return (
             <li
               key={r.branch_id}
-              className="grid grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70"
+              className="grid grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] items-center gap-2 py-1.5 text-12 leading-[1.4] transition-colors hover:bg-slate-50/70"
               title={splitTooltip(r, summary?.companyNewPct)}
             >
               <span className="tabular-nums text-slate-400">{i + 1}</span>
@@ -137,7 +137,7 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
         })}
       </ul>
 
-      <div className="mt-2 flex items-center gap-3 text-[11px] text-slate-400">
+      <div className="mt-2 flex items-center gap-3 text-11 text-slate-400">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-sm bg-sky-400" /> New
         </span>
@@ -169,18 +169,18 @@ function CompanySummary({
     <div className="mb-3 rounded-md border-l-2 border-indigo-500 bg-slate-50/80 px-3 py-2">
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+          <div className="text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
             Company average
           </div>
-          <div className="mt-0.5 flex items-baseline gap-2 text-[14px] font-semibold text-slate-900">
+          <div className="mt-0.5 flex items-baseline gap-2 text-14 font-semibold text-slate-900">
             <span className="text-sky-600 tabular-nums">{summary.companyNewPct.toFixed(1)}%</span>
-            <span className="text-[12px] font-medium text-slate-400">new</span>
+            <span className="text-12 font-medium text-slate-400">new</span>
             <span className="text-slate-300">·</span>
             <span className="text-indigo-700 tabular-nums">{summary.companyReturningPct.toFixed(1)}%</span>
-            <span className="text-[12px] font-medium text-slate-400">returning</span>
+            <span className="text-12 font-medium text-slate-400">returning</span>
           </div>
         </div>
-        <div className="text-right text-[12px] text-slate-500">
+        <div className="text-right text-12 text-slate-500">
           <div className="tabular-nums">
             <span className="font-semibold text-slate-900">{summary.total.toLocaleString()}</span>{' '}
             patients
@@ -228,7 +228,7 @@ function DeltaChip({ delta, highlight }: { delta: number; highlight: boolean }) 
   return (
     <span
       className={cn(
-        'inline-block rounded px-1 text-right text-[12px] tabular-nums',
+        'inline-block rounded px-1 text-right text-12 tabular-nums',
         highlight && 'font-semibold',
         tone,
       )}

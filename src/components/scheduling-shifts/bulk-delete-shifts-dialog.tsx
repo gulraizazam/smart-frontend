@@ -123,7 +123,7 @@ export function BulkDeleteShiftsDialog({
             </div>
           </div>
 
-          <div className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[12px] text-warning ring-1 ring-inset ring-warning/30">
+          <div className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-12 text-warning ring-1 ring-inset ring-warning/30">
             <AlertTriangle className="size-3.5 mt-0.5 shrink-0" />
             <div>
               This can't be undone. Existing appointments inside the range will lose their shift link
@@ -132,7 +132,7 @@ export function BulkDeleteShiftsDialog({
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

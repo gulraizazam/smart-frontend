@@ -364,16 +364,16 @@ export function ConsultationResourceCalendar({
             Next <ChevronRight className="size-3.5" />
           </Button>
         </div>
-        <label className="inline-flex items-center gap-2 text-[13px] text-fg-muted">
+        <label className="inline-flex items-center gap-2 text-13 text-fg-muted">
           <CalendarIcon className="size-3.5" />
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="h-8 rounded-lg bg-elevated px-2 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 rounded-lg bg-elevated px-2 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
         </label>
-        <div className="text-[13px] font-medium text-fg">
+        <div className="text-13 font-medium text-fg">
           {new Date(date).toLocaleDateString(undefined, {
             weekday: 'long',
             month: 'short',
@@ -406,8 +406,8 @@ export function ConsultationResourceCalendar({
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Building2 className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">Pick a location to view the calendar</h3>
-            <p className="mt-1 text-[12.5px] text-fg-muted">
+            <h3 className="mt-4 text-14 font-medium text-fg">Pick a location to view the calendar</h3>
+            <p className="mt-1 text-12p5 text-fg-muted">
               Scheduled consultations are grouped per doctor at a centre.
             </p>
           </div>
@@ -418,7 +418,7 @@ export function ConsultationResourceCalendar({
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Stethoscope className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">No consultant doctors at this location</h3>
+            <h3 className="mt-4 text-14 font-medium text-fg">No consultant doctors at this location</h3>
           </div>
         )}
 
@@ -429,13 +429,13 @@ export function ConsultationResourceCalendar({
               className="sticky top-0 z-20 grid border-b border-hairline bg-elevated"
               style={{ gridTemplateColumns: `72px repeat(${doctorsList.length}, minmax(180px, 1fr))` }}
             >
-              <div className="border-r border-hairline bg-surface/50 px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <div className="border-r border-hairline bg-surface/50 px-2 py-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Time
               </div>
               {doctorsList.map((d) => (
                 <div
                   key={d.id}
-                  className="border-r border-hairline px-3 py-2 text-[12.5px] font-medium text-fg truncate"
+                  className="border-r border-hairline px-3 py-2 text-12p5 font-medium text-fg truncate"
                 >
                   {d.name}
                 </div>
@@ -455,7 +455,7 @@ export function ConsultationResourceCalendar({
                 {timeLabels.map((t) => (
                   <div
                     key={t.topPx}
-                    className="absolute left-0 right-1 flex items-center justify-end pr-1 text-[11px] nums-tabular text-fg-muted"
+                    className="absolute left-0 right-1 flex items-center justify-end pr-1 text-11 nums-tabular text-fg-muted"
                     style={{ top: t.topPx, height: SLOT_HEIGHT_PX }}
                   >
                     {t.label}
@@ -488,8 +488,8 @@ export function ConsultationResourceCalendar({
               {closed && (
                 <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
                   <div className="rounded-xl bg-elevated px-6 py-4 shadow-lg ring-1 ring-inset ring-hairline">
-                    <div className="text-[13px] font-semibold text-fg">{closedMessage}</div>
-                    <div className="mt-1 text-[12px] text-fg-muted">No consultations can be booked on this day.</div>
+                    <div className="text-13 font-semibold text-fg">{closedMessage}</div>
+                    <div className="mt-1 text-12 text-fg-muted">No consultations can be booked on this day.</div>
                   </div>
                 </div>
               )}
@@ -497,7 +497,7 @@ export function ConsultationResourceCalendar({
 
             {anyLoading && (
               <div className="absolute inset-0 z-40 flex items-start justify-center pt-10">
-                <div className="flex items-center gap-2 rounded-full bg-elevated px-3 py-1.5 text-[12px] text-fg-muted shadow-sm ring-1 ring-inset ring-hairline">
+                <div className="flex items-center gap-2 rounded-full bg-elevated px-3 py-1.5 text-12 text-fg-muted shadow-sm ring-1 ring-inset ring-hairline">
                   <Loader2 className="size-3.5 animate-spin" /> Loading…
                 </div>
               </div>
@@ -638,7 +638,7 @@ function DoctorLane(props: LaneProps) {
           })
         : (
           <div
-            className="flex items-center justify-center bg-surface/70 text-[11.5px] text-fg-subtle"
+            className="flex items-center justify-center bg-surface/70 text-11p5 text-fg-subtle"
             style={{ height: totalSlots * SLOT_HEIGHT_PX }}
           >
             No rota for this day
@@ -660,7 +660,7 @@ function DoctorLane(props: LaneProps) {
           <div
             key={`to-${i}`}
             aria-hidden
-            className="pointer-events-none absolute left-1 right-1 flex items-center justify-center overflow-hidden rounded-md bg-fg-subtle/25 px-2 text-center text-[11.5px] font-medium text-fg-muted ring-1 ring-inset ring-fg-subtle/30"
+            className="pointer-events-none absolute left-1 right-1 flex items-center justify-center overflow-hidden rounded-md bg-fg-subtle/25 px-2 text-center text-11p5 font-medium text-fg-muted ring-1 ring-inset ring-fg-subtle/30"
             style={{ top, height }}
             title={`${label} · ${range}`}
           >
@@ -730,22 +730,22 @@ function DoctorLane(props: LaneProps) {
               className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-black/25"
             />
             <div className="relative flex h-full flex-col gap-0.5 px-2.5 py-1.5">
-              <div className="flex items-center gap-1 text-[11px] font-medium opacity-95 nums-tabular">
+              <div className="flex items-center gap-1 text-11 font-medium opacity-95 nums-tabular">
                 <Clock className="size-3 shrink-0" />
                 <span className="truncate">{timeRange}</span>
               </div>
-              <div className="flex items-center gap-1 text-[12px] font-semibold leading-tight">
+              <div className="flex items-center gap-1 text-12 font-semibold leading-tight">
                 <User className="size-3 shrink-0" />
                 <span className="truncate">{ev.patient ?? `#${ev.id}`}</span>
               </div>
               {showService && (
-                <div className="flex items-center gap-1 text-[11px] opacity-95">
+                <div className="flex items-center gap-1 text-11 opacity-95">
                   <Stethoscope className="size-3 shrink-0" />
                   <span className="truncate">{ev.service}</span>
                 </div>
               )}
               {showCreatedBy && (
-                <div className="mt-auto flex items-center gap-1 text-[11px] opacity-85">
+                <div className="mt-auto flex items-center gap-1 text-11 opacity-85">
                   <UserCheck className="size-3 shrink-0" />
                   <span className="truncate">by {ev.created_by}</span>
                 </div>

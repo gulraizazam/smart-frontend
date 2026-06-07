@@ -26,7 +26,7 @@ export function EmptyState({
     <div
       role={role}
       className={cn(
-        'flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-md bg-surface px-4 py-8 text-center text-[12.5px] text-fg-subtle',
+        'flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-md bg-surface px-4 py-8 text-center text-12p5 text-fg-subtle',
         className,
       )}
       {...props}

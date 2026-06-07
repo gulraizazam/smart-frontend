@@ -132,7 +132,7 @@ export function MembershipBulkCodesDialog({ open, onOpenChange }: Props) {
 
         <div className="space-y-3 px-5 py-4">
           <div className="space-y-1">
-            <Label className="text-[11.5px]">Membership type</Label>
+            <Label className="text-11p5">Membership type</Label>
             <Select
               value={values.membership_type_id}
               onChange={(e) => update('membership_type_id', e.target.value)}
@@ -152,7 +152,7 @@ export function MembershipBulkCodesDialog({ open, onOpenChange }: Props) {
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label className="text-[11.5px]">Start code</Label>
+              <Label className="text-11p5">Start code</Label>
               <Input
                 value={values.start_code}
                 onChange={(e) => update('start_code', e.target.value)}
@@ -162,7 +162,7 @@ export function MembershipBulkCodesDialog({ open, onOpenChange }: Props) {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11.5px]">End code</Label>
+              <Label className="text-11p5">End code</Label>
               <Input
                 value={values.end_code}
                 onChange={(e) => update('end_code', e.target.value)}
@@ -172,7 +172,7 @@ export function MembershipBulkCodesDialog({ open, onOpenChange }: Props) {
               />
             </div>
           </div>
-          <p className="text-[11px] text-fg-subtle">
+          <p className="text-11 text-fg-subtle">
             Same prefix, same length, end greater than start. Up to 10,000 codes per batch.
           </p>
 
@@ -181,7 +181,7 @@ export function MembershipBulkCodesDialog({ open, onOpenChange }: Props) {
           {error && (
             <div
               role="alert"
-              className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+              className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20"
             >
               {error}
             </div>
@@ -228,7 +228,7 @@ export function MembershipBulkCodesDialog({ open, onOpenChange }: Props) {
 function PreviewPanel({ preview }: { preview: BulkCodesPreview }) {
   return (
     <div className="space-y-2 rounded-lg bg-surface/40 px-3 py-2 ring-1 ring-inset ring-hairline">
-      <div className="flex flex-wrap gap-3 text-[12px]">
+      <div className="flex flex-wrap gap-3 text-12">
         <Stat label="Total" value={preview.total} tone="muted" />
         <Stat label="Will create" value={preview.to_create_count} tone="success" />
         <Stat label="Will skip" value={preview.existing_count} tone="warning" />
@@ -268,8 +268,8 @@ function Stat({
         : 'text-fg';
   return (
     <div className="inline-flex items-baseline gap-1.5">
-      <span className="text-[11px] uppercase tracking-wide text-fg-subtle">{label}</span>
-      <span className={`text-[14px] font-semibold tabular-nums ${valueColor}`}>{value}</span>
+      <span className="text-11 uppercase tracking-wide text-fg-subtle">{label}</span>
+      <span className={`text-14 font-semibold tabular-nums ${valueColor}`}>{value}</span>
     </div>
   );
 }
@@ -288,13 +288,13 @@ function CodeList({
   const headerColor = tone === 'success' ? 'text-success' : 'text-warning';
   return (
     <div className="rounded-md bg-elevated px-2 py-1.5 ring-1 ring-inset ring-hairline">
-      <div className={`text-[11px] font-semibold uppercase tracking-wide ${headerColor}`}>
+      <div className={`text-11 font-semibold uppercase tracking-wide ${headerColor}`}>
         {title}
       </div>
       {codes.length === 0 ? (
-        <div className="mt-1 text-[11.5px] text-fg-subtle">{empty}</div>
+        <div className="mt-1 text-11p5 text-fg-subtle">{empty}</div>
       ) : (
-        <ul className="mt-1 max-h-[140px] overflow-y-auto font-mono text-[11.5px] text-fg-muted">
+        <ul className="mt-1 max-h-[140px] overflow-y-auto font-mono text-11p5 text-fg-muted">
           {codes.map((c) => (
             <li key={c} className="truncate">
               {c}

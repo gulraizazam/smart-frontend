@@ -274,7 +274,7 @@ function CentreTargetFormBody({
         </div>
 
         <div>
-          <Label className="mb-1 block text-[11.5px] font-medium text-fg-muted">
+          <Label className="mb-1 block text-11p5 font-medium text-fg-muted">
             Targets per centre
           </Label>
           {centresQuery.isLoading ? (
@@ -284,11 +284,11 @@ function CentreTargetFormBody({
               <Skeleton className="h-10 w-full" />
             </div>
           ) : centresQuery.error ? (
-            <div className="rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger ring-1 ring-inset ring-danger/20">
+            <div className="rounded-lg bg-danger-soft px-3 py-2 text-12 text-danger ring-1 ring-inset ring-danger/20">
               Couldn't load centres: {(centresQuery.error as Error).message}
             </div>
           ) : centres.length === 0 ? (
-            <div className="rounded-lg bg-surface px-3 py-4 text-center text-[12.5px] text-fg-muted">
+            <div className="rounded-lg bg-surface px-3 py-4 text-center text-12p5 text-fg-muted">
               No active centres to target.
             </div>
           ) : (
@@ -299,7 +299,7 @@ function CentreTargetFormBody({
                     key={c.id}
                     className="flex items-center gap-2 bg-elevated px-3 py-2"
                   >
-                    <div className="min-w-0 flex-1 truncate text-[13px] text-fg">
+                    <div className="min-w-0 flex-1 truncate text-13 text-fg">
                       {c.name}
                     </div>
                     <Input
@@ -317,7 +317,7 @@ function CentreTargetFormBody({
                   </li>
                 ))}
               </ul>
-              <div className="flex items-center justify-between border-t border-hairline bg-surface/30 px-3 py-2 text-[12.5px]">
+              <div className="flex items-center justify-between border-t border-hairline bg-surface/30 px-3 py-2 text-12p5">
                 <span className="text-fg-muted">Total</span>
                 <span className="font-medium text-fg nums-tabular">
                   {total.toLocaleString(undefined, {
@@ -331,7 +331,7 @@ function CentreTargetFormBody({
         </div>
 
         {formError && (
-          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
             {formError}
           </div>
         )}

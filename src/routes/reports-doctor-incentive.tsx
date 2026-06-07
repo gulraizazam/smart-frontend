@@ -116,7 +116,7 @@ export default function DoctorIncentiveReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Doctor Incentive Report</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view this report.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view this report.</p>
         </Card>
       </div>
     );
@@ -125,7 +125,7 @@ export default function DoctorIncentiveReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Doctor Incentive Report</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Revenue and conversion across the selected centres. Pick a doctor to drill into their patient ledger.
         </p>
       </div>
@@ -177,7 +177,7 @@ export default function DoctorIncentiveReportPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <X className="size-3.5" /> Reset
             </button>
@@ -250,7 +250,7 @@ function ReportResult({
   }
   if (!response) {
     return (
-      <Card className="px-4 py-12 text-center text-[13px] text-fg-muted">
+      <Card className="px-4 py-12 text-center text-13 text-fg-muted">
         Click <span className="font-medium text-fg">Load report</span> to fetch results.
       </Card>
     );
@@ -273,9 +273,9 @@ function AggregateView({
       </div>
       <Card className="overflow-hidden">
         <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <TrendingUp className="size-4 text-accent-cyan" /> Month-wise revenue
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {month_wise_revenue.length} {month_wise_revenue.length === 1 ? 'month' : 'months'}
             </span>
           </h2>
@@ -290,17 +290,17 @@ function AggregateView({
           <TableBody>
             {month_wise_revenue.length === 0 && (
               <TableRow>
-                <TableCell colSpan={2} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={2} className="py-12 text-center text-13 text-fg-muted">
                   No revenue recorded for these filters.
                 </TableCell>
               </TableRow>
             )}
             {month_wise_revenue.map((r) => (
               <TableRow key={r.month}>
-                <TableCell className="py-2 pl-4 text-[13px] font-medium text-fg">
+                <TableCell className="py-2 pl-4 text-13 font-medium text-fg">
                   {formatMonth(r.month)}
                 </TableCell>
-                <TableCell className="pr-4 text-end text-[13px] tabular-nums text-fg">
+                <TableCell className="pr-4 text-end text-13 tabular-nums text-fg">
                   {formatCurrency(r.monthly_total)}
                 </TableCell>
               </TableRow>
@@ -330,13 +330,13 @@ function DoctorView({
           </TableHeader>
           <TableBody>
             <TableRow>
-              <TableCell className="py-3 pl-4 text-[14px] font-semibold tabular-nums text-fg">
+              <TableCell className="py-3 pl-4 text-14 font-semibold tabular-nums text-fg">
                 {formatCurrency(total_doctor_revenue)}
               </TableCell>
-              <TableCell className="text-[14px] font-semibold tabular-nums text-fg">
+              <TableCell className="text-14 font-semibold tabular-nums text-fg">
                 {formatCurrency(total_cash_amount)}
               </TableCell>
-              <TableCell className="pr-4 text-[14px] font-semibold tabular-nums text-fg">
+              <TableCell className="pr-4 text-14 font-semibold tabular-nums text-fg">
                 {formatCurrency(diff)}
               </TableCell>
             </TableRow>
@@ -345,9 +345,9 @@ function DoctorView({
       </Card>
       <Card className="overflow-hidden">
         <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+          <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
             <TrendingUp className="size-4 text-accent-cyan" /> Patient payments
-            <span className="text-[11.5px] font-normal text-fg-subtle">
+            <span className="text-11p5 font-normal text-fg-subtle">
               {patients.length} {patients.length === 1 ? 'row' : 'rows'}
             </span>
           </h2>
@@ -365,24 +365,24 @@ function DoctorView({
           <TableBody>
             {patients.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center text-[13px] text-fg-muted">
+                <TableCell colSpan={5} className="py-12 text-center text-13 text-fg-muted">
                   No patient payments for these filters.
                 </TableCell>
               </TableRow>
             )}
             {patients.map((p, i) => (
               <TableRow key={`${p.patient_id ?? 'p'}-${i}`}>
-                <TableCell className="py-2 pl-4 text-[12.5px] tabular-nums text-fg-muted">
+                <TableCell className="py-2 pl-4 text-12p5 tabular-nums text-fg-muted">
                   {p.patient_id ?? '—'}
                 </TableCell>
-                <TableCell className="text-[13px] font-medium text-fg">{p.patient_name || '—'}</TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
+                <TableCell className="text-13 font-medium text-fg">{p.patient_name || '—'}</TableCell>
+                <TableCell className="text-12p5 text-fg-muted nums-tabular">
                   {p.scheduled_date ? p.scheduled_date.slice(0, 10) : '—'}
                 </TableCell>
-                <TableCell className="text-[12.5px] text-fg-muted nums-tabular">
+                <TableCell className="text-12p5 text-fg-muted nums-tabular">
                   {p.payment_date ? p.payment_date.slice(0, 10) : '—'}
                 </TableCell>
-                <TableCell className="pr-4 text-end text-[13px] tabular-nums text-fg">
+                <TableCell className="pr-4 text-end text-13 tabular-nums text-fg">
                   {formatCurrency(p.cash_amount)}
                 </TableCell>
               </TableRow>
@@ -423,9 +423,9 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
-      <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-fg-subtle">{sub}</div>}
+      <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="mt-0.5 text-18 font-semibold tabular-nums text-fg">{value}</div>
+      {sub && <div className="mt-0.5 text-11 text-fg-subtle">{sub}</div>}
     </Card>
   );
 }
@@ -447,9 +447,9 @@ function FilterSelect({
   loading: boolean;
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
       {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

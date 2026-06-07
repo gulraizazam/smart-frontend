@@ -46,14 +46,14 @@ export function ArrivalRatePanel() {
     <MdPanel
       title="Arrival Rate"
       actions={
-        <span className="text-[12px] font-medium text-fg-subtle">
+        <span className="text-12 font-medium text-fg-subtle">
           {periodLabel(state.from, state.to)}
         </span>
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-hairline/60 pb-2.5">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
             Type
           </span>
           <ViewToggle
@@ -67,7 +67,7 @@ export function ArrivalRatePanel() {
           />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
             Group by
           </span>
           <ViewToggle
@@ -94,7 +94,7 @@ export function ArrivalRatePanel() {
           <div className="max-h-[520px] overflow-y-auto rounded-md ring-1 ring-inset ring-hairline/40">
             <div
               className={cn(
-                'sticky top-0 z-10 grid gap-2 border-b border-hairline/60 bg-elevated px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle',
+                'sticky top-0 z-10 grid gap-2 border-b border-hairline/60 bg-elevated px-3 py-1.5 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle',
                 showWalkin
                   ? 'grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem]'
                   : 'grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_4rem_4rem]',
@@ -112,7 +112,7 @@ export function ArrivalRatePanel() {
                 <li
                   key={`${r.id}-${i}`}
                   className={cn(
-                    'grid gap-2 px-3 py-1.5 text-[12px] transition-colors hover:bg-slate-50/70',
+                    'grid gap-2 px-3 py-1.5 text-12 transition-colors hover:bg-slate-50/70',
                     showWalkin
                       ? 'grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem]'
                       : 'grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_4rem_4rem]',
@@ -153,7 +153,7 @@ export function ArrivalRatePanel() {
             </ul>
           </div>
           {totals && (
-            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-hairline/60 pt-2 text-[12px] text-fg-subtle">
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-hairline/60 pt-2 text-12 text-fg-subtle">
               <span>
                 Overall{' '}
                 <span className={cn('font-semibold', tierClass(totals.arrival_rate))}>

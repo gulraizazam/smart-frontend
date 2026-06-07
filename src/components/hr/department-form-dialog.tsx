@@ -89,7 +89,7 @@ export function DepartmentFormDialog({ mode, departmentId, open, onOpenChange }:
           description="Top-level org unit used for employee grouping and reporting."
         />
         {isLoading ? (
-          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-13">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading…
           </div>
         ) : (

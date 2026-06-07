@@ -312,7 +312,7 @@ function Body({
       {/* Combo-specific rule reminders — no longer pinned to "today
           only" since the form supports backdating across the board. */}
       {(combo === 'pool_staff' || combo === 'staff_pool' || combo === 'staff_staff') && (
-        <div className="mt-3 rounded-md border border-hairline bg-elevated/40 px-3 py-2 text-[12px] text-fg-muted">
+        <div className="mt-3 rounded-md border border-hairline bg-elevated/40 px-3 py-2 text-12 text-fg-muted">
           {combo === 'pool_staff' && (
             <>Subject to the cumulative advance threshold from Settings.</>
           )}

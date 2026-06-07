@@ -80,10 +80,10 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
 
   return (
     <section>
-      <h3 className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+      <h3 className="mb-2 flex items-center gap-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
         Notes
         {items.length > 0 && (
-          <span className="rounded-full bg-surface px-1.5 py-px text-[11px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
+          <span className="rounded-full bg-surface px-1.5 py-px text-11 font-medium text-fg-muted ring-1 ring-inset ring-hairline">
             {items.length}
           </span>
         )}
@@ -95,7 +95,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
           <Skeleton className="h-12 w-full" />
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-[12.5px] text-fg-muted">
+        <div className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-12p5 text-fg-muted">
           No notes yet.
         </div>
       ) : (
@@ -115,9 +115,9 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-[12px] font-medium text-fg">{n.created_by?.name || 'Unknown'}</span>
+                    <span className="text-12 font-medium text-fg">{n.created_by?.name || 'Unknown'}</span>
                     {n.is_pinned && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-cyan-hover/15 px-1.5 py-px text-[11px] font-medium text-accent-cyan-hover">
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-cyan-hover/15 px-1.5 py-px text-11 font-medium text-accent-cyan-hover">
                         <Pin className="size-2.5" /> Pinned
                       </span>
                     )}
@@ -160,7 +160,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
                     )}
                   </div>
                 </div>
-                <div className="text-[11px] text-fg-subtle">{n.created_at}</div>
+                <div className="text-11 text-fg-subtle">{n.created_at}</div>
 
                 {isEditing ? (
                   <div className="mt-2 space-y-2">
@@ -168,7 +168,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
                       value={editDraft}
                       onChange={(e) => setEditDraft(e.target.value)}
                       rows={3}
-                      className="w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                      className="w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                     />
                     <div className="flex items-center gap-2">
                       <Button
@@ -189,7 +189,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-1 whitespace-pre-wrap text-[13px] text-fg-muted">{n.note}</div>
+                  <div className="mt-1 whitespace-pre-wrap text-13 text-fg-muted">{n.note}</div>
                 )}
               </li>
             );
@@ -215,7 +215,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
               placeholder="Add a note…"
               rows={2}
               disabled={add.isPending}
-              className="flex-1 rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
+              className="flex-1 rounded-lg bg-elevated px-3 py-2 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
             />
             <Button
               type="submit"
@@ -228,7 +228,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
             </Button>
           </form>
           {add.error && (
-            <p role="alert" className="mt-1 text-[12px] text-danger">
+            <p role="alert" className="mt-1 text-12 text-danger">
               {(add.error as ApiError).message}
             </p>
           )}

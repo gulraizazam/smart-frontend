@@ -101,7 +101,7 @@ export function PlanLogDialog({ open, onOpenChange, planId, patientId }: Props) 
           )}
 
           {!log.isLoading && entries.length === 0 && (
-            <div className="rounded-lg border border-dashed border-hairline px-3 py-6 text-center text-[12.5px] text-fg-muted">
+            <div className="rounded-lg border border-dashed border-hairline px-3 py-6 text-center text-12p5 text-fg-muted">
               No log entries recorded for this plan yet.
             </div>
           )}
@@ -141,8 +141,8 @@ function LogRow({ entry }: { entry: PlanLogEntry }) {
 
   return (
     <li className="rounded-lg border border-hairline bg-surface/40 px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-fg-subtle">
+      <div className="flex flex-wrap items-center gap-2 text-12p5">
+        <span className="text-11 font-medium uppercase tracking-wider text-fg-subtle">
           {entry.action ?? 'event'}
         </span>
         {flags.map((f) => (
@@ -158,14 +158,14 @@ function LogRow({ entry }: { entry: PlanLogEntry }) {
           </span>
         )}
         {when && (
-          <span className="ml-auto text-[11.5px] text-fg-subtle">
+          <span className="ml-auto text-11p5 text-fg-subtle">
             {when.toLocaleString()}
           </span>
         )}
       </div>
 
       {entry.detail_log.length > 0 && (
-        <ul className="mt-2 space-y-1 border-t border-hairline/60 pt-2 text-[11.5px] text-fg-subtle">
+        <ul className="mt-2 space-y-1 border-t border-hairline/60 pt-2 text-11p5 text-fg-subtle">
           {entry.detail_log.map((d, i) => (
             <li key={i} className="flex flex-wrap items-center gap-1.5">
               {d.field && <span className="text-fg">{String(d.field)}:</span>}

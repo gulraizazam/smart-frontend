@@ -45,7 +45,7 @@ export function PatientActivityTab({ patientId }: PatientActivityTabProps) {
 
   if (activity.error) {
     return (
-      <div className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+      <div className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
         Couldn't load activity: {(activity.error as Error).message}
       </div>
     );
@@ -56,8 +56,8 @@ export function PatientActivityTab({ patientId }: PatientActivityTabProps) {
     return (
       <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-hairline px-4 py-12 text-center">
         <Activity className="size-5 text-fg-subtle" />
-        <div className="mt-2 text-[13px] font-medium text-fg">No activity yet</div>
-        <div className="mt-0.5 text-[12px] text-fg-muted">Bookings, payments, and updates will appear here.</div>
+        <div className="mt-2 text-13 font-medium text-fg">No activity yet</div>
+        <div className="mt-0.5 text-12 text-fg-muted">Bookings, payments, and updates will appear here.</div>
       </div>
     );
   }
@@ -90,10 +90,10 @@ export function PatientActivityTab({ patientId }: PatientActivityTabProps) {
             <span className="absolute left-0 top-1.5 size-2.5 rounded-full bg-accent-cyan ring-2 ring-elevated" />
             <div className="min-w-0 flex-1">
               <div
-                className="text-[13px] leading-relaxed text-fg [&_strong]:font-medium"
+                className="text-13 leading-relaxed text-fg [&_strong]:font-medium"
                 dangerouslySetInnerHTML={{ __html: item.description ?? '' }}
               />
-              <div className="mt-0.5 text-[11px] text-fg-subtle nums-tabular">
+              <div className="mt-0.5 text-11 text-fg-subtle nums-tabular">
                 {item.time_formatted || item.created_at}
               </div>
             </div>

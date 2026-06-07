@@ -45,7 +45,7 @@ export default function CsrDashboardPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">CSR Dashboard</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view this report.
           </p>
         </Card>
@@ -58,7 +58,7 @@ export default function CsrDashboardPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">CSR Dashboard</h1>
-          <p className="text-[12.5px] text-fg-subtle">
+          <p className="text-12p5 text-fg-subtle">
             Consultations scheduled across the next 5 days, broken down by branch and CSR.
           </p>
         </div>
@@ -142,8 +142,8 @@ function DashboardBody({
             <CalendarCheck2 className="size-5" />
           </div>
           <div>
-            <div className="text-[13px] font-semibold text-fg">Total consultations</div>
-            <div className="text-[11.5px] text-fg-subtle">Next 5 days</div>
+            <div className="text-13 font-semibold text-fg">Total consultations</div>
+            <div className="text-11p5 text-fg-subtle">Next 5 days</div>
           </div>
         </div>
         <div className="text-right">
@@ -170,7 +170,7 @@ function DashboardBody({
             >
               <div
                 className={cn(
-                  'text-[11px] font-semibold uppercase tracking-wide',
+                  'text-11 font-semibold uppercase tracking-wide',
                   info.is_today ? 'text-success' : 'text-fg-subtle',
                 )}
               >
@@ -184,7 +184,7 @@ function DashboardBody({
               >
                 {count}
               </div>
-              <div className="text-[11px] text-fg-subtle">Consultations</div>
+              <div className="text-11 text-fg-subtle">Consultations</div>
             </Card>
           );
         })}
@@ -223,7 +223,7 @@ function BranchTable({
     <Card className="overflow-hidden">
       <header className="flex items-center gap-2 border-b border-hairline px-4 py-3">
         <Building2 className="size-4 text-accent-cyan" />
-        <h2 className="text-[14px] font-semibold text-fg">Branch-wise summary</h2>
+        <h2 className="text-14 font-semibold text-fg">Branch-wise summary</h2>
       </header>
       <Table>
         <TableHeader>
@@ -235,7 +235,7 @@ function BranchTable({
                 <TableHead
                   key={k}
                   className={cn(
-                    'text-center text-[11px] uppercase tracking-wide',
+                    'text-center text-11 uppercase tracking-wide',
                     info.is_today && 'text-success',
                   )}
                 >
@@ -243,7 +243,7 @@ function BranchTable({
                 </TableHead>
               );
             })}
-            <TableHead className="pr-4 text-center text-[11px] uppercase tracking-wide text-fg-subtle">
+            <TableHead className="pr-4 text-center text-11 uppercase tracking-wide text-fg-subtle">
               Total
             </TableHead>
           </TableRow>
@@ -253,7 +253,7 @@ function BranchTable({
             <TableRow>
               <TableCell
                 colSpan={dateKeys.length + 2}
-                className="py-10 text-center text-[13px] text-fg-muted"
+                className="py-10 text-center text-13 text-fg-muted"
               >
                 No branches found.
               </TableCell>
@@ -261,7 +261,7 @@ function BranchTable({
           )}
           {rows.map((row) => (
             <TableRow key={row.name} className="group">
-              <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-fg">
+              <TableCell className="py-2.5 pl-4 text-13 font-medium text-fg">
                 {row.name}
               </TableCell>
               {dateKeys.map((k) => {
@@ -272,7 +272,7 @@ function BranchTable({
                   </TableCell>
                 );
               })}
-              <TableCell className="py-2.5 pr-4 text-center text-[13px] font-semibold tabular-nums text-fg">
+              <TableCell className="py-2.5 pr-4 text-center text-13 font-semibold tabular-nums text-fg">
                 {row.total}
               </TableCell>
             </TableRow>
@@ -281,15 +281,15 @@ function BranchTable({
         {rows.length > 0 && (
           <tfoot>
             <TableRow className="border-t border-hairline bg-surface">
-              <TableCell className="py-2.5 pl-4 text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableCell className="py-2.5 pl-4 text-12 font-semibold uppercase tracking-wide text-fg-subtle">
                 Total
               </TableCell>
               {dateKeys.map((k) => (
-                <TableCell key={k} className="py-2.5 text-center text-[13px] font-semibold tabular-nums text-accent-cyan">
+                <TableCell key={k} className="py-2.5 text-center text-13 font-semibold tabular-nums text-accent-cyan">
                   {totalsByDate[k] ?? 0}
                 </TableCell>
               ))}
-              <TableCell className="py-2.5 pr-4 text-center text-[13px] font-bold tabular-nums text-fg">
+              <TableCell className="py-2.5 pr-4 text-center text-13 font-bold tabular-nums text-fg">
                 {Object.values(totalsByDate).reduce((s, n) => s + n, 0)}
               </TableCell>
             </TableRow>
@@ -325,8 +325,8 @@ function CsrTable({
     <Card className="overflow-hidden">
       <header className="flex items-center gap-2 border-b border-hairline px-4 py-3">
         <UserCog className="size-4 text-success" />
-        <h2 className="text-[14px] font-semibold text-fg">CSR-wise (today)</h2>
-        <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-accent-cyan/10 px-2 py-0.5 text-[11px] font-medium text-accent-cyan">
+        <h2 className="text-14 font-semibold text-fg">CSR-wise (today)</h2>
+        <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-accent-cyan/10 px-2 py-0.5 text-11 font-medium text-accent-cyan">
           <Target className="size-3" /> Target {target}/day
         </span>
       </header>
@@ -334,16 +334,16 @@ function CsrTable({
         <TableHeader>
           <TableRow className="border-b border-hairline">
             <TableHead className="pl-4">CSR</TableHead>
-            <TableHead className="text-center text-[11px] uppercase tracking-wide text-fg-subtle">Target</TableHead>
-            <TableHead className="text-center text-[11px] uppercase tracking-wide text-success">New</TableHead>
-            <TableHead className="text-center text-[11px] uppercase tracking-wide text-warning">Resch.</TableHead>
-            <TableHead className="pr-4 text-center text-[11px] uppercase tracking-wide text-fg-subtle">Total</TableHead>
+            <TableHead className="text-center text-11 uppercase tracking-wide text-fg-subtle">Target</TableHead>
+            <TableHead className="text-center text-11 uppercase tracking-wide text-success">New</TableHead>
+            <TableHead className="text-center text-11 uppercase tracking-wide text-warning">Resch.</TableHead>
+            <TableHead className="pr-4 text-center text-11 uppercase tracking-wide text-fg-subtle">Total</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-10 text-center text-[13px] text-fg-muted">
+              <TableCell colSpan={5} className="py-10 text-center text-13 text-fg-muted">
                 No CSR activity found.
               </TableCell>
             </TableRow>
@@ -356,8 +356,8 @@ function CsrTable({
             return (
               <TableRow key={row.name} className="group">
                 <TableCell className="py-2.5 pl-4">
-                  <span className="inline-flex items-center gap-2 text-[13px] font-medium text-fg">
-                    <span className="grid size-7 place-items-center rounded-md bg-gradient-to-br from-accent-cyan to-success text-[11px] font-bold text-white">
+                  <span className="inline-flex items-center gap-2 text-13 font-medium text-fg">
+                    <span className="grid size-7 place-items-center rounded-md bg-gradient-to-br from-accent-cyan to-success text-11 font-bold text-white">
                       {initials(row.name)}
                     </span>
                     {row.name}
@@ -382,19 +382,19 @@ function CsrTable({
         {rows.length > 0 && (
           <tfoot>
             <TableRow className="border-t border-hairline bg-surface">
-              <TableCell className="py-2.5 pl-4 text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <TableCell className="py-2.5 pl-4 text-12 font-semibold uppercase tracking-wide text-fg-subtle">
                 Total
               </TableCell>
-              <TableCell className="py-2.5 text-center text-[13px] font-semibold tabular-nums text-accent-cyan">
+              <TableCell className="py-2.5 text-center text-13 font-semibold tabular-nums text-accent-cyan">
                 {totalTarget}
               </TableCell>
-              <TableCell className="py-2.5 text-center text-[13px] font-semibold tabular-nums text-success">
+              <TableCell className="py-2.5 text-center text-13 font-semibold tabular-nums text-success">
                 {totals.newToday}
               </TableCell>
-              <TableCell className="py-2.5 text-center text-[13px] font-semibold tabular-nums text-warning">
+              <TableCell className="py-2.5 text-center text-13 font-semibold tabular-nums text-warning">
                 {totals.reschToday}
               </TableCell>
-              <TableCell className="py-2.5 pr-4 text-center text-[13px] font-bold tabular-nums text-fg">
+              <TableCell className="py-2.5 pr-4 text-center text-13 font-bold tabular-nums text-fg">
                 {totals.newToday + totals.reschToday}
               </TableCell>
             </TableRow>
@@ -434,7 +434,7 @@ function CountPill({
   return (
     <span
       className={cn(
-        'inline-flex h-6 min-w-[36px] items-center justify-center rounded-full px-2 text-[12px] font-semibold tabular-nums',
+        'inline-flex h-6 min-w-[36px] items-center justify-center rounded-full px-2 text-12 font-semibold tabular-nums',
         cls,
         !filled && value === 0 && 'opacity-70',
       )}

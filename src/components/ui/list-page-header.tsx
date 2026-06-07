@@ -28,12 +28,12 @@ export function ListPageHeader({
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           {typeof total === 'number' && total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
         </div>
-        {subtitle && <p className="mt-1 max-w-2xl text-[13px] text-fg-subtle">{subtitle}</p>}
+        {subtitle && <p className="mt-1 max-w-2xl text-13 text-fg-subtle">{subtitle}</p>}
       </div>
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </div>

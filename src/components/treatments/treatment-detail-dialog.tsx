@@ -81,12 +81,12 @@ export function TreatmentDetailDialog({ id, onOpenChange }: Props) {
 
         <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
           {query.isLoading && (
-            <div className="flex items-center gap-2 text-[13px] text-fg-muted">
+            <div className="flex items-center gap-2 text-13 text-fg-muted">
               <Loader2 className="size-4 animate-spin" /> Loading…
             </div>
           )}
           {query.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-13 text-danger ring-1 ring-inset ring-danger/20">
               {(query.error as Error).message}
             </div>
           )}
@@ -184,8 +184,8 @@ function Cell({
   numeric?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-[140px_1fr] items-center gap-3 px-3 py-2 text-[13px]">
-      <div className="text-[11.5px] font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
+    <div className="grid grid-cols-[140px_1fr] items-center gap-3 px-3 py-2 text-13">
+      <div className="text-11p5 font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
       <div className={numeric ? 'min-w-0 text-fg nums-tabular' : 'min-w-0 text-fg'}>{value}</div>
     </div>
   );
@@ -296,11 +296,11 @@ function CommentsPanel({ appointmentId }: { appointmentId: number }) {
 
   return (
     <section className="mt-4 rounded-lg ring-1 ring-inset ring-hairline overflow-hidden">
-      <header className="flex items-center gap-2 border-b border-hairline bg-surface/60 px-3 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <header className="flex items-center gap-2 border-b border-hairline bg-surface/60 px-3 py-2 text-11p5 font-semibold uppercase tracking-wide text-fg-subtle">
         <MessageSquare className="size-3.5" />
         Comments
         {comments.length > 0 && (
-          <span className="ml-auto rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
+          <span className="ml-auto rounded-full bg-elevated px-2 py-0.5 text-11 font-medium text-fg-muted ring-1 ring-inset ring-hairline">
             {comments.length}
           </span>
         )}
@@ -311,12 +311,12 @@ function CommentsPanel({ appointmentId }: { appointmentId: number }) {
         className="max-h-[220px] overflow-y-auto overscroll-contain bg-surface/30 px-3 py-3 space-y-2"
       >
         {list.isLoading && (
-          <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+          <div className="flex items-center gap-2 text-12p5 text-fg-muted">
             <Loader2 className="size-3.5 animate-spin" /> Loading comments…
           </div>
         )}
         {!list.isLoading && comments.length === 0 && (
-          <div className="py-4 text-center text-[12.5px] text-fg-subtle">
+          <div className="py-4 text-center text-12p5 text-fg-subtle">
             No comments yet — start the conversation below.
           </div>
         )}
@@ -334,7 +334,7 @@ function CommentsPanel({ appointmentId }: { appointmentId: number }) {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
             disabled={post.isPending}
-            className="min-h-[34px] max-h-28 flex-1 resize-y rounded-lg bg-surface px-3 py-1.5 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="min-h-[34px] max-h-28 flex-1 resize-y rounded-lg bg-surface px-3 py-1.5 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           <Button
             type="button"
@@ -364,11 +364,11 @@ function CommentBubble({ comment }: { comment: AppointmentComment }) {
         <UserRound className="size-3.5" />
       </div>
       <div className="min-w-0 flex-1 rounded-lg bg-elevated px-3 py-2 ring-1 ring-inset ring-hairline">
-        <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
+        <div className="flex items-center gap-2 text-11 text-fg-subtle">
           <span className="font-semibold text-fg">{author}</span>
           {when && <span className="nums-tabular">{when}</span>}
         </div>
-        <div className="mt-0.5 whitespace-pre-wrap text-[13px] text-fg">
+        <div className="mt-0.5 whitespace-pre-wrap text-13 text-fg">
           {comment.comment}
         </div>
       </div>

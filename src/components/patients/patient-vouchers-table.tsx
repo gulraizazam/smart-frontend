@@ -94,7 +94,7 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[13px] text-fg-muted">
+        <div className="flex items-center gap-2 text-13 text-fg-muted">
           <Ticket className="size-4 text-fg-subtle" />
           <span>Vouchers issued to this patient.</span>
         </div>
@@ -112,7 +112,7 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center text-[12.5px] text-fg-muted">
+        <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center text-12p5 text-fg-muted">
           No vouchers issued to this patient yet.
         </div>
       ) : (
@@ -135,20 +135,20 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
                 const consumed = Math.max(0, total - balance);
                 return (
                   <TableRow key={row.id}>
-                    <TableCell className="py-2.5 pl-3 text-[13px] text-fg">
+                    <TableCell className="py-2.5 pl-3 text-13 text-fg">
                       <span className="line-clamp-2">{row.voucher_type || '—'}</span>
                     </TableCell>
-                    <TableCell className="py-2.5 text-end text-[12.5px] nums-tabular text-fg">
+                    <TableCell className="py-2.5 text-end text-12p5 nums-tabular text-fg">
                       {formatCurrency(total)}
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-end text-[12.5px] nums-tabular md:table-cell">
+                    <TableCell className="hidden py-2.5 text-end text-12p5 nums-tabular md:table-cell">
                       {consumed > 0 ? (
                         <span className="text-fg-muted">{formatCurrency(consumed)}</span>
                       ) : (
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5 text-end text-[12.5px] nums-tabular">
+                    <TableCell className="py-2.5 text-end text-12p5 nums-tabular">
                       {consumed === 0 ? (
                         <Badge variant="success" dot>{formatCurrency(balance)}</Badge>
                       ) : balance <= 0 ? (
@@ -157,7 +157,7 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
                         <span className="font-medium text-fg">{formatCurrency(balance)}</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                    <TableCell className="hidden py-2.5 text-12p5 text-fg-muted lg:table-cell">
                       {row.created_at || '—'}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
@@ -199,14 +199,14 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
 
           {totalPages > 1 && (
             <div className="flex items-center justify-between gap-3 px-1">
-              <div className="text-[12px] text-fg-muted nums-tabular">
+              <div className="text-12 text-fg-muted nums-tabular">
                 {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total.toLocaleString()}
               </div>
               <div className="flex items-center gap-1">
                 <Button variant="secondary" size="sm" disabled={page <= 1 || data.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
                   <ChevronLeft className="size-3.5" /> Prev
                 </Button>
-                <div className="px-2 text-[12px] text-fg-muted">
+                <div className="px-2 text-12 text-fg-muted">
                   Page <span className="font-medium text-fg">{page}</span> of {totalPages}
                 </div>
                 <Button variant="secondary" size="sm" disabled={page >= totalPages || data.isFetching} onClick={() => setPage((p) => p + 1)}>

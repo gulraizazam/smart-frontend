@@ -108,8 +108,8 @@ function AttachmentRow({
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12px] font-medium text-fg">{file_name}</span>
-        <span className="block text-[11px] text-fg-subtle">{formatBytes(file_size)}</span>
+        <span className="block truncate text-12 font-medium text-fg">{file_name}</span>
+        <span className="block text-11 text-fg-subtle">{formatBytes(file_size)}</span>
       </span>
       <Eye
         className="size-3.5 shrink-0 text-fg-subtle transition-colors group-hover:text-accent-cyan"

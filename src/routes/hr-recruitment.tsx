@@ -197,7 +197,7 @@ export default function HrRecruitmentPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Recruitment</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view recruitment candidates.
           </p>
         </Card>
@@ -211,7 +211,7 @@ export default function HrRecruitmentPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Recruitment</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> candidates
             </span>
           )}
@@ -242,7 +242,7 @@ export default function HrRecruitmentPage() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search name / email / phone…"
             aria-label="Search candidates"
-            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {searchInput && (
             <button
@@ -304,7 +304,7 @@ export default function HrRecruitmentPage() {
           type="button"
           onClick={() => dispatch(setFilter({ key: 'onlyOpen', value: !filters.onlyOpen }))}
           className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors',
+            'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-12p5 font-medium transition-colors',
             filters.onlyOpen
               ? 'bg-accent-cyan/10 text-accent-cyan ring-1 ring-inset ring-accent-cyan/30'
               : 'text-fg-muted hover:bg-surface hover:text-fg',
@@ -316,7 +316,7 @@ export default function HrRecruitmentPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -329,7 +329,7 @@ export default function HrRecruitmentPage() {
           sync and Clear resets them. "Open" is intentionally omitted —
           the "Open only" toggle already covers it. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         {([
@@ -401,21 +401,21 @@ export default function HrRecruitmentPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <UserPlus2 className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No candidates match your filters' : 'No candidates yet'}
             </h3>
           </div>
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load candidates: {(query.error as Error).message}
           </div>
         )}
 
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -436,7 +436,7 @@ export default function HrRecruitmentPage() {
               <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => dispatch(setPage(page - 1))}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => dispatch(setPage(page + 1))}>
@@ -496,7 +496,7 @@ export default function HrRecruitmentPage() {
                 description={<><span className="font-medium text-fg">{dialog.candidateName}</span> will be soft-deleted. Converted candidates can't be deleted.</>}
               />
               {deleteMut.error && (
-                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                   {(deleteMut.error as ApiError).message}
                 </div>
               )}
@@ -549,11 +549,11 @@ function CandidateRow({
             <button
               type="button"
               onClick={() => dispatch(openDialog({ kind: 'detail', candidateId: c.id }))}
-              className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline focus-visible:outline-none focus-visible:underline"
+              className="block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline focus-visible:outline-none focus-visible:underline"
             >
               {c.name}
             </button>
-            <div className="mt-0.5 flex items-center gap-x-1.5 whitespace-nowrap text-[11px] text-fg-subtle">
+            <div className="mt-0.5 flex items-center gap-x-1.5 whitespace-nowrap text-11 text-fg-subtle">
               {c.email && <span className="truncate">{c.email}</span>}
               {c.email && c.phone && <span className="text-fg-subtle/40">·</span>}
               {c.phone && <PhoneLink phone={c.phone} search="" />}
@@ -562,19 +562,19 @@ function CandidateRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {c.designation?.name ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {c.location?.name ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         <span className="inline-flex items-center gap-1">
           <Building2 className="size-3 text-fg-subtle" />
           {c.city?.name ?? '—'}
         </span>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
         {c.interviews_count ?? 0}
       </TableCell>
       <TableCell className="py-2.5">
@@ -735,11 +735,11 @@ function SummaryCard({
         <Icon className="size-4" />
       </div>
       <div className="min-w-0">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
+        <div className="text-11 font-medium uppercase tracking-wide text-fg-subtle">{label}</div>
         {loading ? (
           <Skeleton className="mt-0.5 h-5 w-10" />
         ) : (
-          <div className="text-[16px] font-semibold nums-tabular text-fg">
+          <div className="text-16 font-semibold nums-tabular text-fg">
             {(value ?? 0).toLocaleString()}
           </div>
         )}

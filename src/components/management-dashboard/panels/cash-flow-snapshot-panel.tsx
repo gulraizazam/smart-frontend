@@ -63,7 +63,7 @@ export function CashFlowSnapshotPanel() {
             : 'Failed to load cash flow.';
     return (
       <MdPanel title="Cash Flow Statement" className="@container">
-        <div className="rounded-md border border-rose-200 bg-rose-50/60 px-3 py-3 text-[12.5px] text-rose-700">
+        <div className="rounded-md border border-rose-200 bg-rose-50/60 px-3 py-3 text-12p5 text-rose-700">
           {msg}
           {status != null && <span className="ml-1 text-rose-500/80">({status})</span>}
         </div>
@@ -206,9 +206,9 @@ function Hero({
       <div className="grid grid-cols-1 gap-3 @sm:grid-cols-[1fr_auto] @sm:items-center @sm:gap-x-6">
         {/* Total cash + net delta */}
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+          <div className="flex items-center gap-2 text-11 font-semibold uppercase tracking-[0.08em] text-slate-500">
             <span>Total Cash</span>
-            <span className="rounded-sm bg-white/80 px-1.5 py-0.5 text-[11px] font-medium tracking-[0.06em] text-slate-500 ring-1 ring-inset ring-slate-200">
+            <span className="rounded-sm bg-white/80 px-1.5 py-0.5 text-11 font-medium tracking-[0.06em] text-slate-500 ring-1 ring-inset ring-slate-200">
               {monthLabel}
             </span>
           </div>
@@ -217,7 +217,7 @@ function Hero({
           ) : (
             <div
               className={cn(
-                'mt-0.5 text-[22px] font-semibold leading-tight tracking-tight tabular-nums',
+                'mt-0.5 text-22 font-semibold leading-tight tracking-tight tabular-nums',
                 totalNegative ? 'text-rose-700' : 'text-slate-900',
               )}
             >
@@ -227,7 +227,7 @@ function Hero({
           {loading ? (
             <Skeleton className="mt-2 h-4 w-32" />
           ) : (
-            <div className="mt-1 flex items-center text-[12px]">
+            <div className="mt-1 flex items-center text-12">
               <span
                 className={cn(
                   'inline-flex items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 font-semibold tabular-nums shadow-xs ring-1 ring-inset ring-slate-200',
@@ -245,7 +245,7 @@ function Hero({
             </div>
           )}
           {!loading && (
-            <div className="mt-1 text-[11px] text-slate-400 tabular-nums">
+            <div className="mt-1 text-11 text-slate-400 tabular-nums">
               <span className="text-emerald-700">Cash {formatCompactPkr(cashTotal)}</span>
               <span className="mx-1.5 text-slate-300">·</span>
               <span className="text-violet-700">Bank {formatCompactPkr(bankTotal)}</span>
@@ -256,7 +256,7 @@ function Hero({
         {/* Daily-flow sparkline — replaces the dead right-side space
             with the actual story this panel exists to tell. */}
         <div className="@sm:w-[180px] @lg:w-[220px]">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+          <div className="mb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-500">
             Daily Net
           </div>
           <DailyNetSparkline days={dailyTrend} loading={loading} />
@@ -290,7 +290,7 @@ function DailyNetSparkline({
   if (loading) return <Skeleton className="h-9 w-full rounded" />;
   if (!days.length) {
     return (
-      <div className="flex h-9 items-center justify-center rounded bg-white/60 text-[11px] text-slate-400 ring-1 ring-inset ring-slate-200/80">
+      <div className="flex h-9 items-center justify-center rounded bg-white/60 text-11 text-slate-400 ring-1 ring-inset ring-slate-200/80">
         No activity yet
       </div>
     );
@@ -391,14 +391,14 @@ function PoolList({
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h4 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <h4 className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           {title}
           {!loading && (
             <span className="ml-1.5 font-normal text-slate-400">· {pools.length}</span>
           )}
         </h4>
         {!loading && (
-          <span className={cn('text-[12px] font-semibold tabular-nums', headerAmountColor)}>
+          <span className={cn('text-12 font-semibold tabular-nums', headerAmountColor)}>
             {pkr(total)}
           </span>
         )}
@@ -410,7 +410,7 @@ function PoolList({
           ))}
         </div>
       ) : pools.length === 0 ? (
-        <div className="rounded-md bg-surface px-3 py-3 text-[12px] text-fg-subtle">
+        <div className="rounded-md bg-surface px-3 py-3 text-12 text-fg-subtle">
           No active {variant === 'bank' ? 'bank accounts' : 'cash pools'}.
         </div>
       ) : (
@@ -486,7 +486,7 @@ function PoolRow({
   return (
     <li
       className={cn(
-        'group relative grid break-inside-avoid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-sm py-1 pl-1.5 pr-1 text-[12px]',
+        'group relative grid break-inside-avoid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-sm py-1 pl-1.5 pr-1 text-12',
         zero && 'opacity-60',
       )}
       title={`${label} — ${pkr(balance)}${total > 0 ? ` (${pctOfTotal.toFixed(1)}% of section)` : ''}`}
@@ -529,7 +529,7 @@ function VendorList({
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h4 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <h4 className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Vendors
           {!loading && (
             <span className="ml-1.5 font-normal text-slate-400">
@@ -538,7 +538,7 @@ function VendorList({
           )}
         </h4>
         {!loading && countOutstanding > 0 && (
-          <span className="text-[12px] font-semibold tabular-nums text-amber-700">
+          <span className="text-12 font-semibold tabular-nums text-amber-700">
             {pkr(totalOutstanding)}
           </span>
         )}
@@ -551,7 +551,7 @@ function VendorList({
           ))}
         </div>
       ) : vendors.length === 0 ? (
-        <div className="rounded-md bg-surface px-3 py-2.5 text-[12px] text-fg-subtle">
+        <div className="rounded-md bg-surface px-3 py-2.5 text-12 text-fg-subtle">
           All vendor accounts settled.
         </div>
       ) : (
@@ -571,7 +571,7 @@ function VendorList({
             const visibleSum = vendors.reduce((acc, v) => acc + Number(v.balance ?? 0), 0);
             const hiddenSum = Math.max(0, totalOutstanding - visibleSum);
             return (
-              <div className="mt-1 text-[11px] text-slate-400">
+              <div className="mt-1 text-11 text-slate-400">
                 + {hidden} more not shown
                 {hiddenSum > 0 ? ` · ${formatCompactPkr(hiddenSum)}` : ''}
                 <span className="ml-1 text-slate-300">(total above includes these)</span>
@@ -601,7 +601,7 @@ function VendorRow({
 
   return (
     <li
-      className="relative grid break-inside-avoid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-sm py-1 pl-1.5 pr-1 text-[12px]"
+      className="relative grid break-inside-avoid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-sm py-1 pl-1.5 pr-1 text-12"
       title={`${vendor.name} — ${pkr(balance)} outstanding${vendor.payment_terms ? ` · ${vendor.payment_terms}` : ''}`}
       style={{ backgroundColor: tint }}
     >
@@ -609,7 +609,7 @@ function VendorRow({
         <span className="truncate text-slate-700">{vendor.name}</span>
         {termsLabel && (
           <span
-            className="hidden shrink-0 rounded-sm bg-white/70 px-1 py-px text-[11px] font-medium uppercase tracking-[0.04em] text-slate-500 ring-1 ring-inset ring-amber-200/70 @sm:inline-block"
+            className="hidden shrink-0 rounded-sm bg-white/70 px-1 py-px text-11 font-medium uppercase tracking-[0.04em] text-slate-500 ring-1 ring-inset ring-amber-200/70 @sm:inline-block"
             aria-label={`Payment terms: ${termsLabel}`}
           >
             {termsLabel}

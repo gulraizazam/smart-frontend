@@ -124,7 +124,7 @@ function RecentTable({ weeks }: { weeks: NoShowTrendWeek[] }) {
               )}
             >
               <div className={dashboardText.label}>{shortLabel(w.start)}</div>
-              <div className="mt-0.5 text-[14px] font-semibold tabular-nums text-slate-900">
+              <div className="mt-0.5 text-14 font-semibold tabular-nums text-slate-900">
                 {w.combined_pct}%
               </div>
               <div className={cn('tabular-nums', dashboardText.meta)}>

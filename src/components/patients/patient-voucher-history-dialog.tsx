@@ -53,7 +53,7 @@ export function PatientVoucherHistoryDialog({ patientId, userVoucherId, title, o
               ))}
             </div>
           ) : q.error ? (
-            <div className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               Couldn't load history: {(q.error as Error).message}
             </div>
           ) : (
@@ -67,7 +67,7 @@ export function PatientVoucherHistoryDialog({ patientId, userVoucherId, title, o
               )}
 
               {(data?.history?.length ?? 0) === 0 ? (
-                <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center text-[12.5px] text-fg-muted">
+                <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center text-12p5 text-fg-muted">
                   No history recorded for this voucher yet.
                 </div>
               ) : (
@@ -78,16 +78,16 @@ export function PatientVoucherHistoryDialog({ patientId, userVoucherId, title, o
                     return (
                       <li key={i} className="flex items-start justify-between gap-3 py-2.5">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 text-[13px] text-fg">
+                          <div className="flex items-center gap-2 text-13 text-fg">
                             <span className="truncate">{entry.service_name || 'Service'}</span>
                             {isIssued && <Badge variant="brand">Issued</Badge>}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-fg-muted">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-11p5 text-fg-muted">
                             {entry.applied_date && <span>{entry.applied_date}</span>}
                             {entry.package_id && <span>· package #{entry.package_id}</span>}
                           </div>
                         </div>
-                        <div className={isIssued ? 'text-right text-[12.5px] nums-tabular text-fg-muted' : 'text-right text-[12.5px] nums-tabular'}>
+                        <div className={isIssued ? 'text-right text-12p5 nums-tabular text-fg-muted' : 'text-right text-12p5 nums-tabular'}>
                           {isIssued ? '+ ' : '− '}{formatCurrency(amount)}
                         </div>
                       </li>
@@ -112,10 +112,10 @@ export function PatientVoucherHistoryDialog({ patientId, userVoucherId, title, o
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+      <div className="text-11 font-semibold uppercase tracking-wider text-fg-subtle">
         {label}
       </div>
-      <div className="mt-1 text-[13px] font-medium text-fg nums-tabular">{value}</div>
+      <div className="mt-1 text-13 font-medium text-fg nums-tabular">{value}</div>
     </div>
   );
 }

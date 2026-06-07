@@ -33,15 +33,15 @@ describe('CurrencyFigure', () => {
     render(
       <CurrencyFigure
         amount={1200}
-        symbolClassName="text-[13px]"
-        valueClassName="text-[20px]"
+        symbolClassName="text-13"
+        valueClassName="text-20"
       />,
     );
     const symbol = screen.getByText('Rs');
     const value = screen.getByText('1,200');
-    expect(symbol.className).toMatch(/text-\[13px\]/);
+    expect(symbol.className).toMatch(/text-13\b/);
     expect(symbol.className).toMatch(/text-fg-subtle/);
-    expect(value.className).toMatch(/text-\[20px\]/);
+    expect(value.className).toMatch(/text-20\b/);
     expect(value.className).toMatch(/font-semibold/);
   });
 

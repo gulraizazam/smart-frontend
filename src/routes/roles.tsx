@@ -124,7 +124,7 @@ export default function RolesPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Roles</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -185,34 +185,34 @@ export default function RolesPage() {
                           <button
                             type="button"
                             onClick={() => navigate(`/roles/${r.id}/edit`)}
-                            className="group/name block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                            className="group/name block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                           >
                             {r.name}
                           </button>
                         ) : (
-                          <div className="truncate text-[13px] font-medium text-fg">{r.name}</div>
+                          <div className="truncate text-13 font-medium text-fg">{r.name}</div>
                         )}
-                        <div className="text-[11px] text-fg-subtle nums-tabular">ID {r.id}</div>
+                        <div className="text-11 text-fg-subtle nums-tabular">ID {r.id}</div>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell className="py-2.5">
                     {typeof r.users_count === 'number' ? (
                       r.users_count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2 py-0.5 text-[12px] font-medium text-fg-muted ring-1 ring-inset ring-hairline nums-tabular">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2 py-0.5 text-12 font-medium text-fg-muted ring-1 ring-inset ring-hairline nums-tabular">
                           <Users className="size-3 text-fg-subtle" />
                           {r.users_count.toLocaleString()}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[12px] text-fg-subtle nums-tabular">
+                        <span className="inline-flex items-center gap-1 text-12 text-fg-subtle nums-tabular">
                           <Users className="size-3" /> 0
                         </span>
                       )
                     ) : (
-                      <span className="text-[12px] text-fg-subtle">—</span>
+                      <span className="text-12 text-fg-subtle">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="py-2.5 hidden md:table-cell text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 hidden md:table-cell text-12p5 text-fg-muted">
                     {r.created_at ? new Date(r.created_at).toLocaleDateString() : '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
@@ -251,10 +251,10 @@ export default function RolesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <ShieldCheck className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No roles match your filters' : 'No roles yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters ? 'Try clearing filters or adjusting your search.' : 'Create your first role to get started.'}
             </p>
             {hasFilters && (
@@ -358,7 +358,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );

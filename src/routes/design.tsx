@@ -80,11 +80,11 @@ export default function DesignSystemPage() {
     <div className="mx-auto max-w-[1100px] space-y-10 px-4 py-6 sm:px-6 lg:px-8">
       {/* Intro */}
       <div>
-        <div className="inline-flex items-center gap-2 rounded-full bg-accent-cyan-soft px-2.5 py-1 text-[11px] font-medium text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/20">
+        <div className="inline-flex items-center gap-2 rounded-full bg-accent-cyan-soft px-2.5 py-1 text-11 font-medium text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/20">
           Cutera UI v2 — design system
         </div>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight">Design system reference</h1>
-        <p className="mt-1 max-w-2xl text-[13.5px] text-fg-muted">
+        <p className="mt-1 max-w-2xl text-13p5 text-fg-muted">
           Single source of truth for the visual language. Every page across the new admin
           uses the components and tokens shown here. Changes here propagate everywhere —
           prefer extending the system over one-off styles.
@@ -95,7 +95,7 @@ export default function DesignSystemPage() {
       <Section title="Colors" desc="Brand navy + brand blue + the new fresh cyan accent. Pair with neutral slate surfaces and semantic colors for state.">
         {Object.entries(TOKENS).map(([group, items]) => (
           <div key={group} className="mt-5 first:mt-0">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+            <div className="mb-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
               {group}
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -187,7 +187,7 @@ export default function DesignSystemPage() {
             <div className="space-y-1.5">
               <Label htmlFor="ds-err">Phone</Label>
               <Input id="ds-err" defaultValue="abcd" aria-invalid />
-              <p role="alert" className="text-[12px] text-danger">Enter a valid phone number.</p>
+              <p role="alert" className="text-12 text-danger">Enter a valid phone number.</p>
             </div>
           </SubBlock>
         </div>
@@ -214,7 +214,7 @@ export default function DesignSystemPage() {
               <CardTitle>Card title</CardTitle>
               <CardDescription>Brief one-line description below the title.</CardDescription>
             </CardHeader>
-            <CardContent className="text-[13px] text-fg-muted">
+            <CardContent className="text-13 text-fg-muted">
               Card body content. Keep dense but not crowded — leave room for the eye.
             </CardContent>
             <CardFooter className="justify-end gap-2">
@@ -225,12 +225,12 @@ export default function DesignSystemPage() {
 
           <Card className="overflow-hidden">
             <div className="bg-gradient-to-br from-brand-navy to-brand-navy-2 p-5 text-white">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-accent-cyan">Promoted</div>
+              <div className="text-11 font-medium uppercase tracking-wide text-accent-cyan">Promoted</div>
               <h3 className="mt-1 text-base font-semibold">Brand-headed card</h3>
-              <p className="mt-1 text-[12.5px] text-white/65">A header band uses the brand surface for emphasis.</p>
+              <p className="mt-1 text-12p5 text-white/65">A header band uses the brand surface for emphasis.</p>
             </div>
             <CardContent>
-              <p className="text-[13px] text-fg-muted">
+              <p className="text-13 text-fg-muted">
                 Body is on the standard elevated surface. Only the header carries brand colour to keep readability high.
               </p>
             </CardContent>
@@ -247,13 +247,13 @@ export default function DesignSystemPage() {
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
-            <Card><CardContent className="text-[13px] text-fg-muted">Overview pane.</CardContent></Card>
+            <Card><CardContent className="text-13 text-fg-muted">Overview pane.</CardContent></Card>
           </TabsContent>
           <TabsContent value="activity">
-            <Card><CardContent className="text-[13px] text-fg-muted">Activity pane.</CardContent></Card>
+            <Card><CardContent className="text-13 text-fg-muted">Activity pane.</CardContent></Card>
           </TabsContent>
           <TabsContent value="settings">
-            <Card><CardContent className="text-[13px] text-fg-muted">Settings pane.</CardContent></Card>
+            <Card><CardContent className="text-13 text-fg-muted">Settings pane.</CardContent></Card>
           </TabsContent>
         </Tabs>
       </Section>
@@ -301,11 +301,11 @@ export default function DesignSystemPage() {
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Avatar className="size-8"><AvatarFallback>{(name as string).split(' ').map((n) => n[0]).join('')}</AvatarFallback></Avatar>
-                      <span className="text-[13px] font-medium">{name}</span>
+                      <span className="text-13 font-medium">{name}</span>
                     </div>
                   </TableCell>
                   <TableCell><Badge variant={tone as 'success' | 'warning' | 'brand'} dot>{status}</Badge></TableCell>
-                  <TableCell className="text-[12.5px] text-fg-muted">{when}</TableCell>
+                  <TableCell className="text-12p5 text-fg-muted">{when}</TableCell>
                   <TableCell className="nums-tabular text-end">{spend}</TableCell>
                 </TableRow>
               ))}
@@ -357,7 +357,7 @@ function Section({
     <section>
       <div className="mb-4">
         <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-        {desc && <p className="mt-0.5 text-[13px] text-fg-muted">{desc}</p>}
+        {desc && <p className="mt-0.5 text-13 text-fg-muted">{desc}</p>}
       </div>
       {children}
     </section>
@@ -367,7 +367,7 @@ function Section({
 function SubBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{title}</div>
+      <div className="mb-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">{title}</div>
       <Card><CardContent>{children}</CardContent></Card>
     </div>
   );
@@ -388,8 +388,8 @@ function Swatch({ name, hex }: { name: string; hex: string }) {
       <div className="h-16 w-full" style={{ backgroundColor: hex }} />
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <div className="min-w-0">
-          <div className="truncate text-[12px] font-medium">{name}</div>
-          <div className="font-mono text-[11px] text-fg-subtle">{hex}</div>
+          <div className="truncate text-12 font-medium">{name}</div>
+          <div className="font-mono text-11 text-fg-subtle">{hex}</div>
         </div>
         {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" />}
       </div>
@@ -400,7 +400,7 @@ function Swatch({ name, hex }: { name: string; hex: string }) {
 function TypeRow({ size, weight, sample }: { size: string; weight: string; sample: string }) {
   return (
     <div className="grid grid-cols-[80px_1fr] items-center gap-4">
-      <div className="text-[11px] font-mono text-fg-subtle">{size}</div>
+      <div className="text-11 font-mono text-fg-subtle">{size}</div>
       <div className={`text-${size} ${weight}`}>{sample}</div>
     </div>
   );
@@ -417,7 +417,7 @@ function DemoDialog() {
           description="This is a sample dialog showing the standard layout, focus trap, and overlay."
         />
         <div className="px-5 py-4">
-          <p className="text-[13px] text-fg-muted">
+          <p className="text-13 text-fg-muted">
             Dialogs use Radix primitives for full keyboard / screen-reader support out of the box.
           </p>
         </div>
@@ -446,8 +446,8 @@ function Alert({
     <div className={`flex items-start gap-3 rounded-lg px-3 py-2.5 ring-1 ring-inset ${cls}`}>
       <div className="mt-0.5">{icon}</div>
       <div className="flex-1">
-        <div className="text-[13px] font-medium">{title}</div>
-        <div className="mt-0.5 text-[12.5px] opacity-80">{body}</div>
+        <div className="text-13 font-medium">{title}</div>
+        <div className="mt-0.5 text-12p5 opacity-80">{body}</div>
       </div>
     </div>
   );

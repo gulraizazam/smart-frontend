@@ -157,7 +157,7 @@ export default function FeedbacksManagePage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Doctor Ratings</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view feedback.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view feedback.</p>
         </Card>
       </div>
     );
@@ -213,7 +213,7 @@ export default function FeedbacksManagePage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -224,12 +224,12 @@ export default function FeedbacksManagePage() {
         <Table>
           <TableHeader>
             <TableRow className="border-b border-hairline">
-              <TableHead className="h-10 pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Patient</TableHead>
-              <TableHead className="hidden h-10 md:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Doctor</TableHead>
-              <TableHead className="hidden h-10 lg:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Treatment</TableHead>
-              <TableHead className="h-10 w-[120px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Rating</TableHead>
-              <TableHead className="hidden h-10 xl:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Comment</TableHead>
-              <TableHead className="hidden h-10 w-[160px] md:table-cell text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
+              <TableHead className="h-10 pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Patient</TableHead>
+              <TableHead className="hidden h-10 md:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Doctor</TableHead>
+              <TableHead className="hidden h-10 lg:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Treatment</TableHead>
+              <TableHead className="h-10 w-[120px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Rating</TableHead>
+              <TableHead className="hidden h-10 xl:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Comment</TableHead>
+              <TableHead className="hidden h-10 w-[160px] md:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
               <TableHead className="h-10 w-[90px] pr-3 text-end" />
             </TableRow>
           </TableHeader>
@@ -251,27 +251,27 @@ export default function FeedbacksManagePage() {
                   <div className="flex items-center gap-3">
                     <UserAvatar className="size-8 shrink-0" name={row.paient_name || ''} />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-medium text-fg">{row.paient_name || '—'}</div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
+                      <div className="truncate text-13 font-medium text-fg">{row.paient_name || '—'}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-11 text-fg-subtle">
                         {row.phone ? <PhoneLink phone={formatPhone(row.phone)} /> : <span>{row.location || '—'}</span>}
                       </div>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted md:table-cell">{row.doctor || '—'}</TableCell>
-                <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted lg:table-cell">{row.treatment || row.service || '—'}</TableCell>
+                <TableCell className="hidden py-2.5 text-12p5 text-fg-muted md:table-cell">{row.doctor || '—'}</TableCell>
+                <TableCell className="hidden py-2.5 text-12p5 text-fg-muted lg:table-cell">{row.treatment || row.service || '—'}</TableCell>
                 <TableCell className="py-2.5">
-                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-fg nums-tabular">
+                  <span className="inline-flex items-center gap-1 text-13 font-medium text-fg nums-tabular">
                     <Star className="size-3.5 fill-current text-accent-cyan-hover" />
                     {row.rating || '—'}<span className="text-fg-subtle">/10</span>
                   </span>
                 </TableCell>
                 <TableCell className="hidden py-2.5 xl:table-cell">
-                  <span className="line-clamp-1 max-w-[280px] text-[12.5px] text-fg-muted" title={row.comment || undefined}>
+                  <span className="line-clamp-1 max-w-[280px] text-12p5 text-fg-muted" title={row.comment || undefined}>
                     {row.comment || '—'}
                   </span>
                 </TableCell>
-                <TableCell className="hidden py-2.5 text-[12px] text-fg-muted md:table-cell">{row.created_at || '—'}</TableCell>
+                <TableCell className="hidden py-2.5 text-12 text-fg-muted md:table-cell">{row.created_at || '—'}</TableCell>
                 <TableCell className="py-2.5 pr-3 text-end">
                   <div className="flex items-center justify-end gap-0.5">
                     {perms.edit !== false && (
@@ -289,8 +289,8 @@ export default function FeedbacksManagePage() {
                 <TableCell colSpan={7} className="py-10 text-center">
                   <div className="mx-auto flex max-w-md flex-col items-center justify-center text-center">
                     <MessageSquare className="size-5 text-fg-subtle" />
-                    <div className="mt-2 text-[13px] font-medium text-fg">No feedback yet.</div>
-                    <div className="mt-1 text-[12px] text-fg-muted">Record one with the Add feedback button.</div>
+                    <div className="mt-2 text-13 font-medium text-fg">No feedback yet.</div>
+                    <div className="mt-1 text-12 text-fg-muted">Record one with the Add feedback button.</div>
                   </div>
                 </TableCell>
               </TableRow>
@@ -301,12 +301,12 @@ export default function FeedbacksManagePage() {
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2 text-[12px] text-fg-muted nums-tabular">
+          <div className="flex items-center gap-2 text-12 text-fg-muted nums-tabular">
             <span>{(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} of {total.toLocaleString()}</span>
             <select
               value={perPage}
               onChange={(e) => setPerPage(Number(e.target.value))}
-              className="h-7 rounded-md bg-elevated px-1.5 text-[12px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="h-7 rounded-md bg-elevated px-1.5 text-12 ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             >
               {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}/page</option>)}
             </select>
@@ -315,7 +315,7 @@ export default function FeedbacksManagePage() {
             <Button variant="secondary" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               <ChevronLeft className="size-3.5" /> Prev
             </Button>
-            <div className="px-2 text-[12px] text-fg-muted">Page <span className="font-medium text-fg">{page}</span> of {totalPages}</div>
+            <div className="px-2 text-12 text-fg-muted">Page <span className="font-medium text-fg">{page}</span> of {totalPages}</div>
             <Button variant="secondary" size="sm" disabled={page >= totalPages || list.isFetching} onClick={() => setPage((p) => p + 1)}>
               Next <ChevronRight className="size-3.5" />
             </Button>
@@ -417,7 +417,7 @@ function PatientSearchBar({
   if (value) {
     return (
       <div className="flex h-9 w-72 items-center justify-between gap-2 rounded-lg bg-accent-cyan/10 px-3 ring-1 ring-inset ring-accent-cyan/30">
-        <span className="inline-flex min-w-0 items-center gap-2 text-[13px]">
+        <span className="inline-flex min-w-0 items-center gap-2 text-13">
           <UserIcon className="size-3.5 shrink-0 text-accent-cyan-hover" />
           <span className="truncate font-medium text-fg">{value.name}</span>
           {value.phone && <span className="shrink-0 text-fg-subtle nums-tabular">· {value.phone}</span>}
@@ -445,17 +445,17 @@ function PatientSearchBar({
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search patient by name or phone…"
         aria-label="Search patient"
-        className="h-9 w-full rounded-lg bg-elevated pl-9 pr-3 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+        className="h-9 w-full rounded-lg bg-elevated pl-9 pr-3 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
       />
       {open && debounced.length >= 2 && (
         <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg bg-elevated shadow-lg ring-1 ring-inset ring-hairline">
           <ul role="listbox" className="max-h-[260px] overflow-y-auto py-1">
             {search.isLoading ? (
-              <li className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-fg-subtle">
+              <li className="flex items-center gap-2 px-3 py-2 text-12p5 text-fg-subtle">
                 <Loader2 className="size-3.5 animate-spin" /> Searching…
               </li>
             ) : (search.data?.length ?? 0) === 0 ? (
-              <li className="px-3 py-2 text-[12.5px] text-fg-subtle">No matches.</li>
+              <li className="px-3 py-2 text-12p5 text-fg-subtle">No matches.</li>
             ) : (
               search.data!.map((p) => (
                 <li key={p.id}>
@@ -463,7 +463,7 @@ function PatientSearchBar({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => { onChange(p); setQuery(''); setOpen(false); }}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-surface"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-12p5 hover:bg-surface"
                   >
                     <span className="truncate text-fg">{p.name}</span>
                     {p.phone && <span className="ml-2 shrink-0 text-fg-subtle nums-tabular">{p.phone}</span>}

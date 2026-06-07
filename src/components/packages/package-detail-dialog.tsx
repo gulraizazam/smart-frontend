@@ -100,10 +100,10 @@ export function PackageDetailDialog({ open, onOpenChange, packageId }: Props) {
             <Skeleton className="h-40 w-full" />
           </div>
         ) : (
-          <div className="space-y-3 px-5 py-4 text-[12.5px]">
+          <div className="space-y-3 px-5 py-4 text-12p5">
             {lineItems.size > 0 && (
               <div className="overflow-hidden rounded-lg border border-hairline">
-                <table className="w-full text-[12.5px]">
+                <table className="w-full text-12p5">
                   <thead className="bg-surface/40 text-fg-subtle">
                     <tr>
                       <th className="px-3 py-2 text-left font-medium">Service</th>

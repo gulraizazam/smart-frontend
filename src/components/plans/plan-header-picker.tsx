@@ -138,10 +138,10 @@ export function PlanHeaderPicker({
             // h-9 to match the search input height — keeps the dialog
             // from jumping when this lockedPatient chip swaps in for a
             // (hypothetical) picker variant on the same surface.
-            <div className="mt-1 flex h-9 items-center gap-2 rounded-md bg-surface px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline">
+            <div className="mt-1 flex h-9 items-center gap-2 rounded-md bg-surface px-3 text-13 text-fg ring-1 ring-inset ring-hairline">
               <span className="font-medium">{displayLockedPatient.name}</span>
               {displayLockedPatient.phone && (
-                <span className="text-[12px] text-fg-subtle">· {displayLockedPatient.phone}</span>
+                <span className="text-12 text-fg-subtle">· {displayLockedPatient.phone}</span>
               )}
             </div>
           ) : (
@@ -173,7 +173,7 @@ export function PlanHeaderPicker({
       {noArrivedConsultation && (
         <div
           role="alert"
-          className="rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning ring-1 ring-inset ring-warning/20"
+          className="rounded-lg bg-warning-soft px-3 py-2 text-12p5 text-warning ring-1 ring-inset ring-warning/20"
         >
           <span className="font-medium">No arrived consultation found for this patient.</span>{' '}
           Plans require an Arrived or Converted consultation first. Book and arrive a

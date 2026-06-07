@@ -73,13 +73,13 @@ export function UserVoucherEditDialog({ userVoucherId, open, onOpenChange }: Pro
 
         <div className="px-5 py-4 space-y-3">
           {editQ.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
+            <div className="flex items-center gap-2 text-12p5 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Loading…
             </div>
           )}
 
           {restricted && (
-            <div role="alert" className="rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning ring-1 ring-inset ring-warning/30">
+            <div role="alert" className="rounded-lg bg-warning-soft px-3 py-2 text-12p5 text-warning ring-1 ring-inset ring-warning/30">
               This voucher has already been applied to a service and can't be edited.
             </div>
           )}
@@ -100,7 +100,7 @@ export function UserVoucherEditDialog({ userVoucherId, open, onOpenChange }: Pro
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

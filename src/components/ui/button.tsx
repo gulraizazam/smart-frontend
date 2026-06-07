@@ -44,7 +44,7 @@ const buttonVariants = cva(
         link: 'text-brand-navy underline-offset-4 hover:underline hover:text-accent-cyan-hover',
       },
       size: {
-        sm: 'h-8 px-3 text-[13px] rounded-lg [&_svg]:size-3.5',
+        sm: 'h-8 px-3 text-13 rounded-lg [&_svg]:size-3.5',
         md: 'h-9 px-4 text-sm rounded-lg [&_svg]:size-4',
         lg: 'h-11 px-5 text-sm rounded-lg [&_svg]:size-4',
         icon: 'h-9 w-9 rounded-lg [&_svg]:size-4',

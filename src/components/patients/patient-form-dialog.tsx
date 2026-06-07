@@ -127,14 +127,14 @@ export function PatientFormDialog({ patientId, open, onOpenChange }: PatientForm
         />
 
         {isLoading ? (
-          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-10 text-fg-muted text-13">
             <Loader2 className="size-4 animate-spin mr-2" /> Loading patient…
           </div>
         ) : (
           <>
             <form onSubmit={handleSubmit((v) => submit.mutate(v))} className="max-h-[70vh] overflow-y-auto px-5 py-4 space-y-3" noValidate>
               {cascadeWarn && (
-                <div className="flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11.5px] text-warning ring-1 ring-inset ring-warning/20">
+                <div className="flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-11p5 text-warning ring-1 ring-inset ring-warning/20">
                   <Info className="size-3.5 shrink-0 mt-0.5" />
                   <span>Changing name / phone / gender will sync to <strong>all this patient's appointments and leads</strong>.</span>
                 </div>
@@ -153,7 +153,7 @@ export function PatientFormDialog({ patientId, open, onOpenChange }: PatientForm
                     {/* Hidden input keeps the existing value in the submit
                         body so the save doesn't wipe the row's phone. */}
                     <input type="hidden" {...register('phone')} />
-                    <div className="flex h-9 items-center rounded-md border border-hairline bg-elevated px-3 text-[12.5px] italic text-fg-subtle">
+                    <div className="flex h-9 items-center rounded-md border border-hairline bg-elevated px-3 text-12p5 italic text-fg-subtle">
                       Hidden — requires the <code className="px-1">contact</code> permission to view or edit.
                     </div>
                   </FormField>

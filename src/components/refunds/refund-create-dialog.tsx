@@ -255,7 +255,7 @@ export function RefundCreateDialog({ packageId, patientId, open, onOpenChange }:
                 value={paymentModeId}
                 onChange={(e) => setPaymentModeId(e.target.value)}
                 disabled={!calcData}
-                className="block h-9 w-full rounded-md bg-elevated px-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+                className="block h-9 w-full rounded-md bg-elevated px-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
               >
                 <option value="">Select Payment Mode</option>
                 {paymentModes.map((m) => (
@@ -282,7 +282,7 @@ export function RefundCreateDialog({ packageId, patientId, open, onOpenChange }:
               />
             </div>
             <div className="flex items-end">
-              <label className="inline-flex h-9 items-center gap-2 text-[13px] text-fg-muted">
+              <label className="inline-flex h-9 items-center gap-2 text-13 text-fg-muted">
                 <span>Case Setteled</span>
                 <input
                   type="checkbox"
@@ -305,25 +305,25 @@ export function RefundCreateDialog({ packageId, patientId, open, onOpenChange }:
               value={refundNote}
               onChange={(e) => setRefundNote(e.target.value)}
               disabled={!calcData}
-              className="block w-full rounded-md bg-elevated px-2 py-1.5 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+              className="block w-full rounded-md bg-elevated px-2 py-1.5 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
               placeholder="Enter Reason Here"
             />
           </div>
 
           {calc.isLoading && (
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <Loader2 className="size-3.5 animate-spin" /> Calculating refundable amount…
             </div>
           )}
 
           {calcMsg && (
-            <div className="rounded-md bg-warning/10 px-3 py-2 text-[12.5px] text-warning ring-1 ring-inset ring-warning/30">
+            <div className="rounded-md bg-warning/10 px-3 py-2 text-12p5 text-warning ring-1 ring-inset ring-warning/30">
               {calcMsg}
             </div>
           )}
 
           {error && (
-            <div className="rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/30">
+            <div className="rounded-md bg-danger/10 px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/30">
               {error}
             </div>
           )}
@@ -410,15 +410,15 @@ function PatientPicker({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {debounced.length < 2 ? (
-          <div className="px-3 py-6 text-center text-[12px] text-fg-subtle">
+          <div className="px-3 py-6 text-center text-12 text-fg-subtle">
             Type at least 2 characters to search.
           </div>
         ) : search.isLoading ? (
-          <div className="flex items-center gap-2 px-3 py-3 text-[12.5px] text-fg-muted">
+          <div className="flex items-center gap-2 px-3 py-3 text-12p5 text-fg-muted">
             <Loader2 className="size-3.5 animate-spin" /> Searching…
           </div>
         ) : !search.data || search.data.length === 0 ? (
-          <div className="px-3 py-6 text-center text-[12px] text-fg-subtle">No patient found.</div>
+          <div className="px-3 py-6 text-center text-12 text-fg-subtle">No patient found.</div>
         ) : (
           <ul role="listbox" className="max-h-[240px] overflow-y-auto overscroll-contain py-1">
             {search.data.map((p) => (
@@ -431,13 +431,13 @@ function PatientPicker({
                     setQuery('');
                     setOpen(false);
                   }}
-                  className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+                  className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-13 text-fg-muted transition-colors hover:bg-surface hover:text-fg"
                 >
                   <span className="truncate">
                     {p.name}
-                    <span className="ml-1 text-[11px] text-fg-subtle">#{p.id}</span>
+                    <span className="ml-1 text-11 text-fg-subtle">#{p.id}</span>
                   </span>
-                  {p.phone && <span className="shrink-0 text-[11.5px] tabular-nums text-fg-subtle">{p.phone}</span>}
+                  {p.phone && <span className="shrink-0 text-11p5 tabular-nums text-fg-subtle">{p.phone}</span>}
                 </button>
               </li>
             ))}
@@ -478,7 +478,7 @@ function PlanPicker({
       value={selected ?? ''}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
       disabled={disabled || !patientId || plansQ.isLoading}
-      className="block h-9 w-full rounded-md bg-elevated px-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+      className="block h-9 w-full rounded-md bg-elevated px-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
     >
       <option value="">
         {!patientId

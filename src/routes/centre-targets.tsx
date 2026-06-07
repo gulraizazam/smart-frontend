@@ -115,7 +115,7 @@ export default function CentreTargetsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Centre Targets</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view centre targets.
           </p>
         </Card>
@@ -129,7 +129,7 @@ export default function CentreTargetsPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Centre Targets</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -176,7 +176,7 @@ export default function CentreTargetsPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -232,7 +232,7 @@ export default function CentreTargetsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Target className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No targets match your filters' : 'No centre targets yet'}
             </h3>
             {!hasFilters && canCreate && (
@@ -244,14 +244,14 @@ export default function CentreTargetsPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load centre targets: {(query.error as Error).message}
           </div>
         )}
 
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -272,7 +272,7 @@ export default function CentreTargetsPage() {
               <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => setPage(page - 1)}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => setPage(page + 1)}>
@@ -312,11 +312,11 @@ export default function CentreTargetsPage() {
           />
           {dialog.kind === 'delete' && (
             <div className="px-5 py-4 space-y-3">
-              <p className="text-[13px] text-fg-muted">
+              <p className="text-13 text-fg-muted">
                 <span className="font-medium text-fg">{dialog.label}</span> will be removed.
               </p>
               {deleteMut.error && (
-                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+                <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
                   {(deleteMut.error as ApiError).message}
                 </div>
               )}
@@ -371,22 +371,22 @@ function TargetRow({
             type="button"
             onClick={canEdit ? onEdit : undefined}
             disabled={!canEdit}
-            className="truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
+            className="truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan disabled:hover:text-fg focus-visible:outline-none focus-visible:underline"
           >
             {t.month_name ?? t.month ?? '—'}
           </button>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
         {t.year ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
         {t.working_days ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
         {t.centres ? t.centres.length : '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-end text-[13px] font-medium text-fg nums-tabular">
+      <TableCell className="py-2.5 text-end text-13 font-medium text-fg nums-tabular">
         {typeof t.total_target_amount === 'number'
           ? t.total_target_amount.toLocaleString(undefined, {
               minimumFractionDigits: 2,

@@ -190,14 +190,14 @@ export function PractitionersSection() {
   return (
     <div className="space-y-3">
       {peopleQ.isError ? (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[12.5px] text-rose-800">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-12p5 text-rose-800">
           Failed to load practitioners. {(peopleQ.error as Error)?.message ?? 'Unknown error.'} —
           check that you&rsquo;re authenticated and the backend is reachable.
         </div>
       ) : null}
 
       {peopleLoading && !peopleQ.isError ? (
-        <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3 text-[12.5px]">
+        <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3 text-12p5">
           <div className="flex items-center gap-2 text-fg-subtle">
             <span className="size-1.5 animate-pulse rounded-full bg-teal-400/70" />
             Computing practitioner cohort… first load is slow (~30s) while the
@@ -207,7 +207,7 @@ export function PractitionersSection() {
               "fetching" for >40s the request itself is hung; if any flips to
               "error" check the message; "success" means the panel just hasn't
               re-rendered yet (try clicking somewhere). */}
-          <div className="mt-2 flex flex-wrap gap-2 text-[12px] font-mono text-fg-subtle/80">
+          <div className="mt-2 flex flex-wrap gap-2 text-12 font-mono text-fg-subtle/80">
             <QueryStatePill label="people" status={peopleQ.status} fetching={peopleQ.isFetching} count={rows.length} />
             <QueryStatePill label="people-prev" status={peoplePrevQ.status} fetching={peoplePrevQ.isFetching} count={previousRows?.length ?? 0} />
             <QueryStatePill label="utilization" status={utilQ.status} fetching={utilQ.isFetching} count={utilRows.length} />

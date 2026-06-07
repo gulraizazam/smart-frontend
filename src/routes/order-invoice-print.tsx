@@ -153,7 +153,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
   const accent = '#111827';
 
   return (
-    <div className="min-h-screen bg-white text-[13px] text-black antialiased">
+    <div className="min-h-screen bg-white text-13 text-black antialiased">
       <style>{`
         @page { size: A4; margin: 18mm 14mm 14mm 14mm; }
         @media print {
@@ -171,8 +171,8 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
             alt={account?.name ?? 'Cutera Aesthetics'}
             className="mb-4 h-[22px] w-auto object-contain"
           />
-          <p className="text-[12px] font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-neutral-700">
+          <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
+          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             {loc?.phone && <><span>Phone. {loc.phone}</span><span className="px-2">|</span></>}
             <span>{loc?.name ?? ''}</span>
             {branding.head_office_phone && (
@@ -191,28 +191,28 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
         >
           <div className="flex-1 py-3">
             <div
-              className="text-[11px] font-bold uppercase tracking-[0.2em]"
+              className="text-11 font-bold uppercase tracking-[0.2em]"
               style={{ color: accent }}
             >
               Order Receipt
             </div>
-            <div className="mt-0.5 text-[20px] font-bold leading-tight text-black">
+            <div className="mt-0.5 text-20 font-bold leading-tight text-black">
               Product sale
             </div>
             {invoice.is_refunded ? (
               <div
-                className="mt-1 inline-block rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider"
+                className="mt-1 inline-block rounded px-2 py-0.5 text-11 font-bold uppercase tracking-wider"
                 style={{ background: '#f9fafb', color: accent, border: '1px solid #e5e7eb' }}
               >
                 Refunded
               </div>
             ) : null}
           </div>
-          <div className="flex flex-col items-end justify-center py-3 text-right text-[11px] tabular-nums">
-            <div className="text-neutral-500 uppercase tracking-wider text-[11px]">Reference</div>
-            <div className="text-[14px] font-bold">{invoiceRef}</div>
-            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-[11px]">Issued</div>
-            <div className="text-[11.5px] font-semibold">{dateLine} · {timeLine}</div>
+          <div className="flex flex-col items-end justify-center py-3 text-right text-11 tabular-nums">
+            <div className="text-neutral-500 uppercase tracking-wider text-11">Reference</div>
+            <div className="text-14 font-bold">{invoiceRef}</div>
+            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-11">Issued</div>
+            <div className="text-11p5 font-semibold">{dateLine} · {timeLine}</div>
           </div>
         </section>
 
@@ -221,33 +221,33 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
           className="mt-4 rounded p-3 avoid-break"
           style={{ background: '#f9fafb', border: '1px solid #e5e7eb' }}
         >
-          <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+          <div className="text-11 font-bold uppercase tracking-wider text-neutral-500">
             {buyerLabel}
           </div>
-          <div className="mt-0.5 text-[14px] font-semibold leading-tight">{buyerName}</div>
+          <div className="mt-0.5 text-14 font-semibold leading-tight">{buyerName}</div>
           {buyer?.phone && (
-            <div className="mt-0.5 text-[11.5px] text-neutral-700">{buyer.phone}</div>
+            <div className="mt-0.5 text-11p5 text-neutral-700">{buyer.phone}</div>
           )}
         </section>
 
         {/* Line items */}
         <section className="mt-5 avoid-break">
-          <table className="w-full border-collapse text-[12px] tabular-nums">
+          <table className="w-full border-collapse text-12 tabular-nums">
             <thead>
               <tr style={{ borderBottom: `2px solid ${accent}` }}>
-                <th className="py-1.5 pr-2 text-left text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="py-1.5 pr-2 text-left text-11 font-bold uppercase tracking-wider text-neutral-600">
                   Item
                 </th>
-                <th className="px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="px-2 py-1.5 text-right text-11 font-bold uppercase tracking-wider text-neutral-600">
                   Qty
                 </th>
-                <th className="px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="px-2 py-1.5 text-right text-11 font-bold uppercase tracking-wider text-neutral-600">
                   Unit
                 </th>
-                <th className="px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="px-2 py-1.5 text-right text-11 font-bold uppercase tracking-wider text-neutral-600">
                   Disc.
                 </th>
-                <th className="pl-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="pl-2 py-1.5 text-right text-11 font-bold uppercase tracking-wider text-neutral-600">
                   Total
                 </th>
               </tr>
@@ -255,7 +255,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
             <tbody>
               {lines.map((l, i) => (
                 <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td className="py-1.5 pr-2 text-[12px]">{l.product_name}</td>
+                  <td className="py-1.5 pr-2 text-12">{l.product_name}</td>
                   <td className="px-2 py-1.5 text-right">{l.quantity}</td>
                   <td className="px-2 py-1.5 text-right">{fmt(l.sale_price)}</td>
                   <td className="px-2 py-1.5 text-right text-neutral-600">
@@ -270,7 +270,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
 
         {/* Totals */}
         <section className="mt-4 flex justify-end avoid-break">
-          <div className="w-[280px] text-[12px] tabular-nums">
+          <div className="w-[280px] text-12 tabular-nums">
             <div className="flex justify-between py-1">
               <span className="text-neutral-600">Subtotal</span>
               <span>{fmt(invoice.subtotal)}</span>
@@ -282,7 +282,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
               </div>
             )}
             <div
-              className="mt-1 flex justify-between py-1.5 text-[13.5px] font-bold"
+              className="mt-1 flex justify-between py-1.5 text-13p5 font-bold"
               style={{ borderTop: `2px solid ${accent}` }}
             >
               <span>Total</span>
@@ -292,7 +292,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
         </section>
 
         {/* Footer */}
-        <footer className="mt-8 text-center text-[11px] text-neutral-500">
+        <footer className="mt-8 text-center text-11 text-neutral-500">
           Thank you for your purchase.
         </footer>
       </div>

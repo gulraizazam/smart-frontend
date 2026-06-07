@@ -101,10 +101,10 @@ function Body({
   return (
     <>
       <header className="border-b border-hairline/60 px-5 pb-3 pt-4">
-        <p className="text-[11px] uppercase tracking-wide text-fg-subtle">
+        <p className="text-11 uppercase tracking-wide text-fg-subtle">
           {row.resource_type}
         </p>
-        <h2 className="mt-0.5 text-[18px] font-semibold tracking-tight text-fg">
+        <h2 className="mt-0.5 text-18 font-semibold tracking-tight text-fg">
           {row.resource_name}
         </h2>
       </header>
@@ -128,10 +128,10 @@ function Body({
                   band === 'muted' && 'bg-surface ring-hairline',
                 )}
               >
-                <div className="text-[11px] uppercase tracking-wide text-fg-subtle">
+                <div className="text-11 uppercase tracking-wide text-fg-subtle">
                   {m.label}
                 </div>
-                <div className="mt-0.5 text-[14.5px] font-semibold tabular-nums text-fg">
+                <div className="mt-0.5 text-14p5 font-semibold tabular-nums text-fg">
                   {m.format(v)}
                 </div>
               </div>
@@ -142,13 +142,13 @@ function Body({
         {/* Revenue trend */}
         <div>
           <div className="mb-1.5 flex items-baseline justify-between">
-            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+            <h3 className="text-12 font-semibold uppercase tracking-wide text-fg-subtle">
               Revenue trend (6 months)
             </h3>
             {row.trend_slope_pct !== undefined && row.trend_slope_pct !== null ? (
               <span
                 className={cn(
-                  'text-[12px] font-semibold tabular-nums',
+                  'text-12 font-semibold tabular-nums',
                   row.trend_slope_pct > 1
                     ? 'text-emerald-700'
                     : row.trend_slope_pct < -1
@@ -164,7 +164,7 @@ function Body({
           {series.length >= 2 ? (
             <BigSparkline series={series} />
           ) : (
-            <div className="flex h-[80px] items-center justify-center rounded-md bg-surface text-[12px] text-fg-subtle">
+            <div className="flex h-[80px] items-center justify-center rounded-md bg-surface text-12 text-fg-subtle">
               Trend not available yet.
             </div>
           )}
@@ -173,11 +173,11 @@ function Body({
         {/* At-risk summary */}
         <div className="rounded-md bg-surface p-3">
           <div className="flex items-baseline justify-between">
-            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
+            <h3 className="text-12 font-semibold uppercase tracking-wide text-fg-subtle">
               At-risk patients
             </h3>
             {atRisk ? (
-              <span className="text-[12px] tabular-nums text-fg">
+              <span className="text-12 tabular-nums text-fg">
                 {atRisk.at_risk_count} ·{' '}
                 {mdCurrencyCompact(atRisk.recoverable_value)} recoverable
               </span>
@@ -185,12 +185,12 @@ function Body({
           </div>
           {atRisk ? (
             <>
-              <div className="mt-1.5 flex items-center gap-2 text-[12px] text-fg-subtle">
+              <div className="mt-1.5 flex items-center gap-2 text-12 text-fg-subtle">
                 <Pill label={`Cadence ${atRisk.signal_breakdown.cadence_break}`} />
                 <Pill label={`Abandoned ${atRisk.signal_breakdown.abandoned_package}`} />
                 <Pill label={`Broken ${atRisk.signal_breakdown.broken_commitment}`} />
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[12px] text-fg-subtle">
+              <div className="mt-2 grid grid-cols-2 gap-2 text-12 text-fg-subtle">
                 <div>
                   Prepaid unused:{' '}
                   <span className="font-medium tabular-nums text-fg">
@@ -206,9 +206,9 @@ function Body({
               </div>
             </>
           ) : (
-            <p className="mt-1.5 text-[12px] text-fg-subtle">
+            <p className="mt-1.5 text-12 text-fg-subtle">
               No at-risk patients tracked under this practitioner — or the
-              <code className="mx-1 rounded bg-elevated px-1 text-[12px]">at-risk-by-doctor</code>
+              <code className="mx-1 rounded bg-elevated px-1 text-12">at-risk-by-doctor</code>
               endpoint hasn't shipped yet.
             </p>
           )}
@@ -220,7 +220,7 @@ function Body({
           <button
             type="button"
             onClick={() => onAction('open_at_risk')}
-            className="rounded-md bg-surface px-3 py-1.5 text-[12px] font-medium text-fg ring-1 ring-inset ring-hairline hover:bg-fg hover:text-elevated"
+            className="rounded-md bg-surface px-3 py-1.5 text-12 font-medium text-fg ring-1 ring-inset ring-hairline hover:bg-fg hover:text-elevated"
           >
             Open at-risk list
           </button>
@@ -228,7 +228,7 @@ function Body({
         <button
           type="button"
           onClick={() => onAction('schedule')}
-          className="rounded-md bg-fg px-3 py-1.5 text-[12px] font-medium text-elevated hover:bg-fg/90"
+          className="rounded-md bg-fg px-3 py-1.5 text-12 font-medium text-elevated hover:bg-fg/90"
         >
           Schedule 1:1
         </button>
@@ -239,7 +239,7 @@ function Body({
 
 function Pill({ label }: { label: string }) {
   return (
-    <span className="rounded-full bg-elevated px-2 py-0.5 text-[11px] text-fg ring-1 ring-inset ring-hairline">
+    <span className="rounded-full bg-elevated px-2 py-0.5 text-11 text-fg ring-1 ring-inset ring-hairline">
       {label}
     </span>
   );

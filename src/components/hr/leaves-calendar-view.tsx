@@ -62,8 +62,8 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
           </Button>
         </div>
         <div className="flex-1 text-center">
-          <div className="text-[13px] font-semibold text-fg">{monthLabel}</div>
-          <div className="mt-0.5 inline-flex items-center gap-3 text-[11px] text-fg-subtle">
+          <div className="text-13 font-semibold text-fg">{monthLabel}</div>
+          <div className="mt-0.5 inline-flex items-center gap-3 text-11 text-fg-subtle">
             <span className="inline-flex items-center gap-1">
               <span className="size-2 rounded-full bg-warning" /> Pending
             </span>
@@ -76,7 +76,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
       </div>
 
       {calendar.isLoading && !calendar.data ? (
-        <div className="flex items-center justify-center py-12 text-fg-muted text-[13px]">
+        <div className="flex items-center justify-center py-12 text-fg-muted text-13">
           <Loader2 className="size-4 animate-spin mr-2" /> Loading…
         </div>
       ) : (
@@ -84,7 +84,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
           {WEEKDAY_LABELS.map((d) => (
             <div
               key={d}
-              className="px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-fg-subtle"
+              className="px-2 py-1.5 text-center text-11 font-semibold uppercase tracking-wide text-fg-subtle"
             >
               {d}
             </div>
@@ -106,7 +106,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
               >
                 <div
                   className={cn(
-                    'mb-1 text-[11px] nums-tabular',
+                    'mb-1 text-11 nums-tabular',
                     cell.isToday && 'inline-flex size-5 items-center justify-center rounded-full bg-accent-cyan text-white font-semibold',
                     !cell.isToday && 'text-fg-subtle',
                   )}
@@ -120,7 +120,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
                       type="button"
                       onClick={() => onItemClick?.(item.id)}
                       className={cn(
-                        'flex w-full items-center gap-1 rounded px-1 py-0.5 text-[11px] text-left transition-colors hover:brightness-110',
+                        'flex w-full items-center gap-1 rounded px-1 py-0.5 text-11 text-left transition-colors hover:brightness-110',
                         item.status === 'approved'
                           ? 'bg-success-soft text-success'
                           : 'bg-warning-soft text-warning',
@@ -136,7 +136,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
                     </button>
                   ))}
                   {cell.items.length > 3 && (
-                    <div className="px-1 text-[11px] text-fg-subtle">
+                    <div className="px-1 text-11 text-fg-subtle">
                       +{cell.items.length - 3} more
                     </div>
                   )}

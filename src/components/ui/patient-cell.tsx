@@ -45,14 +45,14 @@ export function PatientCell({
       {patientId ? (
         <Link
           to={`/patients/${patientId}`}
-          className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+          className="block truncate text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
         >
           {renderedName}
         </Link>
       ) : (
-        <div className="truncate text-[13px] font-medium text-fg">{renderedName}</div>
+        <div className="truncate text-13 font-medium text-fg">{renderedName}</div>
       )}
-      <div className="mt-0.5 flex items-center gap-x-1.5 text-[11px] text-fg-subtle whitespace-nowrap">
+      <div className="mt-0.5 flex items-center gap-x-1.5 text-11 text-fg-subtle whitespace-nowrap">
         {patientId != null && (
           <CopyableId
             value={String(patientId)}

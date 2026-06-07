@@ -42,7 +42,7 @@ export function AddFilterMenu<K extends string>({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-dashed border-hairline px-2.5 text-[12.5px] font-medium text-fg-subtle transition-colors hover:border-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-dashed border-hairline px-2.5 text-12p5 font-medium text-fg-subtle transition-colors hover:border-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
         >
           <Plus className="size-3.5" /> Add filter
         </button>

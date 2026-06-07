@@ -42,7 +42,7 @@ export function AuditTrailTimeline({
         <ErrorBox>Couldn't load audit trail: {(query.error as Error).message}</ErrorBox>
       )}
       {!query.isLoading && (query.data?.length ?? 0) === 0 && (
-        <p className="py-8 text-center text-[13px] text-fg-muted">No activity recorded yet.</p>
+        <p className="py-8 text-center text-13 text-fg-muted">No activity recorded yet.</p>
       )}
       {(query.data?.length ?? 0) > 0 && (
         <ol className="relative space-y-3 border-l border-hairline pl-4">
@@ -51,14 +51,14 @@ export function AuditTrailTimeline({
               <span className="absolute -left-[20px] top-2 inline-block size-2 rounded-full bg-accent-cyan" aria-hidden />
               <div className="rounded-lg border border-hairline bg-surface/40 px-3 py-2">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <span className="text-[12.5px] font-semibold text-fg">{labelAction(entry.action)}</span>
-                  <span className="text-[11.5px] text-fg-muted">by {entry.user?.name ?? 'system'}</span>
-                  <span className="ml-auto text-[11px] text-fg-subtle nums-tabular">
+                  <span className="text-12p5 font-semibold text-fg">{labelAction(entry.action)}</span>
+                  <span className="text-11p5 text-fg-muted">by {entry.user?.name ?? 'system'}</span>
+                  <span className="ml-auto text-11 text-fg-subtle nums-tabular">
                     {formatTime(entry.created_at)}
                   </span>
                 </div>
                 {entry.reason && (
-                  <p className="mt-1 text-[12px] italic text-fg-muted">"{entry.reason}"</p>
+                  <p className="mt-1 text-12 italic text-fg-muted">"{entry.reason}"</p>
                 )}
                 <ChangeDiff action={entry.action} old={entry.old_values} next={entry.new_values} />
               </div>
@@ -88,7 +88,7 @@ function ChangeDiff({
   if (CREATE_LIKE_ACTIONS.has(action)) return null;
   if (rows.length === 0) return null;
   return (
-    <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-[11.5px]">
+    <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-11p5">
       {rows.map((row) => (
         <div key={row.field} className="contents">
           <dt className="font-mono text-fg-subtle">{humanizeKey(row.field)}</dt>

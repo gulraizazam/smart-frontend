@@ -156,7 +156,7 @@ export default function DiscountsPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Discounts</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view discounts.
           </p>
         </Card>
@@ -182,7 +182,7 @@ export default function DiscountsPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">Discounts</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span>{' '}
               total
             </span>
@@ -252,7 +252,7 @@ export default function DiscountsPage() {
           operators would otherwise reach for via the pills. Pure derived
           state on the existing status / type_group filters. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip
@@ -283,11 +283,11 @@ export default function DiscountsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
-                <TableHead className="w-[130px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
-                <TableHead className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Amount</TableHead>
-                <TableHead className="hidden w-[200px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Validity</TableHead>
-                <TableHead className="w-[110px] pl-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
+                <TableHead className="pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
+                <TableHead className="w-[130px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Type</TableHead>
+                <TableHead className="w-[110px] text-11 font-semibold uppercase tracking-wide text-fg-subtle text-right">Amount</TableHead>
+                <TableHead className="hidden w-[200px] text-11 font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Validity</TableHead>
+                <TableHead className="w-[110px] pl-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
                 <TableHead className="w-[170px] pr-3 text-end" />
               </TableRow>
             </TableHeader>
@@ -312,7 +312,7 @@ export default function DiscountsPage() {
                 <TableRow key={row.id}>
                   <TableCell className="py-2.5 pl-4">
                     <div className="flex items-center gap-2">
-                      <div className="truncate text-[13px] font-medium text-fg">{row.name}</div>
+                      <div className="truncate text-13 font-medium text-fg">{row.name}</div>
                       {notAllocated && (
                         <Badge variant="warning" title="No centre or service allocated yet">
                           Not allocated
@@ -333,19 +333,19 @@ export default function DiscountsPage() {
                         </Badge>
                       )}
                     </div>
-                    <div className="mt-0.5 text-[11.5px] text-fg-subtle">{row.discount_type}</div>
+                    <div className="mt-0.5 text-11p5 text-fg-subtle">{row.discount_type}</div>
                   </TableCell>
                   <TableCell className="py-2.5">
                     <Badge variant={typeBadgeTone(row.type)}>{row.type}</Badge>
                   </TableCell>
-                  <TableCell className="py-2.5 text-right nums-tabular text-[13px] font-medium text-fg">
+                  <TableCell className="py-2.5 text-right nums-tabular text-13 font-medium text-fg">
                     {row.type === 'Configurable'
                       ? '—'
                       : row.type === 'Percentage'
                         ? `${Number(row.amount).toFixed(0)}%`
                         : Number(row.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </TableCell>
-                  <TableCell className="hidden py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                  <TableCell className="hidden py-2.5 text-12p5 text-fg-muted lg:table-cell">
                     {(row.start || row.end) ? `${row.start ?? '—'} → ${row.end ?? '—'}` : '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pl-2">
@@ -406,12 +406,12 @@ export default function DiscountsPage() {
               {/* Content block — full-width so chips wrap cleanly. */}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="truncate text-[14px] font-medium text-fg">{row.name}</div>
+                  <div className="truncate text-14 font-medium text-fg">{row.name}</div>
                   <Badge variant={typeBadgeTone(row.type)}>{row.type}</Badge>
                   {notAllocated && <Badge variant="warning">Not allocated</Badge>}
                   {inUse && <Badge variant="brand">Used in {plansUsing} {plansUsing === 1 ? 'plan' : 'plans'}</Badge>}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-12 text-fg-subtle">
                   <span>{row.discount_type}</span>
                   {row.type !== 'Configurable' && (
                     <span className="nums-tabular text-fg">
@@ -459,10 +459,10 @@ export default function DiscountsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No discounts match your filters' : 'No discounts yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Create a discount to offer to patients — fixed amount, percentage, or configurable Buy/Get.'}
@@ -662,7 +662,7 @@ function FlashFeedback({
     <div
       role="status"
       className={cn(
-        'fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-[13px] shadow-md ring-1 ring-inset',
+        'fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-13 shadow-md ring-1 ring-inset',
         type === 'success'
           ? 'bg-success-soft text-success ring-success/20'
           : 'bg-danger-soft text-danger ring-danger/20',
@@ -739,7 +739,7 @@ function MobileActionBtn({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg ring-1 ring-inset text-[11px] font-medium transition-colors',
+        'flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg ring-1 ring-inset text-11 font-medium transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         disabled
           ? 'cursor-not-allowed bg-surface text-fg-subtle/50 ring-hairline/60'

@@ -160,7 +160,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
       {/* Upload panel ----------------------------------------------------- */}
       {canUpload && (
       <div className="rounded-xl bg-elevated p-4 ring-1 ring-inset ring-hairline">
-        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+        <div className="mb-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
           Upload document
         </div>
 
@@ -188,10 +188,10 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
               )}
               aria-hidden
             />
-            <div className="text-[13px] font-medium text-fg">
+            <div className="text-13 font-medium text-fg">
               Drop a file here, or click to browse
             </div>
-            <div className="text-[11.5px] text-fg-subtle">
+            <div className="text-11p5 text-fg-subtle">
               PDF, DOC, JPG, PNG · up to {formatBytes(MAX_SIZE_BYTES)}
             </div>
             <input
@@ -208,8 +208,8 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
             <div className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2 ring-1 ring-inset ring-hairline">
               <FileText className="size-4 shrink-0 text-accent-cyan" aria-hidden />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-medium text-fg">{file.name}</div>
-                <div className="text-[11px] text-fg-subtle">{formatBytes(file.size)}</div>
+                <div className="truncate text-13 font-medium text-fg">{file.name}</div>
+                <div className="text-11 text-fg-subtle">{formatBytes(file.size)}</div>
               </div>
               <button
                 type="button"
@@ -222,7 +222,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center gap-1 text-[12.5px] font-medium text-fg">
+              <div className="mb-1.5 flex items-center gap-1 text-12p5 font-medium text-fg">
                 What kind of document is this?
                 <span className="text-danger" aria-hidden>
                   *
@@ -244,7 +244,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
                       aria-checked={active}
                       onClick={() => setType(t.value)}
                       className={cn(
-                        'inline-flex items-center rounded-full px-3 py-1.5 text-[12.5px] font-medium ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+                        'inline-flex items-center rounded-full px-3 py-1.5 text-12p5 font-medium ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
                         active
                           ? 'bg-accent-cyan/10 text-accent-cyan ring-accent-cyan/40'
                           : 'bg-surface text-fg-muted ring-hairline hover:text-fg hover:ring-fg-subtle',
@@ -260,7 +260,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
             <div className="flex items-center justify-between gap-3 pt-1">
               <p
                 className={cn(
-                  'text-[12px]',
+                  'text-12',
                   type ? 'text-fg-muted' : 'text-fg-subtle italic',
                 )}
               >
@@ -292,7 +292,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
         )}
 
         {(clientError || upload.error) && (
-          <p role="alert" className="mt-2 text-[12px] text-danger">
+          <p role="alert" className="mt-2 text-12 text-danger">
             {clientError ?? (upload.error as ApiError).message}
           </p>
         )}
@@ -309,8 +309,8 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-hairline px-4 py-10 text-center">
           <FileText className="size-5 text-fg-subtle" aria-hidden />
-          <div className="mt-2 text-[13px] font-medium text-fg">No documents yet</div>
-          <div className="mt-0.5 max-w-xs text-[12px] text-fg-muted">
+          <div className="mt-2 text-13 font-medium text-fg">No documents yet</div>
+          <div className="mt-0.5 max-w-xs text-12 text-fg-muted">
             Upload prescriptions, lab reports, or consent forms here.
           </div>
         </div>
@@ -323,10 +323,10 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
             >
               <FileText className="size-4 shrink-0 text-fg-subtle" aria-hidden />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-medium text-fg">
+                <div className="truncate text-13 font-medium text-fg">
                   {d.name || `Document #${d.id}`}
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
+                <div className="flex items-center gap-1.5 text-11 text-fg-subtle">
                   <span>{humanizeType(d.document_type)}</span>
                   {d.created_at && (
                     <>
@@ -343,7 +343,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
                   type="button"
                   onClick={() => openDoc(d)}
                   disabled={openingId === d.id}
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-blue hover:underline disabled:opacity-60"
+                  className="inline-flex items-center gap-1 text-12 font-medium text-brand-blue hover:underline disabled:opacity-60"
                 >
                   {openingId === d.id && (
                     <Loader2 className="size-3 animate-spin" aria-hidden />
@@ -473,13 +473,13 @@ function DocumentEditDialog({ patientId, doc, onClose }: DocumentEditDialogProps
             <div className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2 ring-1 ring-inset ring-hairline">
               <FileText className="size-4 shrink-0 text-fg-subtle" aria-hidden />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-medium text-fg">{doc.name || `Document #${doc.id}`}</div>
-                <div className="text-[11px] text-fg-subtle">Current type: {humanizeType(doc.document_type)}</div>
+                <div className="truncate text-13 font-medium text-fg">{doc.name || `Document #${doc.id}`}</div>
+                <div className="text-11 text-fg-subtle">Current type: {humanizeType(doc.document_type)}</div>
               </div>
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="doc-edit-type" className="text-[11.5px]">Type</Label>
+              <Label htmlFor="doc-edit-type" className="text-11p5">Type</Label>
               <Select
                 id="doc-edit-type"
                 value={type}
@@ -493,7 +493,7 @@ function DocumentEditDialog({ patientId, doc, onClose }: DocumentEditDialogProps
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="doc-edit-file" className="text-[11.5px]">
+              <Label htmlFor="doc-edit-file" className="text-11p5">
                 Replace file <span className="text-fg-subtle">(optional)</span>
               </Label>
               <input
@@ -505,17 +505,17 @@ function DocumentEditDialog({ patientId, doc, onClose }: DocumentEditDialogProps
                   setError(null);
                   setReplaceFile(e.target.files?.[0] ?? null);
                 }}
-                className="block h-9 w-full text-[12.5px] text-fg-muted file:mr-3 file:h-full file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-[12px] file:text-fg hover:file:bg-hairline/40"
+                className="block h-9 w-full text-12p5 text-fg-muted file:mr-3 file:h-full file:rounded-md file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-12 file:text-fg hover:file:bg-hairline/40"
               />
               {replaceFile && (
-                <p className="text-[11.5px] text-fg-muted">
+                <p className="text-11p5 text-fg-muted">
                   Replacing with <span className="font-medium text-fg">{replaceFile.name}</span> ({formatBytes(replaceFile.size)})
                 </p>
               )}
             </div>
 
             {error && (
-              <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger">
+              <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-12p5 text-danger">
                 {error}
               </p>
             )}

@@ -336,7 +336,7 @@ export default function CashFlowExpensesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Payments</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">You don't have permission to view payments.</p>
+          <p className="mt-2 text-13 text-fg-muted">You don't have permission to view payments.</p>
         </Card>
       </div>
     );
@@ -427,7 +427,7 @@ export default function CashFlowExpensesPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -438,7 +438,7 @@ export default function CashFlowExpensesPage() {
           Consultations / Treatments page layout. Clicking an active chip
           toggles it off (= show all). */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         {STATUS_PRESETS.map((p) => {
@@ -520,7 +520,7 @@ export default function CashFlowExpensesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Receipt className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters || statusFilter ? 'No payments match these filters' : 'No payments recorded yet'}
             </h3>
             {!hasFilters && !statusFilter && canCreate && (
@@ -746,7 +746,7 @@ function ExpenseRow({
         isFocused && 'bg-accent-cyan/10 ring-1 ring-inset ring-accent-cyan/30',
       )}
     >
-      <TableCell className="py-2.5 pl-4 text-[12.5px] text-fg-muted nums-tabular whitespace-nowrap">
+      <TableCell className="py-2.5 pl-4 text-12p5 text-fg-muted nums-tabular whitespace-nowrap">
         {formatTableDate(e.expense_date).date}
       </TableCell>
       <TableCell>
@@ -763,7 +763,7 @@ function ExpenseRow({
             title={`Payment #${e.id}`}
           >
             <Receipt className="size-3 shrink-0" aria-hidden />
-            <span className="select-all font-mono text-[11px] font-semibold tabular-nums">
+            <span className="select-all font-mono text-11 font-semibold tabular-nums">
               {e.id}
             </span>
           </span>
@@ -777,7 +777,7 @@ function ExpenseRow({
                 type="button"
                 onClick={onView}
                 title="View payment details"
-                className="cursor-pointer truncate text-left text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus:outline-none focus-visible:underline"
+                className="cursor-pointer truncate text-left text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus:outline-none focus-visible:underline"
               >
                 {e.description}
               </button>
@@ -805,7 +805,7 @@ function ExpenseRow({
                     type="button"
                     aria-label={label}
                     title={label}
-                    className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 py-0.5 text-[11px] font-medium text-fg-subtle transition-colors hover:bg-surface hover:text-accent-cyan focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 py-0.5 text-11 font-medium text-fg-subtle transition-colors hover:bg-surface hover:text-accent-cyan focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                     onClick={(ev) => {
                       ev.stopPropagation();
                       // Gallery wins when uploads exist (carries more
@@ -828,14 +828,14 @@ function ExpenseRow({
                   tabIndex={0}
                   aria-label={`Flagged: ${e.flag_reason ?? 'reason unavailable'}`}
                   title={e.flag_reason ?? 'Flagged'}
-                  className="inline-flex shrink-0 cursor-help items-center gap-0.5 rounded text-[11px] font-medium text-warning focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                  className="inline-flex shrink-0 cursor-help items-center gap-0.5 rounded text-11 font-medium text-warning focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                 >
                   <Flag className="size-3" aria-hidden />
                   <span className="truncate">{firstFlagReason(e.flag_reason)}</span>
                   {extraFlagCount(e.flag_reason) > 0 && (
                     <span
                       aria-hidden
-                      className="ml-0.5 rounded-full bg-warning/15 px-1 py-px text-[11px] font-semibold leading-none text-warning"
+                      className="ml-0.5 rounded-full bg-warning/15 px-1 py-px text-11 font-semibold leading-none text-warning"
                     >
                       +{extraFlagCount(e.flag_reason)}
                     </span>
@@ -843,7 +843,7 @@ function ExpenseRow({
                 </span>
               )}
             </div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-fg-subtle">
+            <div className="mt-0.5 flex items-center gap-1.5 text-11p5 text-fg-subtle">
               {e.reference_no && <span className="truncate">Ref: {e.reference_no}</span>}
               {e.vendor?.name && (
                 <>
@@ -861,17 +861,17 @@ function ExpenseRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
+      <TableCell className="text-12p5 text-fg-muted">
         <div className="line-clamp-2 break-words" title={e.category?.name ?? undefined}>
           {e.category?.name ?? '—'}
         </div>
       </TableCell>
-      <TableCell className="text-[12.5px] text-fg-muted">
+      <TableCell className="text-12p5 text-fg-muted">
         <div className="line-clamp-2 break-words" title={poolFullLabel}>
           {poolLabel}
         </div>
       </TableCell>
-      <TableCell className="pr-6 text-end text-[13px] font-medium tabular-nums text-fg">
+      <TableCell className="pr-6 text-end text-13 font-medium tabular-nums text-fg">
         {formatCurrency(Number(e.amount))}
       </TableCell>
       <TableCell className="pr-3 text-end">
@@ -1013,7 +1013,7 @@ function UnflagConfirmDialog({
           }
         />
         <div className="px-5 pt-3 pb-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+          <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
             Current flag {reasons.length === 1 ? 'reason' : 'reasons'}
           </div>
           {reasons.length > 0 ? (
@@ -1021,7 +1021,7 @@ function UnflagConfirmDialog({
               {reasons.map((r, i) => (
                 <li
                   key={`${r}-${i}`}
-                  className="flex items-start gap-1.5 rounded-md bg-warning-soft/40 px-2.5 py-1.5 text-[12.5px] text-fg ring-1 ring-inset ring-warning/20"
+                  className="flex items-start gap-1.5 rounded-md bg-warning-soft/40 px-2.5 py-1.5 text-12p5 text-fg ring-1 ring-inset ring-warning/20"
                 >
                   <Flag className="mt-0.5 size-3 shrink-0 text-warning" aria-hidden />
                   <span>{r}</span>
@@ -1029,7 +1029,7 @@ function UnflagConfirmDialog({
               ))}
             </ul>
           ) : (
-            <div className="mt-1.5 text-[12.5px] text-fg-subtle">No reason recorded.</div>
+            <div className="mt-1.5 text-12p5 text-fg-subtle">No reason recorded.</div>
           )}
         </div>
         <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">

@@ -123,14 +123,14 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
 
         <div className="px-5 py-4 space-y-3">
           <div className="space-y-1">
-            <Label className="text-[11.5px]">Patient</Label>
+            <Label className="text-11p5">Patient</Label>
             {patient ? (
-              <div className="flex items-center gap-2 rounded-lg bg-surface/50 px-3 py-2 text-[13px]">
+              <div className="flex items-center gap-2 rounded-lg bg-surface/50 px-3 py-2 text-13">
                 <UserIcon className="size-3.5 text-fg-subtle" />
                 <span className="text-fg">{patient.name}</span>
               </div>
             ) : patientId ? (
-              <div className="flex items-center justify-between gap-2 rounded-lg bg-surface/50 px-3 py-2 text-[13px]">
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-surface/50 px-3 py-2 text-13">
                 <div className="flex items-center gap-2">
                   <UserIcon className="size-3.5 text-fg-subtle" />
                   <span className="text-fg">{patientLabel}</span>
@@ -141,7 +141,7 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
                     setPatientId(null);
                     setPatientLabel('');
                   }}
-                  className="text-[11.5px] text-fg-subtle hover:text-fg"
+                  className="text-11p5 text-fg-subtle hover:text-fg"
                 >
                   Change
                 </button>
@@ -155,17 +155,17 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
                     value={patientQuery}
                     onChange={(e) => setPatientQuery(e.target.value)}
                     placeholder="Search by name or phone…"
-                    className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                    className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                   />
                 </div>
                 {debouncedQuery.length >= 2 && (
                   <div className="max-h-[180px] overflow-y-auto rounded-lg ring-1 ring-inset ring-hairline">
                     {patientSearch.isLoading ? (
-                      <div className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-fg-subtle">
+                      <div className="flex items-center gap-2 px-3 py-2 text-12p5 text-fg-subtle">
                         <Loader2 className="size-3.5 animate-spin" /> Searching…
                       </div>
                     ) : candidates.length === 0 ? (
-                      <div className="px-3 py-2 text-[12.5px] text-fg-subtle">No matches.</div>
+                      <div className="px-3 py-2 text-12p5 text-fg-subtle">No matches.</div>
                     ) : (
                       <ul className="divide-y divide-hairline/60">
                         {candidates.map((p) => (
@@ -173,7 +173,7 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
                             <button
                               type="button"
                               onClick={() => onPickPatient(p)}
-                              className="flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] hover:bg-surface"
+                              className="flex w-full items-center justify-between px-3 py-2 text-left text-12p5 hover:bg-surface"
                             >
                               <span className="truncate text-fg">{p.name}</span>
                               {p.phone && (
@@ -191,9 +191,9 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
           </div>
 
           <div className="space-y-1">
-            <Label className="text-[11.5px]">Voucher type</Label>
+            <Label className="text-11p5">Voucher type</Label>
             {voucherType ? (
-              <div className="flex items-center gap-2 rounded-lg bg-surface/50 px-3 py-2 text-[13px]">
+              <div className="flex items-center gap-2 rounded-lg bg-surface/50 px-3 py-2 text-13">
                 <Ticket className="size-3.5 text-fg-subtle" />
                 <span className="text-fg">{voucherType.name}</span>
               </div>
@@ -214,7 +214,7 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
                     }
                   }}
                   disabled={listing.isLoading}
-                  className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+                  className="h-9 w-full rounded-lg bg-elevated px-3 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
                 >
                   <option value="">{listing.isLoading ? 'Loading…' : 'Select…'}</option>
                   {(listing.data ?? []).map((v) => (
@@ -222,7 +222,7 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
                   ))}
                 </select>
                 {!listing.isLoading && (listing.data?.length ?? 0) === 0 && (
-                  <p className="text-[11px] text-fg-subtle">
+                  <p className="text-11 text-fg-subtle">
                     No voucher types available. Create one under Catalog → Voucher Types.
                   </p>
                 )}
@@ -231,7 +231,7 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
           </div>
 
           <div className="space-y-1">
-            <Label className="text-[11.5px]">Amount</Label>
+            <Label className="text-11p5">Amount</Label>
             <Input
               type="number"
               step="0.01"
@@ -244,7 +244,7 @@ export function UserVoucherCreateDialog({ patient, voucherType, open, onOpenChan
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}

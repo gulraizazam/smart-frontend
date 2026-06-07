@@ -142,7 +142,7 @@ export default function UserTypesPage() {
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight">User Types</h1>
           {total > 0 && (
-            <span className="text-[13px] text-fg-subtle nums-tabular">
+            <span className="text-13 text-fg-subtle nums-tabular">
               <span className="font-medium text-fg-muted">{total.toLocaleString()}</span> total
             </span>
           )}
@@ -219,14 +219,14 @@ export default function UserTypesPage() {
                             onClick={() =>
                               dispatch(openDialog({ kind: 'edit', userTypeId: ut.id }))
                             }
-                            className="block max-w-full cursor-pointer truncate text-start text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+                            className="block max-w-full cursor-pointer truncate text-start text-13 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
                           >
                             {ut.name}
                           </button>
                         ) : (
-                          <div className="truncate text-[13px] font-medium text-fg">{ut.name}</div>
+                          <div className="truncate text-13 font-medium text-fg">{ut.name}</div>
                         )}
-                        <div className="text-[11px] text-fg-subtle nums-tabular">ID {ut.id}</div>
+                        <div className="text-11 text-fg-subtle nums-tabular">ID {ut.id}</div>
                       </div>
                     </div>
                   </TableCell>
@@ -240,7 +240,7 @@ export default function UserTypesPage() {
                       <Badge variant="neutral" dot>Inactive</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="py-2.5 hidden md:table-cell text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 hidden md:table-cell text-12p5 text-fg-muted">
                     {ut.created_at ?? '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
@@ -284,10 +284,10 @@ export default function UserTypesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Layers className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No user types match your filters' : 'No user types yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Add your first user type to get started.'}
@@ -405,7 +405,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );

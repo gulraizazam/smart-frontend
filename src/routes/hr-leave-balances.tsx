@@ -163,7 +163,7 @@ export default function HrLeaveBalancesPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Leave Balances</h1>
-          <p className="text-[12.5px] text-fg-muted">
+          <p className="text-12p5 text-fg-muted">
             Allocate and track leave days per employee per fiscal year.
           </p>
         </div>
@@ -328,8 +328,8 @@ function MatrixView({
     return (
       <Card className="flex flex-col items-center justify-center p-12 text-center">
         <Wallet className="size-6 text-fg-subtle" />
-        <div className="mt-2 text-[13px] font-medium text-fg">Nothing to show yet</div>
-        <p className="mt-0.5 max-w-md text-[12px] text-fg-muted">
+        <div className="mt-2 text-13 font-medium text-fg">Nothing to show yet</div>
+        <p className="mt-0.5 max-w-md text-12 text-fg-muted">
           {leaveTypes.length === 0
             ? 'Create leave types first, then allocate balances to employees.'
             : 'No employees or allocations in this fiscal year yet — use Allocate to get started.'}
@@ -342,8 +342,8 @@ function MatrixView({
     return (
       <Card className="flex flex-col items-center justify-center p-12 text-center">
         <Wallet className="size-6 text-fg-subtle" />
-        <div className="mt-2 text-[13px] font-medium text-fg">No matches</div>
-        <p className="mt-0.5 max-w-md text-[12px] text-fg-muted">
+        <div className="mt-2 text-13 font-medium text-fg">No matches</div>
+        <p className="mt-0.5 max-w-md text-12 text-fg-muted">
           {hasActiveFilter
             ? 'No employees match your current filter — try clearing it.'
             : 'Nothing to show.'}
@@ -358,15 +358,15 @@ function MatrixView({
         <table className="w-full">
           <thead>
             <tr className="border-b border-hairline bg-surface/50">
-              <th className="sticky left-0 z-10 bg-surface/50 px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <th className="sticky left-0 z-10 bg-surface/50 px-4 py-2 text-left text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Employee
               </th>
               {filteredLeaveTypes.map((lt) => (
                 <th key={lt.id} className="px-2 py-2 text-center">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                     {lt.name}
                   </div>
-                  <div className="mt-0.5 grid grid-cols-3 gap-1 text-[11px] font-medium text-fg-subtle">
+                  <div className="mt-0.5 grid grid-cols-3 gap-1 text-11 font-medium text-fg-subtle">
                     <span>Alloc</span>
                     <span>Used</span>
                     <span>Left</span>
@@ -378,7 +378,7 @@ function MatrixView({
           <tbody>
             {narrowedRows.map((r) => (
               <tr key={r.user_id} className="border-b border-hairline/70 last:border-0 hover:bg-surface/40">
-                <td className="sticky left-0 z-10 bg-elevated px-4 py-2.5 text-[13px] font-medium text-fg">
+                <td className="sticky left-0 z-10 bg-elevated px-4 py-2.5 text-13 font-medium text-fg">
                   {r.user_name}
                 </td>
                 {r.balances.map((cell) => {
@@ -388,7 +388,7 @@ function MatrixView({
                     <td key={cell.leave_type_id} className="px-2 py-2 text-center">
                       <div
                         className={cn(
-                          'mx-auto grid w-full grid-cols-3 gap-1 rounded-md px-2 py-1.5 text-[12px] nums-tabular',
+                          'mx-auto grid w-full grid-cols-3 gap-1 rounded-md px-2 py-1.5 text-12 nums-tabular',
                           empty && 'text-fg-subtle',
                           low && 'text-danger',
                         )}
@@ -470,22 +470,22 @@ function ListView({
               const low = row.remaining <= 1 && row.allocated > 0;
               return (
                 <TableRow key={row.id} className="group">
-                  <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-fg">
+                  <TableCell className="py-2.5 pl-4 text-13 font-medium text-fg">
                     {row.user?.name ?? `User #${row.user_id}`}
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted">
                     {row.leave_type?.name ?? `Type #${row.leave_type_id}`}
                     {row.leave_type && !row.leave_type.is_paid && (
                       <Badge variant="neutral" className="ml-1">Unpaid</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
                     {row.allocated}
                   </TableCell>
-                  <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+                  <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
                     {row.used}
                   </TableCell>
-                  <TableCell className={cn('py-2.5 pr-4 text-[12.5px] nums-tabular font-semibold', low ? 'text-danger' : 'text-fg')}>
+                  <TableCell className={cn('py-2.5 pr-4 text-12p5 nums-tabular font-semibold', low ? 'text-danger' : 'text-fg')}>
                     {row.remaining}
                   </TableCell>
                 </TableRow>
@@ -497,8 +497,8 @@ function ListView({
       {!list.isLoading && items.length === 0 && (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <Wallet className="size-5 text-fg-subtle" />
-          <div className="mt-2 text-[13px] font-medium text-fg">No balances yet</div>
-          <p className="mt-1 max-w-xs text-[12px] text-fg-muted">
+          <div className="mt-2 text-13 font-medium text-fg">No balances yet</div>
+          <p className="mt-1 max-w-xs text-12 text-fg-muted">
             Allocate leave days to employees from the page header to populate this list.
           </p>
         </div>
@@ -543,7 +543,7 @@ function ViewTab({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium transition-colors',
+        'inline-flex h-7 items-center gap-1 rounded-md px-2 text-12p5 font-medium transition-colors',
         active
           ? 'bg-surface text-fg shadow-[0_1px_0_rgb(255_255_255/0.5)_inset]'
           : 'text-fg-muted hover:text-fg',

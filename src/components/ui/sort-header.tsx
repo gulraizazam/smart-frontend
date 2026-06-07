@@ -44,7 +44,7 @@ export function SortHeader<F extends string>({
       onClick={() => onToggle(field)}
       aria-sort={active ? (sort.sort === 'asc' ? 'ascending' : 'descending') : 'none'}
       className={cn(
-        'inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle hover:text-fg',
+        'inline-flex items-center gap-1 text-11 font-semibold uppercase tracking-wide text-fg-subtle hover:text-fg',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
         align === 'right' && 'flex-row-reverse',
       )}
@@ -52,7 +52,7 @@ export function SortHeader<F extends string>({
     >
       <span>{label}</span>
       {active && (
-        <span aria-hidden className="text-[11px]">
+        <span aria-hidden className="text-11">
           {sort.sort === 'asc' ? '▲' : '▼'}
         </span>
       )}

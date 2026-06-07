@@ -167,7 +167,7 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
             </Label>
             <DatePickerInput id="schedule-date" {...register('scheduled_date')} />
             {errors.scheduled_date && (
-              <p role="alert" className="mt-1 text-[12px] text-danger">{errors.scheduled_date.message}</p>
+              <p role="alert" className="mt-1 text-12 text-danger">{errors.scheduled_date.message}</p>
             )}
           </div>
 
@@ -190,7 +190,7 @@ export function ConsultationScheduleDialog({ target, onOpenChange }: Props) {
               })}
             />
             {errors.scheduled_time && (
-              <p role="alert" className="mt-1 text-[12px] text-danger">{errors.scheduled_time.message}</p>
+              <p role="alert" className="mt-1 text-12 text-danger">{errors.scheduled_time.message}</p>
             )}
           </div>
 

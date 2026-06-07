@@ -170,14 +170,14 @@ export default function PermissionsPage() {
             <button
               type="button"
               onClick={expandAll}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-12 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             >
               Expand all
             </button>
             <button
               type="button"
               onClick={collapseAll}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-12 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             >
               Collapse all
             </button>
@@ -190,7 +190,7 @@ export default function PermissionsPage() {
               setSearchInput('');
               dispatch(setSearch(''));
             }}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear search
           </button>
@@ -207,7 +207,7 @@ export default function PermissionsPage() {
 
       {tree.error && (
         <Card className="overflow-hidden">
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load permissions: {(tree.error as Error).message}
           </div>
         </Card>
@@ -219,10 +219,10 @@ export default function PermissionsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <KeyRound className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {needle ? 'No permissions match your search' : 'No permissions yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {needle
                 ? 'Try a different name or title.'
                 : 'Add a permission to get started.'}
@@ -279,7 +279,7 @@ export default function PermissionsPage() {
               <>
                 {dialog.kind === 'delete' && (
                   <>
-                    <code className="rounded bg-surface px-1 py-0.5 font-mono text-[12px]">
+                    <code className="rounded bg-surface px-1 py-0.5 font-mono text-12">
                       {dialog.name}
                     </code>{' '}
                     will be removed
@@ -299,7 +299,7 @@ export default function PermissionsPage() {
           {deleteMut.error && (
             <div
               role="alert"
-              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+              className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20"
             >
               {(deleteMut.error as ApiError).message}
             </div>
@@ -340,7 +340,7 @@ export default function PermissionsPage() {
                 title={dialog.nextStatus === 1 ? 'Activate permission?' : 'Deactivate permission?'}
                 description={
                   <>
-                    <code className="rounded bg-surface px-1 py-0.5 font-mono text-[12px]">
+                    <code className="rounded bg-surface px-1 py-0.5 font-mono text-12">
                       {dialog.name}
                     </code>{' '}
                     {dialog.nextStatus === 1
@@ -352,7 +352,7 @@ export default function PermissionsPage() {
               {statusMut.error && (
                 <div
                   role="alert"
-                  className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+                  className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20"
                 >
                   {(statusMut.error as ApiError).message}
                 </div>
@@ -434,14 +434,14 @@ function ParentGroup({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="truncate font-mono text-[13px] font-semibold text-fg">{node.name}</span>
+            <span className="truncate font-mono text-13 font-semibold text-fg">{node.name}</span>
             {!node.status && <Badge variant="danger" dot>Inactive</Badge>}
           </div>
           {node.title && (
-            <div className="mt-0.5 truncate text-[11.5px] text-fg-muted">{node.title}</div>
+            <div className="mt-0.5 truncate text-11p5 text-fg-muted">{node.title}</div>
           )}
         </div>
-        <span className="shrink-0 text-[11px] text-fg-subtle nums-tabular">
+        <span className="shrink-0 text-11 text-fg-subtle nums-tabular">
           {activeChildren}/{childCount} active
         </span>
         <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
@@ -472,7 +472,7 @@ function ParentGroup({
       </button>
 
       {expanded && childCount === 0 && (
-        <div className="px-4 py-3 text-center text-[12px] text-fg-subtle">
+        <div className="px-4 py-3 text-center text-12 text-fg-subtle">
           No child permissions under this group.
         </div>
       )}
@@ -521,15 +521,15 @@ function ChildRow({
           <button
             type="button"
             onClick={() => onEdit(child.id)}
-            className="block max-w-full cursor-pointer truncate text-start font-mono text-[12px] font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
+            className="block max-w-full cursor-pointer truncate text-start font-mono text-12 font-medium text-fg transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:underline"
           >
             {child.name}
           </button>
         ) : (
-          <div className="truncate font-mono text-[12px] font-medium text-fg">{child.name}</div>
+          <div className="truncate font-mono text-12 font-medium text-fg">{child.name}</div>
         )}
         {child.title && (
-          <div className="mt-0.5 truncate text-[11px] text-fg-subtle">{child.title}</div>
+          <div className="mt-0.5 truncate text-11 text-fg-subtle">{child.title}</div>
         )}
       </div>
       {!child.status && <Badge variant="danger" dot>Inactive</Badge>}

@@ -155,7 +155,7 @@ export function ServiceSortDialog({ open, onOpenChange }: Props) {
             </div>
           )}
           {!tree.isLoading && parents.length === 0 && (
-            <div className="p-6 text-center text-[13px] text-fg-muted">No services to sort.</div>
+            <div className="p-6 text-center text-13 text-fg-muted">No services to sort.</div>
           )}
           {!tree.isLoading && parents.length > 0 && (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleParentDragEnd}>
@@ -180,7 +180,7 @@ export function ServiceSortDialog({ open, onOpenChange }: Props) {
         </div>
 
         {save.error && (
-          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
             Couldn’t save order: {(save.error as Error).message}
           </div>
         )}
@@ -247,8 +247,8 @@ function ParentRow({
         >
           {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         </button>
-        <div className="flex-1 truncate text-[13px] font-medium text-fg">{parent.name}</div>
-        <div className="text-[11.5px] text-fg-subtle">
+        <div className="flex-1 truncate text-13 font-medium text-fg">{parent.name}</div>
+        <div className="text-11p5 text-fg-subtle">
           {parent.children.length} service{parent.children.length === 1 ? '' : 's'}
         </div>
       </div>
@@ -265,7 +265,7 @@ function ParentRow({
         </DndContext>
       )}
       {expanded && parent.children.length === 0 && (
-        <div className="border-t border-hairline/60 bg-surface px-10 py-2 text-[12px] text-fg-subtle">
+        <div className="border-t border-hairline/60 bg-surface px-10 py-2 text-12 text-fg-subtle">
           No child services.
         </div>
       )}
@@ -286,7 +286,7 @@ function ChildRow({ child }: { child: Child }) {
       ref={setNodeRef}
       style={style}
       className={cn(
-        'flex items-center gap-2 pl-10 pr-3 py-1.5 text-[12.5px] text-fg',
+        'flex items-center gap-2 pl-10 pr-3 py-1.5 text-12p5 text-fg',
         isDragging && 'opacity-60',
       )}
     >

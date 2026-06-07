@@ -264,7 +264,7 @@ export default function InvoicesPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Invoices</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view invoices.
           </p>
         </Card>
@@ -346,7 +346,7 @@ export default function InvoicesPage() {
             onClear={() => setInvoiceStatusId('')}
             popover={
               statusCatalog.length === 0 ? (
-                <div className="px-3 py-3 text-[11.5px] text-fg-subtle">
+                <div className="px-3 py-3 text-11p5 text-fg-subtle">
                   Loading options from recent invoices…
                 </div>
               ) : (
@@ -373,7 +373,7 @@ export default function InvoicesPage() {
             onClear={() => setServiceId('')}
             popover={
               servicesCatalog.isLoading ? (
-                <div className="flex items-center gap-2 px-3 py-3 text-[11.5px] text-fg-subtle">
+                <div className="flex items-center gap-2 px-3 py-3 text-11p5 text-fg-subtle">
                   <Loader2 className="size-3.5 animate-spin" /> Loading services…
                 </div>
               ) : (
@@ -400,7 +400,7 @@ export default function InvoicesPage() {
           <button
             type="button"
             onClick={clearAll}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -411,7 +411,7 @@ export default function InvoicesPage() {
           otherwise rebuild manually. Date presets are derived state on
           `created_at`; Cancelled targets the status slug server-side. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip
@@ -488,7 +488,7 @@ export default function InvoicesPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <FileText className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No invoices match your filters' : 'No invoices yet'}
             </h3>
             {hasFilters && (
@@ -500,14 +500,14 @@ export default function InvoicesPage() {
         )}
 
         {query.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load invoices: {(query.error as Error).message}
           </div>
         )}
 
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -528,7 +528,7 @@ export default function InvoicesPage() {
               <Button variant="secondary" size="sm" disabled={page <= 1 || query.isFetching} onClick={() => setPage(page - 1)}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button variant="secondary" size="sm" disabled={page >= totalPages || query.isFetching} onClick={() => setPage(page + 1)}>
@@ -580,14 +580,14 @@ function InvoiceRow({
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-cyan/10 text-accent-cyan">
             <FileText className="size-3.5" />
           </div>
-          <span className="text-[13px] font-medium text-fg nums-tabular">
+          <span className="text-13 font-medium text-fg nums-tabular">
             #{inv.invoice_number}
           </span>
         </div>
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted nums-tabular">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
         <div>{stamp.date}</div>
-        <div className="text-[11px] text-fg-subtle">{stamp.time}</div>
+        <div className="text-11 text-fg-subtle">{stamp.time}</div>
       </TableCell>
       <TableCell className="py-2.5">
         {inv.patient_name && inv.patient_id ? (
@@ -599,12 +599,12 @@ function InvoiceRow({
               <Link
                 to={`/patients/${inv.patient_id}`}
                 onClick={(e) => e.stopPropagation()}
-                className="block truncate text-[13px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+                className="block truncate text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
               >
                 {inv.patient_name}
               </Link>
               {inv.patient_phone && (
-                <div className="mt-0.5 truncate text-[11.5px] text-fg-subtle nums-tabular">
+                <div className="mt-0.5 truncate text-11p5 text-fg-subtle nums-tabular">
                   {formatPhone(inv.patient_phone)}
                 </div>
               )}
@@ -615,16 +615,16 @@ function InvoiceRow({
             <Avatar className="size-8 shrink-0">
               <AvatarFallback>{initials(inv.patient_name)}</AvatarFallback>
             </Avatar>
-            <span className="truncate text-[13px] font-medium text-fg">{inv.patient_name}</span>
+            <span className="truncate text-13 font-medium text-fg">{inv.patient_name}</span>
           </div>
         ) : (
-          <span className="text-[12.5px] text-fg-subtle">—</span>
+          <span className="text-12p5 text-fg-subtle">—</span>
         )}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {inv.location_name ?? '—'}
       </TableCell>
-      <TableCell className="py-2.5 text-[12.5px] text-fg-muted">
+      <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {inv.appointment_type_label ?? '—'}
       </TableCell>
       <TableCell className="py-2.5">
@@ -633,7 +633,7 @@ function InvoiceRow({
           name={inv.invoice_status_name ?? null}
         />
       </TableCell>
-      <TableCell className="py-2.5 text-end text-[13px] font-medium text-fg nums-tabular">
+      <TableCell className="py-2.5 text-end text-13 font-medium text-fg nums-tabular">
         {formatCurrency(inv.total_price)}
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
@@ -749,7 +749,7 @@ function PatientSearch({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex items-center gap-1.5 px-2.5 text-[12.5px] font-medium text-fg"
+          className="flex items-center gap-1.5 px-2.5 text-12p5 font-medium text-fg"
         >
           <User className="size-3.5 text-accent-cyan-hover" />
           <span>Patient</span>
@@ -785,7 +785,7 @@ function PatientSearch({
         onFocus={() => setOpen(true)}
         placeholder="Search by patient name or phone…"
         aria-label="Search invoices by patient"
-        className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-[12.5px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+        className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
       />
       {query && (
         <button
@@ -804,19 +804,19 @@ function PatientSearch({
       {open && (
         <div className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg bg-elevated shadow-lg ring-1 ring-inset ring-hairline">
           {debouncedQuery.length < 2 ? (
-            <div className="px-3 py-3 text-[12px] text-fg-subtle">
+            <div className="px-3 py-3 text-12 text-fg-subtle">
               Type at least 2 characters to search.
             </div>
           ) : results.isLoading ? (
-            <div className="flex items-center gap-2 px-3 py-3 text-[12px] text-fg-subtle">
+            <div className="flex items-center gap-2 px-3 py-3 text-12 text-fg-subtle">
               <Loader2 className="size-3.5 animate-spin" /> Searching…
             </div>
           ) : results.error ? (
-            <div className="px-3 py-3 text-[12px] text-danger">
+            <div className="px-3 py-3 text-12 text-danger">
               {(results.error as Error).message}
             </div>
           ) : (results.data?.patients ?? []).length === 0 ? (
-            <div className="px-3 py-3 text-[12px] text-fg-subtle">No matches.</div>
+            <div className="px-3 py-3 text-12 text-fg-subtle">No matches.</div>
           ) : (
             <ul className="max-h-[280px] overflow-y-auto py-1">
               {(results.data?.patients ?? []).map((p) => (
@@ -829,14 +829,14 @@ function PatientSearch({
                       setOpen(false);
                     }}
                     className={cn(
-                      'flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-fg',
+                      'flex w-full items-center gap-2 px-3 py-1.5 text-left text-12p5 text-fg',
                       'hover:bg-surface focus-visible:outline-none focus-visible:bg-surface',
                     )}
                   >
                     <User className="size-3 shrink-0 text-fg-subtle" aria-hidden />
                     <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
                     {p.phone && (
-                      <span className="shrink-0 text-[11px] text-fg-subtle nums-tabular">
+                      <span className="shrink-0 text-11 text-fg-subtle nums-tabular">
                         {formatPhone(p.phone)}
                       </span>
                     )}
@@ -858,7 +858,7 @@ function InvoiceStatusBadge({
   slug: string | null;
   name: string | null;
 }) {
-  if (!name) return <span className="text-[12px] text-fg-subtle">—</span>;
+  if (!name) return <span className="text-12 text-fg-subtle">—</span>;
   const tone: 'success' | 'warning' | 'danger' | 'neutral' | 'brand' =
     slug === 'paid'
       ? 'success'
@@ -911,7 +911,7 @@ function CancelInvoiceDialog({
         />
         {invoice && (
           <div className="px-5 py-4">
-            <p className="text-[13px] text-fg-muted">
+            <p className="text-13 text-fg-muted">
               Invoice{' '}
               <span className="font-medium text-fg">#{invoice.invoice_number}</span>
               {invoice.patient_name ? (

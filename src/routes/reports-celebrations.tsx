@@ -78,7 +78,7 @@ export default function CelebrationsReportPage() {
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
           <h1 className="text-lg font-semibold text-fg">Celebrations</h1>
-          <p className="mt-2 text-[13px] text-fg-muted">
+          <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view this report.
           </p>
         </Card>
@@ -99,7 +99,7 @@ export default function CelebrationsReportPage() {
     <div className="mx-auto max-w-[1500px] space-y-4 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Celebrations</h1>
-        <p className="text-[12.5px] text-fg-subtle">
+        <p className="text-12p5 text-fg-subtle">
           Birthdays and work anniversaries for the team this month.
         </p>
       </div>
@@ -169,7 +169,7 @@ export default function CelebrationsReportPage() {
             ]}
           />
           {data && (
-            <div className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] text-fg-muted">
+            <div className="ml-auto inline-flex items-center gap-1.5 text-12p5 text-fg-muted">
               <Users className="size-3.5" />
               {data.employees.length}{' '}
               {data.employees.length === 1 ? 'employee' : 'employees'}
@@ -221,10 +221,10 @@ function CalendarCard({
     <Card className="overflow-hidden">
       <header className="flex items-center gap-2 border-b border-hairline px-4 py-3">
         <Icon className={cn('size-4', theme.accent)} />
-        <h2 className="text-[14px] font-semibold text-fg">
+        <h2 className="text-14 font-semibold text-fg">
           {monthLabel} {data.year}
         </h2>
-        <span className="text-[11.5px] text-fg-subtle">
+        <span className="text-11p5 text-fg-subtle">
           {Object.keys(data.events_by_day).length}{' '}
           {Object.keys(data.events_by_day).length === 1 ? 'day with events' : 'days with events'}
         </span>
@@ -233,7 +233,7 @@ function CalendarCard({
         {WEEKDAYS.map((wd) => (
           <div
             key={wd}
-            className="px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-fg-subtle"
+            className="px-2 py-2 text-center text-11 font-semibold uppercase tracking-wider text-fg-subtle"
           >
             {wd}
           </div>
@@ -310,7 +310,7 @@ function CalendarCell({
     >
       <span
         className={cn(
-          'inline-flex size-6 items-center justify-center self-start rounded-full text-[12px] font-semibold',
+          'inline-flex size-6 items-center justify-center self-start rounded-full text-12 font-semibold',
           isToday ? cn(theme.todayBg, 'text-white') : 'text-fg',
         )}
       >
@@ -320,7 +320,7 @@ function CalendarCell({
         <span
           key={ev.id}
           className={cn(
-            'truncate rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
+            'truncate rounded-md border px-1.5 py-0.5 text-11 font-medium',
             theme.border,
             theme.bgSofter,
             theme.accent,
@@ -331,7 +331,7 @@ function CalendarCell({
         </span>
       ))}
       {events.length > 2 && (
-        <span className={cn('px-0.5 text-[11px] font-medium', theme.accent)}>
+        <span className={cn('px-0.5 text-11 font-medium', theme.accent)}>
           +{events.length - 2} more
         </span>
       )}
@@ -358,7 +358,7 @@ function CardsCard({
     <Card className="overflow-hidden" id={`celebration-cards-${tab}`}>
       <header className="flex items-center gap-2 border-b border-hairline px-4 py-3">
         <Icon className={cn('size-4', theme.accent)} />
-        <h2 className="text-[14px] font-semibold text-fg">
+        <h2 className="text-14 font-semibold text-fg">
           {tab === 'birthdays' ? 'Birthdays' : 'Anniversaries'} this month
         </h2>
       </header>
@@ -366,7 +366,7 @@ function CardsCard({
         {data.employees.length === 0 ? (
           <div className="rounded-xl border border-dashed border-hairline px-4 py-12 text-center">
             <Icon className={cn('mx-auto mb-2 size-8', theme.accent)} />
-            <p className="text-[13px] text-fg-muted">
+            <p className="text-13 text-fg-muted">
               No {tab === 'birthdays' ? 'birthdays' : 'anniversaries'} in {monthLabel}.
             </p>
           </div>
@@ -418,7 +418,7 @@ function EmployeeCard({
       >
         <div
           className={cn(
-            'flex size-full items-center justify-center rounded-full bg-white font-bold text-[16px]',
+            'flex size-full items-center justify-center rounded-full bg-white font-bold text-16',
             theme.accent,
           )}
         >
@@ -430,7 +430,7 @@ function EmployeeCard({
       <div className="min-w-0 flex-1">
         <h3
           className={cn(
-            'truncate text-[14px] font-semibold leading-tight',
+            'truncate text-14 font-semibold leading-tight',
             isToday ? 'text-white' : 'text-fg',
           )}
         >
@@ -438,7 +438,7 @@ function EmployeeCard({
         </h3>
         <p
           className={cn(
-            'mt-0.5 truncate text-[12px]',
+            'mt-0.5 truncate text-12',
             isToday ? 'text-white/80' : 'text-fg-subtle',
           )}
         >
@@ -482,7 +482,7 @@ function EmployeeCard({
       >
         <div
           className={cn(
-            'py-1 text-[11px] font-bold uppercase tracking-wider text-white',
+            'py-1 text-11 font-bold uppercase tracking-wider text-white',
             isToday ? 'bg-white text-fg' : theme.monthBg,
           )}
         >
@@ -490,7 +490,7 @@ function EmployeeCard({
         </div>
         <div
           className={cn(
-            'py-1.5 text-[20px] font-bold tabular-nums',
+            'py-1.5 text-20 font-bold tabular-nums',
             isToday ? 'text-white' : 'text-fg',
           )}
         >
@@ -523,7 +523,7 @@ function Chip({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-11 font-semibold',
         palette,
       )}
     >
@@ -556,7 +556,7 @@ function TabButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-[13px] font-semibold transition-colors',
+        'inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-13 font-semibold transition-colors',
         active ? activeClass : 'text-fg-muted hover:text-fg',
       )}
     >
@@ -578,8 +578,8 @@ function FilterSelect({
   options: { value: string; label: string }[];
 }) {
   return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-[12.5px] text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
-      <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
+    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
+      <span className="text-11 font-medium text-fg-subtle">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

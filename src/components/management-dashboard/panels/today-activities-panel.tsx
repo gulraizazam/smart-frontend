@@ -95,7 +95,7 @@ export function TodayActivitiesPanel() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-[12.5px] text-slate-400">
+        <div className="flex items-center justify-center gap-2 py-8 text-12p5 text-slate-400">
           <CircleDot className="size-4" />
           <span>No activity yet today</span>
         </div>
@@ -112,7 +112,7 @@ export function TodayActivitiesPanel() {
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="mt-2 w-full rounded-md bg-slate-50 px-3 py-1.5 text-[12px] font-medium text-indigo-600 transition-colors hover:bg-slate-100 disabled:opacity-50"
+              className="mt-2 w-full rounded-md bg-slate-50 px-3 py-1.5 text-12 font-medium text-indigo-600 transition-colors hover:bg-slate-100 disabled:opacity-50"
             >
               {loadingMore ? 'Loading…' : 'Load more'}
             </button>
@@ -154,11 +154,11 @@ function ActivityItem({ r }: { r: TodayActivityRow }) {
       >
         <style.Icon className="size-3" strokeWidth={2} />
       </span>
-      <div className="min-w-0 flex-1 text-[12px] leading-[1.4] text-slate-700">
+      <div className="min-w-0 flex-1 text-12 leading-[1.4] text-slate-700">
         {r.title || r.subtitle ? (
           <>
             <div className="font-medium text-slate-800">{r.title}</div>
-            {r.subtitle && <div className="text-[12px] text-slate-500">{r.subtitle}</div>}
+            {r.subtitle && <div className="text-12 text-slate-500">{r.subtitle}</div>}
           </>
         ) : r.description_html ? (
           // Real rows from ActivityPulseMetric — description is pre-rendered
@@ -171,7 +171,7 @@ function ActivityItem({ r }: { r: TodayActivityRow }) {
         )}
       </div>
       <span
-        className="shrink-0 self-start whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-500"
+        className="shrink-0 self-start whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-11 font-medium tabular-nums text-slate-500"
         title={r.time}
       >
         {r.time_for_humans}

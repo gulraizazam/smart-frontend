@@ -112,7 +112,7 @@ export function AssignVoucherDialog({ patientId, open, onOpenChange }: AssignVou
         <div className="px-5 py-4 space-y-3">
         <div className="space-y-2">
           <div className="space-y-1">
-            <Label htmlFor={voucherSelectId} className="text-[11.5px]">Voucher</Label>
+            <Label htmlFor={voucherSelectId} className="text-11p5">Voucher</Label>
             <select
               id={voucherSelectId}
               value={voucherId}
@@ -126,7 +126,7 @@ export function AssignVoucherDialog({ patientId, open, onOpenChange }: AssignVou
                 if (dflt != null && amount === '') setAmount(String(dflt));
               }}
               disabled={voucherListing.isLoading || vouchers.length === 0}
-              className="h-9 w-full rounded-lg bg-elevated px-3 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
+              className="h-9 w-full rounded-lg bg-elevated px-3 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-60"
             >
               <option value="">
                 {voucherListing.isLoading
@@ -142,18 +142,18 @@ export function AssignVoucherDialog({ patientId, open, onOpenChange }: AssignVou
               ))}
             </select>
             {voucherListing.error && (
-              <p className="text-[11px] text-danger">
+              <p className="text-11 text-danger">
                 Couldn't load vouchers: {(voucherListing.error as Error).message}
               </p>
             )}
             {!voucherListing.isLoading && !voucherListing.error && vouchers.length === 0 && (
-              <p className="text-[11px] text-fg-subtle">
+              <p className="text-11 text-fg-subtle">
                 No active voucher types yet. Create one under Catalogue → Vouchers.
               </p>
             )}
           </div>
           <div className="space-y-1">
-            <Label htmlFor={amountId} className="text-[11.5px]">Amount</Label>
+            <Label htmlFor={amountId} className="text-11p5">Amount</Label>
             <Input
               id={amountId}
               value={amount}
@@ -228,7 +228,7 @@ export function AddReferralDialog({ patientId, open, onOpenChange }: BaseProps) 
 
         <div className="px-5 py-4 space-y-3">
         <div className="space-y-1">
-          <Label htmlFor={codeId} className="text-[11.5px]">Parent membership code</Label>
+          <Label htmlFor={codeId} className="text-11p5">Parent membership code</Label>
           <Input
             id={codeId}
             value={code}
@@ -245,8 +245,8 @@ export function AddReferralDialog({ patientId, open, onOpenChange }: BaseProps) 
             <p
               className={
                 limitReached
-                  ? 'mt-1 text-[11.5px] font-medium text-danger'
-                  : 'mt-1 text-[11.5px] text-fg-subtle'
+                  ? 'mt-1 text-11p5 font-medium text-danger'
+                  : 'mt-1 text-11p5 text-fg-subtle'
               }
             >
               {limitReached

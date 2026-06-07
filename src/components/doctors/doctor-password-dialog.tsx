@@ -119,33 +119,33 @@ export function DoctorPasswordDialog({
         />
 
         {lookup.isLoading ? (
-          <div className="flex items-center justify-center px-5 py-6 text-fg-muted text-[13px]">
+          <div className="flex items-center justify-center px-5 py-6 text-fg-muted text-13">
             <Loader2 className="size-4 animate-spin mr-2" /> Preparing…
           </div>
         ) : lookup.error ? (
-          <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+          <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
             {(lookup.error as Error).message}
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
             <div className="space-y-1">
-              <Label className="text-[11.5px]">New password</Label>
+              <Label className="text-11p5">New password</Label>
               <PasswordInput {...register('password')} autoComplete="new-password" className="h-9" />
               {errors.password && (
-                <p role="alert" className="text-[11px] text-danger">
+                <p role="alert" className="text-11 text-danger">
                   {errors.password.message}
                 </p>
               )}
             </div>
             <div className="space-y-1">
-              <Label className="text-[11.5px]">Confirm password</Label>
+              <Label className="text-11p5">Confirm password</Label>
               <PasswordInput
                 {...register('password_confirmation')}
                 autoComplete="new-password"
                 className="h-9"
               />
               {errors.password_confirmation && (
-                <p role="alert" className="text-[11px] text-danger">
+                <p role="alert" className="text-11 text-danger">
                   {errors.password_confirmation.message}
                 </p>
               )}

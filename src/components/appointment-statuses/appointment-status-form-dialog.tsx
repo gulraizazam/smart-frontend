@@ -238,7 +238,7 @@ function AppointmentStatusFormBody({
               className="size-4 rounded border-hairline"
               {...register('is_comment')}
             />
-            <Label htmlFor="as-is-comment" className="cursor-pointer text-[13px] font-normal">
+            <Label htmlFor="as-is-comment" className="cursor-pointer text-13 font-normal">
               Ask for comments
             </Label>
           </div>
@@ -250,7 +250,7 @@ function AppointmentStatusFormBody({
               className="size-4 rounded border-hairline"
               {...register('allow_message')}
             />
-            <Label htmlFor="as-allow-message" className="cursor-pointer text-[13px] font-normal">
+            <Label htmlFor="as-allow-message" className="cursor-pointer text-13 font-normal">
               Allow SMS for this Status?
             </Label>
           </div>
@@ -290,8 +290,8 @@ function FlagField({
 }) {
   return (
     <div>
-      <Label className="text-[12px]">{label}</Label>
-      <div className="flex gap-3 pt-1 text-[13px]">
+      <Label className="text-12">{label}</Label>
+      <div className="flex gap-3 pt-1 text-13">
         <label className="inline-flex items-center gap-1.5">
           <input type="radio" value="1" defaultChecked={current === '1'} {...register(name)} />
           Yes

@@ -37,18 +37,18 @@ export function ServiceInstructionsDialog({ serviceId, serviceName, open, onOpen
           {detail.isLoading && (
             <div className="flex items-center justify-center py-10 text-fg-subtle">
               <Loader2 className="mr-2 size-4 animate-spin" />
-              <span className="text-[12.5px]">Loading…</span>
+              <span className="text-12p5">Loading…</span>
             </div>
           )}
 
           {detail.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(detail.error as ApiError).message}
             </div>
           )}
 
           {!detail.isLoading && !detail.error && description === '' && (
-            <p className="py-6 text-center text-[12.5px] text-fg-subtle">
+            <p className="py-6 text-center text-12p5 text-fg-subtle">
               No instructions configured for this service.
             </p>
           )}

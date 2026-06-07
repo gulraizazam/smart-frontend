@@ -198,7 +198,7 @@ export function DateRangePicker({
                   type="button"
                   onClick={() => onChange(p.from, p.to)}
                   className={cn(
-                    'rounded-md px-2 py-1 text-[11.5px] transition-colors',
+                    'rounded-md px-2 py-1 text-11p5 transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
                     active
                       ? 'bg-accent-cyan/10 text-fg font-medium ring-1 ring-inset ring-accent-cyan/30'
@@ -224,7 +224,7 @@ export function DateRangePicker({
           >
             <ChevronLeft className="size-4" />
           </button>
-          <div className="text-[12.5px] font-medium text-fg tabular-nums">
+          <div className="text-12p5 font-medium text-fg tabular-nums">
             {MONTH_NAMES[view.month]} {view.year}
           </div>
           <button
@@ -237,7 +237,7 @@ export function DateRangePicker({
           </button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+        <div className="mb-1 grid grid-cols-7 text-center text-11 font-semibold uppercase tracking-wide text-fg-subtle">
           {weekdays.map((d) => (
             <div key={d} className="py-1">
               {d}
@@ -264,7 +264,7 @@ export function DateRangePicker({
                 aria-current={isToday ? 'date' : undefined}
                 aria-pressed={isSelected}
                 className={cn(
-                  'relative h-8 text-[12px] tabular-nums transition-colors',
+                  'relative h-8 text-12 tabular-nums transition-colors',
                   'focus-visible:outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
                   cell.otherMonth ? 'text-fg-subtle/40' : 'text-fg',
                   /* Soft fill for in-range cells (between start and end). */
@@ -305,14 +305,14 @@ export function DateRangePicker({
       {/* Footer — summary + clear, no Apply button (range applies on the
           second day-click; presets apply on click). */}
       <div className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
-        <div className="min-w-0 flex-1 truncate text-[11.5px] text-fg-subtle">
+        <div className="min-w-0 flex-1 truncate text-11p5 text-fg-subtle">
           {summary}
         </div>
         {hasAnySelection && (
           <button
             type="button"
             onClick={clear}
-            className="shrink-0 text-[11.5px] font-medium text-fg-subtle transition-colors hover:text-fg focus-visible:outline-none focus-visible:text-fg"
+            className="shrink-0 text-11p5 font-medium text-fg-subtle transition-colors hover:text-fg focus-visible:outline-none focus-visible:text-fg"
           >
             Clear
           </button>

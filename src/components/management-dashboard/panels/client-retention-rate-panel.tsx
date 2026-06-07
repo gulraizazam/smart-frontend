@@ -194,7 +194,7 @@ function DoctorRetentionList({
       <div
         className={cn(
           grid,
-          'border-b border-hairline/60 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400',
+          'border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400',
         )}
       >
         <span>#</span>
@@ -225,7 +225,7 @@ function DoctorRetentionList({
               key={d.doctor_id}
               className={cn(
                 grid,
-                'group items-center py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70',
+                'group items-center py-1.5 text-12 leading-[1.4] transition-colors hover:bg-slate-50/70',
               )}
               title={
                 sameRate !== null
@@ -275,12 +275,12 @@ function DoctorRetentionList({
       <div
         className={cn(
           grid,
-          'mt-1 items-center rounded-sm border-t-2 border-hairline/70 bg-slate-50/70 px-1 py-1.5 text-[12px] leading-[1.4]',
+          'mt-1 items-center rounded-sm border-t-2 border-hairline/70 bg-slate-50/70 px-1 py-1.5 text-12 leading-[1.4]',
         )}
       >
-        <span className="text-[12px] font-semibold tabular-nums text-slate-500">Σ</span>
+        <span className="text-12 font-semibold tabular-nums text-slate-500">Σ</span>
         <span
-          className="truncate text-[12px] font-semibold text-fg"
+          className="truncate text-12 font-semibold text-fg"
           title={branchName ?? 'Branch avg'}
         >
           {branchName ? stripBranchPrefix(branchName) : 'Branch avg'}
@@ -307,7 +307,7 @@ function DoctorRetentionList({
         </span>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-slate-400">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
         </span>
@@ -346,7 +346,7 @@ export function RetentionList({
 
   return (
     <div className="relative">
-      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] gap-2 border-b border-hairline/60 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
         <span>#</span>
         <span>Branch</span>
         <span>Retention</span>
@@ -364,7 +364,7 @@ export function RetentionList({
           return (
             <li
               key={r.branch_id}
-              className="group grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4] transition-colors hover:bg-slate-50/70"
+              className="group grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-12 leading-[1.4] transition-colors hover:bg-slate-50/70"
               onMouseEnter={(e) => setHovered({ id: r.branch_id, anchor: e.currentTarget })}
             >
               <span className="tabular-nums text-slate-400">{i + 1}</span>
@@ -403,7 +403,7 @@ export function RetentionList({
         />
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-slate-400">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
         </span>
@@ -476,23 +476,23 @@ function BranchRetentionHoverCard({
 
   return createPortal(
     <div
-      className="pointer-events-none z-50 flex flex-col overflow-hidden rounded-lg border border-hairline bg-white text-[12px] shadow-[0_8px_24px_rgb(15_23_42/0.12)]"
+      className="pointer-events-none z-50 flex flex-col overflow-hidden rounded-lg border border-hairline bg-white text-12 shadow-[0_8px_24px_rgb(15_23_42/0.12)]"
       style={style}
       role="tooltip"
     >
       <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline/60 bg-slate-50/70 px-2.5 py-1.5">
         <div className="min-w-0">
-          <div className="truncate text-[12px] font-semibold text-fg">
+          <div className="truncate text-12 font-semibold text-fg">
             {branchRow.branch_name}
           </div>
-          <div className="text-[11px] uppercase tracking-[0.06em] text-fg-subtle">
+          <div className="text-11 uppercase tracking-[0.06em] text-fg-subtle">
             Doctor retention
           </div>
         </div>
         <div className="shrink-0 text-right tabular-nums">
           <span
             className={cn(
-              'text-[13px] font-semibold',
+              'text-13 font-semibold',
               rateTierClass(totals?.retention_rate ?? branchRow.follow_up_rate),
             )}
           >
@@ -502,7 +502,7 @@ function BranchRetentionHoverCard({
                 ? `${branchRow.follow_up_rate.toFixed(1)}%`
                 : '—'}
           </span>
-          <span className="ml-1.5 text-[11px] text-fg-subtle">
+          <span className="ml-1.5 text-11 text-fg-subtle">
             {totals
               ? `${totals.returned_count}/${totals.cohort_count}`
               : `${branchRow.follow_up_returned}/${branchRow.follow_up_treated}`}
@@ -526,7 +526,7 @@ function BranchRetentionHoverCard({
         ) : (
           <>
             <div
-              className="grid grid-cols-[0.9rem_minmax(0,1fr)_3.25rem_3.25rem] gap-2 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle"
+              className="grid grid-cols-[0.9rem_minmax(0,1fr)_3.25rem_3.25rem] gap-2 pb-0.5 text-11 font-semibold uppercase tracking-[0.06em] text-fg-subtle"
               title={'Branch = returned to this branch (any doctor)\nSame Dr = returned to the SAME doctor'}
             >
               <span>#</span>
@@ -540,7 +540,7 @@ function BranchRetentionHoverCard({
               ))}
             </ul>
             {extra > 0 && (
-              <div className="mt-1 border-t border-hairline/40 pt-1 text-center text-[11px] text-fg-subtle">
+              <div className="mt-1 border-t border-hairline/40 pt-1 text-center text-11 text-fg-subtle">
                 +{extra} more
               </div>
             )}
@@ -561,7 +561,7 @@ function DoctorRow({
 }) {
   const isLowSignal = row.cohort_count < 5;
   return (
-    <li className="grid grid-cols-[0.9rem_minmax(0,1fr)_3.25rem_3.25rem] items-center gap-2 py-0.5 text-[12px] tabular-nums">
+    <li className="grid grid-cols-[0.9rem_minmax(0,1fr)_3.25rem_3.25rem] items-center gap-2 py-0.5 text-12 tabular-nums">
       <span className="text-fg-subtle">{rank}</span>
       <span className="flex min-w-0 items-center gap-1.5">
         <span
@@ -621,7 +621,7 @@ function RateCell({
       <span className={cn('font-semibold', rateTierClass(rate))}>
         {rate === null ? '—' : `${rate.toFixed(0)}%`}
       </span>
-      <span className="ml-1 text-[11px] text-fg-subtle">
+      <span className="ml-1 text-11 text-fg-subtle">
         {returned}/{cohort}
       </span>
     </span>
@@ -831,7 +831,7 @@ function BranchRetentionTrendGrid({
 
   return (
     <div className="mt-1 flex flex-col">
-      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
         <span>#</span>
         <span>{rowLabel}</span>
         <span>{months}-month trend</span>
@@ -868,7 +868,7 @@ function BranchRetentionTrendGrid({
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-slate-400">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
         </span>
@@ -937,7 +937,7 @@ function BranchTrendRow({
   return (
     <li
       className={cn(
-        'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-[12px] leading-[1.4]',
+        'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-12 leading-[1.4]',
         isPool && 'bg-slate-50/60 rounded-sm px-1',
       )}
     >
@@ -1033,7 +1033,7 @@ function BranchTrendRow({
  */
 function TrendTooltip({ row }: { row: ChartRow }) {
   return (
-    <div className="pointer-events-none whitespace-nowrap rounded border border-hairline/70 bg-elevated/95 px-1.5 py-1 text-[11px] leading-tight tabular-nums shadow-[0_2px_6px_rgb(15_23_42/0.08)] backdrop-blur">
+    <div className="pointer-events-none whitespace-nowrap rounded border border-hairline/70 bg-elevated/95 px-1.5 py-1 text-11 leading-tight tabular-nums shadow-[0_2px_6px_rgb(15_23_42/0.08)] backdrop-blur">
       <span className="font-semibold text-slate-700">{row.month_label}</span>
       <span className="mx-1 text-slate-300">·</span>
       <span

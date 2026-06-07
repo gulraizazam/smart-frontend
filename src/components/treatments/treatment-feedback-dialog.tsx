@@ -125,7 +125,7 @@ export function TreatmentFeedbackDialog({ target, onOpenChange }: Props) {
                   </button>
                 );
               })}
-              <span className="ml-2 self-center text-[12.5px] text-fg-muted nums-tabular">
+              <span className="ml-2 self-center text-12p5 text-fg-muted nums-tabular">
                 {rating > 0 ? `${rating} / ${RATING_MAX}` : '—'}
               </span>
             </div>
@@ -140,9 +140,9 @@ export function TreatmentFeedbackDialog({ target, onOpenChange }: Props) {
               onChange={(e) => setComment(e.target.value)}
               maxLength={1000}
               placeholder="Anything the operator wants to capture about the visit…"
-              className="mt-1 w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+              className="mt-1 w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             />
-            <p className="mt-1 text-right text-[11px] text-fg-subtle nums-tabular">
+            <p className="mt-1 text-right text-11 text-fg-subtle nums-tabular">
               {comment.length} / 1000
             </p>
           </div>

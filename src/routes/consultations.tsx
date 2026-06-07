@@ -514,7 +514,7 @@ export default function ConsultationsPage() {
                 onClick={() => switchTab('list')}
                 aria-pressed={tab === 'list'}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
+                  'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-13 font-medium transition-all',
                   tab === 'list'
                     ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
                     : 'text-fg-muted hover:text-fg hover:bg-surface',
@@ -528,7 +528,7 @@ export default function ConsultationsPage() {
                 onClick={() => switchTab('calendar')}
                 aria-pressed={tab === 'calendar'}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all',
+                  'inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-13 font-medium transition-all',
                   tab === 'calendar'
                     ? 'bg-accent-cyan/10 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/30 shadow-xs'
                     : 'text-fg-muted hover:text-fg hover:bg-surface',
@@ -632,7 +632,7 @@ export default function ConsultationsPage() {
             <button
               type="button"
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
+                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-12p5 font-medium ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
                 moreActiveCount > 0
                   ? 'bg-accent-cyan/10 ring-accent-cyan/30 text-fg'
                   : 'bg-elevated ring-hairline text-fg-muted hover:text-fg',
@@ -641,7 +641,7 @@ export default function ConsultationsPage() {
               <SlidersHorizontal className={cn('size-3.5', moreActiveCount > 0 ? 'text-accent-cyan-hover' : 'text-fg-subtle')} />
               <span>More filters</span>
               {moreActiveCount > 0 && (
-                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-cyan/20 px-1 text-[11px] font-semibold text-accent-cyan-hover nums-tabular">
+                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-cyan/20 px-1 text-11 font-semibold text-accent-cyan-hover nums-tabular">
                   {moreActiveCount}
                 </span>
               )}
@@ -767,7 +767,7 @@ export default function ConsultationsPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -778,7 +778,7 @@ export default function ConsultationsPage() {
           underlying filter (e.g. picking a different date) auto-deactivates
           the chip. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip
@@ -822,22 +822,22 @@ export default function ConsultationsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-hairline">
-                <TableHead className="w-[19%] pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[19%] pl-4 text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Patient" field="name" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden w-[16%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
+                <TableHead className="hidden w-[16%] text-11 font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
                   <SortHeader label="Doctor" field="doctor_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden w-[12%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
+                <TableHead className="hidden w-[12%] text-11 font-semibold uppercase tracking-wide text-fg-subtle xl:table-cell">
                   <SortHeader label="Service" field="service_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[11%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[11%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[14%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[14%] text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="hidden w-[12%] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
+                <TableHead className="hidden w-[12%] text-11 font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
                   <SortHeader label="Created" field="created_at" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="w-[16%] pr-3 text-end" />
@@ -880,21 +880,21 @@ export default function ConsultationsPage() {
                     </TableCell>
                     <TableCell className="hidden py-2.5 lg:table-cell">
                       <div
-                        className="truncate text-[13px] text-fg-muted"
+                        className="truncate text-13 text-fg-muted"
                         title={row.doctor?.name ?? undefined}
                       >
                         {row.doctor?.name ?? '—'}
                       </div>
                       {row.location?.name && (
                         <div
-                          className="mt-0.5 truncate text-[11px] text-fg-subtle"
+                          className="mt-0.5 truncate text-11 text-fg-subtle"
                           title={row.location.name}
                         >
                           {row.location.name.replace(/^CUTERA\s+/i, '')}
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-[13px] text-fg-muted xl:table-cell">
+                    <TableCell className="hidden py-2.5 text-13 text-fg-muted xl:table-cell">
                       <div className="truncate" title={row.service?.name ?? undefined}>
                         {row.service?.name ?? '—'}
                       </div>
@@ -921,7 +921,7 @@ export default function ConsultationsPage() {
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="w-[100px] whitespace-nowrap py-2.5 text-[12.5px]">
+                    <TableCell className="w-[100px] whitespace-nowrap py-2.5 text-12p5">
                       {row.scheduled_at ? (
                         scheduleClickable ? (
                           <button
@@ -949,7 +949,7 @@ export default function ConsultationsPage() {
                         <span className="text-fg-subtle italic">Not scheduled</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap py-2.5 text-[12.5px] text-fg-muted lg:table-cell">
+                    <TableCell className="hidden whitespace-nowrap py-2.5 text-12p5 text-fg-muted lg:table-cell">
                       {row.created_at ? (
                         <DateTimeCell value={row.created_at} />
                       ) : (
@@ -1029,16 +1029,16 @@ export default function ConsultationsPage() {
                     {row.patient_id ? (
                       <Link
                         to={`/patients/${row.patient_id}`}
-                        className="inline-block truncate text-[14px] font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
+                        className="inline-block truncate text-14 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
                       >
                         {row.patient?.name ?? row.name ?? '—'}
                       </Link>
                     ) : (
-                      <div className="truncate text-[14px] font-medium text-fg">
+                      <div className="truncate text-14 font-medium text-fg">
                         {row.patient?.name ?? row.name ?? '—'}
                       </div>
                     )}
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-fg-subtle">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-12 text-fg-subtle">
                       {row.phone && <PhoneLink phone={row.phone} />}
                       {row.doctor?.name && <span>· {row.doctor.name}</span>}
                       {row.appointment_status?.name && (
@@ -1059,7 +1059,7 @@ export default function ConsultationsPage() {
                         )
                       )}
                     </div>
-                    <div className="mt-0.5 text-[11.5px]">
+                    <div className="mt-0.5 text-11p5">
                       {row.scheduled_at
                         ? scheduleClickable ? (
                             <button
@@ -1117,10 +1117,10 @@ export default function ConsultationsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Stethoscope className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No consultations match your filters' : 'No consultations yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters
                 ? 'Try clearing filters or adjusting your search.'
                 : 'Consultations are created from leads or directly for walk-ins.'}

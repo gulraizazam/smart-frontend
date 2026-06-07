@@ -250,7 +250,7 @@ export default function PatientsPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-12p5 font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
           </button>
@@ -305,12 +305,12 @@ export default function PatientsPage() {
                         <UserAvatar className="size-8 shrink-0" name={p.name} />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            <span className="truncate text-[13px] font-medium text-fg">
+                            <span className="truncate text-13 font-medium text-fg">
                               {p.name || 'Unnamed patient'}
                             </span>
                             {p.is_at_risk && (
                               <span
-                                className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                                className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-11 font-semibold text-rose-700 ring-1 ring-rose-200"
                                 title="Patient is in the dashboard at-risk pool"
                               >
                                 At-risk
@@ -320,7 +320,7 @@ export default function PatientsPage() {
                               <Badge variant={memberBadge.variant}>{memberBadge.label}</Badge>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-fg-subtle">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-11 text-fg-subtle">
                             <CopyableId value={String(p.id)} ariaLabel={`Copy patient id C-${p.id}`}>C-{p.id}</CopyableId>
                             {canViewContact && p.phone && (
                               <>
@@ -332,7 +332,7 @@ export default function PatientsPage() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="py-2.5 text-[12px]">
+                    <TableCell className="py-2.5 text-12">
                       <LastVisitCell daysAgo={p.last_visit_days_ago ?? null} iso={p.last_visit_at ?? null} />
                     </TableCell>
                     <TableCell className="py-2.5 text-right nums-tabular">
@@ -342,7 +342,7 @@ export default function PatientsPage() {
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5 text-right nums-tabular text-[12.5px]">
+                    <TableCell className="py-2.5 text-right nums-tabular text-12p5">
                       {outstanding > 0 ? (
                         <span className="font-medium text-warning">{fmtPKR(outstanding)}</span>
                       ) : outstanding < 0 ? (
@@ -351,14 +351,14 @@ export default function PatientsPage() {
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-right nums-tabular text-[12.5px] xl:table-cell">
+                    <TableCell className="hidden py-2.5 text-right nums-tabular text-12p5 xl:table-cell">
                       {ltv > 0 ? (
                         <span className="text-fg">{fmtPKR(ltv)}</span>
                       ) : (
                         <span className="text-fg-subtle">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden py-2.5 text-[12px] xl:table-cell">
+                    <TableCell className="hidden py-2.5 text-12 xl:table-cell">
                       {p.next_appointment_at ? (
                         <span className="whitespace-nowrap text-fg">
                           {new Date(p.next_appointment_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
@@ -419,14 +419,14 @@ export default function PatientsPage() {
                 <UserAvatar className="size-10 shrink-0" name={p.name} />
                 <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="truncate text-[14px] font-medium text-fg">{p.name || 'Unnamed patient'}</div>
+                  <div className="truncate text-14 font-medium text-fg">{p.name || 'Unnamed patient'}</div>
                   {p.active ? (
                     <Badge variant="success" dot>Active</Badge>
                   ) : (
                     <Badge variant="neutral" dot>Inactive</Badge>
                   )}
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-fg-subtle">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-12 text-fg-subtle">
                   <CopyableId value={String(p.id)} ariaLabel={`Copy patient id C-${p.id}`}>C-{p.id}</CopyableId>
                   {canViewContact && p.phone && (
                     <>
@@ -435,12 +435,12 @@ export default function PatientsPage() {
                     </>
                   )}
                   {p.is_at_risk && (
-                    <span className="inline-flex items-center rounded-full bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">
+                    <span className="inline-flex items-center rounded-full bg-rose-50 px-1.5 py-0.5 text-11 font-semibold text-rose-700 ring-1 ring-rose-200">
                       At-risk
                     </span>
                   )}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px]">
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-11p5">
                   {(p.last_visit_days_ago ?? null) !== null && (
                     <span className="text-fg-subtle">
                       Last visit{' '}
@@ -484,10 +484,10 @@ export default function PatientsPage() {
             <div className="flex size-12 items-center justify-center rounded-full bg-surface text-fg-subtle">
               <Search className="size-5" />
             </div>
-            <h3 className="mt-4 text-[14px] font-medium text-fg">
+            <h3 className="mt-4 text-14 font-medium text-fg">
               {hasFilters ? 'No patients match your filters' : 'No patients yet'}
             </h3>
-            <p className="mt-1 max-w-xs text-[12.5px] text-fg-muted">
+            <p className="mt-1 max-w-xs text-12p5 text-fg-muted">
               {hasFilters ? 'Try clearing filters or adjusting your search.' : 'Add your first patient to get started.'}
             </p>
             {hasFilters && (
@@ -499,14 +499,14 @@ export default function PatientsPage() {
         )}
 
         {patients.error && (
-          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-[12.5px] text-danger">
+          <div className="border-t border-hairline bg-danger-soft px-4 py-3 text-12p5 text-danger">
             Couldn't load patients: {(patients.error as Error).message}
           </div>
         )}
 
         {!!meta && rows.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:flex-row">
-            <div className="flex items-center gap-2 text-[12.5px] text-fg-muted">
+            <div className="flex items-center gap-2 text-12p5 text-fg-muted">
               <span>Rows per page</span>
               <Select
                 value={String(perPage)}
@@ -525,7 +525,7 @@ export default function PatientsPage() {
               <Button variant="secondary" size="sm" disabled={page <= 1 || patients.isFetching} onClick={() => setPage((p) => Math.max(1, p - 1))}>
                 <ChevronLeft className="size-3.5" /> Prev
               </Button>
-              <div className="px-2 text-[12.5px] text-fg-muted">
+              <div className="px-2 text-12p5 text-fg-muted">
                 Page <span className="font-medium text-fg">{page}</span> of {totalPages}
               </div>
               <Button variant="secondary" size="sm" disabled={page >= totalPages || patients.isFetching} onClick={() => setPage((p) => p + 1)}>
@@ -613,7 +613,7 @@ export default function PatientsPage() {
             }
           />
           {deleteMut.error && (
-            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(deleteMut.error as ApiError).message}
             </div>
           )}
@@ -663,7 +663,7 @@ function SortHeader({
         active ? 'text-fg' : 'text-fg-subtle',
       )}
     >
-      <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-11 font-semibold uppercase tracking-wide">{label}</span>
       <Icon className={cn('size-3 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60')} />
     </button>
   );
@@ -707,7 +707,7 @@ function FlashFeedback({ type, children, onDismiss }: { type: 'success' | 'dange
     <div
       role="status"
       className={cn(
-        'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] shadow-md ring-1 ring-inset',
+        'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg px-3 py-2 text-13 shadow-md ring-1 ring-inset',
         type === 'success' ? 'bg-success-soft text-success ring-success/20' : 'bg-danger-soft text-danger ring-danger/20',
       )}
     >
@@ -726,7 +726,7 @@ function FlashFeedback({ type, children, onDismiss }: { type: 'success' | 'dange
  */
 function LastVisitCell({ daysAgo, iso }: { daysAgo: number | null; iso: string | null }) {
   if (daysAgo === null || iso === null) {
-    return <span className="text-[11.5px] text-fg-subtle/70">Never</span>;
+    return <span className="text-11p5 text-fg-subtle/70">Never</span>;
   }
   const tone =
     daysAgo <= 30
@@ -738,7 +738,7 @@ function LastVisitCell({ daysAgo, iso }: { daysAgo: number | null; iso: string |
   return (
     <div className={cn('leading-tight', tone)} title={`Last visit on ${date}`}>
       <div className="whitespace-nowrap nums-tabular">{daysAgo}d ago</div>
-      <div className="text-[11px] opacity-80">{date}</div>
+      <div className="text-11 opacity-80">{date}</div>
     </div>
   );
 }

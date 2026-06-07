@@ -56,7 +56,7 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
         <Menu />
       </Button>
 
-      <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 items-center gap-1.5 text-[13px] sm:flex">
+      <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 items-center gap-1.5 text-13 sm:flex">
         {crumbs.map((c, i) => (
           <div key={i} className="flex min-w-0 items-center gap-1.5">
             {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />}
@@ -77,8 +77,8 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
           onClick={() => setPaletteOpen(true)}
         >
           <Search className="size-3.5" />
-          <span className="text-[13px] font-normal">Jump to a page…</span>
-          <kbd className="ml-auto rounded border border-hairline bg-surface px-1 py-px font-mono text-[11px] text-fg-subtle">⌘K</kbd>
+          <span className="text-13 font-normal">Jump to a page…</span>
+          <kbd className="ml-auto rounded border border-hairline bg-surface px-1 py-px font-mono text-11 text-fg-subtle">⌘K</kbd>
         </Button>
         <Button
           variant="ghost"
@@ -109,10 +109,10 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-[12rem]">
             <DropdownMenuLabel>
-              <div className="truncate text-[13px] font-medium text-fg">
+              <div className="truncate text-13 font-medium text-fg">
                 {(typeof user?.name === 'string' && user.name) || 'User'}
               </div>
-              <div className="truncate text-[11px] font-normal text-fg-muted">
+              <div className="truncate text-11 font-normal text-fg-muted">
                 {(typeof user?.email === 'string' && user.email) || ''}
               </div>
             </DropdownMenuLabel>

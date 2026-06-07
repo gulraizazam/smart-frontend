@@ -250,7 +250,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
     <Dialog open={open} onOpenChange={(o) => !o && !printingInvoice && onOpenChange(false)}>
       <DialogContent className="max-w-3xl p-0 overflow-hidden">
         <header className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-3">
-          <DialogTitle className="text-[15px] font-semibold leading-snug">
+          <DialogTitle className="text-15 font-semibold leading-snug">
             {invoice?.patient?.name ?? 'Consultation invoice'}
             {invoice?.doctor?.name && (
               <>
@@ -264,13 +264,13 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
 
         <div className="max-h-[75vh] overflow-y-auto px-5 py-4 space-y-4">
           {invoiceQuery.isLoading && (
-            <div className="flex items-center gap-2 text-[13px] text-fg-muted">
+            <div className="flex items-center gap-2 text-13 text-fg-muted">
               <Loader2 className="size-4 animate-spin" /> Loading invoice…
             </div>
           )}
 
           {errorMsg && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-13 text-danger ring-1 ring-inset ring-danger/20">
               {errorMsg}
             </div>
           )}
@@ -281,7 +281,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
               <DateBlock invoice={invoice} />
 
               {alreadyInvoiced && (
-                <div className="flex items-start gap-3 rounded-lg bg-success/10 px-3 py-3 text-[13px] text-success ring-1 ring-inset ring-success/20">
+                <div className="flex items-start gap-3 rounded-lg bg-success/10 px-3 py-3 text-13 text-success ring-1 ring-inset ring-success/20">
                   <CheckCircle2 className="mt-0.5 size-4" />
                   <div>
                     <div className="font-medium">Invoice already generated</div>
@@ -326,7 +326,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
               </div>
 
               {alreadyInvoiced && (
-                <p className="pt-1 text-center text-[12px] text-fg-muted">
+                <p className="pt-1 text-center text-12 text-fg-muted">
                   This consultation is already invoiced — Print Invoice reprints the saved invoice.
                 </p>
               )}
@@ -346,13 +346,13 @@ function Branding({ invoice }: { invoice: ConsultancyInvoice }) {
   return (
     <div className="flex items-start justify-between gap-4 rounded-lg bg-surface/40 px-4 py-3 ring-1 ring-inset ring-hairline">
       <div className="min-w-0 flex-1">
-        <div className="text-[14px] font-bold tracking-wider text-fg uppercase">
+        <div className="text-14 font-bold tracking-wider text-fg uppercase">
           {acct?.name ?? 'Cutera Aesthetics'}
         </div>
         {loc?.address && (
-          <div className="mt-1 text-[12px] text-fg-muted">{loc.address}.</div>
+          <div className="mt-1 text-12 text-fg-muted">{loc.address}.</div>
         )}
-        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11.5px] text-fg-subtle nums-tabular">
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-11p5 text-fg-subtle nums-tabular">
           {loc?.fdo_phone && <span>Phone. {loc.fdo_phone}</span>}
           {acct?.email && <span>| Email. {acct.email}</span>}
           <span>| www.cuteraesthetics.com</span>
@@ -360,7 +360,7 @@ function Branding({ invoice }: { invoice: ConsultancyInvoice }) {
           {loc?.stn && <span>| STN. {loc.stn}</span>}
         </div>
       </div>
-      <div className="shrink-0 rounded-md bg-fg px-3 py-1.5 text-[13px] font-semibold tracking-[0.2em] text-elevated">
+      <div className="shrink-0 rounded-md bg-fg px-3 py-1.5 text-13 font-semibold tracking-[0.2em] text-elevated">
         INVOICE
       </div>
     </div>
@@ -369,7 +369,7 @@ function Branding({ invoice }: { invoice: ConsultancyInvoice }) {
 
 function DateBlock({ invoice }: { invoice: ConsultancyInvoice }) {
   return (
-    <div className="text-[12.5px] text-fg-muted nums-tabular">
+    <div className="text-12p5 text-fg-muted nums-tabular">
       <div>{formatNow()}</div>
       {invoice.patient && (
         <div>
@@ -417,8 +417,8 @@ function Tile({
         : 'bg-elevated text-fg ring-hairline';
   return (
     <div className={`rounded-lg px-3 py-2 ring-1 ring-inset ${toneClass}`}>
-      <div className="text-[11px] font-medium uppercase tracking-wide opacity-70">{label}</div>
-      <div className="text-[14px] font-semibold nums-tabular">{value}</div>
+      <div className="text-11 font-medium uppercase tracking-wide opacity-70">{label}</div>
+      <div className="text-14 font-semibold nums-tabular">{value}</div>
     </div>
   );
 }

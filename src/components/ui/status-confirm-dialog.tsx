@@ -59,7 +59,7 @@ export function StatusConfirmDialog({
         {errorMessage && (
           <div
             role="alert"
-            className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20"
+            className="mx-5 mt-3 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20"
           >
             {errorMessage}
           </div>

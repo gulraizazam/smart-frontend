@@ -106,7 +106,7 @@ export function ReasonPromptDialog({
       <DialogContent className="max-w-md p-0 overflow-hidden">
         <DialogHero icon={Icon} tone={submitVariant === 'danger' ? 'danger' : 'brand'} title={title} description={description} />
         <form onSubmit={submit} className="px-5 py-4">
-          <label className="mb-1 block text-[11.5px] font-medium text-fg-muted" htmlFor="reason-prompt-input">
+          <label className="mb-1 block text-11p5 font-medium text-fg-muted" htmlFor="reason-prompt-input">
             {reasonLabel} <span className="text-danger" aria-hidden>*</span>
           </label>
           <textarea
@@ -117,13 +117,13 @@ export function ReasonPromptDialog({
             onChange={(e) => setReason(e.target.value)}
             onBlur={() => setTouched(true)}
             placeholder={reasonPlaceholder}
-            className="block w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="block w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
             aria-invalid={!!error || undefined}
           />
           {error ? (
-            <div role="alert" className="mt-1 text-[11px] text-danger">{error}</div>
+            <div role="alert" className="mt-1 text-11 text-danger">{error}</div>
           ) : (
-            <div className="mt-1 text-[11px] text-fg-subtle">
+            <div className="mt-1 text-11 text-fg-subtle">
               {trimmed.length}/{maxLength} characters
             </div>
           )}

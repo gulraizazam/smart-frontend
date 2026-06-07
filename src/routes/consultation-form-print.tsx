@@ -133,7 +133,7 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
   const clinicPhone = loc?.fdo_phone ?? '—';
 
   return (
-    <div className="min-h-screen bg-white text-[12px] text-black antialiased">
+    <div className="min-h-screen bg-white text-12 text-black antialiased">
       <style>{`
         @page { size: A4; margin: 14mm 12mm 12mm 12mm; }
         @media print {
@@ -151,8 +151,8 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
             alt={acc?.name ?? 'Cutera Aesthetics'}
             className="mb-3 h-[22px] w-auto object-contain"
           />
-          <p className="text-[12px] font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-neutral-700">
+          <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
+          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
             <span className="px-2">|</span>
             <span>Email. {acc?.email ?? ''}</span>
@@ -163,14 +163,14 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
           </p>
         </header>
 
-        <section className="mt-4 space-y-0.5 text-[13px]">
+        <section className="mt-4 space-y-0.5 text-13">
           <p>{dateLine}</p>
           <p className="font-semibold">Consultation Form</p>
         </section>
 
         {/* ── Patient + clinic meta grid ────────────────────────── */}
         <section className="mt-4 avoid-break">
-          <table className="w-full border-collapse text-[11.5px]">
+          <table className="w-full border-collapse text-11p5">
             <tbody>
               <tr>
                 <td className="py-1 align-top">
@@ -215,7 +215,7 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
 
         {/* ── Service line ──────────────────────────────────────── */}
         <section className="mt-3 avoid-break">
-          <table className="w-full border-collapse text-[11.5px] tabular-nums">
+          <table className="w-full border-collapse text-11p5 tabular-nums">
             <thead>
               <tr>
                 {[
@@ -256,10 +256,10 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
 
         {/* ── Health history checklist ─────────────────────────── */}
         <section className="mt-4 avoid-break">
-          <div className="border border-[#e2e2e2] bg-[#f5f5f5] px-3 py-1.5 text-center text-[11.5px] font-bold">
+          <div className="border border-[#e2e2e2] bg-[#f5f5f5] px-3 py-1.5 text-center text-11p5 font-bold">
             Health History (Please check all that apply.)
           </div>
-          <table className="w-full border-collapse border border-t-0 border-[#ddd] text-[11px]">
+          <table className="w-full border-collapse border border-t-0 border-[#ddd] text-11">
             <tbody>
               {HEALTH_HISTORY.map((row, idx) => (
                 <tr key={idx}>
@@ -283,12 +283,12 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
 
         {/* ── Free-text explanation ────────────────────────────── */}
         <section className="mt-3 avoid-break">
-          <div className="border border-[#e2e2e2] bg-[#f5f5f5] px-3 py-1.5 text-center text-[11.5px] font-bold">
+          <div className="border border-[#e2e2e2] bg-[#f5f5f5] px-3 py-1.5 text-center text-11p5 font-bold">
             Please explain any marked answer. Fully describe diagnosis, physician, treatment,
             medication, and so on. In addition, please list all medications that you currently
             take, or have recently used.
           </div>
-          <table className="w-full border-collapse text-[11px]">
+          <table className="w-full border-collapse text-11">
             <tbody>
               <tr>
                 <td className="h-[34px] border border-[#ddd]" />
@@ -302,10 +302,10 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
 
         {/* ── Treatment recommended grid ───────────────────────── */}
         <section className="mt-3 avoid-break">
-          <div className="border border-[#e2e2e2] bg-[#f5f5f5] px-3 py-1.5 text-center text-[11.5px] font-bold">
+          <div className="border border-[#e2e2e2] bg-[#f5f5f5] px-3 py-1.5 text-center text-11p5 font-bold">
             Treatment Recommended
           </div>
-          <table className="w-full border-collapse border border-t-0 border-[#ddd] text-[11px]">
+          <table className="w-full border-collapse border border-t-0 border-[#ddd] text-11">
             <thead>
               <tr>
                 {[
@@ -337,12 +337,12 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
         </section>
 
         {/* ── Signature + clinic footer ─────────────────────────── */}
-        <section className="mt-6 flex items-end justify-between gap-6 text-[11.5px] avoid-break">
+        <section className="mt-6 flex items-end justify-between gap-6 text-11p5 avoid-break">
           <div>
             <span className="font-semibold">Consultant Signature:</span>{' '}
             <span className="ml-2 inline-block min-w-[200px] border-b border-neutral-700 align-bottom" />
           </div>
-          <div className="text-right text-[11px] text-neutral-700">
+          <div className="text-right text-11 text-neutral-700">
             {loc?.address ? <div>{loc.address}</div> : null}
             <div>
               {loc?.ntn ? (

@@ -9,7 +9,7 @@ export function Table({ className, ...props }: React.ComponentProps<'table'>) {
           Pages should hide less-critical columns at narrow breakpoints
           (hidden lg:table-cell etc.) rather than relying on overflow. */}
       <table
-        className={cn('w-full caption-bottom text-[13px] table-fixed', className)}
+        className={cn('w-full caption-bottom text-13 table-fixed', className)}
         {...props}
       />
     </div>
@@ -45,7 +45,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   return (
     <th
       className={cn(
-        'h-10 px-3 text-start align-middle text-[11px] font-semibold uppercase tracking-wide text-fg-subtle',
+        'h-10 px-3 text-start align-middle text-11 font-semibold uppercase tracking-wide text-fg-subtle',
         className,
       )}
       {...props}

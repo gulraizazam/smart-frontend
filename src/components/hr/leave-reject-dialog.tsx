@@ -60,7 +60,7 @@ export function LeaveRejectDialog({ applicationId, employeeName, open, onOpenCha
         />
 
         <div className="px-5 py-4 space-y-2">
-          <Label className="text-[11.5px]">Reason</Label>
+          <Label className="text-11p5">Reason</Label>
           <textarea
             autoFocus
             value={notes}
@@ -68,13 +68,13 @@ export function LeaveRejectDialog({ applicationId, employeeName, open, onOpenCha
             maxLength={1000}
             rows={4}
             placeholder="e.g. Coverage unavailable for those dates."
-            className="w-full rounded-lg bg-elevated px-3 py-2 text-[13px] text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {!valid && (
-            <p className="text-[11.5px] text-fg-subtle">At least 3 characters.</p>
+            <p className="text-11p5 text-fg-subtle">At least 3 characters.</p>
           )}
           {reject.error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {(reject.error as ApiError).message}
             </div>
           )}

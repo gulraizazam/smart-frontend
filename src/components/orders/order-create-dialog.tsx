@@ -378,7 +378,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                 Patient <span className="text-danger">*</span>
               </Label>
               {patient || newPatient ? (
-                <div className="flex items-center justify-between gap-2 rounded-lg bg-surface/50 px-3 py-2 text-[13px]">
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-surface/50 px-3 py-2 text-13">
                   <div className="flex items-center gap-2">
                     <UserIcon className="size-3.5 text-fg-subtle" />
                     <span className="text-fg">{patient ? patient.name : newPatient!.name || 'New patient'}</span>
@@ -386,7 +386,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       <span className="text-fg-subtle nums-tabular">· {patient ? patient.phone : newPatient!.phone}</span>
                     )}
                     {newPatient && (
-                      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/30">
+                      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-11 font-medium text-warning ring-1 ring-inset ring-warning/30">
                         New
                       </span>
                     )}
@@ -397,7 +397,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       setPatient(null);
                       setNewPatient(null);
                     }}
-                    className="text-[11.5px] text-fg-subtle hover:text-fg"
+                    className="text-11p5 text-fg-subtle hover:text-fg"
                   >
                     Change
                   </button>
@@ -405,20 +405,20 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               ) : addingNew ? (
                 <div className="space-y-2 rounded-lg p-3 ring-1 ring-inset ring-hairline">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                    <span className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                       New patient
                     </span>
                     <button
                       type="button"
                       onClick={() => setAddingNew(false)}
-                      className="text-[11.5px] text-fg-subtle hover:text-fg"
+                      className="text-11p5 text-fg-subtle hover:text-fg"
                     >
                       Cancel
                     </button>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div>
-                      <Label className="text-[11px]" htmlFor="np-name">
+                      <Label className="text-11" htmlFor="np-name">
                         Name <span className="text-danger">*</span>
                       </Label>
                       <Input
@@ -430,7 +430,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       />
                     </div>
                     <div>
-                      <Label className="text-[11px]" htmlFor="np-phone">
+                      <Label className="text-11" htmlFor="np-phone">
                         Phone <span className="text-danger">*</span>
                       </Label>
                       <Input
@@ -459,7 +459,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                   >
                     <Plus className="size-3.5" /> Use this patient
                   </Button>
-                  <p className="text-[11px] text-fg-subtle">
+                  <p className="text-11 text-fg-subtle">
                     Registers a new patient if this phone isn&apos;t already on file (resolves the
                     existing record if it is).
                   </p>
@@ -473,17 +473,17 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       value={patientQuery}
                       onChange={(e) => setPatientQuery(e.target.value)}
                       placeholder="Search by name or phone…"
-                      className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-[13px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+                      className="h-9 w-full rounded-lg bg-elevated pl-9 pr-2 text-13 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
                     />
                   </div>
                   {debouncedPatientQuery.length >= 2 && (
                     <div className="max-h-[180px] overflow-y-auto rounded-lg ring-1 ring-inset ring-hairline">
                       {patientSearch.isLoading ? (
-                        <div className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-fg-subtle">
+                        <div className="flex items-center gap-2 px-3 py-2 text-12p5 text-fg-subtle">
                           <Loader2 className="size-3.5 animate-spin" /> Searching…
                         </div>
                       ) : (patientSearch.data?.length ?? 0) === 0 ? (
-                        <div className="px-3 py-2 text-[12.5px] text-fg-subtle">No matches.</div>
+                        <div className="px-3 py-2 text-12p5 text-fg-subtle">No matches.</div>
                       ) : (
                         <ul className="divide-y divide-hairline/60">
                           {patientSearch.data!.map((p) => (
@@ -494,7 +494,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                                   setPatient(p);
                                   setPatientQuery('');
                                 }}
-                                className="flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] hover:bg-surface"
+                                className="flex w-full items-center justify-between px-3 py-2 text-left text-12p5 hover:bg-surface"
                               >
                                 <span className="truncate text-fg">{p.name}</span>
                                 {p.phone && <span className="ml-2 shrink-0 text-fg-subtle nums-tabular">{p.phone}</span>}
@@ -516,7 +516,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       setNewPhone(looksLikePhone ? q : '');
                       setAddingNew(true);
                     }}
-                    className="inline-flex items-center gap-1 pt-1 text-[11.5px] text-accent-cyan-hover hover:text-fg"
+                    className="inline-flex items-center gap-1 pt-1 text-11p5 text-accent-cyan-hover hover:text-fg"
                   >
                     <Plus className="size-3" /> Patient not in the system? Add new
                   </button>
@@ -524,7 +524,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               )}
 
               {patient && hasActiveMembership && (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-cyan/10 px-2 py-0.5 text-[11.5px] text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/20">
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-cyan/10 px-2 py-0.5 text-11p5 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/20">
                   <Crown className="size-3" />
                   Active {membership.data?.membership?.type ?? 'member'} — {membership.data?.membership?.code}
                 </div>
@@ -567,13 +567,13 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                 <option key={d.id} value={d.id}>{d.name}</option>
               ))}
             </Select>
-            <p className="mt-1 text-[11.5px] text-fg-subtle">Doctors and FDM staff at this centre.</p>
+            <p className="mt-1 text-11p5 text-fg-subtle">Doctors and FDM staff at this centre.</p>
           </div>
 
           {/* Line items */}
           <div className="rounded-lg ring-1 ring-inset ring-hairline">
             <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <div className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                 Items {locationId ? '' : '— pick a centre to load products'}
               </div>
               <Button type="button" size="sm" variant="secondary" onClick={addLine} disabled={!locationId}>
@@ -588,7 +588,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                 return (
                   <div key={line.key} className="grid grid-cols-[1fr_72px_110px_88px_28px] items-end gap-2 px-3 py-2">
                     <div>
-                      <Label className="text-[11px]" htmlFor={`prod-${line.key}`}>Product</Label>
+                      <Label className="text-11" htmlFor={`prod-${line.key}`}>Product</Label>
                       <Select
                         id={`prod-${line.key}`}
                         value={line.product_id === '' ? '' : String(line.product_id)}
@@ -616,7 +616,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       </Select>
                     </div>
                     <div>
-                      <Label className="text-[11px]" htmlFor={`qty-${line.key}`}>Qty</Label>
+                      <Label className="text-11" htmlFor={`qty-${line.key}`}>Qty</Label>
                       <Input
                         id={`qty-${line.key}`}
                         type="number"
@@ -628,7 +628,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       />
                     </div>
                     <div>
-                      <Label className="text-[11px]" htmlFor={`price-${line.key}`}>Price</Label>
+                      <Label className="text-11" htmlFor={`price-${line.key}`}>Price</Label>
                       {/* Read-only — the unit price is the product's sale
                           price at the chosen centre; the server is the
                           authority on the final amount charged. */}
@@ -644,7 +644,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                         className="h-9 nums-tabular bg-surface/50"
                       />
                     </div>
-                    <div className="flex h-9 items-center justify-end text-[12.5px] nums-tabular text-fg">
+                    <div className="flex h-9 items-center justify-end text-12p5 nums-tabular text-fg">
                       {lineTotal.toLocaleString()}
                     </div>
                     <button
@@ -685,12 +685,12 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               <div>
                 <Label>Discount</Label>
                 <div className="mt-1 flex h-9 items-center justify-between rounded-lg bg-surface/50 px-3 ring-1 ring-inset ring-hairline">
-                  <span className="text-[12.5px] text-fg-muted">
+                  <span className="text-12p5 text-fg-muted">
                     {soldTo === 'employee' ? 'Employee' : 'Membership'} discount
                   </span>
-                  <span className="text-[13px] font-medium text-fg nums-tabular">{discountPct}%</span>
+                  <span className="text-13 font-medium text-fg nums-tabular">{discountPct}%</span>
                 </div>
-                <p className="mt-1 text-[11.5px] text-fg-subtle">Auto-applied — not editable.</p>
+                <p className="mt-1 text-11p5 text-fg-subtle">Auto-applied — not editable.</p>
               </div>
             )}
           </div>
@@ -698,7 +698,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
           {/* Totals strip — estimate only. Server re-derives the
               authoritative total from the centre's sale prices and any
               auto-applied discount, then returns the final invoice. */}
-          <div className="space-y-1 rounded-lg bg-surface/50 px-3 py-2 text-[12.5px]">
+          <div className="space-y-1 rounded-lg bg-surface/50 px-3 py-2 text-12p5">
             <div className="flex items-center justify-between">
               <span className="text-fg-muted">Subtotal (est.)</span>
               <span className="font-medium text-fg nums-tabular">{totals.subtotal.toLocaleString()}</span>
@@ -711,15 +711,15 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
             )}
             <div className="flex items-center justify-between border-t border-hairline pt-1">
               <span className="font-medium text-fg">Grand total (est.)</span>
-              <span className="text-[13px] font-semibold text-fg nums-tabular">{totals.grand.toLocaleString()}</span>
+              <span className="text-13 font-semibold text-fg nums-tabular">{totals.grand.toLocaleString()}</span>
             </div>
-            <p className="pt-1 text-[11px] text-fg-subtle">
+            <p className="pt-1 text-11 text-fg-subtle">
               Final total is computed server-side from the sale prices at the chosen centre.
             </p>
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[12.5px] text-danger ring-1 ring-inset ring-danger/20">
+            <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
               {error}
             </div>
           )}
@@ -753,7 +753,7 @@ function SoldToButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'rounded-md px-3 py-1 text-[12.5px] transition-colors',
+        'rounded-md px-3 py-1 text-12p5 transition-colors',
         active ? 'bg-surface font-medium text-fg shadow-sm ring-1 ring-inset ring-hairline' : 'text-fg-muted hover:text-fg',
       )}
     >

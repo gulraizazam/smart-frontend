@@ -39,7 +39,7 @@ export function RevenueConcentrationPanel() {
             <div className="text-base font-semibold tracking-tight text-fg">
               Top 20% = {c.top_20_pct_share ?? 0}% of sales
             </div>
-            <div className="text-[12px] text-fg-subtle">
+            <div className="text-12 text-fg-subtle">
               Top 10% = {c.top_10_pct_share ?? 0}% · {c.total_patients ?? 0} patients · {mdCurrencyCompact(c.total_revenue ?? 0)}
             </div>
           </div>

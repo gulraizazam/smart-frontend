@@ -38,7 +38,7 @@ export function RichTextEditor({
         role: 'textbox',
         'aria-multiline': 'true',
         class:
-          'prose prose-sm max-w-none min-h-[140px] rounded-b-lg bg-elevated px-3 py-2 text-[13px] text-fg focus:outline-none',
+          'prose prose-sm max-w-none min-h-[140px] rounded-b-lg bg-elevated px-3 py-2 text-13 text-fg focus:outline-none',
       },
     },
   });

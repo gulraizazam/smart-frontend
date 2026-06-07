@@ -90,7 +90,7 @@ export function ServiceTreePicker({ title, options, value, onChange }: Props) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${title.toLowerCase()}…`}
-            className="h-8 w-full rounded-md bg-surface pl-7 pr-7 text-[12.5px] text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
+            className="h-8 w-full rounded-md bg-surface pl-7 pr-7 text-12p5 text-fg ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           />
           {value && (
             <button
@@ -110,7 +110,7 @@ export function ServiceTreePicker({ title, options, value, onChange }: Props) {
 
       <div className="max-h-[280px] overflow-y-auto py-1">
         {filtered.length === 0 && (
-          <div className="px-3 py-6 text-center text-[12px] text-fg-subtle">
+          <div className="px-3 py-6 text-center text-12 text-fg-subtle">
             {options === undefined ? 'Loading services…' : 'No services match.'}
           </div>
         )}
@@ -122,7 +122,7 @@ export function ServiceTreePicker({ title, options, value, onChange }: Props) {
             <div key={parent.id}>
               <div
                 className={cn(
-                  'flex items-center gap-1 rounded-md px-1 py-1 text-[13px] transition-colors',
+                  'flex items-center gap-1 rounded-md px-1 py-1 text-13 transition-colors',
                   parentSelected && 'bg-accent-cyan/10',
                 )}
               >
@@ -156,7 +156,7 @@ export function ServiceTreePicker({ title, options, value, onChange }: Props) {
                   title={parent.name}
                 >
                   {parent.name}
-                  <span className="ml-1.5 text-[11px] text-fg-subtle">
+                  <span className="ml-1.5 text-11 text-fg-subtle">
                     {parent.children.length} {parent.children.length === 1 ? 'service' : 'services'}
                   </span>
                 </button>
@@ -175,7 +175,7 @@ export function ServiceTreePicker({ title, options, value, onChange }: Props) {
                             else onChange({ kind: 'child', id: child.id });
                           }}
                           className={cn(
-                            'block w-full truncate rounded-md px-2 py-1 text-left text-[12.5px] transition-colors',
+                            'block w-full truncate rounded-md px-2 py-1 text-left text-12p5 transition-colors',
                             childSelected
                               ? 'bg-accent-cyan/10 font-medium text-accent-cyan-hover'
                               : 'text-fg-muted hover:bg-surface hover:text-fg',

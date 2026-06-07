@@ -61,10 +61,10 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
         role="alert"
         className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-3 px-6 text-center"
       >
-        <h1 className="text-[16px] font-semibold text-fg">
+        <h1 className="text-16 font-semibold text-fg">
           {isChunkLoad ? 'Update available' : 'Something went wrong'}
         </h1>
-        <p className="text-[13px] text-fg-subtle">
+        <p className="text-13 text-fg-subtle">
           {isChunkLoad
             ? 'A newer version of the app is deployed. Reload to get the latest.'
             : 'The page hit an unexpected error. You can try again or reload.'}
@@ -74,7 +74,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
             <button
               type="button"
               onClick={this.reset}
-              className="rounded-lg bg-elevated px-3 py-1.5 text-[13px] font-medium text-fg ring-1 ring-inset ring-hairline hover:bg-surface"
+              className="rounded-lg bg-elevated px-3 py-1.5 text-13 font-medium text-fg ring-1 ring-inset ring-hairline hover:bg-surface"
             >
               Try again
             </button>
@@ -82,7 +82,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
           <button
             type="button"
             onClick={this.reload}
-            className="rounded-lg bg-fg px-3 py-1.5 text-[13px] font-medium text-elevated hover:opacity-90"
+            className="rounded-lg bg-fg px-3 py-1.5 text-13 font-medium text-elevated hover:opacity-90"
           >
             Reload
           </button>
