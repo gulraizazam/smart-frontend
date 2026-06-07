@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Clock,
@@ -97,11 +97,6 @@ export default function ServicesPage() {
      pricing visibility, etc., so the operator should confirm first. */
   const [statusTarget, setStatusTarget] = useState<ServiceRow | null>(null);
   const [instructionsFor, setInstructionsFor] = useState<ServiceRow | null>(null);
-  /* Bulk-delete selection — parity with the legacy Blade datatable which
-     exposes row checkboxes + a "Delete selected" button. State is scoped
-     to the current page only; selection is cleared on pagination/filter
-     changes to avoid deleting rows the user can't see. */
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   const dt = useDataTable<ServiceRow, ServicePermissions>({
     feature: 'services',
@@ -115,12 +110,6 @@ export default function ServicesPage() {
   const { rows, total, totalPages, page, perPage, setPage, setPerPage, isLoading } = dt;
   const list = dt.query;
   const perms = dt.permissions ?? {};
-
-  // Clear selection when the visible page changes — stale ids would either
-  // silently bulk-delete off-screen rows or point at rows no longer here.
-  useEffect(() => {
-    setSelectedIds(new Set());
-  }, [page, perPage, debouncedSearch, statusFilter]);
 
   const toggleStatus = useMutation({
     mutationFn: ({ id, active }: { id: number; active: 0 | 1 }) =>
@@ -139,30 +128,6 @@ export default function ServicesPage() {
     },
   });
 
-  /* Bulk delete — the legacy datatable endpoint doubles as a bulk-delete
-     action: when the `delete` query param carries a comma-separated id
-     list, ServicesController::datatable (Api) iterates the ids, calls
-     deleteService() for each, and then returns the refreshed list. Per-id
-     failures are swallowed server-side, so the mutation resolves as long
-     as the endpoint responds. */
-  const bulkDelete = useMutation({
-    mutationFn: (ids: number[]) =>
-      api.post(
-        '/api/services/datatable',
-        {
-          pagination: { page: 1, perpage: perPage },
-          query: { search: { delete: ids.join(',') } },
-        },
-        { raw: true },
-      ),
-    onSuccess: () => {
-      setSelectedIds(new Set());
-      setBulkConfirmOpen(false);
-      qc.invalidateQueries({ queryKey: ['services', 'datatable'] });
-    },
-  });
-  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
-
   const hasFilters = !!(debouncedSearch || statusFilter);
 
   const clearFilters = () => {
@@ -170,33 +135,6 @@ export default function ServicesPage() {
     setStatusFilter('');
   };
 
-  // Only offer bulk-delete on rows whose `delete` permission is granted.
-  // The datatable response carries permissions at the collection level
-  // (perms.delete), so we gate on that rather than per-row for simplicity.
-  const selectableRows = perms.delete === false ? [] : rows;
-  const allVisibleSelected =
-    selectableRows.length > 0 && selectableRows.every((r) => selectedIds.has(r.id));
-  const someVisibleSelected =
-    selectableRows.some((r) => selectedIds.has(r.id)) && ! allVisibleSelected;
-
-  const toggleRow = (id: number) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  };
-  const toggleAllVisible = () => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (allVisibleSelected) {
-        selectableRows.forEach((r) => next.delete(r.id));
-      } else {
-        selectableRows.forEach((r) => next.add(r.id));
-      }
-      return next;
-    });
-  };
 
   if (!canView) {
     return (
@@ -286,30 +224,6 @@ export default function ServicesPage() {
         />
       </DataTableToolbar>
 
-      {selectedIds.size > 0 && perms.delete !== false && (
-        <div className="flex items-center justify-between rounded-lg bg-accent-cyan/10 px-3 py-2 text-[13px] ring-1 ring-inset ring-accent-cyan/30">
-          <span className="font-medium text-fg">
-            {selectedIds.size} selected
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedIds(new Set())}
-              className="text-[12.5px] font-medium text-fg-muted hover:text-fg"
-            >
-              Clear
-            </button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => setBulkConfirmOpen(true)}
-            >
-              <Trash2 className="size-3.5" /> Delete selected
-            </Button>
-          </div>
-        </div>
-      )}
-
       <Card className="overflow-hidden">
         <div className="hidden md:block">
           <Table>
@@ -321,22 +235,7 @@ export default function ServicesPage() {
                   narrow numeric values. Actions column is fixed to fit
                   four 28px icon buttons with gap. */}
               <TableRow className="border-b border-hairline">
-                {perms.delete !== false && (
-                  <TableHead className="w-[40px] pl-4">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all visible"
-                      className="size-3.5 rounded border-hairline text-accent-cyan focus:ring-accent-cyan/50"
-                      checked={allVisibleSelected}
-                      ref={(el) => {
-                        if (el) el.indeterminate = someVisibleSelected;
-                      }}
-                      onChange={toggleAllVisible}
-                      disabled={selectableRows.length === 0}
-                    />
-                  </TableHead>
-                )}
-                <TableHead className={cn('text-[11px] font-semibold uppercase tracking-wide text-fg-subtle', perms.delete === false && 'pl-4')}>Name</TableHead>
+                <TableHead className="pl-4 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Name</TableHead>
                 <TableHead className="hidden w-[110px] text-[11px] font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">Duration</TableHead>
                 <TableHead className="w-[120px] pr-6 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle text-right">Price</TableHead>
                 <TableHead className="w-[110px] pl-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Status</TableHead>
@@ -346,10 +245,7 @@ export default function ServicesPage() {
             <TableBody>
               {isLoading && Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
-                  {perms.delete !== false && (
-                    <TableCell className="py-2.5 pl-4"><Skeleton className="size-3.5" /></TableCell>
-                  )}
-                  <TableCell className={cn('py-2.5', perms.delete === false && 'pl-4')}><Skeleton className="h-4 w-full max-w-[280px]" /></TableCell>
+                  <TableCell className="py-2.5 pl-4"><Skeleton className="h-4 w-full max-w-[280px]" /></TableCell>
                   <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-16" /></TableCell>
                   <TableCell className="py-2.5 pr-6"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
                   <TableCell className="py-2.5 pl-2"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
@@ -357,23 +253,8 @@ export default function ServicesPage() {
                 </TableRow>
               ))}
               {!isLoading && rows.map((row) => (
-                <TableRow key={row.id} data-selected={selectedIds.has(row.id) || undefined} className="data-[selected]:bg-accent-cyan/5">
-                  {perms.delete !== false && (
-                    <TableCell className="py-2.5 pl-4">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${row.name}`}
-                        className="size-3.5 rounded border-hairline text-accent-cyan focus:ring-accent-cyan/50"
-                        checked={selectedIds.has(row.id)}
-                        onChange={() => toggleRow(row.id)}
-                      />
-                    </TableCell>
-                  )}
-                  <TableCell className={cn(
-                    'py-2.5',
-                    perms.delete === false && 'pl-4',
-                    !row.is_parent && (perms.delete === false ? 'pl-10' : 'pl-6'),
-                  )}>
+                <TableRow key={row.id}>
+                  <TableCell className={cn('py-2.5 pl-4', !row.is_parent && 'pl-10')}>
                     <div className="flex items-center gap-2">
                       <ColorSwatch color={row.color} variant={row.is_parent ? 'filled' : 'ring'} />
                       <div className="min-w-0">
@@ -577,44 +458,6 @@ export default function ServicesPage() {
             >
               {deleteRow.isPending && <Spinner />}
               Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Bulk-delete confirmation. Message pluralises and shows the count
-          so the user can eyeball "did I accidentally select too many?". */}
-      <Dialog open={bulkConfirmOpen} onOpenChange={(o) => !o && setBulkConfirmOpen(false)}>
-        <DialogContent className="max-w-md p-0 overflow-hidden">
-          <DialogHero
-            icon={Trash2}
-            tone="danger"
-            title={`Delete ${selectedIds.size} service${selectedIds.size === 1 ? '' : 's'}?`}
-            description={
-              <>
-                This will permanently remove {selectedIds.size} service{selectedIds.size === 1 ? '' : 's'}.{' '}
-                <span className="font-medium text-danger">This cannot be undone.</span>{' '}
-                Services that can't be deleted (because they're referenced by packages, appointments, invoices, etc.) are skipped silently — the rest are removed.
-              </>
-            }
-          />
-          {bulkDelete.error && (
-            <ErrorBox className="mx-5 mt-3">
-              {(bulkDelete.error as Error).message}
-            </ErrorBox>
-          )}
-          <DialogFooter className="border-t border-hairline bg-surface/30 px-5 py-3">
-            <Button variant="secondary" size="sm" onClick={() => setBulkConfirmOpen(false)} disabled={bulkDelete.isPending}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => bulkDelete.mutate(Array.from(selectedIds))}
-              disabled={bulkDelete.isPending || selectedIds.size === 0}
-            >
-              {bulkDelete.isPending && <Spinner />}
-              Delete {selectedIds.size}
             </Button>
           </DialogFooter>
         </DialogContent>
