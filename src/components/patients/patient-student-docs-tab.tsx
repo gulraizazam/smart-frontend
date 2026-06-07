@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, FileText, GraduationCap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
+import { safeHref } from '@/lib/url';
 import type { StudentVerification } from './types';
 
 /**
@@ -87,7 +88,7 @@ function DocCard({ url, filename, isPdf }: { url: string; filename: string; isPd
 
   return (
     <a
-      href={url}
+      href={safeHref(url)}
       target="_blank"
       rel="noopener noreferrer"
       title={filename}

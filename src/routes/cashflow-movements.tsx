@@ -63,6 +63,7 @@ import { ExpenseViewDialog } from '@/components/cashflow/expense-view-dialog';
 import { ReasonPromptDialog } from '@/components/cashflow/reason-prompt-dialog';
 import { AuditTrailTimeline } from '@/components/cashflow/audit-trail-timeline';
 import { AttachmentList } from '@/components/cashflow/attachment-list';
+import { safeHref } from '@/lib/url';
 
 /**
  * Cash Movements — single-table workspace.
@@ -1316,7 +1317,7 @@ function MovementDetailContent({
                 <div className="flex w-full flex-col gap-2">
                   {m.attachment_url && (
                     <a
-                      href={m.attachment_url}
+                      href={safeHref(m.attachment_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-12 font-medium text-fg transition-colors hover:text-accent-cyan"

@@ -203,10 +203,17 @@ export function BranchFeedbackPanel() {
                   radius={[0, 4, 4, 0]}
                   isAnimationActive={false}
                   maxBarSize={18}
-                  onMouseEnter={(data) => {
+                  onMouseEnter={(data: unknown) => {
                     if (singleBranchId !== null) return;
-                    const r = data as unknown as ChartRow;
-                    if (r?.branch_id) setHoveredBranchId(r.branch_id);
+                    if (
+                      typeof data === 'object' &&
+                      data !== null &&
+                      'branch_id' in data &&
+                      typeof (data as { branch_id: unknown }).branch_id === 'number'
+                    ) {
+                      const branchId = (data as { branch_id: number }).branch_id;
+                      if (branchId) setHoveredBranchId(branchId);
+                    }
                   }}
                 >
                   {chartRows.map((r) => (

@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { useLocations } from '@/lib/lookups';
 import { searchPatients, type PatientSearchResult } from '@/lib/plan-api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   useCheckMembership,
   useDoctorsWithFDM,
@@ -98,7 +99,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
   // Patient mode
   const [patient, setPatient] = useState<PatientSearchResult | null>(null);
   const [patientQuery, setPatientQuery] = useState('');
-  const [debouncedPatientQuery, setDebouncedPatientQuery] = useState('');
+  const debouncedPatientQuery = useDebouncedValue(patientQuery.trim(), 250);
 
   // New-patient entry (ORDER-ONLY carve-out) — when the buyer isn't yet in
   // the system, the operator can register them inline from name + phone.
@@ -147,11 +148,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     return !name.startsWith('settle');
   });
 
-  // Debounce patient search.
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedPatientQuery(patientQuery.trim()), 250);
-    return () => clearTimeout(t);
-  }, [patientQuery]);
 
   const patientSearch = useQuery({
     queryKey: ['order-patient-search', debouncedPatientQuery],

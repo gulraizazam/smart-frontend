@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { searchPatients, type PatientSearchResult } from '@/lib/plan-api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   paymentModesToList,
   useRefundCalculation,
@@ -29,15 +30,6 @@ interface Props {
   patientId?: number | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-function useDebounced<T>(value: T, delay = 300): T {
-  const [out, setOut] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setOut(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return out;
 }
 
 /**
@@ -355,7 +347,7 @@ function PatientPicker({
 }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
-  const debounced = useDebounced(query.trim(), 300);
+  const debounced = useDebouncedValue(query.trim(), 300);
 
   const search = useQuery({
     queryKey: ['refunds', 'patient-search', debounced],

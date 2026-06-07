@@ -46,10 +46,10 @@ export function OrderRefundDialog({ orderId, open, onOpenChange }: Props) {
     }
   }, [open]);
 
-  const lines: RefundDetailLine[] = useMemo(
-    () => (Array.isArray(data.data?.data?.details) ? data.data!.data!.details! : []),
-    [data.data],
-  );
+  const lines: RefundDetailLine[] = useMemo(() => {
+    const details = data.data?.data?.details;
+    return Array.isArray(details) ? details : [];
+  }, [data.data]);
 
   const totalRefund = useMemo(() => {
     let sum = 0;

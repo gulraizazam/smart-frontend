@@ -19,6 +19,7 @@ import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DateTimeCell } from '@/components/ui/date-time-cell';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
@@ -213,7 +214,7 @@ export default function RolesPage() {
                     )}
                   </TableCell>
                   <TableCell className="py-2.5 hidden md:table-cell text-12p5 text-fg-muted">
-                    {r.created_at ? new Date(r.created_at).toLocaleDateString() : '—'}
+                    <DateTimeCell value={r.created_at} dateOnly />
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
                     <div className="flex items-center justify-end gap-0.5">

@@ -7,6 +7,7 @@ import {
   mdCurrencyCompact,
   mdCurrencyFull,
 } from '@/lib/management-dashboard/format';
+import { formatVisitDate } from '@/lib/format';
 import type {
   AtRiskRow,
   AtRiskSignal,
@@ -567,9 +568,4 @@ function toggleTier(
   v: ValueTier,
 ) {
   setter(current.includes(v) ? current.filter((x) => x !== v) : [...current, v]);
-}
-
-function formatVisitDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: '2-digit' });
 }

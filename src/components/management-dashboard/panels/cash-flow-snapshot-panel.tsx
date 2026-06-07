@@ -7,7 +7,7 @@ import {
   type VendorBalance,
 } from '@/lib/cashflow-api';
 import { ApiError } from '@/lib/api';
-import { formatCompact } from '@/lib/format';
+import { formatCompact, formatPkr } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { MdPanel } from '../shared/panel';
@@ -221,7 +221,7 @@ function Hero({
                 totalNegative ? 'text-rose-700' : 'text-slate-900',
               )}
             >
-              {pkr(totalCash)}
+              {formatPkr(totalCash)}
             </div>
           )}
           {loading ? (
@@ -239,8 +239,8 @@ function Hero({
                 {net === null
                   ? '—'
                   : flat
-                    ? pkr(0)
-                    : `${positive ? '+' : ''}${pkr(net)}`}
+                    ? formatPkr(0)
+                    : `${positive ? '+' : ''}${formatPkr(net)}`}
               </span>
             </div>
           )}
@@ -399,7 +399,7 @@ function PoolList({
         </h4>
         {!loading && (
           <span className={cn('text-12 font-semibold tabular-nums', headerAmountColor)}>
-            {pkr(total)}
+            {formatPkr(total)}
           </span>
         )}
       </div>
@@ -489,7 +489,7 @@ function PoolRow({
         'group relative grid break-inside-avoid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-sm py-1 pl-1.5 pr-1 text-12',
         zero && 'opacity-60',
       )}
-      title={`${label} — ${pkr(balance)}${total > 0 ? ` (${pctOfTotal.toFixed(1)}% of section)` : ''}`}
+      title={`${label} — ${formatPkr(balance)}${total > 0 ? ` (${pctOfTotal.toFixed(1)}% of section)` : ''}`}
       style={{ backgroundColor: heatColor }}
     >
       <span className="truncate text-slate-700">{label}</span>
@@ -539,7 +539,7 @@ function VendorList({
         </h4>
         {!loading && countOutstanding > 0 && (
           <span className="text-12 font-semibold tabular-nums text-amber-700">
-            {pkr(totalOutstanding)}
+            {formatPkr(totalOutstanding)}
           </span>
         )}
       </div>
@@ -602,7 +602,7 @@ function VendorRow({
   return (
     <li
       className="relative grid break-inside-avoid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-sm py-1 pl-1.5 pr-1 text-12"
-      title={`${vendor.name} — ${pkr(balance)} outstanding${vendor.payment_terms ? ` · ${vendor.payment_terms}` : ''}`}
+      title={`${vendor.name} — ${formatPkr(balance)} outstanding${vendor.payment_terms ? ` · ${vendor.payment_terms}` : ''}`}
       style={{ backgroundColor: tint }}
     >
       <div className="flex min-w-0 items-center gap-1.5">
@@ -647,18 +647,6 @@ function formatPaymentTerms(raw: string | null | undefined): string | null {
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/**
- * Full-precision "PKR 12,945,329". The shared `formatCurrency` helper
- * resolves PKR's symbol to "Rs" via `Intl.NumberFormat('en-PK')`, so
- * we format manually here to keep the panel on a uniform "PKR" prefix
- * that matches the legacy site and the compact row format.
- */
-function pkr(n: number): string {
-  if (Number.isNaN(n)) return '—';
-  const sign = n < 0 ? '-' : '';
-  return `${sign}PKR ${Math.abs(n).toLocaleString('en-PK', { maximumFractionDigits: 0 })}`;
-}
 
 /**
  * "PKR 301k" / "PKR 1.4M" — compact form for list rows so the right

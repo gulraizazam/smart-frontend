@@ -19,6 +19,7 @@ import {
   type CreateTreatmentInput,
 } from '@/lib/treatments-api';
 import { useActiveChildServices, useDoctors, useLocations } from '@/lib/lookups';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import {
@@ -248,11 +249,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
    * short strings never hit the backend. Edit mode skips this entirely.
    */
   const watchedPhone = useWatch({ control, name: 'phone' });
-  const [debouncedPhone, setDebouncedPhone] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedPhone((watchedPhone ?? '').trim()), 350);
-    return () => clearTimeout(t);
-  }, [watchedPhone]);
+  const debouncedPhone = useDebouncedValue((watchedPhone ?? '').trim(), 350);
 
   const phoneLookup = useQuery({
     queryKey: ['treatments', 'phone-lookup', debouncedPhone],

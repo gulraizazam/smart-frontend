@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Loader2, Pencil, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { api, ApiError, apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { formatDateOnly } from '@/lib/format';
 import { maybeCompressImage } from '@/lib/image-compress';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
@@ -331,7 +332,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
                   {d.created_at && (
                     <>
                       <span aria-hidden>·</span>
-                      <time dateTime={d.created_at} title={new Date(d.created_at).toLocaleString()}>
+                      <time dateTime={d.created_at} title={formatDateOnly(d.created_at)}>
                         {formatRelative(d.created_at)}
                       </time>
                     </>

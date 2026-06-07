@@ -11,12 +11,13 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatTableDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DateTimeCell } from '@/components/ui/date-time-cell';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -194,7 +195,6 @@ function InvoiceRow({
   onOpen: () => void;
   onCancel: () => void;
 }) {
-  const stamp = formatTableDate(inv.created_at ?? null);
   const isCancelled = inv.invoice_status_slug === 'cancelled';
   return (
     <TableRow
@@ -212,8 +212,7 @@ function InvoiceRow({
         </div>
       </TableCell>
       <TableCell className="py-2.5 text-12p5 text-fg-muted nums-tabular">
-        <div>{stamp.date}</div>
-        <div className="text-11 text-fg-subtle">{stamp.time}</div>
+        <DateTimeCell value={inv.created_at ?? null} />
       </TableCell>
       <TableCell className="py-2.5 text-12p5 text-fg-muted">
         {inv.location_name ?? '—'}

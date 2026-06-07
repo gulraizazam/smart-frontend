@@ -66,13 +66,13 @@ export function PatientVoucherHistoryDialog({ patientId, userVoucherId, title, o
                 </div>
               )}
 
-              {(data?.history?.length ?? 0) === 0 ? (
+              {!data || data.history.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-hairline px-4 py-10 text-center text-12p5 text-fg-muted">
                   No history recorded for this voucher yet.
                 </div>
               ) : (
                 <ul className="divide-y divide-hairline">
-                  {data!.history.map((entry, i) => {
+                  {data.history.map((entry, i) => {
                     const isIssued = entry.kind === 'issued';
                     const amount = toNumber(entry.amount_deducted) ?? 0;
                     return (

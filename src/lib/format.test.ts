@@ -8,6 +8,8 @@ import {
   formatRelativeTime,
   formatTableDate,
   formatPhone,
+  formatPkr,
+  formatVisitDate,
   initials,
 } from './format';
 
@@ -190,5 +192,24 @@ describe('initials', () => {
     expect(initials(null)).toBe('U');
     expect(initials(undefined)).toBe('U');
     expect(initials('')).toBe('U');
+  });
+});
+
+describe('formatPkr', () => {
+  it('prefixes "PKR" with a zero-decimal amount', () => {
+    expect(formatPkr(500)).toBe('PKR 500');
+  });
+  it('uses a leading minus on the absolute value for negatives', () => {
+    expect(formatPkr(-500)).toBe('-PKR 500');
+  });
+  it('returns the em-dash placeholder for NaN', () => {
+    expect(formatPkr(Number.NaN)).toBe('—');
+  });
+});
+
+describe('formatVisitDate', () => {
+  it('renders a short day-month-year2 label', () => {
+    // Midday UTC so the calendar day is stable across timezones.
+    expect(formatVisitDate('2026-04-05T12:00:00Z')).toBe('Apr 5, 26');
   });
 });
