@@ -401,7 +401,7 @@ function RegionRow({
             {r.name}
           </button>
           {r.is_root && (
-            <Badge variant="neutral" className="text-[10px]">Root</Badge>
+            <Badge variant="neutral" className="text-[11px]">Root</Badge>
           )}
         </div>
       </TableCell>

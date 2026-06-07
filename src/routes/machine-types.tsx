@@ -380,12 +380,12 @@ function MachineTypeRow({
         ) : (
           <div className="flex flex-wrap gap-1">
             {serviceNames.slice(0, 4).map((name, i) => (
-              <Badge key={i} variant="neutral" className="text-[10.5px]">
+              <Badge key={i} variant="neutral" className="text-[11px]">
                 {name}
               </Badge>
             ))}
             {serviceNames.length > 4 && (
-              <Badge variant="neutral" className="text-[10.5px]">
+              <Badge variant="neutral" className="text-[11px]">
                 +{serviceNames.length - 4}
               </Badge>
             )}

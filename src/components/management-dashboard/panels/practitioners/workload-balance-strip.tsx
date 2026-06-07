@@ -43,7 +43,7 @@ export function WorkloadBalanceStrip({
         <h3 className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
           Workload balance
         </h3>
-        <span className="text-[11px] text-fg-subtle">
+        <span className="text-[12px] text-fg-subtle">
           width ∝ busy minutes · uneven = unfair load
         </span>
       </div>
@@ -113,7 +113,7 @@ function UtilRow({
         <span className="truncate font-medium text-fg">{row.resource_name}</span>
         <span
           className={cn(
-            'shrink-0 text-[11.5px] font-semibold tabular-nums',
+            'shrink-0 text-[12px] font-semibold tabular-nums',
             util >= 60 ? 'text-emerald-700' : util >= 40 ? 'text-amber-700' : 'text-rose-700',
           )}
         >

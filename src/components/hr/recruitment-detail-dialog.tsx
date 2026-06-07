@@ -265,7 +265,7 @@ export function RecruitmentDetailDialog({
                             <span className="text-[12.5px] font-medium text-fg">
                               {iv.interviewer?.name ?? 'Interviewer TBD'}
                             </span>
-                            <Badge variant="neutral" className="text-[10px]">
+                            <Badge variant="neutral" className="text-[11px]">
                               {iv.interview_type_label ?? iv.interview_type ?? '—'}
                             </Badge>
                             {iv.verdict && <VerdictBadge verdict={iv.verdict} />}
@@ -505,7 +505,7 @@ function ContactRow({
     <div className="flex items-center gap-2.5 rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-inset ring-hairline">
       <Icon className="size-4 shrink-0 text-fg-subtle" />
       <div className="min-w-0">
-        <div className="text-[10.5px] uppercase tracking-wide text-fg-subtle">{label}</div>
+        <div className="text-[11px] uppercase tracking-wide text-fg-subtle">{label}</div>
         <div className="truncate text-[12.5px] font-medium text-fg">{value || '—'}</div>
       </div>
     </div>

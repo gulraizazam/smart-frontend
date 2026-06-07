@@ -133,7 +133,7 @@ export function AtRiskOverviewPanel() {
 
           {q.isLoading ? (
             <div className="space-y-2 pt-1">
-              <div className="flex items-center gap-2 px-1 py-1 text-[11px] text-fg-subtle">
+              <div className="flex items-center gap-2 px-1 py-1 text-[12px] text-fg-subtle">
                 <span className="size-1.5 animate-pulse rounded-full bg-teal-400/70" />
                 Computing at-risk patients… cached for 5 min.
               </div>
@@ -217,14 +217,14 @@ function RecoverableStrip({
     >
       <div className="flex items-baseline gap-2">
         <span className="size-1.5 translate-y-[-2px] rounded-full bg-teal-500/70" aria-hidden />
-        <span className="text-[9.5px] font-medium uppercase tracking-[0.1em] text-fg-subtle">
+        <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-fg-subtle">
           Collectable
         </span>
         <span className="text-[13.5px] font-semibold tabular-nums text-fg">
           {mdCurrencyCompact(collectable)}
         </span>
       </div>
-      <div className="flex flex-wrap items-baseline gap-x-2.5 text-[10.5px] text-fg-subtle tabular-nums">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 text-[11px] text-fg-subtle tabular-nums">
         <span><span className="font-medium text-fg/85">{mdCurrencyCompact(prepaid)}</span> prepaid at risk</span>
         <span><span className="font-medium text-fg/85">{abandonedPatients.toLocaleString()}</span> patients</span>
       </div>
@@ -305,7 +305,7 @@ function DoctorRow({
         onClick={onOpen}
         className="group relative grid h-10 w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 text-left transition-colors hover:bg-slate-50/70"
       >
-        <span className="text-[10.5px] font-medium leading-none tabular-nums text-fg-subtle">
+        <span className="text-[11px] font-medium leading-none tabular-nums text-fg-subtle">
           {rank.toString().padStart(2, '0')}
         </span>
 
@@ -317,7 +317,7 @@ function DoctorRow({
             </span>
           </div>
           <div
-            className="mt-0.5 flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-[10px] leading-tight text-fg-subtle"
+            className="mt-0.5 flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-[11px] leading-tight text-fg-subtle"
             title={`${r.at_risk_count} at-risk · ${breakdown.cadence_break} cadence · ${breakdown.abandoned_package} abandoned · ${breakdown.broken_commitment} broken`}
           >
             <span className="tabular-nums">{r.at_risk_count} patients</span>
@@ -412,7 +412,7 @@ function BranchRow({
         onClick={onOpen}
         className="group relative grid h-10 w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 text-left transition-colors hover:bg-slate-50/70"
       >
-        <span className="text-[10.5px] font-medium leading-none tabular-nums text-fg-subtle">
+        <span className="text-[11px] font-medium leading-none tabular-nums text-fg-subtle">
           {rank.toString().padStart(2, '0')}
         </span>
 
@@ -424,7 +424,7 @@ function BranchRow({
             </span>
           </div>
           <div
-            className="mt-0.5 flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-[10px] leading-tight text-fg-subtle"
+            className="mt-0.5 flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-[11px] leading-tight text-fg-subtle"
             title={`${r.at_risk_count} at-risk · ${r.cadence_break_count} cadence · ${r.abandoned_package_count} abandoned · ${r.broken_commitment_count} broken · ${r.priority_high_count} high-priority`}
           >
             <span className="tabular-nums">{r.at_risk_count} patients</span>
@@ -533,7 +533,7 @@ function PatientList({
             key={r.patient_id}
             className="group grid h-10 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 transition-colors hover:bg-slate-50/70"
           >
-            <span className="text-[10.5px] font-medium leading-none tabular-nums text-fg-subtle">
+            <span className="text-[11px] font-medium leading-none tabular-nums text-fg-subtle">
               {(i + 1).toString().padStart(2, '0')}
             </span>
             <div className="min-w-0">
@@ -542,11 +542,11 @@ function PatientList({
                 <span className="truncate text-[12px] font-medium leading-tight text-fg" title={r.phone ?? r.patient_name}>
                   {r.patient_name}
                 </span>
-                <span className={cn('shrink-0 rounded px-1 py-px text-[9px] font-medium tracking-wide', tier.cls)} title={tier.tooltip}>
+                <span className={cn('shrink-0 rounded px-1 py-px text-[11px] font-medium tracking-wide', tier.cls)} title={tier.tooltip}>
                   {tier.label}
                 </span>
               </div>
-              <div className="mt-0.5 flex items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-[10px] leading-tight text-fg-subtle">
+              <div className="mt-0.5 flex items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-[11px] leading-tight text-fg-subtle">
                 <button
                   type="button"
                   onClick={() => onOpenBranch(r)}
@@ -654,7 +654,7 @@ function MiniToggle<T extends string>({
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-tight transition-colors',
+              'whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-medium leading-tight transition-colors',
               active
                 ? 'bg-fg text-elevated'
                 : 'bg-elevated text-fg-muted ring-1 ring-inset ring-hairline hover:text-fg',

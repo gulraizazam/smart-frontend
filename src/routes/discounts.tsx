@@ -252,7 +252,7 @@ export default function DiscountsPage() {
           operators would otherwise reach for via the pills. Pure derived
           state on the existing status / type_group filters. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip

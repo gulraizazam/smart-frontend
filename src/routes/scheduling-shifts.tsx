@@ -378,7 +378,7 @@ export default function SchedulingShiftsPage() {
                           <ClosureBadge closures={closuresByDate.get(k) ?? []} />
                         )}
                         {!closed && nonWorking && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-fg/5 px-2 py-0.5 text-[10.5px] font-medium text-fg-subtle">
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-fg/5 px-2 py-0.5 text-[11px] font-medium text-fg-subtle">
                             Closed
                           </span>
                         )}
@@ -628,7 +628,7 @@ function ShiftCell({
         >
           <CalendarOff className="size-3" />
           <span className="truncate">{t.type_label}</span>
-          <span className="ml-auto text-[10.5px] text-warning/80">All day</span>
+          <span className="ml-auto text-[11px] text-warning/80">All day</span>
         </button>
       ))}
 
@@ -646,7 +646,7 @@ function ShiftCell({
             >
               <CalendarOff className="size-3" />
               <span className="truncate">{b.ref.type_label}</span>
-              <span className="ml-auto text-[10.5px] text-warning/80 nums-tabular">
+              <span className="ml-auto text-[11px] text-warning/80 nums-tabular">
                 {fromLabel}–{toLabel}
               </span>
             </button>
@@ -727,7 +727,7 @@ function ClosureBadge({ closures }: { closures: ScheduleClosure[] }) {
       type="button"
       onClick={() => navigate('/business-closures')}
       title={titles}
-      className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10.5px] font-medium text-warning hover:brightness-105"
+      className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning hover:brightness-105"
     >
       <ShieldOff className="size-3" />
       <span className="truncate max-w-[100px]">{titles}</span>

@@ -777,7 +777,7 @@ function Stat({
 }) {
   return (
     <div className="bg-elevated p-3">
-      <div className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3" /> {label}
       </div>
       <div className="mt-0.5 truncate text-[14px] font-semibold text-fg">{value}</div>
@@ -849,7 +849,7 @@ function Row({
 }) {
   return (
     <div className={cn('space-y-0.5', fullWidth && 'sm:col-span-2')}>
-      <dt className="text-[10.5px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
+      <dt className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">{label}</dt>
       <dd className="text-[13px] text-fg break-words leading-snug">{children}</dd>
     </div>
   );
@@ -872,7 +872,7 @@ function DocumentCard({
       <div className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-cyan-soft text-accent-cyan">
         <FileText className="size-5" />
         {ext && (
-          <span className="absolute -bottom-1 -right-1 rounded px-1 py-px text-[9px] font-bold tracking-wide bg-accent-cyan text-white">
+          <span className="absolute -bottom-1 -right-1 rounded px-1 py-px text-[11px] font-bold tracking-wide bg-accent-cyan text-white">
             {ext}
           </span>
         )}

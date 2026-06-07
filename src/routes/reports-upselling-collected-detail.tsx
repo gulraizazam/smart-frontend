@@ -241,7 +241,7 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={`border-l-4 px-3 py-2.5 ${accent}`}>
-      <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3.5" /> {label}
       </div>
       <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>

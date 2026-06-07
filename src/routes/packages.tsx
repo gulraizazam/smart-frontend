@@ -534,7 +534,7 @@ function SingleDateEditor({
   useEffect(() => setLocal(value), [value]);
   return (
     <div className="flex flex-col">
-      <div className="border-b border-hairline px-3 py-2 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
         {title}
       </div>
       <div className="flex flex-col gap-2 p-3">

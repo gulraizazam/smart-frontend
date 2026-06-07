@@ -398,7 +398,7 @@ export default function UsersPage() {
           pill) keeps them in sync and Clear resets them. Mirrors the
           PresetChip row on Bundles / Discounts. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         {([

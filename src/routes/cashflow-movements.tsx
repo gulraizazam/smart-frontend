@@ -613,10 +613,10 @@ function MovementRow({
       </TableCell>
       <TableCell>
         <div className="flex items-center gap-1.5">
-          <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[10.5px]" dot>
+          <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[11px]" dot>
             {KIND_LABEL[m.kind]}
           </Badge>
-          {voided && <Badge variant="neutral" className="text-[10px]">voided</Badge>}
+          {voided && <Badge variant="neutral" className="text-[11px]">voided</Badge>}
         </div>
       </TableCell>
       <TableCell className="pr-4 text-end text-[13px] font-medium tabular-nums">
@@ -845,7 +845,7 @@ function PoolLedgerContent({
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[10.5px]" dot>
+                      <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[11px]" dot>
                         {KIND_LABEL[m.kind]}
                       </Badge>
                     </TableCell>
@@ -1046,17 +1046,17 @@ function StaffLedgerContent({
                         <ArrowRight className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
                         <LedgerEnd endpoint={r.dest} />
                         {r.voided && (
-                          <Badge variant="neutral" className="ml-1 text-[10px]">voided</Badge>
+                          <Badge variant="neutral" className="ml-1 text-[11px]">voided</Badge>
                         )}
                       </div>
                     </TableCell>
                     <TableCell>
                       {m ? (
-                        <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[10.5px]" dot>
+                        <Badge variant={KIND_BADGE_VARIANT[m.kind]} className="text-[11px]" dot>
                           {KIND_LABEL[m.kind]}
                         </Badge>
                       ) : (
-                        <Badge variant="brand" className="text-[10.5px]" dot>
+                        <Badge variant="brand" className="text-[11px]" dot>
                           Expense
                         </Badge>
                       )}
@@ -1157,7 +1157,7 @@ function SheetHeader({
           </div>
         </div>
         <div className="text-end shrink-0">
-          <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
             {statLabel}
           </div>
           <CurrencyFigure
@@ -1543,7 +1543,7 @@ function CashFlowRail({
         {filteredPools.length > 0 && (
           <div className="mt-1">
             <div className="px-3 py-1">
-              <h4 className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Branches
               </h4>
             </div>
@@ -1574,7 +1574,7 @@ function CashFlowRail({
         {filteredStaff.length > 0 && (
           <div className="mt-2 border-t border-hairline pt-2">
             <div className="px-3 py-1">
-              <h4 className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Staff
               </h4>
             </div>
@@ -1660,7 +1660,7 @@ function RailRow({
         <CurrencyFigure
           amount={amount}
           className="min-w-[4.75rem] justify-end"
-          symbolClassName="text-[10px]"
+          symbolClassName="text-[11px]"
           valueClassName={cn('text-[12.5px]', valueClass)}
         />
         <ChevronRight

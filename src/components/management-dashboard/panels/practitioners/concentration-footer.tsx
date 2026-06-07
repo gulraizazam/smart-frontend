@@ -35,9 +35,9 @@ export function ConcentrationFooter({ rows }: { rows: PeopleRow[] }) {
 
   return (
     <div className="rounded-lg border border-hairline/60 bg-elevated px-4 py-3">
-      <div className="mb-2 flex items-baseline justify-between text-[11px] uppercase tracking-wide text-fg-subtle">
+      <div className="mb-2 flex items-baseline justify-between text-[12px] uppercase tracking-wide text-fg-subtle">
         <span>Concentration</span>
-        <span className="text-[11px] normal-case tracking-normal text-fg-subtle/80">
+        <span className="text-[12px] normal-case tracking-normal text-fg-subtle/80">
           cumulative share of revenue
         </span>
       </div>

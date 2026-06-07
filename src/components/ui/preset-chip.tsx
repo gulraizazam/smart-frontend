@@ -45,7 +45,7 @@ export function PresetChip({
       )}
     >
       {label}
-      {active && <span className="text-[10px] opacity-70">✕</span>}
+      {active && <span className="text-[11px] opacity-70">✕</span>}
     </button>
   );
 }

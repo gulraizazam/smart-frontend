@@ -78,7 +78,7 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
         >
           <Search className="size-3.5" />
           <span className="text-[13px] font-normal">Jump to a page…</span>
-          <kbd className="ml-auto rounded border border-hairline bg-surface px-1 py-px font-mono text-[10px] text-fg-subtle">⌘K</kbd>
+          <kbd className="ml-auto rounded border border-hairline bg-surface px-1 py-px font-mono text-[11px] text-fg-subtle">⌘K</kbd>
         </Button>
         <Button
           variant="ghost"

@@ -212,7 +212,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Close (Esc)"
-            className="hidden shrink-0 cursor-pointer rounded border border-hairline bg-surface px-1.5 py-px font-mono text-[10px] text-fg-subtle transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 sm:inline-block"
+            className="hidden shrink-0 cursor-pointer rounded border border-hairline bg-surface px-1.5 py-px font-mono text-[11px] text-fg-subtle transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 sm:inline-block"
           >
             esc
           </button>
@@ -258,15 +258,15 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-hairline bg-surface/60 px-3 py-2 text-[10.5px] text-fg-subtle">
+        <div className="flex items-center justify-between border-t border-hairline bg-surface/60 px-3 py-2 text-[11px] text-fg-subtle">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[9.5px]">↑</kbd>
-              <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[9.5px]">↓</kbd>
+              <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[11px]">↑</kbd>
+              <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[11px]">↓</kbd>
               to navigate
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[9.5px]">↵</kbd>
+              <kbd className="rounded border border-hairline bg-elevated px-1 py-px font-mono text-[11px]">↵</kbd>
               to open
             </span>
           </div>
@@ -288,7 +288,7 @@ function SectionHeader({
   icon?: typeof Search;
 }) {
   return (
-    <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+    <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
       {Icon && <Icon className="size-3 text-accent-cyan-hover" aria-hidden />}
       {label}
     </div>
@@ -331,7 +331,7 @@ function ResultRow({
       <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">{r.label}</span>
       {r.hint && <span className="shrink-0 text-[11.5px] text-fg-subtle">{r.hint}</span>}
       {r.implemented === false && (
-        <span className="shrink-0 rounded-full bg-accent-cyan-soft px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-accent-cyan-hover">
+        <span className="shrink-0 rounded-full bg-accent-cyan-soft px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide text-accent-cyan-hover">
           Soon
         </span>
       )}

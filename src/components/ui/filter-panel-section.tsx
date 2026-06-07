@@ -15,7 +15,7 @@ export function FilterPanelSection({
 }) {
   return (
     <div>
-      <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         {title}
       </div>
       <div className="flex flex-wrap gap-1.5">{children}</div>

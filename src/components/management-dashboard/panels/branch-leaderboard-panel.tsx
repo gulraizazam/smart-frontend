@@ -90,7 +90,7 @@ export function SalesByCentreSection() {
   return (
     <section>
       <header className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           {isBranchScope ? 'Sales by Centre' : 'Sales by Practitioner'}
         </h3>
         <ViewToggle<MetricKey>
@@ -184,7 +184,7 @@ function BranchTable({
     <div className="relative">
       <div
         className={cn(
-          'grid min-w-full gap-1.5 pb-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-slate-400',
+          'grid min-w-full gap-1.5 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400',
           gridCols,
         )}
       >
@@ -232,7 +232,7 @@ function BranchTable({
                 // doesn't depend on :first-child position. Combined
                 // with the header's absent bottom border, you get one
                 // clean line between each row — no flicker on re-sort.
-                'group relative grid cursor-default items-baseline gap-1.5 border-t border-hairline/50 py-0.5 text-[11.5px] leading-tight hover:bg-slate-50/70',
+                'group relative grid cursor-default items-baseline gap-1.5 border-t border-hairline/50 py-0.5 text-[12px] leading-tight hover:bg-slate-50/70',
                 gridCols,
               )}
               onMouseEnter={() => setHoveredBranchId(r.branch_id)}
@@ -301,7 +301,7 @@ function RelativeCell({
 
   return (
     <div className="flex flex-col items-end gap-[2px]">
-      <span className="text-[11px] tabular-nums text-slate-500">{share.toFixed(1)}%</span>
+      <span className="text-[12px] tabular-nums text-slate-500">{share.toFixed(1)}%</span>
       <span className="block h-[2px] w-full overflow-hidden rounded-full bg-slate-100">
         <span
           className="block h-full rounded-full bg-sky-400"
@@ -346,7 +346,7 @@ function BranchDoctorHoverCard({
   return (
     <div
       className={cn(
-        'pointer-events-none absolute right-2 z-30 w-[400px] overflow-hidden rounded-lg border border-hairline bg-white text-[11px] shadow-[0_8px_24px_rgb(15_23_42/0.12)]',
+        'pointer-events-none absolute right-2 z-30 w-[400px] overflow-hidden rounded-lg border border-hairline bg-white text-[12px] shadow-[0_8px_24px_rgb(15_23_42/0.12)]',
         flipUp ? 'bottom-full mb-1' : 'top-full mt-1',
       )}
       role="tooltip"
@@ -357,7 +357,7 @@ function BranchDoctorHoverCard({
           <div className="truncate text-[12px] font-semibold text-fg">
             {stripBranchPrefix(branchName)}
           </div>
-          <div className="text-[9.5px] uppercase tracking-[0.06em] text-fg-subtle">
+          <div className="text-[11px] uppercase tracking-[0.06em] text-fg-subtle">
             Doctor breakdown · {METRIC_LABEL[metric]}
           </div>
         </div>
@@ -426,7 +426,7 @@ function DoctorBreakdownTable({
         className={cn(
           'grid gap-1.5 pb-0.5 font-semibold uppercase tracking-[0.06em] text-fg-subtle',
           gridCols,
-          fluid ? 'text-[9.5px]' : 'text-[9px]',
+          fluid ? 'text-[11px]' : 'text-[11px]',
         )}
       >
         <span>#</span>
@@ -444,7 +444,7 @@ function DoctorBreakdownTable({
         ))}
       </ul>
       {extra > 0 && (
-        <div className="mt-1 border-t border-hairline/40 pt-1 text-center text-[10px] text-fg-subtle">
+        <div className="mt-1 border-t border-hairline/40 pt-1 text-center text-[11px] text-fg-subtle">
           +{extra} more
         </div>
       )}
@@ -468,7 +468,7 @@ function DoctorBreakdownRow({
   const isLowSignal = row.appts_arrived < 3;
   return (
     <li
-      className={cn('grid items-center gap-1.5 py-0.5 tabular-nums', gridCols, fluid ? 'text-[11.5px]' : 'text-[11px]')}
+      className={cn('grid items-center gap-1.5 py-0.5 tabular-nums', gridCols, fluid ? 'text-[12px]' : 'text-[12px]')}
     >
       <span className="text-fg-subtle">{rank}</span>
       <span
@@ -513,7 +513,7 @@ function DoctorBreakdownRow({
         }
       >
         {row.appts_arrived > 0 && (
-          <span className="text-[9.5px] font-normal text-fg-subtle/80">
+          <span className="text-[11px] font-normal text-fg-subtle/80">
             {row.appts_converted}/{row.appts_arrived}
           </span>
         )}
@@ -585,7 +585,7 @@ function Money({
   }
   return (
     <span className="flex items-baseline justify-end gap-1 tabular-nums">
-      <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
         PKR
       </span>
       <span

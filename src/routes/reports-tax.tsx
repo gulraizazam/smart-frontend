@@ -563,7 +563,7 @@ function CapacityCard({
 function CapacityCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md bg-surface/50 px-3 py-2 ring-1 ring-inset ring-hairline">
-      <div className="text-[10.5px] font-medium uppercase tracking-wide text-fg-subtle">
+      <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">
         {label}
       </div>
       <div className="mt-0.5 text-[13px] font-semibold tabular-nums text-fg">{value}</div>
@@ -689,7 +689,7 @@ function CategoryBadge({ category }: { category: 'capped' | 'medium' | 'small' }
   return (
     <Badge
       variant="neutral"
-      className={cn('text-[10.5px] font-medium uppercase tracking-wide ring-1 ring-inset', tone)}
+      className={cn('text-[11px] font-medium uppercase tracking-wide ring-1 ring-inset', tone)}
     >
       {category}
     </Badge>

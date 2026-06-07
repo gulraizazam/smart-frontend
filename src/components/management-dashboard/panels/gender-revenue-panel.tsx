@@ -37,7 +37,7 @@ export function GenderRevenuePanel() {
 
   if (q.isLoading) {
     return (
-      <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[10.5px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
+      <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[11px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
         <Skeleton className="h-[130px] w-full" />
       </MdPanel>
     );
@@ -46,7 +46,7 @@ export function GenderRevenuePanel() {
   const totalRevenue = data?.total.revenue ?? 0;
   if (!data || totalRevenue === 0) {
     return (
-      <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[10.5px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
+      <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[11px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
         <MdEmpty>No sales in range</MdEmpty>
       </MdPanel>
     );
@@ -60,7 +60,7 @@ export function GenderRevenuePanel() {
   const otherShare = domLabel === 'Female' ? maleShare : femaleShare;
 
   return (
-    <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[10.5px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
+    <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-[11px]">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
       <div className="flex items-center gap-4">
         <div className="size-28 shrink-0">
           <ResponsiveContainer>
@@ -85,8 +85,8 @@ export function GenderRevenuePanel() {
             {otherShare.toFixed(1)}% {otherLabel}
             {unknownShare >= 5 && <span> · {unknownShare.toFixed(1)}% unknown</span>}
           </div>
-          <div className="mt-1 text-[11.5px] text-fg-subtle">Avg {mdCurrencyCompact(data.female.avg_per_patient)}/F</div>
-          <div className="text-[11.5px] text-fg-subtle">Avg {mdCurrencyCompact(data.male.avg_per_patient)}/M</div>
+          <div className="mt-1 text-[12px] text-fg-subtle">Avg {mdCurrencyCompact(data.female.avg_per_patient)}/F</div>
+          <div className="text-[12px] text-fg-subtle">Avg {mdCurrencyCompact(data.male.avg_per_patient)}/M</div>
         </div>
       </div>
     </MdPanel>

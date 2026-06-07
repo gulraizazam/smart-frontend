@@ -41,7 +41,7 @@ export function DateTimeCell({
           <>
             {' '}
             <span className="text-fg-subtle/60">·</span>{' '}
-            <span className="text-[10.5px]">{time}</span>
+            <span className="text-[11px]">{time}</span>
           </>
         )}
       </span>
@@ -51,7 +51,7 @@ export function DateTimeCell({
   return (
     <div className="text-[11.5px] tabular-nums">
       <div>{date}</div>
-      <div className="text-[10.5px]">{time}</div>
+      <div className="text-[11px]">{time}</div>
     </div>
   );
 }

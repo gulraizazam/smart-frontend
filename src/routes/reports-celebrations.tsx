@@ -320,7 +320,7 @@ function CalendarCell({
         <span
           key={ev.id}
           className={cn(
-            'truncate rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium',
+            'truncate rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
             theme.border,
             theme.bgSofter,
             theme.accent,
@@ -331,7 +331,7 @@ function CalendarCell({
         </span>
       ))}
       {events.length > 2 && (
-        <span className={cn('px-0.5 text-[10.5px] font-medium', theme.accent)}>
+        <span className={cn('px-0.5 text-[11px] font-medium', theme.accent)}>
           +{events.length - 2} more
         </span>
       )}
@@ -482,7 +482,7 @@ function EmployeeCard({
       >
         <div
           className={cn(
-            'py-1 text-[10px] font-bold uppercase tracking-wider text-white',
+            'py-1 text-[11px] font-bold uppercase tracking-wider text-white',
             isToday ? 'bg-white text-fg' : theme.monthBg,
           )}
         >

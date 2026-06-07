@@ -112,7 +112,7 @@ export function PatientVoucherHistoryDialog({ patientId, userVoucherId, title, o
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
         {label}
       </div>
       <div className="mt-1 text-[13px] font-medium text-fg nums-tabular">{value}</div>

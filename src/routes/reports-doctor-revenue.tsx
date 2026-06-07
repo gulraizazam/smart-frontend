@@ -284,7 +284,7 @@ export default function DoctorRevenueReportPage() {
                 <TableCell className="py-2 pl-4 text-[13px] font-medium text-fg">
                   {r.doctor_name}
                   {r.doctor_id === 0 && (
-                    <Badge variant="neutral" className="ml-2 text-[10.5px]">
+                    <Badge variant="neutral" className="ml-2 text-[11px]">
                       Unassigned
                     </Badge>
                   )}
@@ -395,7 +395,7 @@ function DetailDrawer({
                 </TableCell>
                 <TableCell className="text-[12.5px] text-fg-muted">{t.payment_mode ?? '—'}</TableCell>
                 <TableCell>
-                  <Badge variant={isRefund ? 'danger' : 'success'} dot className="text-[10.5px]">
+                  <Badge variant={isRefund ? 'danger' : 'success'} dot className="text-[11px]">
                     {isRefund ? 'Refund' : 'Payment'}
                   </Badge>
                 </TableCell>
@@ -435,7 +435,7 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
       <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
     </Card>
   );
@@ -457,7 +457,7 @@ function DetailKpi({
         : 'text-accent-cyan';
   return (
     <div>
-      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
       <div className={cn('mt-0.5 text-[16px] font-semibold tabular-nums', tone)}>{value}</div>
     </div>
   );

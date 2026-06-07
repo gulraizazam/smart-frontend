@@ -264,7 +264,7 @@ function SMSTemplateFormBody({
         {mode === 'create' && (
           <div className="rounded-md bg-surface/60 px-3 py-2 text-[11.5px] text-fg-muted ring-1 ring-inset ring-hairline">
             New templates are saved with slug{' '}
-            <Badge variant="neutral" className="font-mono text-[10.5px]">custom</Badge>
+            <Badge variant="neutral" className="font-mono text-[11px]">custom</Badge>
             . System templates (e.g. appointment confirmation) are managed by
             the platform and can't be created from here.
           </div>

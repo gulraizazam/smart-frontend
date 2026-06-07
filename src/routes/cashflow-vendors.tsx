@@ -329,7 +329,7 @@ export default function CashFlowVendorsPage() {
               data-testid="quick-filters"
               className="flex flex-wrap items-center gap-1.5"
             >
-              <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
                 Quick filters
               </span>
               <PresetChip
@@ -623,7 +623,7 @@ function VendorRail({
         {!vendorsQuery.isLoading && vendors.length > 0 && (
           <div className="mt-1">
             <div className="px-3 py-1">
-              <h4 className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Vendors
               </h4>
             </div>
@@ -653,13 +653,13 @@ function VendorRail({
                     <Store className={cn('size-3.5 shrink-0', selected ? 'text-accent-cyan' : 'text-fg-subtle')} />
                     <span className="flex min-w-0 flex-1 items-center gap-1.5">
                       <span className="min-w-0 truncate text-[12.5px] font-medium text-fg">{v.name}</span>
-                      {!v.is_active && <Badge variant="neutral" className="text-[9.5px]">inactive</Badge>}
+                      {!v.is_active && <Badge variant="neutral" className="text-[11px]">inactive</Badge>}
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <CurrencyFigure
                         amount={Number(v.cached_balance ?? 0)}
                         className="justify-end"
-                        symbolClassName="text-[10px]"
+                        symbolClassName="text-[11px]"
                         valueClassName={cn(
                           'text-[12px]',
                           Number(v.cached_balance ?? 0) > 0 ? 'text-danger' : 'text-fg-muted',
@@ -692,7 +692,7 @@ function VendorRail({
         {requests.length > 0 && (
           <div className="mt-2 border-t border-hairline pt-2">
             <div className="flex items-center justify-between px-3 py-1">
-              <h4 className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                 Pending requests
                 <span className="ml-1 text-fg-subtle/70">{requests.length}</span>
               </h4>
@@ -727,7 +727,7 @@ function VendorRail({
               ))}
             </div>
             {!canManage && (
-              <p className="px-3 py-1 text-[10.5px] text-fg-subtle">Review-only — an admin approves these.</p>
+              <p className="px-3 py-1 text-[11px] text-fg-subtle">Review-only — an admin approves these.</p>
             )}
           </div>
         )}
@@ -765,7 +765,7 @@ function KpiStat({
 }) {
   return (
     <div className={cn('min-w-0', className)}>
-      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         {label}
       </div>
       <div className="mt-0.5">{children}</div>
@@ -826,7 +826,7 @@ function VendorPanelHeader({
                   {vendor.payment_terms && (
                     <span className="capitalize">Terms: {vendor.payment_terms.replace(/_/g, ' ')}</span>
                   )}
-                  {!vendor.is_active && <Badge variant="neutral" className="text-[10px]">Inactive</Badge>}
+                  {!vendor.is_active && <Badge variant="neutral" className="text-[11px]">Inactive</Badge>}
                 </p>
               </div>
             </div>
@@ -1040,7 +1040,7 @@ function VendorTxTable({
                     {isPurchase ? (
                       <Badge
                         variant={tx.status === 'delivered' ? 'success' : 'warning'}
-                        className="text-[10.5px]"
+                        className="text-[11px]"
                       >
                         {tx.status === 'delivered' ? 'Delivered' : 'Awaiting delivery'}
                       </Badge>
@@ -1059,7 +1059,7 @@ function VendorTxTable({
                       </span>
                       <CurrencyFigure
                         amount={Number(tx.amount)}
-                        symbolClassName="text-[10px]"
+                        symbolClassName="text-[11px]"
                         valueClassName={cn('text-[13px]', tone)}
                       />
                     </span>
@@ -1070,7 +1070,7 @@ function VendorTxTable({
                         <CurrencyFigure
                           amount={Number(tx.running_balance)}
                           className="justify-end"
-                          symbolClassName="text-[10px]"
+                          symbolClassName="text-[11px]"
                           valueClassName={cn(
                             'text-[12.5px]',
                             Number(tx.running_balance) > 0 ? 'text-warning' : 'text-fg-muted',

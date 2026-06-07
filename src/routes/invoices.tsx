@@ -411,7 +411,7 @@ export default function InvoicesPage() {
           otherwise rebuild manually. Date presets are derived state on
           `created_at`; Cancelled targets the status slug server-side. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip

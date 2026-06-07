@@ -288,7 +288,7 @@ export default function ProductsPage() {
           otherwise rebuild manually. Pure derived state on the existing
           status + created_at filters. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip

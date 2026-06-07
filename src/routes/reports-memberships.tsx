@@ -368,15 +368,15 @@ function Row({ row }: { row: MembershipReportRow }) {
         <span className="line-clamp-1">{row.service_name}</span>
       </TableCell>
       <TableCell>
-        <Badge variant={consumed ? 'success' : 'warning'} dot className="text-[10.5px]">
+        <Badge variant={consumed ? 'success' : 'warning'} dot className="text-[11px]">
           {row.service_status}
         </Badge>
       </TableCell>
       <TableCell>
         {hasMembership ? (
-          <Badge variant="accent" className="text-[10.5px]">{row.membership_type}</Badge>
+          <Badge variant="accent" className="text-[11px]">{row.membership_type}</Badge>
         ) : (
-          <Badge variant="neutral" className="text-[10.5px]">No membership</Badge>
+          <Badge variant="neutral" className="text-[11px]">No membership</Badge>
         )}
       </TableCell>
       <TableCell>
@@ -420,7 +420,7 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
       <div className="mt-0.5 text-[18px] font-semibold tabular-nums text-fg">{value}</div>
       {sub && <div className="mt-0.5 text-[11px] text-fg-subtle">{sub}</div>}
     </Card>

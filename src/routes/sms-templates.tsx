@@ -346,7 +346,7 @@ function TemplateRow({
         {isCustom ? (
           <Badge variant="neutral">Custom</Badge>
         ) : (
-          <Badge variant="brand" className="font-mono text-[10.5px]">
+          <Badge variant="brand" className="font-mono text-[11px]">
             {t.slug ?? 'system'}
           </Badge>
         )}

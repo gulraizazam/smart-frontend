@@ -45,7 +45,7 @@ export function HeatStrip({
         <h3 className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">
           Revenue concentration
         </h3>
-        <span className="text-[11px] text-fg-subtle">
+        <span className="text-[12px] text-fg-subtle">
           width = revenue · colour = composite performance
         </span>
       </div>

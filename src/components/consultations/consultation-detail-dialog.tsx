@@ -359,7 +359,7 @@ function CommentsPanel({ appointmentId }: { appointmentId: number }) {
         <MessageSquare className="size-3.5" />
         Comments
         {comments.length > 0 && (
-          <span className="ml-auto rounded-full bg-elevated px-2 py-0.5 text-[10.5px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
+          <span className="ml-auto rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
             {comments.length}
           </span>
         )}

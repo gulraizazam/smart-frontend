@@ -30,7 +30,7 @@ export function InboxPanel({
         </h3>
         <span
           className={cn(
-            'rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+            'rounded-full px-1.5 py-0.5 text-[12px] font-semibold tabular-nums',
             visible.length === 0 && 'bg-emerald-50 text-emerald-700',
             visible.length > 0 && visible.length <= 3 && 'bg-amber-50 text-amber-700',
             visible.length > 3 && 'bg-rose-50 text-rose-700',
@@ -112,7 +112,7 @@ function AlertCard({
             <X className="size-3" />
           </button>
         </div>
-        <div className="mt-0.5 flex items-start gap-1 text-[11.5px] text-fg-muted">
+        <div className="mt-0.5 flex items-start gap-1 text-[12px] text-fg-muted">
           <Icon className="mt-px size-3 shrink-0 text-fg-subtle" />
           <span className="leading-snug">{item.detail}</span>
         </div>
@@ -122,7 +122,7 @@ function AlertCard({
               key={a.kind}
               type="button"
               onClick={() => onAction(a.kind)}
-              className="inline-flex items-center gap-1 rounded-full bg-elevated px-2 py-0.5 text-[10.5px] font-medium text-fg ring-1 ring-inset ring-hairline transition-colors hover:bg-fg hover:text-elevated"
+              className="inline-flex items-center gap-1 rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-fg ring-1 ring-inset ring-hairline transition-colors hover:bg-fg hover:text-elevated"
             >
               {a.icon ? <a.icon className="size-2.5" /> : null}
               {a.label}
