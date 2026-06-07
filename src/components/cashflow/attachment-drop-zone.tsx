@@ -3,6 +3,7 @@ import { FileText, Image as ImageIcon, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { maybeCompressImage } from '@/lib/image-compress';
 import { toast } from '@/lib/toast';
+import { safeHref } from '@/lib/url';
 
 /**
  * Multi-file drop-zone for the cash-flow forms (Payments + Transfers).
@@ -307,7 +308,7 @@ export function AttachmentDropZone({
               <div className="min-w-0 flex-1">
                 {a.signed_url ? (
                   <a
-                    href={a.signed_url}
+                    href={safeHref(a.signed_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block truncate font-medium text-fg hover:underline"

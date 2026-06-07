@@ -76,6 +76,7 @@ import { VendorDeliverDialog } from '@/components/cashflow/vendor-deliver-dialog
 import { VendorRequestReviewDialog } from '@/components/cashflow/vendor-request-review-dialog';
 import { AuditTrailTimeline } from '@/components/cashflow/audit-trail-timeline';
 import { AttachmentList } from '@/components/cashflow/attachment-list';
+import { safeHref } from '@/lib/url';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -1215,7 +1216,7 @@ function VendorTxDetailContent({
                 <div className="flex w-full flex-col gap-2">
                   {tx.attachment_url && (
                     <a
-                      href={tx.attachment_url}
+                      href={safeHref(tx.attachment_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex w-fit items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-12 font-medium text-fg transition-colors hover:text-accent-cyan"
