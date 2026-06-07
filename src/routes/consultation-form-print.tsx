@@ -152,7 +152,7 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
             className="mb-3 h-[22px] w-auto object-contain"
           />
           <p className="text-[12px] font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-[10.5px] font-semibold leading-snug text-neutral-700">
+          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
             <span className="px-2">|</span>
             <span>Email. {acc?.email ?? ''}</span>
@@ -342,7 +342,7 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
             <span className="font-semibold">Consultant Signature:</span>{' '}
             <span className="ml-2 inline-block min-w-[200px] border-b border-neutral-700 align-bottom" />
           </div>
-          <div className="text-right text-[10.5px] text-neutral-700">
+          <div className="text-right text-[11px] text-neutral-700">
             {loc?.address ? <div>{loc.address}</div> : null}
             <div>
               {loc?.ntn ? (

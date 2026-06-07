@@ -173,7 +173,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
             className="mb-4 h-[22px] w-auto object-contain"
           />
           <p className="text-[12px] font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-[10.5px] font-semibold leading-snug text-neutral-700">
+          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
             <span className="px-2">|</span>
             <span>Email. {acc?.email ?? ''}</span>
@@ -193,7 +193,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
         >
           <div className="flex-1 py-3">
             <div
-              className="text-[10px] font-bold uppercase tracking-[0.2em]"
+              className="text-[11px] font-bold uppercase tracking-[0.2em]"
               style={{ color: accent }}
             >
               Treatment Receipt
@@ -203,7 +203,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
             </div>
             {isComplimentary && (
               <div
-                className="mt-1 inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                className="mt-1 inline-block rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider"
                 style={{ background: accentSoft, color: accent, border: `1px solid ${accentBorder}` }}
               >
                 Complimentary
@@ -211,9 +211,9 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
             )}
           </div>
           <div className="flex flex-col items-end justify-center py-3 text-right text-[11px] tabular-nums">
-            <div className="text-neutral-500 uppercase tracking-wider text-[9.5px]">Reference</div>
+            <div className="text-neutral-500 uppercase tracking-wider text-[11px]">Reference</div>
             <div className="text-[14px] font-bold">{invoiceRef}</div>
-            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-[9.5px]">Issued</div>
+            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-[11px]">Issued</div>
             <div className="text-[11.5px] font-semibold">{dateLine} · {timeLine}</div>
           </div>
         </section>
@@ -227,7 +227,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
             style={{ background: accentSoft, border: `1px solid ${accentBorder}` }}
           >
             <div
-              className="text-[9.5px] font-bold uppercase tracking-[0.18em]"
+              className="text-[11px] font-bold uppercase tracking-[0.18em]"
               style={{ color: accent }}
             >
               Patient
@@ -248,7 +248,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
             className="rounded-md p-3"
             style={{ background: '#f8fafc', border: '1px solid #e5e7eb' }}
           >
-            <div className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-neutral-500">
+            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-neutral-500">
               Treatment by
             </div>
             <div className="mt-1 text-[14px] font-semibold text-black leading-tight">
@@ -293,7 +293,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
                   <th
                     key={h.label}
                     className={
-                      'px-2.5 py-2 align-middle font-semibold text-[10.5px] uppercase tracking-wider ' +
+                      'px-2.5 py-2 align-middle font-semibold text-[11px] uppercase tracking-wider ' +
                       (h.align === 'right' ? 'text-right ' : 'text-left ') +
                       h.w
                     }
@@ -311,7 +311,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
                     {invoice.service?.name ?? 'Treatment'}
                   </div>
                   {invoice.appointment_type?.name ? (
-                    <div className="mt-0.5 text-[10.5px] text-neutral-500">
+                    <div className="mt-0.5 text-[11px] text-neutral-500">
                       {invoice.appointment_type.name} session
                     </div>
                   ) : null}
@@ -323,7 +323,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
                   <>
                     <td className="px-2.5 py-2.5 align-top">
                       <span
-                        className="inline-block rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
+                        className="inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold"
                         style={{ background: accentSoft, color: accent, border: `1px solid ${accentBorder}` }}
                       >
                         {discountName ?? 'Discount'}
@@ -406,10 +406,10 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
                 style={{ border: '1px dashed #cbd5e1' }}
               />
               <div className="mt-1.5 flex items-baseline justify-between">
-                <span className="font-semibold uppercase tracking-wider text-[9.5px] text-neutral-500">
+                <span className="font-semibold uppercase tracking-wider text-[11px] text-neutral-500">
                   {s.label}
                 </span>
-                <span className="text-[10.5px] text-neutral-700">{s.sub}</span>
+                <span className="text-[11px] text-neutral-700">{s.sub}</span>
               </div>
             </div>
           ))}
@@ -419,7 +419,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
             the bottom of the page back to the header banner so the
             document reads as a single branded artefact. */}
         <section
-          className="mt-8 pt-3 text-[10.5px] text-neutral-700 avoid-break"
+          className="mt-8 pt-3 text-[11px] text-neutral-700 avoid-break"
           style={{ borderTop: `2px solid ${accent}` }}
         >
           <div className="flex items-center justify-between gap-4">

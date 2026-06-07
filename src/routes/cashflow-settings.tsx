@@ -759,7 +759,7 @@ function PoolsCard({
                         {p.name}
                       </button>
                       {balanceFrozen && (
-                        <Badge variant="neutral" className="text-[10px]">frozen</Badge>
+                        <Badge variant="neutral" className="text-[11px]">frozen</Badge>
                       )}
                     </div>
                   </TableCell>
@@ -881,7 +881,7 @@ function CategoriesCard({
                         {c.name}
                       </button>
                       {!!c.is_system && (
-                        <Badge variant="neutral" className="text-[10px]">system</Badge>
+                        <Badge variant="neutral" className="text-[11px]">system</Badge>
                       )}
                     </div>
                   </TableCell>
@@ -1159,7 +1159,7 @@ function EligibleStaffCard() {
                 <TableRow key={s.id} className="group">
                   <TableCell className="py-2.5 pl-5">
                     <div className="flex items-center gap-2">
-                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-[10px] font-semibold uppercase text-accent-cyan">
+                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-cyan/10 text-[11px] font-semibold uppercase text-accent-cyan">
                         {initialsOf(s.name)}
                       </div>
                       <span className="truncate text-[13px] font-medium text-fg">{s.name}</span>

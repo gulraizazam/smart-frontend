@@ -366,7 +366,7 @@ function MatrixView({
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                     {lt.name}
                   </div>
-                  <div className="mt-0.5 grid grid-cols-3 gap-1 text-[10px] font-medium text-fg-subtle">
+                  <div className="mt-0.5 grid grid-cols-3 gap-1 text-[11px] font-medium text-fg-subtle">
                     <span>Alloc</span>
                     <span>Used</span>
                     <span>Left</span>

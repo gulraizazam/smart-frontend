@@ -92,7 +92,7 @@ export function RosterPanel({
           <h3 className="text-[12.5px] font-semibold tracking-tight text-fg">
             Practitioner roster
           </h3>
-          <p className="mt-0.5 text-[11px] text-fg-subtle">
+          <p className="mt-0.5 text-[12px] text-fg-subtle">
             {filteredRows.length} of {rows.length} · sorted by{' '}
             <button
               type="button"
@@ -183,7 +183,7 @@ function SortChip({
       onClick={onClick}
       title={title ?? label}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium transition-colors',
+        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors',
         active
           ? 'bg-fg text-elevated'
           : 'bg-transparent text-fg-subtle hover:bg-surface hover:text-fg',

@@ -126,10 +126,10 @@ export function RosterRow({
       {/* Name + role */}
       <div className="min-w-0">
         <div className="truncate text-[13px] font-medium text-fg">{row.resource_name}</div>
-        <div className="text-[10.5px] uppercase tracking-wide text-fg-subtle/80">
+        <div className="text-[11px] uppercase tracking-wide text-fg-subtle/80">
           {row.resource_type}
           {atRisk && atRisk.at_risk_count > 0 ? (
-            <span className="ml-2 rounded-full bg-rose-50 px-1.5 py-px text-[10px] font-medium text-rose-700">
+            <span className="ml-2 rounded-full bg-rose-50 px-1.5 py-px text-[11px] font-medium text-rose-700">
               {atRisk.at_risk_count} at-risk · {mdCurrencyCompact(atRisk.recoverable_value)}
             </span>
           ) : null}
@@ -184,7 +184,7 @@ export function RosterRow({
       {/* Bloom — full numbers + actions. Renders below the main row when hovered. */}
       {open ? (
         <div className="col-span-full mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md bg-elevated px-2 py-1.5 ring-1 ring-inset ring-hairline">
-          <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[11.5px]">
+          <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px]">
             {DOT_METRICS.map((m) => {
               const value = resolveMetric(row, m.key, utilByResource);
               return (
@@ -246,7 +246,7 @@ function DotEmpty({ label }: { label: string }) {
 
 function Sparkline({ series }: { series: number[] }) {
   if (!series || series.length < 2) {
-    return <span className="text-[11px] text-fg-subtle/40">no trend</span>;
+    return <span className="text-[12px] text-fg-subtle/40">no trend</span>;
   }
   const max = Math.max(...series);
   const min = Math.min(...series);
@@ -280,7 +280,7 @@ function ActionButton({ onClick, label }: { onClick: () => void; label: string }
     <button
       type="button"
       onClick={onClick}
-      className="rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-medium text-fg ring-1 ring-inset ring-hairline transition-colors hover:bg-fg hover:text-elevated"
+      className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-fg ring-1 ring-inset ring-hairline transition-colors hover:bg-fg hover:text-elevated"
     >
       {label}
     </button>

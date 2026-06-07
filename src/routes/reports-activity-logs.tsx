@@ -454,7 +454,7 @@ function FieldGroup({
 }) {
   return (
     <div className={cn('flex flex-col gap-1', className)}>
-      <span className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</span>
       {children}
     </div>
   );
@@ -708,7 +708,7 @@ function Result({
               </div>
               <div className="w-[140px] shrink-0">
                 {row.type ? (
-                  <Badge variant="neutral" className="text-[10.5px]">
+                  <Badge variant="neutral" className="text-[11px]">
                     {row.type}
                   </Badge>
                 ) : (

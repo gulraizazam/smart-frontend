@@ -58,10 +58,10 @@ export function UtilizationHeatmapPanel() {
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[10px] tabular-nums">
+            <table className="w-full border-collapse text-[11px] tabular-nums">
               <thead>
                 <tr>
-                  <th className="w-12 pr-2 text-left text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+                  <th className="w-12 pr-2 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
                     Day
                   </th>
                   {visibleHours.map((h) => (
@@ -78,7 +78,7 @@ export function UtilizationHeatmapPanel() {
               <tbody>
                 {DOW_LABELS.map((label, dow) => (
                   <tr key={label}>
-                    <td className="pr-2 text-[11px] font-medium text-slate-500">
+                    <td className="pr-2 text-[12px] font-medium text-slate-500">
                       {label}
                     </td>
                     {visibleHours.map((h) => (
@@ -169,7 +169,7 @@ function HeatCell({
       )}
     >
       {pct >= 25 ? (
-        <span className="text-[9.5px] font-semibold">
+        <span className="text-[11px] font-semibold">
           {Math.round(pct)}
         </span>
       ) : null}
@@ -194,7 +194,7 @@ function heatColor(pct: number): { bg: string; fg: string } {
 
 function Legend({ peak }: { peak: GridShape['peak'] }) {
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline/60 pt-2 text-[10.5px] text-slate-500">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline/60 pt-2 text-[11px] text-slate-500">
       <div className="flex items-center gap-1.5">
         <span>Low</span>
         <span className="h-2 w-4 rounded-sm bg-rose-200" />

@@ -53,7 +53,7 @@ export function RetentionLeakScatter({
           <h3 className="text-[12.5px] font-semibold tracking-tight text-fg">
             Retention vs patient leak
           </h3>
-          <p className="mt-0.5 text-[11px] text-fg-subtle">
+          <p className="mt-0.5 text-[12px] text-fg-subtle">
             X = same-doctor return · Y = any-doctor return · below diagonal = leak
           </p>
         </div>
@@ -62,7 +62,7 @@ export function RetentionLeakScatter({
       {data.length === 0 ? (
         <div className="flex min-h-[180px] items-center justify-center rounded-md bg-surface px-4 py-6 text-center text-[12px] text-fg-subtle">
           Awaiting institutional retention signal — surfaces once the
-          <code className="mx-1 rounded bg-elevated px-1 text-[11px]">return_rate_any_doctor</code>
+          <code className="mx-1 rounded bg-elevated px-1 text-[12px]">return_rate_any_doctor</code>
           field is live on the backend.
         </div>
       ) : (
@@ -110,7 +110,7 @@ export function RetentionLeakScatter({
                   if (!active || !payload || payload.length === 0) return null;
                   const p = payload[0]!.payload as (typeof data)[number];
                   return (
-                    <div className="rounded-md bg-elevated px-2.5 py-1.5 text-[11.5px] shadow-md ring-1 ring-inset ring-hairline">
+                    <div className="rounded-md bg-elevated px-2.5 py-1.5 text-[12px] shadow-md ring-1 ring-inset ring-hairline">
                       <div className="font-semibold text-fg">{p.name}</div>
                       <div className="text-fg-subtle">
                         Loyalty: <span className="font-medium text-fg">{p.x.toFixed(1)}%</span>

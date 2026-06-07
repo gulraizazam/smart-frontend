@@ -268,7 +268,7 @@ function Stat({
         : 'text-fg';
   return (
     <div className="inline-flex items-baseline gap-1.5">
-      <span className="text-[10.5px] uppercase tracking-wide text-fg-subtle">{label}</span>
+      <span className="text-[11px] uppercase tracking-wide text-fg-subtle">{label}</span>
       <span className={`text-[14px] font-semibold tabular-nums ${valueColor}`}>{value}</span>
     </div>
   );
@@ -288,7 +288,7 @@ function CodeList({
   const headerColor = tone === 'success' ? 'text-success' : 'text-warning';
   return (
     <div className="rounded-md bg-elevated px-2 py-1.5 ring-1 ring-inset ring-hairline">
-      <div className={`text-[10.5px] font-semibold uppercase tracking-wide ${headerColor}`}>
+      <div className={`text-[11px] font-semibold uppercase tracking-wide ${headerColor}`}>
         {title}
       </div>
       {codes.length === 0 ? (

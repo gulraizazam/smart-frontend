@@ -172,7 +172,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
             className="mb-4 h-[22px] w-auto object-contain"
           />
           <p className="text-[12px] font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-[10.5px] font-semibold leading-snug text-neutral-700">
+          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-neutral-700">
             {loc?.phone && <><span>Phone. {loc.phone}</span><span className="px-2">|</span></>}
             <span>{loc?.name ?? ''}</span>
             {branding.head_office_phone && (
@@ -191,7 +191,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
         >
           <div className="flex-1 py-3">
             <div
-              className="text-[10px] font-bold uppercase tracking-[0.2em]"
+              className="text-[11px] font-bold uppercase tracking-[0.2em]"
               style={{ color: accent }}
             >
               Order Receipt
@@ -201,7 +201,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
             </div>
             {invoice.is_refunded ? (
               <div
-                className="mt-1 inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                className="mt-1 inline-block rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider"
                 style={{ background: '#f9fafb', color: accent, border: '1px solid #e5e7eb' }}
               >
                 Refunded
@@ -209,9 +209,9 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
             ) : null}
           </div>
           <div className="flex flex-col items-end justify-center py-3 text-right text-[11px] tabular-nums">
-            <div className="text-neutral-500 uppercase tracking-wider text-[9.5px]">Reference</div>
+            <div className="text-neutral-500 uppercase tracking-wider text-[11px]">Reference</div>
             <div className="text-[14px] font-bold">{invoiceRef}</div>
-            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-[9.5px]">Issued</div>
+            <div className="mt-1 text-neutral-500 uppercase tracking-wider text-[11px]">Issued</div>
             <div className="text-[11.5px] font-semibold">{dateLine} · {timeLine}</div>
           </div>
         </section>
@@ -221,7 +221,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
           className="mt-4 rounded p-3 avoid-break"
           style={{ background: '#f9fafb', border: '1px solid #e5e7eb' }}
         >
-          <div className="text-[9.5px] font-bold uppercase tracking-wider text-neutral-500">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
             {buyerLabel}
           </div>
           <div className="mt-0.5 text-[14px] font-semibold leading-tight">{buyerName}</div>
@@ -235,19 +235,19 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
           <table className="w-full border-collapse text-[12px] tabular-nums">
             <thead>
               <tr style={{ borderBottom: `2px solid ${accent}` }}>
-                <th className="py-1.5 pr-2 text-left text-[10.5px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="py-1.5 pr-2 text-left text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   Item
                 </th>
-                <th className="px-2 py-1.5 text-right text-[10.5px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   Qty
                 </th>
-                <th className="px-2 py-1.5 text-right text-[10.5px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   Unit
                 </th>
-                <th className="px-2 py-1.5 text-right text-[10.5px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   Disc.
                 </th>
-                <th className="pl-2 py-1.5 text-right text-[10.5px] font-bold uppercase tracking-wider text-neutral-600">
+                <th className="pl-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   Total
                 </th>
               </tr>
@@ -292,7 +292,7 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
         </section>
 
         {/* Footer */}
-        <footer className="mt-8 text-center text-[10.5px] text-neutral-500">
+        <footer className="mt-8 text-center text-[11px] text-neutral-500">
           Thank you for your purchase.
         </footer>
       </div>

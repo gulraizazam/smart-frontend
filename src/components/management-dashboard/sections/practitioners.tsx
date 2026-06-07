@@ -207,7 +207,7 @@ export function PractitionersSection() {
               "fetching" for >40s the request itself is hung; if any flips to
               "error" check the message; "success" means the panel just hasn't
               re-rendered yet (try clicking somewhere). */}
-          <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-mono text-fg-subtle/80">
+          <div className="mt-2 flex flex-wrap gap-2 text-[12px] font-mono text-fg-subtle/80">
             <QueryStatePill label="people" status={peopleQ.status} fetching={peopleQ.isFetching} count={rows.length} />
             <QueryStatePill label="people-prev" status={peoplePrevQ.status} fetching={peoplePrevQ.isFetching} count={previousRows?.length ?? 0} />
             <QueryStatePill label="utilization" status={utilQ.status} fetching={utilQ.isFetching} count={utilRows.length} />

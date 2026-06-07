@@ -101,7 +101,7 @@ function Body({
   return (
     <>
       <header className="border-b border-hairline/60 px-5 pb-3 pt-4">
-        <p className="text-[10.5px] uppercase tracking-wide text-fg-subtle">
+        <p className="text-[11px] uppercase tracking-wide text-fg-subtle">
           {row.resource_type}
         </p>
         <h2 className="mt-0.5 text-[18px] font-semibold tracking-tight text-fg">
@@ -128,7 +128,7 @@ function Body({
                   band === 'muted' && 'bg-surface ring-hairline',
                 )}
               >
-                <div className="text-[10.5px] uppercase tracking-wide text-fg-subtle">
+                <div className="text-[11px] uppercase tracking-wide text-fg-subtle">
                   {m.label}
                 </div>
                 <div className="mt-0.5 text-[14.5px] font-semibold tabular-nums text-fg">
@@ -148,7 +148,7 @@ function Body({
             {row.trend_slope_pct !== undefined && row.trend_slope_pct !== null ? (
               <span
                 className={cn(
-                  'text-[11px] font-semibold tabular-nums',
+                  'text-[12px] font-semibold tabular-nums',
                   row.trend_slope_pct > 1
                     ? 'text-emerald-700'
                     : row.trend_slope_pct < -1
@@ -164,7 +164,7 @@ function Body({
           {series.length >= 2 ? (
             <BigSparkline series={series} />
           ) : (
-            <div className="flex h-[80px] items-center justify-center rounded-md bg-surface text-[11.5px] text-fg-subtle">
+            <div className="flex h-[80px] items-center justify-center rounded-md bg-surface text-[12px] text-fg-subtle">
               Trend not available yet.
             </div>
           )}
@@ -185,12 +185,12 @@ function Body({
           </div>
           {atRisk ? (
             <>
-              <div className="mt-1.5 flex items-center gap-2 text-[11px] text-fg-subtle">
+              <div className="mt-1.5 flex items-center gap-2 text-[12px] text-fg-subtle">
                 <Pill label={`Cadence ${atRisk.signal_breakdown.cadence_break}`} />
                 <Pill label={`Abandoned ${atRisk.signal_breakdown.abandoned_package}`} />
                 <Pill label={`Broken ${atRisk.signal_breakdown.broken_commitment}`} />
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-fg-subtle">
+              <div className="mt-2 grid grid-cols-2 gap-2 text-[12px] text-fg-subtle">
                 <div>
                   Prepaid unused:{' '}
                   <span className="font-medium tabular-nums text-fg">
@@ -206,9 +206,9 @@ function Body({
               </div>
             </>
           ) : (
-            <p className="mt-1.5 text-[11.5px] text-fg-subtle">
+            <p className="mt-1.5 text-[12px] text-fg-subtle">
               No at-risk patients tracked under this practitioner — or the
-              <code className="mx-1 rounded bg-elevated px-1 text-[11px]">at-risk-by-doctor</code>
+              <code className="mx-1 rounded bg-elevated px-1 text-[12px]">at-risk-by-doctor</code>
               endpoint hasn't shipped yet.
             </p>
           )}
@@ -239,7 +239,7 @@ function Body({
 
 function Pill({ label }: { label: string }) {
   return (
-    <span className="rounded-full bg-elevated px-2 py-0.5 text-[10.5px] text-fg ring-1 ring-inset ring-hairline">
+    <span className="rounded-full bg-elevated px-2 py-0.5 text-[11px] text-fg ring-1 ring-inset ring-hairline">
       {label}
     </span>
   );

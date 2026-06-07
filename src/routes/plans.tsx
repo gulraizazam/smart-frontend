@@ -432,7 +432,7 @@ export default function PlansPage() {
           (e.g. "Stale 90d+ × Has balance" = ignored plans with money
           still owed). */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip
@@ -992,7 +992,7 @@ function LastActivityCell({ iso }: { iso: string | null }) {
   return (
     <div className={cn('text-[11.5px] tabular-nums', tone)} title={`Last activity: ${dateStr} (${days}d ago)`}>
       <div>{dateStr}</div>
-      <div className="text-[10.5px]">{days}d ago</div>
+      <div className="text-[11px]">{days}d ago</div>
     </div>
   );
 }

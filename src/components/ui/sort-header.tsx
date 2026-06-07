@@ -52,7 +52,7 @@ export function SortHeader<F extends string>({
     >
       <span>{label}</span>
       {active && (
-        <span aria-hidden className="text-[9px]">
+        <span aria-hidden className="text-[11px]">
           {sort.sort === 'asc' ? '▲' : '▼'}
         </span>
       )}

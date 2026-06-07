@@ -222,7 +222,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                       {g.items.map((sub, i) =>
                         isSubsection(sub) ? (
                           <div key={`sub-${i}`}>
-                            <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/30">
+                            <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-white/30">
                               {sub.label}
                             </div>
                             {sub.items.map((leaf) => (
@@ -264,7 +264,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
         {/* Build provenance — what commit is live. deploy-crm3.sh stamps the
             git short SHA (VITE_COMMIT); a plain local build shows 'dev'. */}
         {!collapsed && (
-          <div className="shrink-0 px-3 pb-2 text-[10px] text-white/25" title="Deployed build">
+          <div className="shrink-0 px-3 pb-2 text-[11px] text-white/25" title="Deployed build">
             build {__APP_COMMIT__}
           </div>
         )}
@@ -275,7 +275,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
 
 function SoonPill() {
   return (
-    <span className="ml-auto rounded-full bg-accent-cyan/15 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-accent-cyan">
+    <span className="ml-auto rounded-full bg-accent-cyan/15 px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide text-accent-cyan">
       Soon
     </span>
   );

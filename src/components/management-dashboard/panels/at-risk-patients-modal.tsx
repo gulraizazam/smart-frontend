@@ -91,7 +91,7 @@ export function AtRiskPatientsModal({
                 {branchName ?? '—'} · 1+ slippage signal
               </div>
             </div>
-            <div className="flex items-baseline gap-3 whitespace-nowrap text-[11px] text-fg-subtle">
+            <div className="flex items-baseline gap-3 whitespace-nowrap text-[12px] text-fg-subtle">
               <span>
                 Pool{' '}
                 <span className="font-semibold text-fg tabular-nums">{totalAtRisk}</span>
@@ -177,7 +177,7 @@ export function AtRiskPatientsModal({
           ) : (
             <table className="w-full text-[12px]">
               <thead>
-                <tr className="border-b border-hairline/70 text-[10px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">
+                <tr className="border-b border-hairline/70 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">
                   <th className="w-8 px-2 py-2 text-left">#</th>
                   <th className="px-2 py-2 text-left">Patient</th>
                   <th className="hidden px-2 py-2 text-left sm:table-cell">Last visit</th>
@@ -220,21 +220,21 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
           {row.patient_name}
         </div>
         {row.phone && (
-          <div className="mt-0.5 text-[10.5px] text-fg-subtle">
+          <div className="mt-0.5 text-[11px] text-fg-subtle">
             <PhoneLink phone={row.phone} iconClassName="size-2.5" stopPropagation={false} />
           </div>
         )}
       </td>
-      <td className="hidden px-2 py-2 align-top text-[11px] text-fg-subtle sm:table-cell">
+      <td className="hidden px-2 py-2 align-top text-[12px] text-fg-subtle sm:table-cell">
         <div className="flex items-center gap-1 tabular-nums">
           <Calendar className="size-2.5" />
           {row.last_visit_date ? formatVisitDate(row.last_visit_date) : '—'}
         </div>
-        <div className="mt-0.5 text-[10px] text-fg-subtle/80">
+        <div className="mt-0.5 text-[11px] text-fg-subtle/80">
           {row.lifetime_visits} visit{row.lifetime_visits === 1 ? '' : 's'} lifetime
         </div>
       </td>
-      <td className="hidden px-2 py-2 align-top text-[11px] text-fg-subtle md:table-cell">
+      <td className="hidden px-2 py-2 align-top text-[12px] text-fg-subtle md:table-cell">
         {row.last_doctor_name ? (
           <div className="flex items-center gap-1">
             <Stethoscope className="size-2.5" />
@@ -251,7 +251,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
           <SignalBadge signal={row.primary_signal} priority={row.priority} />
           {row.primary_signal === 'cadence_break' && row.days_overdue !== null && (
             <span
-              className="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200"
+              className="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200"
               title={`${row.days_overdue} days past the ${row.threshold_days}d threshold (${row.overdue_multiplier}× their median ${row.median_gap_days}d gap)`}
             >
               {row.days_overdue}d over
@@ -259,7 +259,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
           )}
           {row.signals.length > 1 && (
             <span
-              className="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
+              className="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200"
               title={`Other signals firing: ${row.signals.filter((s) => s !== row.primary_signal).join(', ')}`}
             >
               +{row.signals.length - 1}
@@ -285,7 +285,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
             <div className="font-semibold text-fg">
               {mdCurrencyCompact(row.trailing_12mo_spend)}
             </div>
-            <div className="mt-0.5 text-[10px] text-fg-subtle">12mo spend</div>
+            <div className="mt-0.5 text-[11px] text-fg-subtle">12mo spend</div>
           </div>
         )}
       </td>
@@ -293,7 +293,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
         {row.prepaid_unused > 0 ? (
           <PrepaidAtRiskCell row={row} />
         ) : (
-          <span className="text-[11px] text-fg-subtle/60">—</span>
+          <span className="text-[12px] text-fg-subtle/60">—</span>
         )}
       </td>
     </tr>
@@ -315,7 +315,7 @@ function CollectableCell({ row }: { row: AtRiskRow }) {
       <div className="font-semibold text-emerald-700">
         {mdCurrencyCompact(row.recoverable_value)}
       </div>
-      <div className="mt-0.5 text-[10px] text-fg-subtle">
+      <div className="mt-0.5 text-[11px] text-fg-subtle">
         {pkgs} pkg{pkgs === 1 ? '' : 's'}
       </div>
     </div>
@@ -336,7 +336,7 @@ function PrepaidAtRiskCell({ row }: { row: AtRiskRow }) {
       <div className="font-semibold text-emerald-700">
         {mdCurrencyCompact(row.prepaid_unused)}
       </div>
-      <div className="mt-0.5 text-[10px] text-fg-subtle">already paid</div>
+      <div className="mt-0.5 text-[11px] text-fg-subtle">already paid</div>
     </div>
   );
 }
@@ -368,7 +368,7 @@ function BrokenCommitmentBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1',
+        'inline-flex items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ring-1',
         isNoShow
           ? 'bg-rose-100 text-rose-800 ring-rose-300'
           : 'bg-orange-50 text-orange-700 ring-orange-200',
@@ -400,7 +400,7 @@ function SignalBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium',
         cls,
       )}
       title={config.tooltip}
@@ -415,7 +415,7 @@ function TierBadge({ tier }: { tier: ValueTier }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+        'inline-flex items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide',
         config.className,
       )}
       title={config.tooltip}
@@ -457,16 +457,16 @@ function SignalChip({
       type="button"
       onClick={onToggle}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium tabular-nums transition',
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums transition',
         toneClass,
         active && activeClass,
         !active && 'opacity-60',
       )}
     >
       <span>{label}</span>
-      <span className="rounded-full bg-white/70 px-1 text-[10px] font-semibold">{count}</span>
+      <span className="rounded-full bg-white/70 px-1 text-[11px] font-semibold">{count}</span>
       {hint && (
-        <span className="rounded-full bg-rose-200/80 px-1 text-[9.5px] font-semibold text-rose-800">
+        <span className="rounded-full bg-rose-200/80 px-1 text-[11px] font-semibold text-rose-800">
           {hint}
         </span>
       )}
@@ -489,7 +489,7 @@ function TierChip({
       type="button"
       onClick={onToggle}
       className={cn(
-        'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide transition',
+        'inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide transition',
         config.chipClassName,
         active ? 'ring-1' : 'opacity-50',
       )}

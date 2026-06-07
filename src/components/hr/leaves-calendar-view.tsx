@@ -120,7 +120,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
                       type="button"
                       onClick={() => onItemClick?.(item.id)}
                       className={cn(
-                        'flex w-full items-center gap-1 rounded px-1 py-0.5 text-[10.5px] text-left transition-colors hover:brightness-110',
+                        'flex w-full items-center gap-1 rounded px-1 py-0.5 text-[11px] text-left transition-colors hover:brightness-110',
                         item.status === 'approved'
                           ? 'bg-success-soft text-success'
                           : 'bg-warning-soft text-warning',
@@ -136,7 +136,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
                     </button>
                   ))}
                   {cell.items.length > 3 && (
-                    <div className="px-1 text-[10px] text-fg-subtle">
+                    <div className="px-1 text-[11px] text-fg-subtle">
                       +{cell.items.length - 3} more
                     </div>
                   )}

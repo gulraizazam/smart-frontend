@@ -394,10 +394,10 @@ function DayToggle({
       )}
     >
       <span className="text-[11px] font-semibold uppercase tracking-wide">{short}</span>
-      <span className="text-[10.5px] text-fg-subtle">{label}</span>
+      <span className="text-[11px] text-fg-subtle">{label}</span>
       <span
         className={cn(
-          'mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px]',
+          'mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px]',
           active ? 'bg-success text-white' : 'bg-elevated ring-1 ring-inset ring-hairline',
         )}
       >

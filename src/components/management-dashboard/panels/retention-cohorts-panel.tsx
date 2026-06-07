@@ -31,7 +31,7 @@ export function RetentionCohortsPanel() {
       title="Retention cohorts"
       subtitle="% of each monthly cohort returning within N days of first visit"
       actions={
-        <label className="flex cursor-pointer items-center gap-1.5 text-[11.5px] text-slate-500">
+        <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-slate-500">
           <input
             type="checkbox"
             checked={extended}
@@ -50,7 +50,7 @@ export function RetentionCohortsPanel() {
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead>
-              <tr className="border-b border-hairline/70 text-[11px] uppercase tracking-wide text-slate-400">
+              <tr className="border-b border-hairline/70 text-[12px] uppercase tracking-wide text-slate-400">
                 <th className="py-1.5 pr-4 text-left font-semibold">Cohort</th>
                 <th className="py-1.5 pr-4 text-right font-semibold">Size</th>
                 {r.windows.map((w) => (
@@ -74,7 +74,7 @@ export function RetentionCohortsPanel() {
                       <span className="font-medium">{formatCohortLabel(m)}</span>
                       {immature && (
                         <span
-                          className="ml-1.5 rounded bg-slate-100 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400"
+                          className="ml-1.5 rounded bg-slate-100 px-1 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400"
                           title="Windows haven't fully elapsed — values will climb as the cohort matures."
                         >
                           maturing

@@ -436,7 +436,7 @@ function ProfileTab({
       {/* Left: Personal info */}
       <div className="space-y-5 lg:col-span-2">
         <section>
-          <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
             Personal information
           </h3>
           <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-[13px] sm:grid-cols-2">
@@ -463,7 +463,7 @@ function ProfileTab({
         <Card className="bg-gradient-to-br from-brand-navy to-brand-navy-2 text-fg-on-dark p-4 ring-0">
           <div className="flex items-center gap-2">
             <Crown className="size-4 text-accent-cyan" />
-            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-white/60">Membership</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-white/60">Membership</span>
           </div>
           {membership?.code ? (
             <>
@@ -542,7 +542,7 @@ function PatientVouchersSummaryCard({
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
           <Gift className="size-3.5" /> Vouchers
         </div>
         {totalIssued > 0 && (

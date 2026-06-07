@@ -353,7 +353,7 @@ function renderOptions(
         <li
           key={`g-${opt.group}-${i}`}
           role="presentation"
-          className="px-3 pt-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle"
+          className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle"
         >
           {opt.group}
         </li>,

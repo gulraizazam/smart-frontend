@@ -31,7 +31,7 @@ export function TextFilterEditor({
 
   return (
     <div className="flex flex-col gap-2 p-3 w-[240px]">
-      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
         {title}
       </div>
       <input

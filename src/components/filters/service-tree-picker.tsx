@@ -156,7 +156,7 @@ export function ServiceTreePicker({ title, options, value, onChange }: Props) {
                   title={parent.name}
                 >
                   {parent.name}
-                  <span className="ml-1.5 text-[10.5px] text-fg-subtle">
+                  <span className="ml-1.5 text-[11px] text-fg-subtle">
                     {parent.children.length} {parent.children.length === 1 ? 'service' : 'services'}
                   </span>
                 </button>

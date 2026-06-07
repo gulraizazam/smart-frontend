@@ -606,7 +606,7 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
                   {centre.city ?? '—'} · {centre.region ?? '—'}
                 </span>
               </div>
-              <Badge variant="neutral" className="text-[10.5px]">
+              <Badge variant="neutral" className="text-[11px]">
                 {txns.length} transaction{txns.length === 1 ? '' : 's'}
               </Badge>
             </button>
@@ -642,7 +642,7 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
                         </TableCell>
                         <TableCell className="text-[12.5px] text-fg">
                           <div className="truncate">{tx.patient ?? '—'}</div>
-                          {tx.gender && <div className="text-[10.5px] text-fg-subtle">{tx.gender}</div>}
+                          {tx.gender && <div className="text-[11px] text-fg-subtle">{tx.gender}</div>}
                         </TableCell>
                         <TableCell className="text-[12px] text-fg-muted">{tx.phone ?? '—'}</TableCell>
                         <TableCell className="text-[12px] text-fg-muted">{tx.transtype ?? '—'}</TableCell>
@@ -885,7 +885,7 @@ function GenderStat({
         <div className="text-[13px] font-semibold tabular-nums text-fg">
           {formatCurrency(amount)}
         </div>
-        <div className="text-[10.5px] text-fg-subtle tabular-nums">
+        <div className="text-[11px] text-fg-subtle tabular-nums">
           {count.toLocaleString()} transactions
         </div>
       </div>

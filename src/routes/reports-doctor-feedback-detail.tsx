@@ -141,7 +141,7 @@ function CategoryCard({ service }: { service: DoctorFeedbackService }) {
         <span aria-hidden className="h-7 w-1 rounded-full" style={{ backgroundColor: accent }} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13.5px] font-semibold text-fg">{service.name}</div>
-          <div className="mt-0.5 text-[10.5px] uppercase tracking-wider text-fg-subtle">
+          <div className="mt-0.5 text-[11px] uppercase tracking-wider text-fg-subtle">
             {service.treatments.length} {service.treatments.length === 1 ? 'treatment' : 'treatments'}
           </div>
         </div>
@@ -219,7 +219,7 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
         <Icon className="size-3" /> {label}
       </div>
       <div className="mt-0.5 truncate text-[16px] font-semibold tabular-nums text-fg">

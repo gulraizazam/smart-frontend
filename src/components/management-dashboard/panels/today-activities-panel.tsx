@@ -158,7 +158,7 @@ function ActivityItem({ r }: { r: TodayActivityRow }) {
         {r.title || r.subtitle ? (
           <>
             <div className="font-medium text-slate-800">{r.title}</div>
-            {r.subtitle && <div className="text-[11.5px] text-slate-500">{r.subtitle}</div>}
+            {r.subtitle && <div className="text-[12px] text-slate-500">{r.subtitle}</div>}
           </>
         ) : r.description_html ? (
           // Real rows from ActivityPulseMetric — description is pre-rendered
@@ -171,7 +171,7 @@ function ActivityItem({ r }: { r: TodayActivityRow }) {
         )}
       </div>
       <span
-        className="shrink-0 self-start whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums text-slate-500"
+        className="shrink-0 self-start whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-500"
         title={r.time}
       >
         {r.time_for_humans}

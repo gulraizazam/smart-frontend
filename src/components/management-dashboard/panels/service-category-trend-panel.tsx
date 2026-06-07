@@ -127,7 +127,7 @@ function TableView({
   // rather than mushed-together numbers.
   return (
     <div className="overflow-x-auto">
-      <div className="mb-1.5 text-[10.5px] font-medium tracking-[0.04em] text-slate-400">{unitNote}</div>
+      <div className="mb-1.5 text-[11px] font-medium tracking-[0.04em] text-slate-400">{unitNote}</div>
       <div
         className={
           scrollable
@@ -137,7 +137,7 @@ function TableView({
       >
       <table className="w-full min-w-[640px] text-[12px]">
         <thead className={scrollable ? 'sticky top-0 z-10 bg-elevated' : undefined}>
-          <tr className="border-b border-hairline/70 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+          <tr className="border-b border-hairline/70 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
             <th className="w-[34%] min-w-[160px] py-1 pr-2 text-left">{itemLabel}</th>
             {data.months.map((m, i) => {
               const isCurrent = i === data.months.length - 1 && isCurrentMonth(m);
@@ -149,7 +149,7 @@ function TableView({
                 >
                   {shortMonth(m)}
                   {isCurrent && (
-                    <span className="ml-1 text-[9px] font-semibold uppercase tracking-[0.06em] text-amber-600">
+                    <span className="ml-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-600">
                       MTD
                     </span>
                   )}

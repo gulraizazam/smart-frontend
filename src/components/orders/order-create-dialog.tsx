@@ -386,7 +386,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       <span className="text-fg-subtle nums-tabular">· {patient ? patient.phone : newPatient!.phone}</span>
                     )}
                     {newPatient && (
-                      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium text-warning ring-1 ring-inset ring-warning/30">
+                      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/30">
                         New
                       </span>
                     )}
@@ -713,7 +713,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               <span className="font-medium text-fg">Grand total (est.)</span>
               <span className="text-[13px] font-semibold text-fg nums-tabular">{totals.grand.toLocaleString()}</span>
             </div>
-            <p className="pt-1 text-[10.5px] text-fg-subtle">
+            <p className="pt-1 text-[11px] text-fg-subtle">
               Final total is computed server-side from the sale prices at the chosen centre.
             </p>
           </div>

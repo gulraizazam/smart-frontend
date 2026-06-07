@@ -99,7 +99,7 @@ function DocCard({ url, filename, isPdf }: { url: string; filename: string; isPd
         {showIcon ? (
           <div className="flex flex-col items-center gap-1 text-fg-subtle">
             <FileText className="size-7" />
-            <span className="text-[10.5px] font-medium uppercase">{isPdf ? 'PDF' : 'File'}</span>
+            <span className="text-[11px] font-medium uppercase">{isPdf ? 'PDF' : 'File'}</span>
           </div>
         ) : (
           <img

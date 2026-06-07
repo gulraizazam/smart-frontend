@@ -318,7 +318,7 @@ export default function BundlesPage() {
           like the Status pill (status filtering is a no-op without it). */}
       {canViewInactive && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
             Quick filters
           </span>
           <PresetChip

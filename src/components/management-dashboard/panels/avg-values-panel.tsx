@@ -28,7 +28,7 @@ export function AvgValuesPanel() {
   return (
     <MdPanel
       title="Avg Transaction Value"
-      subtitle={<span className="whitespace-nowrap text-[10.5px]">Trailing 12 mo</span>}
+      subtitle={<span className="whitespace-nowrap text-[11px]">Trailing 12 mo</span>}
       inlineSubtitle
     >
       <div className="flex flex-col gap-3">
@@ -114,7 +114,7 @@ function AvgHalf({
           <div className="flex items-baseline gap-1 text-fg">
             {latestValue ? (
               <>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
                   PKR
                 </span>
                 <span className="text-[14px] font-semibold tracking-tight tabular-nums">
@@ -126,7 +126,7 @@ function AvgHalf({
             )}
           </div>
           {latestMonth && (
-            <div className="text-[10px] uppercase tracking-wide text-fg-subtle">
+            <div className="text-[11px] uppercase tracking-wide text-fg-subtle">
               {shortMonth(latestMonth)}
             </div>
           )}
@@ -134,7 +134,7 @@ function AvgHalf({
         {pct !== null && pct !== undefined && (
           <div
             className={cn(
-              'text-[11px] tabular-nums',
+              'text-[12px] tabular-nums',
               pct > 0 ? 'text-success' : pct < 0 ? 'text-danger' : 'text-fg-subtle',
             )}
           >

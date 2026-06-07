@@ -438,7 +438,7 @@ export default function CashFlowExpensesPage() {
           Consultations / Treatments page layout. Clicking an active chip
           toggles it off (= show all). */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         {STATUS_PRESETS.map((p) => {
@@ -763,7 +763,7 @@ function ExpenseRow({
             title={`Payment #${e.id}`}
           >
             <Receipt className="size-3 shrink-0" aria-hidden />
-            <span className="select-all font-mono text-[10px] font-semibold tabular-nums">
+            <span className="select-all font-mono text-[11px] font-semibold tabular-nums">
               {e.id}
             </span>
           </span>
@@ -835,7 +835,7 @@ function ExpenseRow({
                   {extraFlagCount(e.flag_reason) > 0 && (
                     <span
                       aria-hidden
-                      className="ml-0.5 rounded-full bg-warning/15 px-1 py-px text-[10px] font-semibold leading-none text-warning"
+                      className="ml-0.5 rounded-full bg-warning/15 px-1 py-px text-[11px] font-semibold leading-none text-warning"
                     >
                       +{extraFlagCount(e.flag_reason)}
                     </span>

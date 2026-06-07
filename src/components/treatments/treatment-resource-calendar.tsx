@@ -719,7 +719,7 @@ function DoctorLane(props: LaneProps) {
               className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-black/25"
             />
             <div className="relative flex h-full flex-col gap-0.5 px-2.5 py-1.5">
-              <div className="flex items-center gap-1 text-[10.5px] font-medium opacity-95 nums-tabular">
+              <div className="flex items-center gap-1 text-[11px] font-medium opacity-95 nums-tabular">
                 <Clock className="size-3 shrink-0" />
                 <span className="truncate">{timeRange}</span>
               </div>
@@ -728,13 +728,13 @@ function DoctorLane(props: LaneProps) {
                 <span className="truncate">{ev.patient ?? `#${ev.id}`}</span>
               </div>
               {showService && (
-                <div className="flex items-center gap-1 text-[10.5px] opacity-95">
+                <div className="flex items-center gap-1 text-[11px] opacity-95">
                   <Stethoscope className="size-3 shrink-0" />
                   <span className="truncate">{ev.service}</span>
                 </div>
               )}
               {showCreatedBy && (
-                <div className="mt-auto flex items-center gap-1 text-[10px] opacity-85">
+                <div className="mt-auto flex items-center gap-1 text-[11px] opacity-85">
                   <UserCheck className="size-3 shrink-0" />
                   <span className="truncate">by {ev.created_by}</span>
                 </div>

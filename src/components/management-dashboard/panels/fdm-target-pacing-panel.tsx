@@ -104,7 +104,7 @@ function Configured({
         <div className="text-right">
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums shadow-xs ring-1 ring-inset ring-slate-200',
+              'inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[12px] font-semibold tabular-nums shadow-xs ring-1 ring-inset ring-slate-200',
               tone.text,
             )}
           >

@@ -48,13 +48,13 @@ export function RefundHistoryDialog({ packageId, open, onOpenChange }: Props) {
             <>
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                     Patient
                   </div>
                   <div className="mt-0.5 text-[15px] font-semibold text-fg">{data.patient_name}</div>
                 </div>
                 <div>
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                     Centre
                   </div>
                   <div className="mt-0.5 text-[15px] font-semibold text-fg">{data.centre_name}</div>

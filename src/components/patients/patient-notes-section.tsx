@@ -80,10 +80,10 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
 
   return (
     <section>
-      <h3 className="mb-2 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+      <h3 className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
         Notes
         {items.length > 0 && (
-          <span className="rounded-full bg-surface px-1.5 py-px text-[10px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
+          <span className="rounded-full bg-surface px-1.5 py-px text-[11px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
             {items.length}
           </span>
         )}
@@ -117,7 +117,7 @@ export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
                   <div className="flex items-center gap-2">
                     <span className="text-[12px] font-medium text-fg">{n.created_by?.name || 'Unknown'}</span>
                     {n.is_pinned && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-cyan-hover/15 px-1.5 py-px text-[10px] font-medium text-accent-cyan-hover">
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-cyan-hover/15 px-1.5 py-px text-[11px] font-medium text-accent-cyan-hover">
                         <Pin className="size-2.5" /> Pinned
                       </span>
                     )}

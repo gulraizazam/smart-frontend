@@ -468,7 +468,7 @@ export default function LeadsPage() {
             className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-medium text-fg-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
           >
             <X className="size-3.5" /> Clear
-            <span className="ml-0.5 rounded-full bg-surface px-1.5 py-px text-[10.5px] font-semibold text-fg-muted">
+            <span className="ml-0.5 rounded-full bg-surface px-1.5 py-px text-[11px] font-semibold text-fg-muted">
               {filtersCount + (debouncedSearch ? 1 : 0) + (statusId ? 1 : 0)}
             </span>
           </button>
@@ -1186,7 +1186,7 @@ function LeadDrawer({
                 avoiding the false affordance is the cleanest UX. */}
             {canUpdateStatus && (
               <section>
-                <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
                   Status
                 </h3>
                 {isLockedStage ? (
@@ -1233,7 +1233,7 @@ function LeadDrawer({
             )}
 
             <section>
-              <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
                 Details
               </h3>
               <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 text-[13px]">
@@ -1331,10 +1331,10 @@ function LeadDrawer({
             </section>
 
             <section>
-              <h3 className="mb-2 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+              <h3 className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
                 Comments
                 {comments.length > 0 && (
-                  <span className="rounded-full bg-surface px-1.5 py-px text-[10px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
+                  <span className="rounded-full bg-surface px-1.5 py-px text-[11px] font-medium text-fg-muted ring-1 ring-inset ring-hairline">
                     {comments.length}
                   </span>
                 )}

@@ -637,7 +637,7 @@ export default function TreatmentsPage() {
               <SlidersHorizontal className={cn('size-3.5', moreActiveCount > 0 ? 'text-accent-cyan-hover' : 'text-fg-subtle')} />
               <span>More filters</span>
               {moreActiveCount > 0 && (
-                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-cyan/20 px-1 text-[10px] font-semibold text-accent-cyan-hover nums-tabular">
+                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-cyan/20 px-1 text-[11px] font-semibold text-accent-cyan-hover nums-tabular">
                   {moreActiveCount}
                 </span>
               )}
@@ -761,7 +761,7 @@ export default function TreatmentsPage() {
           if the operator changes the date or status manually, the chip
           auto-deactivates because it's pure derived state. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip

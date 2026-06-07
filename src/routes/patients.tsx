@@ -310,7 +310,7 @@ export default function PatientsPage() {
                             </span>
                             {p.is_at_risk && (
                               <span
-                                className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                                className="inline-flex items-center whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200"
                                 title="Patient is in the dashboard at-risk pool"
                               >
                                 At-risk
@@ -435,7 +435,7 @@ export default function PatientsPage() {
                     </>
                   )}
                   {p.is_at_risk && (
-                    <span className="inline-flex items-center rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200">
+                    <span className="inline-flex items-center rounded-full bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">
                       At-risk
                     </span>
                   )}
@@ -738,7 +738,7 @@ function LastVisitCell({ daysAgo, iso }: { daysAgo: number | null; iso: string |
   return (
     <div className={cn('leading-tight', tone)} title={`Last visit on ${date}`}>
       <div className="whitespace-nowrap nums-tabular">{daysAgo}d ago</div>
-      <div className="text-[10.5px] opacity-80">{date}</div>
+      <div className="text-[11px] opacity-80">{date}</div>
     </div>
   );
 }

@@ -224,7 +224,7 @@ export default function FutureTreatmentsReportPage() {
                   {r.scheduled_date ? formatDateTime(r.scheduled_date) : '—'}
                 </TableCell>
                 <TableCell className="pr-4">
-                  <Badge variant="neutral" className="text-[10.5px]">
+                  <Badge variant="neutral" className="text-[11px]">
                     {r.appointment_status}
                   </Badge>
                 </TableCell>

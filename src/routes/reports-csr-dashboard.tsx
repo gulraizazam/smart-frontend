@@ -170,7 +170,7 @@ function DashboardBody({
             >
               <div
                 className={cn(
-                  'text-[10.5px] font-semibold uppercase tracking-wide',
+                  'text-[11px] font-semibold uppercase tracking-wide',
                   info.is_today ? 'text-success' : 'text-fg-subtle',
                 )}
               >
@@ -357,7 +357,7 @@ function CsrTable({
               <TableRow key={row.name} className="group">
                 <TableCell className="py-2.5 pl-4">
                   <span className="inline-flex items-center gap-2 text-[13px] font-medium text-fg">
-                    <span className="grid size-7 place-items-center rounded-md bg-gradient-to-br from-accent-cyan to-success text-[10.5px] font-bold text-white">
+                    <span className="grid size-7 place-items-center rounded-md bg-gradient-to-br from-accent-cyan to-success text-[11px] font-bold text-white">
                       {initials(row.name)}
                     </span>
                     {row.name}

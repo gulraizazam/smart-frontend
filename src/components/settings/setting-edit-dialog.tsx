@@ -150,7 +150,7 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
           icon={Settings2}
           title={edit.data?.name ?? 'Edit setting'}
           description={edit.data?.slug ? (
-            <code className="rounded bg-surface/60 px-1 py-0.5 font-mono text-[10.5px]">
+            <code className="rounded bg-surface/60 px-1 py-0.5 font-mono text-[11px]">
               {edit.data.slug}
             </code>
           ) : (
@@ -241,7 +241,7 @@ export function SettingEditDialog({ settingId, open, onOpenChange }: Props) {
 
               {preview && (
                 <div className="rounded-lg bg-surface/60 px-3 py-2 ring-1 ring-inset ring-hairline">
-                  <div className="text-[10.5px] uppercase tracking-wide text-fg-subtle">
+                  <div className="text-[11px] uppercase tracking-wide text-fg-subtle">
                     Preview
                   </div>
                   <div className="mt-0.5 text-[13px] font-medium text-fg">{preview}</div>

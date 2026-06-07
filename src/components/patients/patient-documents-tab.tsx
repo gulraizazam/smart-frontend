@@ -160,7 +160,7 @@ export function PatientDocumentsTab({ patientId }: PatientDocumentsTabProps) {
       {/* Upload panel ----------------------------------------------------- */}
       {canUpload && (
       <div className="rounded-xl bg-elevated p-4 ring-1 ring-inset ring-hairline">
-        <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">
+        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
           Upload document
         </div>
 

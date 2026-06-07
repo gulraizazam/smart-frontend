@@ -281,7 +281,7 @@ export default function OrdersPage() {
       {/* Quick-filter preset chips — common date scans operators would
           otherwise rebuild manually. Pure derived state on `created_at`. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Quick filters
         </span>
         <PresetChip
@@ -373,7 +373,7 @@ export default function OrdersPage() {
                           <span className="truncate text-[13px] font-medium text-fg">
                             {row.patient_name || (row.employee_id ? `#${row.employee_id}` : '—')}
                           </span>
-                          <Badge variant="neutral" className="shrink-0 text-[10px]">
+                          <Badge variant="neutral" className="shrink-0 text-[11px]">
                             Employee
                           </Badge>
                         </div>

@@ -498,7 +498,7 @@ function KpiTile({
           : 'border-l-accent-cyan';
   return (
     <Card className={cn('border-l-4 px-3 py-2.5', accent)}>
-      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
       <div className="mt-0.5 truncate text-[18px] font-semibold tabular-nums text-fg">{value}</div>
       {sub && <div className="mt-0.5 text-[11px] text-fg-subtle">{sub}</div>}
     </Card>
