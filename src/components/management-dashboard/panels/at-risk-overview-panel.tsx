@@ -88,12 +88,11 @@ export function AtRiskOverviewPanel() {
         title="At-Risk Patients"
         subtitle={
           data ? (
-            <span title="At-risk = patients overdue vs their usual visit gap (last seen within 90 days), plus patients with abandoned packages active in the last 6 months.">
-
+            <span title="At-risk = overdue vs their usual visit gap (seen within 90 days), OR unused prepaid packages (last 12 months), OR a recent no-show / cancellation (last 3 months).">
               {data.pool_total.toLocaleString()}{' '}
               {singleBranchId !== null
-                ? 'at-risk patients · last 6mo'
-                : 'patients across all branches · last 6mo'}
+                ? 'at-risk cases'
+                : 'at-risk cases across all branches'}
             </span>
           ) : undefined
         }

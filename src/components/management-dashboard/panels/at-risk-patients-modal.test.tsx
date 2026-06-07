@@ -68,5 +68,7 @@ describe('AtRiskPatientsModal money headers', () => {
     expect(await screen.findByText('Collectable')).toBeInTheDocument();
     expect(screen.getByText('Prepaid at risk')).toBeInTheDocument();
     expect(screen.queryByText('Recoverable')).not.toBeInTheDocument();
+    // Subtitle no longer claims a single (inaccurate) "last 6mo" window.
+    expect(screen.queryByText(/last 6mo/i)).not.toBeInTheDocument();
   });
 });
