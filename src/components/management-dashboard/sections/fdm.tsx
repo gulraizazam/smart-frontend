@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { Gated } from '../shared/gated';
 import { ReservedSlot } from '../shared/reserved-slot';
 import { FdmCashPanel } from '../panels/fdm-cash-panel';
+import { TodayActivitiesPanel } from '../panels/today-activities-panel';
 import { FdmTodayStatusBoardPanel } from '../panels/fdm-today-status-board-panel';
 import { FdmNoShowTrendPanel } from '../panels/fdm-no-show-trend-panel';
 import { FdmTargetPacingPanel } from '../panels/fdm-target-pacing-panel';
@@ -96,18 +97,16 @@ export function FdmSection({
   return (
     <FilterContext.Provider value={fdmFilters}>
       <div className="space-y-4">
-        {/* Row 1 — Stats + FDM Cash (compact). Cash sits at the top of
-            the FDM dashboard so the operator's first read is "what's
-            in the till and what's the week looking like". The compact
-            mode collapses the activity tables to a single counts strip
-            so the panel fits in the narrow top-row slot; full activity
-            tables live on the legacy /admin/cashflow/fdm page. */}
+        {/* Row 1 — Stats + Today's Activities. Mirrors the Overview tab's
+            top block, scoped to the FDM's single branch. The Stats panel's
+            breakdown auto-swaps from "Sales by Centre" to "Sales by
+            Practitioner" because the FDM scope is a single branch. */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Gated gate={P.stats}>
-            <StatsPanel showSalesByCentre={false} showRangePicker />
+            <StatsPanel />
           </Gated>
-          <Gated gate={P.cash}>
-            <FdmCashPanel branchId={cashBranchId} compact />
+          <Gated gate={P.todayActivities}>
+            <TodayActivitiesPanel />
           </Gated>
         </div>
 
@@ -129,33 +128,34 @@ export function FdmSection({
           </Gated>
         </div>
 
-        {/* Row 3 — retention surface paired with the at-risk drill.
-            Mirrors Overview Row 3. */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {/* ----------------------------------------------------------------
+            Existing FDM panels below — kept intact and pushed down. Their
+            placement/curation is being decided incrementally.
+            ---------------------------------------------------------------- */}
+
+        {/* client retention rate + branch feedback score, side by side.
+            items-start so each panel hugs its own content instead of the
+            shorter one stretching to match the taller (no vacant gap). */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
           <Gated gate={P.clientRetention}>
             <ClientRetentionRatePanel />
           </Gated>
-          <Gated gate={P.atRisk}>
-            <AtRiskOverviewPanel />
+          <Gated gate={P.branchFeedback}>
+            <BranchFeedbackPanel />
           </Gated>
         </div>
 
-        {/* Row 4 — branch feedback + practitioner utilization. Mirrors
-            Overview Row 4. */}
+        {/* at-risk drill + practitioner utilization */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <Gated gate={P.branchFeedback}>
-            <BranchFeedbackPanel />
+          <Gated gate={P.atRisk}>
+            <AtRiskOverviewPanel />
           </Gated>
           <Gated gate={P.utilization}>
             <UtilizationPanel />
           </Gated>
         </div>
 
-        {/* Row 5 — acquisition-vs-repeat (NewReturning) paired with
-            Today's Status Board. Cash moved up to Row 1 (compact);
-            the status board lives here now since it's still a useful
-            "what's happening today" pulse but doesn't need top-of-fold
-            real estate. */}
+        {/* acquisition-vs-repeat + today's status board */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Gated gate={P.newReturning}>
             <NewReturningPanel />
@@ -165,8 +165,7 @@ export function FdmSection({
           </Gated>
         </div>
 
-        {/* Row 6 — long-horizon retention paired with arrival rates.
-            Mirrors Overview Row 6. */}
+        {/* long-horizon retention + arrival rates */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Gated gate={P.retentionCohorts}>
             <RetentionCohortsPanel />
@@ -176,23 +175,28 @@ export function FdmSection({
           </Gated>
         </div>
 
-        {/* Row 7 — capacity heatmap, full width. Mirrors Overview
-            Row 7. */}
+        {/* capacity heatmap, full width */}
         <div className="grid grid-cols-1 gap-4">
           <Gated gate={P.utilizationHeatmap}>
             <UtilizationHeatmapPanel />
           </Gated>
         </div>
 
-        {/* Row 8 — FDM-only signals: no-show trend + target pacing.
-            No Overview equivalent; both are operational metrics
-            specific to a branch manager's day-to-day. */}
+        {/* FDM-only signals: no-show trend + target pacing */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Gated gate={P.noShowTrend}>
             <FdmNoShowTrendPanel />
           </Gated>
           <Gated gate={P.targetPacing}>
             <FdmTargetPacingPanel />
+          </Gated>
+        </div>
+
+        {/* Branch cash (compact) — brought to the bottom. Full activity
+            tables live on the legacy /admin/cashflow/fdm page. */}
+        <div className="grid grid-cols-1 gap-4">
+          <Gated gate={P.cash}>
+            <FdmCashPanel branchId={cashBranchId} compact />
           </Gated>
         </div>
       </div>

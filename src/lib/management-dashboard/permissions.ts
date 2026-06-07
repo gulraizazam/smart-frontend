@@ -40,6 +40,7 @@ export const DASHBOARD_PERMS = {
   },
   fdm: {
     cash: 'dashboard.fdm.cash.view',
+    todayActivities: 'dashboard.fdm.today_activities.view',
     todayStatusBoard: 'dashboard.fdm.today_status_board.view',
     stats: 'dashboard.fdm.stats.view',
     genderRevenue: 'dashboard.fdm.gender_revenue.view',

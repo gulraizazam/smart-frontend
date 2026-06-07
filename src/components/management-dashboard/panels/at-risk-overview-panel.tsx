@@ -64,15 +64,18 @@ export function AtRiskOverviewPanel() {
       ? data?.top_patients_by_recoverable ?? []
       : data?.top_patients_by_spend ?? [];
 
+  // `recoverable_value` is the COLLECTABLE balance (money owed on undelivered
+  // sessions, net of refunds); `prepaid_unused` is cash already paid for
+  // undelivered sessions (refund exposure). They mean different things and
+  // are shown as two separate figures, never summed.
   const totals = branches.reduce(
     (acc, b) => {
-      acc.recoverable += b.recoverable_value;
+      acc.collectable += b.recoverable_value;
       acc.prepaid += b.prepaid_unused;
-      acc.unbilled += b.unbilled_commitment;
       acc.abandoned_patients += b.abandoned_package_count;
       return acc;
     },
-    { recoverable: 0, prepaid: 0, unbilled: 0, abandoned_patients: 0 },
+    { collectable: 0, prepaid: 0, abandoned_patients: 0 },
   );
 
   const openBranch = (b: { branch_id: number; branch_name: string | null }) => {
@@ -85,8 +88,12 @@ export function AtRiskOverviewPanel() {
         title="At-Risk Patients"
         subtitle={
           data ? (
-            <span title="At-risk = patients whose last visit was 30–60 days ago, plus patients with abandoned packages active in the last 6 months.">
-              {data.pool_total.toLocaleString()} patients across all branches · last 6mo
+            <span title="At-risk = patients overdue vs their usual visit gap (last seen within 90 days), plus patients with abandoned packages active in the last 6 months.">
+
+              {data.pool_total.toLocaleString()}{' '}
+              {singleBranchId !== null
+                ? 'at-risk patients · last 6mo'
+                : 'patients across all branches · last 6mo'}
             </span>
           ) : undefined
         }
@@ -105,9 +112,8 @@ export function AtRiskOverviewPanel() {
         <div className="-mt-3 max-h-[480px] min-h-[480px] overflow-y-auto pr-1">
           <div className="sticky top-0 z-10 bg-elevated pt-1 pb-1">
             <RecoverableStrip
-              totalRecoverable={totals.recoverable}
+              collectable={totals.collectable}
               prepaid={totals.prepaid}
-              unbilled={totals.unbilled}
               abandonedPatients={totals.abandoned_patients}
               isLoading={q.isLoading && !data}
               rightExtra={
@@ -179,16 +185,16 @@ export function AtRiskOverviewPanel() {
  * headline is always above the fold.
  */
 function RecoverableStrip({
-  totalRecoverable,
+  collectable,
   prepaid,
-  unbilled,
   abandonedPatients,
   isLoading,
   rightExtra,
 }: {
-  totalRecoverable: number;
+  /** Balance owed on undelivered sessions (net of refunds) — money to bring in. */
+  collectable: number;
+  /** Cash already paid for undelivered sessions — refund exposure, not income. */
   prepaid: number;
-  unbilled: number;
   abandonedPatients: number;
   isLoading: boolean;
   rightExtra?: React.ReactNode;
@@ -200,7 +206,7 @@ function RecoverableStrip({
       </div>
     );
   }
-  if (totalRecoverable <= 0) return null;
+  if (collectable <= 0 && prepaid <= 0) return null;
 
   return (
     <div
@@ -208,20 +214,19 @@ function RecoverableStrip({
         'relative mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border border-hairline/50 bg-slate-50/60 px-3 py-1.5',
         rightExtra ? 'pr-[10.5rem]' : '',
       )}
-      title={`Total: ${mdCurrencyFull(totalRecoverable)}\nPrepaid: ${mdCurrencyFull(prepaid)}\nUnbilled: ${mdCurrencyFull(unbilled)}\n${abandonedPatients} patients with abandoned packages`}
+      title={`Collectable (owed to us, net of refunds): ${mdCurrencyFull(collectable)}\nPrepaid at risk (cash already paid for unused sessions): ${mdCurrencyFull(prepaid)}\n${abandonedPatients} patients with abandoned packages`}
     >
       <div className="flex items-baseline gap-2">
         <span className="size-1.5 translate-y-[-2px] rounded-full bg-teal-500/70" aria-hidden />
         <span className="text-[9.5px] font-medium uppercase tracking-[0.1em] text-fg-subtle">
-          Recoverable
+          Collectable
         </span>
         <span className="text-[13.5px] font-semibold tabular-nums text-fg">
-          {mdCurrencyCompact(totalRecoverable)}
+          {mdCurrencyCompact(collectable)}
         </span>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2.5 text-[10.5px] text-fg-subtle tabular-nums">
-        <span><span className="font-medium text-fg/85">{mdCurrencyCompact(prepaid)}</span> prepaid</span>
-        <span><span className="font-medium text-fg/85">{mdCurrencyCompact(unbilled)}</span> unbilled</span>
+        <span><span className="font-medium text-fg/85">{mdCurrencyCompact(prepaid)}</span> prepaid at risk</span>
         <span><span className="font-medium text-fg/85">{abandonedPatients.toLocaleString()}</span> patients</span>
       </div>
       {rightExtra && (
