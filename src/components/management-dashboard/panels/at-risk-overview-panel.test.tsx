@@ -79,7 +79,8 @@ describe('AtRiskOverviewPanel subtitle scope', () => {
 
     expect(await screen.findByText(/536/)).toBeInTheDocument();
     expect(screen.queryByText(/across all branches/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/at-risk patients · last 6mo/i)).toBeInTheDocument();
+    expect(screen.getByText(/at-risk cases/i)).toBeInTheDocument();
+    expect(screen.queryByText(/last 6mo/i)).not.toBeInTheDocument();
   });
 
   it('keeps "across all branches" in multi-branch (account-wide) scope', async () => {
@@ -87,7 +88,8 @@ describe('AtRiskOverviewPanel subtitle scope', () => {
 
     render(wrap(<AtRiskOverviewPanel />, []));
 
-    expect(await screen.findByText(/across all branches · last 6mo/i)).toBeInTheDocument();
+    expect(await screen.findByText(/at-risk cases across all branches/i)).toBeInTheDocument();
+    expect(screen.queryByText(/last 6mo/i)).not.toBeInTheDocument();
   });
 });
 

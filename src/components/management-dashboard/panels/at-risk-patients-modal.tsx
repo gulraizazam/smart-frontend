@@ -88,7 +88,7 @@ export function AtRiskPatientsModal({
                 At-Risk Patients
               </DialogTitle>
               <div className="mt-0.5 text-[12px] text-fg-subtle">
-                {branchName ?? '—'} · 1+ slippage signal · last 6mo
+                {branchName ?? '—'} · 1+ slippage signal
               </div>
             </div>
             <div className="flex items-baseline gap-3 whitespace-nowrap text-[11px] text-fg-subtle">
