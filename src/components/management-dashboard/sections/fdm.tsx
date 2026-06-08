@@ -13,9 +13,6 @@ import { Gated } from '../shared/gated';
 import { ReservedSlot } from '../shared/reserved-slot';
 import { FdmCashPanel } from '../panels/fdm-cash-panel';
 import { TodayActivitiesPanel } from '../panels/today-activities-panel';
-import { FdmTodayStatusBoardPanel } from '../panels/fdm-today-status-board-panel';
-import { FdmNoShowTrendPanel } from '../panels/fdm-no-show-trend-panel';
-import { FdmTargetPacingPanel } from '../panels/fdm-target-pacing-panel';
 import { StatsPanel } from '../panels/stats-panel';
 import { ArrivalRatePanel } from '../panels/arrival-rate-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
@@ -141,36 +138,21 @@ export function FdmSection({
           </Gated>
         </div>
 
-        {/* at-risk drill + today's status board */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {/* at-risk drill, full width */}
+        <div className="grid grid-cols-1 gap-4">
           <Gated gate={P.atRisk}>
             <AtRiskOverviewPanel />
           </Gated>
-          <Gated gate={P.todayStatusBoard}>
-            <FdmTodayStatusBoardPanel />
-          </Gated>
         </div>
 
-        {/* arrival rates, full width */}
-        <div className="grid grid-cols-1 gap-4">
+        {/* arrival rate + branch cash (compact), half-width each (matches the
+            Overview cash panel's half-width). items-start so the shorter cash
+            panel hugs its content. Full FDM cash activity tables live on the
+            legacy /admin/cashflow/fdm page. */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
           <Gated gate={P.arrivalRate}>
             <ArrivalRatePanel />
           </Gated>
-        </div>
-
-        {/* FDM-only signals: no-show trend + target pacing */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <Gated gate={P.noShowTrend}>
-            <FdmNoShowTrendPanel />
-          </Gated>
-          <Gated gate={P.targetPacing}>
-            <FdmTargetPacingPanel />
-          </Gated>
-        </div>
-
-        {/* Branch cash (compact) — brought to the bottom. Full activity
-            tables live on the legacy /admin/cashflow/fdm page. */}
-        <div className="grid grid-cols-1 gap-4">
           <Gated gate={P.cash}>
             <FdmCashPanel branchId={cashBranchId} compact />
           </Gated>

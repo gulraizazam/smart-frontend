@@ -17,7 +17,7 @@ describe('dashboard FDM permissions', () => {
     expect(tabHasAccess(['dashboard.overview.stats.view'], 'fdm')).toBe(false);
   });
 
-  it('drops the removed panels (Utilization, New-vs-Returning, Retention Cohorts, Capacity Heatmap) from the FDM gate', () => {
+  it('drops the removed panels (Utilization, New-vs-Returning, Retention Cohorts, Capacity Heatmap, Today Status Board, No-Show Trend, Target Pacing) from the FDM gate', () => {
     // Those panels were removed from the FDM tab, so their fdm permission keys
     // came out of DASHBOARD_PERMS.fdm and no longer gate the tab. (The backend
     // permission rows stay — additive vs crm2.) Re-adding any key fails this.
@@ -26,6 +26,9 @@ describe('dashboard FDM permissions', () => {
       'dashboard.fdm.new_returning.view',
       'dashboard.fdm.retention_cohorts.view',
       'dashboard.fdm.utilization_heatmap.view',
+      'dashboard.fdm.today_status_board.view',
+      'dashboard.fdm.no_show_trend.view',
+      'dashboard.fdm.target_pacing.view',
     ]) {
       expect(DASHBOARD_TAB_GATES.fdm).not.toContain(removed);
     }

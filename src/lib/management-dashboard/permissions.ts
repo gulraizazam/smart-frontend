@@ -41,7 +41,6 @@ export const DASHBOARD_PERMS = {
   fdm: {
     cash: 'dashboard.fdm.cash.view',
     todayActivities: 'dashboard.fdm.today_activities.view',
-    todayStatusBoard: 'dashboard.fdm.today_status_board.view',
     stats: 'dashboard.fdm.stats.view',
     genderRevenue: 'dashboard.fdm.gender_revenue.view',
     salesMomentum: 'dashboard.fdm.sales_momentum.view',
@@ -50,8 +49,6 @@ export const DASHBOARD_PERMS = {
     atRisk: 'dashboard.fdm.at_risk.view',
     clientRetention: 'dashboard.fdm.client_retention.view',
     branchFeedback: 'dashboard.fdm.branch_feedback.view',
-    noShowTrend: 'dashboard.fdm.no_show_trend.view',
-    targetPacing: 'dashboard.fdm.target_pacing.view',
   },
 } as const;
 
