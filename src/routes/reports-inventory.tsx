@@ -23,13 +23,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
-import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 const REPORT_TABS: Array<{ key: InventoryReportType; label: string }> = [
   { key: 'stock', label: 'Stock' },
   { key: 'sales', label: 'Sales' },
   { key: 'doctor-sales', label: 'Doctor Sales' },
   { key: 'addition', label: 'Stock Addition' },
-];
+];
 function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
   const from = new Date(to);
@@ -38,10 +38,10 @@ function defaultDateRange(): { from: string; to: string } {
     from: from.toISOString().slice(0, 10),
     to: to.toISOString().slice(0, 10),
   };
-}
+}
 export default function InventoryReportPage() {
   const { has } = usePermissions();
-  const canView = has('inventory_report_manage');
+  const canView = has('inventory_report_manage');
   const [reportType, setReportType] = useState<InventoryReportType>('stock');
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
@@ -49,22 +49,22 @@ export default function InventoryReportPage() {
   const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [brandId, setBrandId] = useState<string>('');
   const [doctorId, setDoctorId] = useState<string>('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState('');
   const filters = useQuery({
     queryKey: ['reports', 'inventory', 'filters'] as const,
     queryFn: ({ signal }) => fetchInventoryFilters(signal),
     enabled: canView,
-  });
+  });
   const doctorsForCentres = useQuery({
     queryKey: ['reports', 'inventory', 'doctors', centreIds] as const,
     queryFn: ({ signal }) => fetchDoctorsForCentres(centreIds, signal),
     enabled: canView && reportType === 'doctor-sales' && centreIds.length > 0,
     placeholderData: keepPreviousData,
-  });
+  });
   const doctorOptions = useMemo(() => {
     if (centreIds.length > 0) return doctorsForCentres.data ?? [];
     return filters.data?.doctors ?? [];
-  }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
+  }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
   // Drop the chosen doctor when it falls out of the narrowed list.
   useEffect(() => {
     if (!doctorId) return;
@@ -74,11 +74,11 @@ export default function InventoryReportPage() {
     }
     const stillPresent = doctorOptions.some((d) => String(d.id) === doctorId);
     if (!stillPresent && doctorOptions.length > 0) setDoctorId('');
-  }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
+  }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
   const baseReq = () => ({
     centre_id: centreIds,
     date_range: buildDateRange(dateFrom, dateTo),
-  });
+  });
   const stockReq = (): StockRequest => ({
     ...baseReq(),
     brand_id: brandId ? Number(brandId) : null,
@@ -91,7 +91,7 @@ export default function InventoryReportPage() {
   const additionReq = (): AdditionRequest => ({
     ...baseReq(),
     brand_id: brandId ? Number(brandId) : null,
-  });
+  });
   const stockMut = useMutation({
     mutationFn: () => fetchStockReport(stockReq()),
     onError: (e) => toast.error((e as ApiError).message || 'Could not load stock report'),
@@ -107,7 +107,7 @@ export default function InventoryReportPage() {
   const additionMut = useMutation({
     mutationFn: () => fetchAdditionReport(additionReq()),
     onError: (e) => toast.error((e as ApiError).message || 'Could not load addition report'),
-  });
+  });
   const activeMut =
     reportType === 'stock'
       ? stockMut
@@ -115,14 +115,14 @@ export default function InventoryReportPage() {
         ? salesMut
         : reportType === 'doctor-sales'
           ? doctorSalesMut
-          : additionMut;
+          : additionMut;
   // Auto-load when the report type changes.
   useEffect(() => {
     if (!canView || !dateFrom || !dateTo) return;
     activeMut.mutate();
     setSearch('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reportType, canView]);
+  }, [reportType, canView]);
   const clearFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
@@ -131,24 +131,24 @@ export default function InventoryReportPage() {
     setBrandId('');
     setDoctorId('');
     setSearch('');
-  };
+  };
   const hasFilters =
     centreIds.length > 0 ||
     brandId !== '' ||
     doctorId !== '' ||
     search.trim() !== '' ||
     dateFrom !== initial.from ||
-    dateTo !== initial.to;
+    dateTo !== initial.to;
   const showBrand = reportType === 'stock' || reportType === 'addition';
-  const showDoctor = reportType === 'doctor-sales';
+  const showDoctor = reportType === 'doctor-sales';
   const exportBody = (format: 'pdf' | 'excel') => {
     if (reportType === 'stock') return buildStockExportBody(stockReq(), format);
     if (reportType === 'sales') return buildSalesExportBody(salesReq(), format);
     if (reportType === 'doctor-sales')
       return buildDoctorSalesExportBody(doctorSalesReq(), format);
     return buildAdditionExportBody(additionReq(), format);
-  };
-  const exportUrl = `/api/reports/inventory/${reportType}/export`;
+  };
+  const exportUrl = `/api/reports/inventory/${reportType}/export`;
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -160,7 +160,7 @@ export default function InventoryReportPage() {
         </Card>
       </div>
     );
-  }
+  }
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -168,7 +168,7 @@ export default function InventoryReportPage() {
         <p className="text-12p5 text-fg-subtle">
           Stock movement, sales, doctor-attributed sales, and stock additions across centres.
         </p>
-      </div>
+      </div>
       <Card className="px-2 py-1.5">
         <div className="flex flex-wrap gap-1">
           {REPORT_TABS.map((t) => (
@@ -187,7 +187,7 @@ export default function InventoryReportPage() {
             </button>
           ))}
         </div>
-      </Card>
+      </Card>
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <CentresPill
@@ -288,10 +288,10 @@ export default function InventoryReportPage() {
             </Button>
           </div>
         </div>
-      </Card>
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
-      )}
+      )}
       {reportType === 'stock' && (
         <StockResult data={stockMut.data} isPending={stockMut.isPending} search={search} setSearch={setSearch} />
       )}
@@ -306,10 +306,10 @@ export default function InventoryReportPage() {
       )}
     </div>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Stock Report — opening / additions / sold / remaining per product
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function StockResult({
   data,
   isPending,
@@ -326,7 +326,7 @@ function StockResult({
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) => r.product_name.toLowerCase().includes(q));
-  }, [rows, search]);
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -370,11 +370,11 @@ function StockResult({
       </ResultCard>
     </>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Sales Report — orders + payment mode totals
-// ---------------------------------------------------------------------------
-function SalesResult({
+// ---------------------------------------------------------------------------
+export function SalesResult({
   data,
   isPending,
   search,
@@ -396,7 +396,7 @@ function SalesResult({
         r.location_name.toLowerCase().includes(q) ||
         String(r.order_id).includes(q),
     );
-  }, [rows, search]);
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -443,13 +443,48 @@ function SalesResult({
             ))}
           </TableBody>
         </Table>
+        {data && rows.length > 0 && <SalesTotalsBreakdown totals={data.totals} />}
       </ResultCard>
     </>
   );
-}
+}
+
+// Payment-mode breakdown shown under the Sales table — mirrors the General
+// Sales Report's totals panel (Cash / Card / Bank transfer → Total). The
+// figures come straight from the server's `totals` (net revenue summed per
+// payment mode across the whole date range), so they're independent of the
+// client-side search filter on the table above.
+function SalesTotalsBreakdown({ totals }: { totals: SalesResponse['totals'] }) {
+  const cash = Number(totals.cash ?? 0);
+  const card = Number(totals.card ?? 0);
+  const bank = Number(totals.bank_transfer ?? 0);
+  // Prefer the server's overall (net of any adjustments); fall back to the sum.
+  const overall = totals.overall !== undefined ? Number(totals.overall) : cash + card + bank;
+  return (
+    <div className="border-t border-hairline">
+      <dl className="divide-y divide-hairline">
+        <BreakdownRow label="Cash" value={cash} />
+        <BreakdownRow label="Card" value={card} />
+        <BreakdownRow label="Bank transfer" value={bank} />
+        <BreakdownRow label="Total" value={overall} bold />
+      </dl>
+    </div>
+  );
+}
+
+function BreakdownRow({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
+  return (
+    <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-3">
+      <dt className={cn('text-13 text-fg', bold && 'font-semibold')}>{label}</dt>
+      <dd className={cn('text-end text-13 tabular-nums text-fg', bold && 'font-semibold')}>
+        {formatCurrency(value)}
+      </dd>
+    </div>
+  );
+}
 // ---------------------------------------------------------------------------
 // Doctor Sales Report — sales grouped by doctor
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function DoctorSalesResult({
   data,
   isPending,
@@ -466,7 +501,7 @@ function DoctorSalesResult({
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) => r.doctor_name.toLowerCase().includes(q));
-  }, [rows, search]);
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -500,7 +535,7 @@ function DoctorSalesResult({
       </ResultCard>
     </>
   );
-}
+}
 function DoctorSalesGroup({ doctor }: { doctor: DoctorSalesResponse['rows'][number] }) {
   const products = doctor.product_sales;
   if (products.length === 0) {
@@ -537,10 +572,10 @@ function DoctorSalesGroup({ doctor }: { doctor: DoctorSalesResponse['rows'][numb
       </TableRow>
     </>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Addition Report — stock-IN events
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function AdditionResult({
   data,
   isPending,
@@ -559,7 +594,7 @@ function AdditionResult({
     return rows.filter(
       (r) => r.product_name.toLowerCase().includes(q) || r.location_name.toLowerCase().includes(q),
     );
-  }, [rows, search]);
+  }, [rows, search]);
   return (
     <>
       <ResultCard
@@ -599,10 +634,10 @@ function AdditionResult({
       </ResultCard>
     </>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Shared bits
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function ResultCard({
   title,
   icon: Icon,
@@ -641,7 +676,7 @@ function ResultCard({
       {children}
     </Card>
   );
-}
+}
 function SkeletonRows({ columns }: { columns: number }) {
   return (
     <>
@@ -656,7 +691,7 @@ function SkeletonRows({ columns }: { columns: number }) {
       ))}
     </>
   );
-}
+}
 function EmptyRow({ columns, search, fallback }: { columns: number; search: string; fallback: string }) {
   return (
     <TableRow>
@@ -665,7 +700,7 @@ function EmptyRow({ columns, search, fallback }: { columns: number; search: stri
       </TableCell>
     </TableRow>
   );
-}
+}
 function FilterSelect({
   icon: Icon,
   label,
@@ -702,4 +737,4 @@ function FilterSelect({
       </select>
     </label>
   );
-}
+}

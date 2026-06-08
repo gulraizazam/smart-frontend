@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -15,12 +16,16 @@ import type { ReactNode } from 'react';
  *     always editable (the after-arrived perm doesn't apply yet).
  */
 
-const showMock = vi.fn();
+const { showMock, createMock, apiPostMock } = vi.hoisted(() => ({
+  showMock: vi.fn(),
+  createMock: vi.fn(),
+  apiPostMock: vi.fn(),
+}));
 
 vi.mock('@/lib/consultations-api', () => ({
   consultationsApi: {
     show: (...a: unknown[]) => showMock(...a),
-    create: vi.fn(),
+    create: (...a: unknown[]) => createMock(...a),
     update: vi.fn(),
   },
 }));
@@ -41,7 +46,7 @@ vi.mock('@/lib/lookups', () => ({
 }));
 
 vi.mock('@/lib/api', () => ({
-  api: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
+  api: { get: vi.fn(), post: (...a: unknown[]) => apiPostMock(...a), put: vi.fn() },
   ApiError: class ApiError extends Error {
     fieldErrors: Record<string, string[]> = {};
   },
@@ -63,6 +68,15 @@ vi.mock('@/lib/permissions', () => ({
 }));
 
 import { ConsultationFormDialog } from './consultation-form-dialog';
+
+// Shared spies accumulate calls across tests — reset so per-test call-count
+// assertions (e.g. createMock toHaveBeenCalledTimes) are accurate.
+beforeEach(() => {
+  showMock.mockReset();
+  createMock.mockReset();
+  apiPostMock.mockReset();
+  hasMock.mockReset();
+});
 
 function wrap(children: ReactNode) {
   const qc = new QueryClient({
@@ -202,5 +216,117 @@ describe('ConsultationFormDialog — after-arrival per-field gates', () => {
     expect(
       screen.queryByText(/Consultation is already (arrived|converted)/i),
     ).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Create-mode phone lookup. The phone field hits /api/appointments/load/lead
+ * and prefills from the match. The new behaviour: a match can be an existing
+ * LEAD (no patient row yet) — it must prefill, suppress new_patient, and the
+ * submit must carry `lead_id` (and NO patient_id) so the backend links the
+ * consultation to that lead instead of minting a duplicate.
+ */
+describe('ConsultationFormDialog — create-mode phone lookup', () => {
+  function renderCreate() {
+    hasMock.mockReturnValue(true);
+    return render(
+      wrap(<ConsultationFormDialog mode="create" open onOpenChange={() => {}} />),
+    );
+  }
+
+  // service_id is required-positive in the zod schema; pick the mocked
+  // category so handleSubmit's validation passes and reaches the payload.
+  function pickService() {
+    // The category control is a controlled <Select> (Controller) — its hidden
+    // native select carries id="c-service" (no name attribute).
+    const sel = document.querySelector<HTMLSelectElement>('select#c-service');
+    if (!sel) throw new Error('service select not mounted');
+    fireEvent.change(sel, { target: { value: '10' } });
+  }
+
+  it('prefills from a lead-only match (no patient) and shows "Found"', async () => {
+    apiPostMock.mockResolvedValue({
+      status: 0,
+      patient_id: null,
+      lead_id: 55,
+      name: 'Lead Person',
+      email: 'lead@example.com',
+      gender: '1',
+    });
+
+    const user = userEvent.setup();
+    renderCreate();
+
+    await user.type(screen.getByLabelText(/Phone/), '03001234567');
+
+    await waitFor(
+      () => expect(screen.getByText(/Found/)).toBeInTheDocument(),
+      { timeout: 2000 },
+    );
+    expect((screen.getByLabelText(/Name/) as HTMLInputElement).value).toBe('Lead Person');
+    // The lead match is NOT treated as a brand-new patient.
+    expect(screen.queryByText(/No patient on this number/i)).not.toBeInTheDocument();
+  });
+
+  it('submits lead_id and NO patient_id for a lead-only match', async () => {
+    apiPostMock.mockResolvedValue({
+      status: 0,
+      patient_id: null,
+      lead_id: 55,
+      name: 'Lead Person',
+      gender: '1',
+    });
+
+    const user = userEvent.setup();
+    renderCreate();
+
+    await user.type(screen.getByLabelText(/Phone/), '03001234567');
+    await waitFor(() => expect(screen.getByText(/Found/)).toBeInTheDocument(), { timeout: 2000 });
+    pickService();
+
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    const payload = createMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.lead_id).toBe(55);
+    expect('patient_id' in payload).toBe(false);
+  });
+
+  it('still carries patient_id (and lead_id) when an existing patient matches', async () => {
+    apiPostMock.mockResolvedValue({
+      status: 0,
+      patient_id: 42,
+      lead_id: 7,
+      name: 'Pat Patient',
+      gender: '2',
+    });
+
+    const user = userEvent.setup();
+    renderCreate();
+
+    await user.type(screen.getByLabelText(/Phone/), '03002223333');
+    await waitFor(() => expect(screen.getByText(/Found/)).toBeInTheDocument(), { timeout: 2000 });
+    pickService();
+
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    const payload = createMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.patient_id).toBe(42);
+    expect(payload.lead_id).toBe(7);
+  });
+
+  it('treats no match (status 1) as a new patient', async () => {
+    apiPostMock.mockResolvedValue({ status: 1 });
+
+    const user = userEvent.setup();
+    renderCreate();
+
+    await user.type(screen.getByLabelText(/Phone/), '03009990000');
+
+    await waitFor(
+      () => expect(screen.getByText(/No patient on this number/i)).toBeInTheDocument(),
+      { timeout: 2000 },
+    );
   });
 });

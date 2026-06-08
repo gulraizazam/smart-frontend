@@ -148,6 +148,28 @@ describe('filterNavByPermissions', () => {
     }
   });
 
+  /**
+   * Gender-wise Sales is a tab inside General Sales Report, so the standalone
+   * "Gender-wise Sales Report" sidebar entry was removed as redundant. Its
+   * route (/reports/gender-wise-sales) stays wired for deep links, but the
+   * menu shows only General Sales Report. Pinned so a merge can't re-add it.
+   */
+  it('does not list a standalone Gender-wise Sales Report entry (folded into General Sales)', () => {
+    const filtered = filterNavByPermissions(
+      NAV,
+      (g) => g === 'finance_general_revenue_reports_manage',
+    );
+    const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
+    expect(reports).toBeTruthy();
+    if (reports?.type === 'group') {
+      const labels = reports.group.items
+        .filter((i) => !isSubsection(i))
+        .map((i) => (i as { label: string }).label);
+      expect(labels).toContain('General Sales Report');
+      expect(labels).not.toContain('Gender-wise Sales Report');
+    }
+  });
+
   it('prunes the entire Reports group when the user has no report gates', () => {
     const filtered = filterNavByPermissions(NAV, (g) => g === 'patients.card.view');
     expect(

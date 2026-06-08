@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveLeadLockState } from './lead-lock';
+import { deriveLeadLockState, lockedStatusNames } from './lead-lock';
 
 /**
  * Pin the lead-detail dropdown lock policy. The helper is a pure
@@ -43,5 +43,49 @@ describe('deriveLeadLockState', () => {
     expect(deriveLeadLockState({ is_arrived: '1' }).locked).toBe(true);
     expect(deriveLeadLockState({ is_arrived: 0 }).locked).toBe(false);
     expect(deriveLeadLockState({ is_arrived: '0' }).locked).toBe(false);
+  });
+});
+
+/**
+ * Pin the list-row variant: datatable rows carry only the status NAME, so
+ * the row action resolves its lock by matching that name against the flagged
+ * statuses in the `/api/leads/lead_statuses` payload. This is what stops the
+ * row "change status" button from offering a change on a booked/converted
+ * lead — exactly the lock the detail drawer already applies.
+ */
+describe('lockedStatusNames', () => {
+  const statuses = [
+    { text: 'Open' },
+    { text: 'Contacted' },
+    { text: 'Booked', is_booked: 1 },
+    { text: 'Arrived', is_arrived: '1' },
+    { text: 'Converted', is_converted: true },
+    { text: 'Junk', is_junk: 1 },
+  ];
+
+  it('collects only the names of booked / arrived / converted statuses', () => {
+    const set = lockedStatusNames(statuses);
+    expect(set.has('Booked')).toBe(true);
+    expect(set.has('Arrived')).toBe(true);
+    expect(set.has('Converted')).toBe(true);
+  });
+
+  it('leaves editable (and junk) statuses out of the locked set', () => {
+    const set = lockedStatusNames(statuses);
+    expect(set.has('Open')).toBe(false);
+    expect(set.has('Contacted')).toBe(false);
+    // Junk is locked out of the *quick-change options* separately; it is
+    // not part of the booked/arrived/converted lock policy.
+    expect(set.has('Junk')).toBe(false);
+  });
+
+  it('returns an empty set for null / undefined / empty input', () => {
+    expect(lockedStatusNames(null).size).toBe(0);
+    expect(lockedStatusNames(undefined).size).toBe(0);
+    expect(lockedStatusNames([]).size).toBe(0);
+  });
+
+  it('ignores flagged rows that have no name to match against', () => {
+    expect(lockedStatusNames([{ is_booked: 1 }]).size).toBe(0);
   });
 });

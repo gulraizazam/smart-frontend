@@ -24,8 +24,9 @@ import { api, ApiError, downloadBlob } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
-import { deriveLeadLockState } from '@/lib/lead-lock';
+import { deriveLeadLockState, lockedStatusNames } from '@/lib/lead-lock';
 import { formatPhone, formatTableDate } from '@/lib/format';
+import { PhoneLink } from '@/components/ui/phone-link';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
@@ -340,11 +341,35 @@ export default function LeadsPage() {
     () => rawStatusArr.filter((s) => !s.is_booked && !s.is_arrived && !s.is_converted && !s.is_junk),
     [rawStatusArr],
   );
+  // A lead already sitting on a system-managed status (booked / arrived /
+  // converted) is locked in the detail drawer — the row action must honour
+  // the same lock instead of silently offering a change the backend rejects.
+  // Datatable rows expose only the status NAME, so match against the flagged
+  // names from the statuses payload. (junk has its own dedicated action.)
+  const lockedNames = useMemo(() => lockedStatusNames(rawStatusArr), [rawStatusArr]);
 
   const quickStatusChange = useMutation({
     mutationFn: ({ leadId, statusId }: { leadId: number | string; statusId: number }) =>
       api.put('/api/leads/storeleadstatus', { id: leadId, lead_status_parent_id: statusId }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      toast.success('Status updated.');
+    },
+    // The name-based lock keeps users out of this path under normal use,
+    // but it relies on the async statuses payload to resolve flags. If
+    // that hasn't loaded (or a status name doesn't match), the change
+    // reaches the backend, which rejects locked leads with a 422 (e.g.
+    // "Lead is already marked as Converted."). Surface that message —
+    // pre-fix it was swallowed and the row looked like it had changed.
+    onError: (err) => {
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Could not change status.';
+      toast.error(message);
+    },
   });
 
   const rows = leads.data?.data ?? [];
@@ -522,9 +547,11 @@ export default function LeadsPage() {
                       <div className="min-w-0">
                         <div className="truncate text-13 font-medium text-fg">{lead.name || 'Unnamed lead'}</div>
                         {lead.phone && (
-                          <div className="mt-0.5 flex items-center gap-1 text-11p5 text-fg-subtle nums-tabular">
-                            <Phone className="size-3 shrink-0" /> {formatPhone(lead.phone)}
-                          </div>
+                          <PhoneLink
+                            phone={formatPhone(lead.phone)}
+                            copyValue={lead.phone}
+                            className="mt-0.5 text-11p5 text-fg-subtle"
+                          />
                         )}
                       </div>
                     </div>
@@ -570,14 +597,17 @@ export default function LeadsPage() {
                         label="View lead"
                         onClick={() => setOpenLeadId(lead.id)}
                       />
-                      {canUpdateStatus && (
+                      {canUpdateStatus && (() => {
+                        const statusLocked =
+                          !!lead.lead_status_id && lockedNames.has(lead.lead_status_id);
+                        return (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button
                               type="button"
-                              aria-label="Update status"
-                              title="Update status"
-                              disabled={quickStatusOptions.length === 0 || quickStatusChange.isPending}
+                              aria-label={statusLocked ? 'Status locked' : 'Update status'}
+                              title={statusLocked ? 'Status locked' : 'Update status'}
+                              disabled={statusLocked || quickStatusOptions.length === 0 || quickStatusChange.isPending}
                               className={cn(
                                 'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
                                 'hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
@@ -601,7 +631,8 @@ export default function LeadsPage() {
                             ))}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      )}
+                        );
+                      })()}
                       {canEdit && (
                         <RowIconAction
                           icon={Pencil}
@@ -1139,9 +1170,11 @@ function LeadDrawer({
           {lead?.name || (detail.isLoading ? <Skeleton className="h-6 w-40" /> : 'Untitled')}
         </h2>
         {lead?.phone && (
-          <div className="mt-1 flex items-center gap-1 text-12p5 text-fg-muted nums-tabular">
-            <Phone className="size-3" /> {formatPhone(lead.phone)}
-          </div>
+          <PhoneLink
+            phone={formatPhone(lead.phone)}
+            copyValue={lead.phone}
+            className="mt-1 text-12p5 text-fg-muted"
+          />
         )}
         {lead && (
           <div className="mt-2 flex items-center gap-2">
