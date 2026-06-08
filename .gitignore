@@ -14,6 +14,7 @@ test-results/
 
 # Claude Code personal/local settings (machine-specific, not shared)
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
 
 # test-sync gate working state (session-scoped, not source of record)
 .claude/test-sync-touched
