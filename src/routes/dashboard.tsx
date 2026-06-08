@@ -127,7 +127,10 @@ export default function DashboardPage() {
     <ManagementFiltersProvider>
       <div className="mx-auto max-w-[1500px] space-y-4 px-4 py-4 sm:px-6 lg:px-8">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {section && availableTabs.length > 0 && (
+          {/* Tab switcher only when the user can reach MORE THAN ONE tab —
+              with a single accessible tab there's nothing to switch to, so
+              the bar is hidden and that tab's content renders on its own. */}
+          {section && availableTabs.length > 1 && (
             <Tabs value={section} onValueChange={(v) => setSection(v as DashboardSection)}>
               <TabsList>
                 {availableTabs.includes('overview') && (

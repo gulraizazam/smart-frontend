@@ -21,13 +21,9 @@ import { ArrivalRatePanel } from '../panels/arrival-rate-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
 import { SalesMomentumPanel } from '../panels/sales-momentum-panel';
 import { AvgValuesPanel } from '../panels/avg-values-panel';
-import { NewReturningPanel } from '../panels/new-returning-panel';
 import { AtRiskOverviewPanel } from '../panels/at-risk-overview-panel';
 import { ClientRetentionRatePanel } from '../panels/client-retention-rate-panel';
 import { BranchFeedbackPanel } from '../panels/branch-feedback-panel';
-import { UtilizationPanel } from '../panels/utilization-panel';
-import { UtilizationHeatmapPanel } from '../panels/utilization-heatmap-panel';
-import { RetentionCohortsPanel } from '../panels/retention-cohorts-panel';
 
 const P = DASHBOARD_PERMS.fdm;
 
@@ -145,40 +141,20 @@ export function FdmSection({
           </Gated>
         </div>
 
-        {/* at-risk drill + practitioner utilization */}
+        {/* at-risk drill + today's status board */}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Gated gate={P.atRisk}>
             <AtRiskOverviewPanel />
-          </Gated>
-          <Gated gate={P.utilization}>
-            <UtilizationPanel />
-          </Gated>
-        </div>
-
-        {/* acquisition-vs-repeat + today's status board */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <Gated gate={P.newReturning}>
-            <NewReturningPanel />
           </Gated>
           <Gated gate={P.todayStatusBoard}>
             <FdmTodayStatusBoardPanel />
           </Gated>
         </div>
 
-        {/* long-horizon retention + arrival rates */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <Gated gate={P.retentionCohorts}>
-            <RetentionCohortsPanel />
-          </Gated>
+        {/* arrival rates, full width */}
+        <div className="grid grid-cols-1 gap-4">
           <Gated gate={P.arrivalRate}>
             <ArrivalRatePanel />
-          </Gated>
-        </div>
-
-        {/* capacity heatmap, full width */}
-        <div className="grid grid-cols-1 gap-4">
-          <Gated gate={P.utilizationHeatmap}>
-            <UtilizationHeatmapPanel />
           </Gated>
         </div>
 
