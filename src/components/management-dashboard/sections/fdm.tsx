@@ -138,21 +138,20 @@ export function FdmSection({
           </Gated>
         </div>
 
-        {/* at-risk drill, full width */}
-        <div className="grid grid-cols-1 gap-4">
+        {/* at-risk drill + arrival rate, half-width each (no full-width
+            sections on FDM). items-start so each hugs its own height. */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
           <Gated gate={P.atRisk}>
             <AtRiskOverviewPanel />
           </Gated>
-        </div>
-
-        {/* arrival rate + branch cash (compact), half-width each (matches the
-            Overview cash panel's half-width). items-start so the shorter cash
-            panel hugs its content. Full FDM cash activity tables live on the
-            legacy /admin/cashflow/fdm page. */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
           <Gated gate={P.arrivalRate}>
             <ArrivalRatePanel />
           </Gated>
+        </div>
+
+        {/* branch cash (compact), half-width at the bottom. Full FDM cash
+            activity tables live on the legacy /admin/cashflow/fdm page. */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Gated gate={P.cash}>
             <FdmCashPanel branchId={cashBranchId} compact />
           </Gated>
