@@ -25,11 +25,13 @@ const P = DASHBOARD_PERMS.overview;
  * to. The grid layout fills any gaps — a paired row with one hidden
  * side renders as a single-column row naturally.
  *
- * Rows 1–3 (Stats, KPI strip, Retention/At-risk) mount eagerly — they're
- * above the fold. Rows 4–7 are wrapped in `<LazyMount>` *inside* `<Gated>`
- * so they (and the ~half-dozen API calls inside them) only fetch once the
- * user scrolls them near the viewport. Keeping LazyMount inside Gated means
- * a permission-hidden panel reserves no placeholder space.
+ * Rows 1–2 (Stats + KPI strip) mount eagerly — they're above the fold.
+ * Rows 3–7 are wrapped in `<LazyMount>` *inside* `<Gated>` so they (and the
+ * API calls inside them) only fetch once the user scrolls them near the
+ * viewport. Row 3 (Retention + At-Risk) is deferred too: At-Risk is the
+ * dashboard's heaviest endpoint (~46 queries), so it must not block the
+ * initial paint. Keeping LazyMount inside Gated means a permission-hidden
+ * panel reserves no placeholder space.
  */
 export function OverviewSection() {
   return (
@@ -50,8 +52,8 @@ export function OverviewSection() {
 
       {/* Retention surface paired with the at-risk drill. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.clientRetention}><ClientRetentionRatePanel /></Gated>
-        <Gated gate={P.atRisk}><AtRiskOverviewPanel /></Gated>
+        <Gated gate={P.clientRetention}><LazyMount className="min-h-[360px]"><ClientRetentionRatePanel /></LazyMount></Gated>
+        <Gated gate={P.atRisk}><LazyMount className="min-h-[420px]"><AtRiskOverviewPanel /></LazyMount></Gated>
       </div>
 
       {/* People-quality signals: branch feedback alongside practitioner utilization. */}
