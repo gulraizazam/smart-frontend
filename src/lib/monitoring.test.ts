@@ -55,10 +55,10 @@ describe('initMonitoring', () => {
 });
 
 describe('beforeSend — PII + noise gate', () => {
-  it('drops expected ApiError statuses (401/403/422/429), keeps 5xx', async () => {
+  it('drops expected ApiError statuses (401/403/419/422/429), keeps 5xx', async () => {
     const { __beforeSend, apiError } = await loadFresh('x');
     const evt = () => ({ exception: { values: [] } });
-    for (const s of [401, 403, 422, 429]) {
+    for (const s of [401, 403, 419, 422, 429]) {
       expect(__beforeSend(evt() as never, { originalException: apiError(s) } as never)).toBeNull();
     }
     expect(__beforeSend(evt() as never, { originalException: apiError(500) } as never)).not.toBeNull();
@@ -119,9 +119,9 @@ describe('captureError', () => {
 });
 
 describe('isExpectedApiError', () => {
-  it('true for 401/403/422/429; false for 5xx and non-ApiError', async () => {
+  it('true for 401/403/419/422/429; false for 5xx and non-ApiError', async () => {
     const { isExpectedApiError, apiError } = await loadFresh('x');
-    for (const s of [401, 403, 422, 429]) expect(isExpectedApiError(apiError(s))).toBe(true);
+    for (const s of [401, 403, 419, 422, 429]) expect(isExpectedApiError(apiError(s))).toBe(true);
     expect(isExpectedApiError(apiError(500))).toBe(false);
     expect(isExpectedApiError(new Error('x'))).toBe(false);
     expect(isExpectedApiError(null)).toBe(false);

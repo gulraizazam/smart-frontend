@@ -189,10 +189,12 @@ let csrfPromise: Promise<void> | null = null;
 /**
  * Ensure the XSRF-TOKEN cookie is present before a mutating cookie-mode
  * call. Idempotent — multiple callers in the same tick share one fetch.
+ * Pass `force` to re-seed even when a cookie already exists — used to
+ * recover from a stale token that Laravel rejected with a 419.
  */
-function ensureCsrfCookie(): Promise<void> {
+function ensureCsrfCookie(force = false): Promise<void> {
   if (AUTH_MODE !== 'cookie') return Promise.resolve();
-  if (readCookie('XSRF-TOKEN')) return Promise.resolve();
+  if (!force && readCookie('XSRF-TOKEN')) return Promise.resolve();
   if (csrfPromise) return csrfPromise;
   csrfPromise = fetch(`${BASE_URL}/sanctum/csrf-cookie`, {
     credentials: 'include',
@@ -312,6 +314,21 @@ async function requestOnce<T>(
     // Non-JSON response — fall through to status-based error.
   }
 
+  // A 419 on a cookie-mode write means the XSRF-TOKEN cookie went stale
+  // (the Laravel session aged out while the tab sat idle) — the CSRF
+  // middleware rejects it as "CSRF token mismatch". Re-seed a fresh token
+  // and replay the write once before surfacing it; the common case is a
+  // long-idle tab whose session is still valid.
+  if (
+    res.status === 419 &&
+    AUTH_MODE === 'cookie' &&
+    allowRefresh &&
+    MUTATING_METHODS.has(method.toUpperCase())
+  ) {
+    await ensureCsrfCookie(true);
+    return requestOnce<T>(method, path, opts, false);
+  }
+
   if (res.status === 401 && AUTH_MODE === 'passport' && allowRefresh) {
     const refreshed = await refreshPassportTokens();
     if (refreshed) {
@@ -319,7 +336,9 @@ async function requestOnce<T>(
     }
   }
 
-  if (res.status === 401) {
+  // 401 (no/expired auth) or a 419 that survived the re-seed (session
+  // truly dead) → drop the user to login rather than leaving them stuck.
+  if (res.status === 401 || res.status === 419) {
     window.dispatchEvent(new CustomEvent('auth:expired'));
   }
 
