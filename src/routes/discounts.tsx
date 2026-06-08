@@ -81,6 +81,17 @@ export default function DiscountsPage() {
   // turns the API 403 into a clean no-permission card.
   const { has: hasPermission } = usePermissions();
   const canView = hasPermission('discounts.list.view');
+  // Row-action gates mirror the server gates exactly (`discounts.edit` /
+  // `discounts.destroy`). The per-response `perms` from the datatable used
+  // a lenient `!== false` check that left the Edit/Delete affordances
+  // visible whenever the flag was absent — so a role like Operations (view +
+  // activate/deactivate, but no edit/delete) could open an Edit dialog whose
+  // prefill the server then 403s, leaving a blank, unsavable form. Gate on
+  // the authoritative per-user permission list instead (super-admins still
+  // short-circuit via `usePermissions`), so the button never shows unless
+  // the server would actually allow the action.
+  const canEdit = hasPermission('discounts.edit');
+  const canDelete = hasPermission('discounts.destroy');
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -372,10 +383,10 @@ export default function DiscountsPage() {
                           onClick={() => setAllocateId(row.id)}
                         />
                       )}
-                      {perms.edit !== false && (
+                      {canEdit && (
                         <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
                       )}
-                      {perms.delete !== false && (
+                      {canDelete && (
                         <RowIconAction
                           icon={Trash2}
                           label={inUse ? `Can't delete — applied to ${plansUsing} ${plansUsing === 1 ? 'plan' : 'plans'}` : 'Delete'}
@@ -439,14 +450,18 @@ export default function DiscountsPage() {
                       onClick={() => setAllocateId(row.id)}
                     />
                   )}
-                  <MobileActionBtn icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
-                  <MobileActionBtn
-                    icon={Trash2}
-                    label="Delete"
-                    destructive
-                    disabled={inUse}
-                    onClick={() => setDeleteTarget(row)}
-                  />
+                  {canEdit && (
+                    <MobileActionBtn icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
+                  )}
+                  {canDelete && (
+                    <MobileActionBtn
+                      icon={Trash2}
+                      label="Delete"
+                      destructive
+                      disabled={inUse}
+                      onClick={() => setDeleteTarget(row)}
+                    />
+                  )}
                 </div>
               </div>
             </div>
