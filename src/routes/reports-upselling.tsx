@@ -81,6 +81,32 @@ export function collectedRatio(bookedInMonth: number, collected: number): number
   return bookedInMonth > 0 ? Math.round((collected / bookedInMonth) * 100) : null;
 }
 
+/**
+ * Per-row drill-down links for the loaded month/centres.
+ *   • doctorHref → upsold-services detail. That page is date-range based, so we
+ *     pass the month's first/last day. This is what "click a doctor" should
+ *     open — the services they upsold (the collected ledger, the old target,
+ *     is empty until cash arrives, which is why it opened blank).
+ *   • collectedHref → cash-collected ledger (month based).
+ */
+export function upsellDrilldownLinks(applied: { month: string; centreIds: number[] }): {
+  doctorHref: (doctorId: number) => string;
+  collectedHref: (doctorId: number) => string;
+} {
+  const { from, to } = monthRange(applied.month);
+  const detail = new URLSearchParams({ from, to });
+  const collected = new URLSearchParams({ month: applied.month });
+  if (applied.centreIds.length > 0) {
+    const centres = applied.centreIds.join(',');
+    detail.set('centres', centres);
+    collected.set('centres', centres);
+  }
+  return {
+    doctorHref: (id) => `/reports/upselling/doctor/${id}?${detail.toString()}`,
+    collectedHref: (id) => `/reports/upselling/collected/${id}?${collected.toString()}`,
+  };
+}
+
 /** Rank doctors for the report — highest Collected first (the payout basis). */
 export function rankByCollected<T extends { collected_amount: number }>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) => Number(b.collected_amount) - Number(a.collected_amount));
@@ -133,6 +159,9 @@ export default function DoctorUpsellingReportPage() {
     const max = rows.reduce((m, r) => Math.max(m, Number(r.collected_amount ?? 0)), 0);
     return { collectedTotal, bookedTotal, max };
   }, [rows]);
+
+  // Drill-down links share the loaded month/centres for every row.
+  const links = useMemo(() => upsellDrilldownLinks(applied), [applied]);
 
   // Export = the upselling SALES (Booked) breakdown for what's currently loaded.
   const exportPayload = () => {
@@ -265,15 +294,12 @@ export default function DoctorUpsellingReportPage() {
             {visible.map((r, i) => {
               const pct = totals.max > 0 ? (Number(r.collected_amount) / totals.max) * 100 : 0;
               const ratio = collectedRatio(r.booked_in_month, r.collected_amount);
-              const params = new URLSearchParams();
-              params.set('month', applied.month);
-              if (applied.centreIds.length > 0) params.set('centres', applied.centreIds.join(','));
               return (
                 <TableRow key={r.doctor_id}>
                   <TableCell className="py-2 pl-4 text-12 tabular-nums text-fg-subtle">{i + 1}</TableCell>
                   <TableCell className="text-13 font-medium text-fg">
                     <Link
-                      to={`/reports/upselling/collected/${r.doctor_id}?${params.toString()}`}
+                      to={links.doctorHref(r.doctor_id)}
                       className="text-accent-cyan hover:underline"
                     >
                       {r.doctor_name}
@@ -284,7 +310,13 @@ export default function DoctorUpsellingReportPage() {
                     {formatCurrency(r.booked_in_month)}
                   </TableCell>
                   <TableCell className="text-end text-13 font-semibold tabular-nums text-fg">
-                    {formatCurrency(r.collected_amount)}
+                    {/* Collected → cash-collected ledger for the loaded month. */}
+                    <Link
+                      to={links.collectedHref(r.doctor_id)}
+                      className="hover:text-accent-cyan hover:underline"
+                    >
+                      {formatCurrency(r.collected_amount)}
+                    </Link>
                   </TableCell>
                   <TableCell className="pr-4 text-end text-12p5 tabular-nums text-fg-subtle">
                     {ratio !== null ? `${ratio}%` : '—'}

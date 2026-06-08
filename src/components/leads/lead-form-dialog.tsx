@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Loader2, UserRound } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
+import { useAssignedCentres } from '@/lib/use-assigned-centres';
 import {
   Dialog,
   DialogContent,
@@ -104,6 +105,13 @@ interface LeadFormDialogProps {
 }
 
 export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDialogProps) {
+  // The user's ACL-scoped centres — mirrors the backend ResourceScopeResolver
+  // (null = company-wide, array = explicit subset). The lead list only shows
+  // leads whose location_id is in this set, so the centre picker must offer
+  // the SAME set: otherwise a user picks a centre they aren't assigned to, the
+  // lead saves fine, and then vanishes from their (correctly scoped) list.
+  const { ids: assignedCentreIds } = useAssignedCentres();
+
   // Single fetch for all primary lookups.
   const formData = useQuery({
     queryKey: ['leads', 'create-form-data'],
@@ -292,7 +300,15 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
   const statuses = optionsFrom(formData.data?.lead_statuses)
     .filter((s) => !flaggedStatusIds.has(String(s.value)));
   const employees = optionsFrom(formData.data?.employees);
-  const centresOpts = optionsFrom(centres.data?.dropdown);
+  // Scope the city's centres to the user's assigned set (null = company-wide,
+  // show all). Keeps the picker in lock-step with the list's branch scoping so
+  // every lead created here is visible to its creator.
+  const centresOpts = useMemo(() => {
+    const all = optionsFrom(centres.data?.dropdown);
+    if (!assignedCentreIds) return all;
+    const allowed = new Set(assignedCentreIds.map(String));
+    return all.filter((c) => allowed.has(c.value));
+  }, [centres.data?.dropdown, assignedCentreIds]);
   const childServicesOpts = optionsFrom(childServices.data?.dropdown);
 
   const isLoading = (mode === 'edit' && detail.isLoading) || formData.isLoading;
