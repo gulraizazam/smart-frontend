@@ -124,3 +124,75 @@ describe('api client — envelope unwrapping', () => {
     expect(call[1].body).toBe(JSON.stringify({ name: 'X', phone: '0301' }));
   });
 });
+
+// Cookie-auth CSRF recovery. The shared test env forces VITE_AUTH_MODE=bearer
+// (vitest.config.ts), so these stub it to `cookie` and re-import the module
+// fresh — AUTH_MODE resolves once at module load — to exercise the 419 path.
+describe('api client — cookie-mode CSRF recovery (419)', () => {
+  const json419 = () =>
+    new Response(JSON.stringify({ message: 'CSRF token mismatch.' }), {
+      status: 419,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_AUTH_MODE', 'cookie');
+    vi.resetModules();
+    sessionStorage.clear();
+    // A token IS present but stale — so the pre-write seed short-circuits and
+    // the first fetch is the write itself (not a csrf prefetch).
+    document.cookie = 'XSRF-TOKEN=stale; path=/';
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    document.cookie = 'XSRF-TOKEN=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  });
+
+  it('re-seeds the CSRF token and replays the write once on a 419', async () => {
+    const { api } = await import('./api');
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock
+      .mockResolvedValueOnce(json419()) // 1: write rejected
+      .mockResolvedValueOnce(new Response(null, { status: 204 })) // 2: /sanctum/csrf-cookie re-seed
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true, message: 'ok', data: { id: 7 }, errors: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ); // 3: replayed write succeeds
+
+    const result = await api.post<{ id: number }>('/api/treatments', { foo: 'bar' });
+
+    expect(result).toEqual({ id: 7 });
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes('/sanctum/csrf-cookie'))).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up and dispatches auth:expired after a second 419', async () => {
+    const { api, ApiError } = await import('./api');
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    const listener = vi.fn();
+    window.addEventListener('auth:expired', listener);
+    fetchMock
+      .mockResolvedValueOnce(json419()) // 1: write rejected
+      .mockResolvedValueOnce(new Response(null, { status: 204 })) // 2: re-seed
+      .mockResolvedValueOnce(json419()); // 3: replayed write still rejected → session dead
+
+    await expect(api.post('/api/treatments', {})).rejects.toBeInstanceOf(ApiError);
+    expect(listener).toHaveBeenCalled();
+    window.removeEventListener('auth:expired', listener);
+  });
+
+  it('does not retry a GET 419 (only mutating writes carry CSRF)', async () => {
+    const { api, ApiError } = await import('./api');
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce(json419());
+    await expect(api.get('/api/treatments')).rejects.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // no re-seed, no replay
+  });
+});
