@@ -29,7 +29,6 @@ import type {
   NewReturningRow,
   OverviewResponse,
   PatientsResponse,
-  PeopleResponse,
   ServiceCategoryTrendResponse,
   ServiceInterestRow,
   TodayActivitiesResponse,
@@ -201,9 +200,6 @@ export const mdApi = {
       })}`,
     ),
 
-  people: (f: FilterParams, role: string) =>
-    api.get<PeopleResponse>(`${BASE}/people${filterQuery(f, { role })}`),
-
   utilization: (f: FilterParams) =>
     api.get<UtilizationResponse>(`${BASE}/utilization${filterQuery(f)}`),
 
@@ -224,78 +220,4 @@ export const mdApi = {
     api.get<BranchDoctorUtilizationTrendResponse>(
       `${BASE}/branch-doctor-utilization-trend${buildQuery({ branch_id: branchId, months })}`,
     ),
-
-  // -------------------------------------------------------------------------
-  // FDM dashboard endpoints (used only by the FDM tab — branch-scoped to the
-  // user's allowedBranchIds, optional `branch_id` for the picker).
-  // -------------------------------------------------------------------------
-
-  todayStatusBoard: (branchId?: number | null) =>
-    api.get<TodayStatusBoardResponse>(
-      `${BASE}/today-status-board${buildQuery(branchId != null ? { branch_id: branchId } : {})}`,
-    ),
-
-  noShowTrend: (branchId?: number | null, weeks = 8) =>
-    api.get<NoShowTrendResponse>(
-      `${BASE}/no-show-trend${buildQuery({
-        weeks,
-        ...(branchId != null ? { branch_id: branchId } : {}),
-      })}`,
-    ),
-
-  targetPacing: (branchId?: number | null) =>
-    api.get<TargetPacingResponse>(
-      `${BASE}/target-pacing${buildQuery(branchId != null ? { branch_id: branchId } : {})}`,
-    ),
-};
-
-// =============================================================================
-// FDM-specific response types — kept in this file because they're consumed
-// only by FDM panels (no cross-cutting need to live in the shared types module).
-// =============================================================================
-
-export type TodayStatusBoardStatus = {
-  id: number;
-  name: string;
-  count: number;
-  is_arrived: boolean;
-  is_cancelled: boolean;
-  is_unscheduled: boolean;
-  is_default: boolean;
-};
-
-export type TodayStatusBoardResponse = {
-  today: string;
-  total: number;
-  statuses: TodayStatusBoardStatus[];
-};
-
-export type NoShowTrendWeek = {
-  start: string;
-  end: string;
-  total_scheduled: number;
-  arrived: number;
-  cancelled: number;
-  no_show: number;
-  cancelled_pct: number;
-  no_show_pct: number;
-  combined_pct: number;
-};
-
-export type NoShowTrendResponse = {
-  weeks: NoShowTrendWeek[];
-};
-
-export type TargetPacingResponse = {
-  month: string;
-  target: number;
-  mtd_actual: number;
-  /** null when target is unconfigured for this scope. */
-  mtd_pct: number | null;
-  projected: number;
-  projected_pct: number | null;
-  days_elapsed: number;
-  days_in_month: number;
-  /** false when no target row exists in centretargetmeta for the month/scope. */
-  configured: boolean;
 };

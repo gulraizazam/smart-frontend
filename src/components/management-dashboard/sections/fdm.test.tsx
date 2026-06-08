@@ -31,16 +31,11 @@ vi.mock('../panels/today-activities-panel', () => ({
   TodayActivitiesPanel: () => <div data-testid="today-activities" />,
 }));
 vi.mock('../panels/fdm-cash-panel', () => ({ FdmCashPanel: () => <div data-testid="fdm-cash" /> }));
-vi.mock('../panels/fdm-today-status-board-panel', () => ({
-  FdmTodayStatusBoardPanel: () => <div data-testid="status-board" />,
-}));
-vi.mock('../panels/fdm-no-show-trend-panel', () => ({ FdmNoShowTrendPanel: () => <div /> }));
-vi.mock('../panels/fdm-target-pacing-panel', () => ({ FdmTargetPacingPanel: () => <div /> }));
 vi.mock('../panels/arrival-rate-panel', () => ({ ArrivalRatePanel: () => <div /> }));
 vi.mock('../panels/gender-revenue-panel', () => ({ GenderRevenuePanel: () => <div /> }));
 vi.mock('../panels/sales-momentum-panel', () => ({ SalesMomentumPanel: () => <div /> }));
 vi.mock('../panels/avg-values-panel', () => ({ AvgValuesPanel: () => <div /> }));
-vi.mock('../panels/new-returning-panel', () => ({ NewReturningPanel: () => <div /> }));
+vi.mock('../panels/new-returning-panel', () => ({ NewReturningPanel: () => <div data-testid="new-returning" /> }));
 vi.mock('../panels/at-risk-overview-panel', () => ({ AtRiskOverviewPanel: () => <div /> }));
 vi.mock('../panels/client-retention-rate-panel', () => ({
   ClientRetentionRatePanel: () => <div data-testid="client-retention" />,
@@ -48,9 +43,9 @@ vi.mock('../panels/client-retention-rate-panel', () => ({
 vi.mock('../panels/branch-feedback-panel', () => ({
   BranchFeedbackPanel: () => <div data-testid="branch-feedback" />,
 }));
-vi.mock('../panels/utilization-panel', () => ({ UtilizationPanel: () => <div /> }));
-vi.mock('../panels/utilization-heatmap-panel', () => ({ UtilizationHeatmapPanel: () => <div /> }));
-vi.mock('../panels/retention-cohorts-panel', () => ({ RetentionCohortsPanel: () => <div /> }));
+vi.mock('../panels/utilization-panel', () => ({ UtilizationPanel: () => <div data-testid="utilization" /> }));
+vi.mock('../panels/utilization-heatmap-panel', () => ({ UtilizationHeatmapPanel: () => <div data-testid="utilization-heatmap" /> }));
+vi.mock('../panels/retention-cohorts-panel', () => ({ RetentionCohortsPanel: () => <div data-testid="retention-cohorts" /> }));
 
 import { FdmSection } from './fdm';
 
@@ -101,5 +96,16 @@ describe('FdmSection top block', () => {
 
     // Cash sits below the retention/feedback row.
     expect(feedback.compareDocumentPosition(cash) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('does NOT render the panels removed from the FDM tab', () => {
+    // Resource Utilization, New-vs-Returning, Retention Cohorts and the
+    // Capacity Heatmap were removed from FDM (they stay on Overview). Pins
+    // the removal — re-adding any of them to fdm.tsx fails this.
+    render(wrap(<FdmSection branches={[{ id: 7, name: 'Bahadurabad' }]} selectedBranchId={7} />));
+    expect(screen.queryByTestId('utilization')).toBeNull();
+    expect(screen.queryByTestId('new-returning')).toBeNull();
+    expect(screen.queryByTestId('retention-cohorts')).toBeNull();
+    expect(screen.queryByTestId('utilization-heatmap')).toBeNull();
   });
 });

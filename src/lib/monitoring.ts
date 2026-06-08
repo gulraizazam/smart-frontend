@@ -32,9 +32,9 @@ export function isMonitoringActive(): boolean {
   return Boolean(Sentry.getClient());
 }
 
-/** Expected API outcomes, not bugs: 401 expiry, 403 authz, 422 validation, 429 throttle. */
+/** Expected API outcomes, not bugs: 401 expiry, 403 authz, 419 CSRF/session expiry, 422 validation, 429 throttle. */
 export function isExpectedApiError(error: unknown): boolean {
-  return error instanceof ApiError && [401, 403, 422, 429].includes(error.status);
+  return error instanceof ApiError && [401, 403, 419, 422, 429].includes(error.status);
 }
 
 function stripQuery(url: string | undefined): string | undefined {
