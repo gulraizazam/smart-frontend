@@ -31,11 +31,6 @@ vi.mock('../panels/today-activities-panel', () => ({
   TodayActivitiesPanel: () => <div data-testid="today-activities" />,
 }));
 vi.mock('../panels/fdm-cash-panel', () => ({ FdmCashPanel: () => <div data-testid="fdm-cash" /> }));
-vi.mock('../panels/fdm-today-status-board-panel', () => ({
-  FdmTodayStatusBoardPanel: () => <div data-testid="status-board" />,
-}));
-vi.mock('../panels/fdm-no-show-trend-panel', () => ({ FdmNoShowTrendPanel: () => <div /> }));
-vi.mock('../panels/fdm-target-pacing-panel', () => ({ FdmTargetPacingPanel: () => <div /> }));
 vi.mock('../panels/arrival-rate-panel', () => ({ ArrivalRatePanel: () => <div /> }));
 vi.mock('../panels/gender-revenue-panel', () => ({ GenderRevenuePanel: () => <div /> }));
 vi.mock('../panels/sales-momentum-panel', () => ({ SalesMomentumPanel: () => <div /> }));
