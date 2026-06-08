@@ -29,7 +29,6 @@ import type {
   NewReturningRow,
   OverviewResponse,
   PatientsResponse,
-  PeopleResponse,
   ServiceCategoryTrendResponse,
   ServiceInterestRow,
   TodayActivitiesResponse,
@@ -200,9 +199,6 @@ export const mdApi = {
         extended_windows: extendedWindows ? 1 : 0,
       })}`,
     ),
-
-  people: (f: FilterParams, role: string) =>
-    api.get<PeopleResponse>(`${BASE}/people${filterQuery(f, { role })}`),
 
   utilization: (f: FilterParams) =>
     api.get<UtilizationResponse>(`${BASE}/utilization${filterQuery(f)}`),

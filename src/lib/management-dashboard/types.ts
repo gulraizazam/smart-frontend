@@ -366,42 +366,6 @@ export type PatientsResponse = {
   };
 };
 
-export type PeopleRow = {
-  resource_id: number;
-  resource_type: string;
-  resource_name: string;
-  revenue: number;
-  conversion_rate: number | null;
-  feedback_score: number | null;
-  /** Already returned by the backend `ResourceLeaderboardMetric` — surfaced
-   *  here so the practitioner page can render avg client value, upsell, and
-   *  same-doctor return rate without extra round-trips. */
-  avg_client_value: number;
-  upsell_revenue: number;
-  /** Same-doctor return rate (45-day window). Existing semantic — measures
-   *  loyalty: did this doctor's treated patients come back to *this same
-   *  doctor* in 45 days? */
-  return_rate: number | null;
-  patients_seen: number;
-  /** NEW (Stage 1). Six monthly revenue points, oldest→newest. Empty until
-   *  backend ships. Used for the row sparkline + drawer trend chart. */
-  trend_series?: number[];
-  /** NEW (Stage 1). Linear-regression slope of monthly revenue, expressed as
-   *  %/month relative to mean. Null when fewer than two non-zero points. */
-  trend_slope_pct?: number | null;
-  /** NEW (Stage 2). Any-doctor return rate — did this doctor's treated
-   *  patients come back to *anyone* in the network? Higher than
-   *  `return_rate` ⇒ patient leak (practice retains, this doctor doesn't). */
-  return_rate_any_doctor?: number | null;
-};
-
-export type PeopleResponse = {
-  rows: PeopleRow[];
-  /** Cohort-level averages from the backend. Used for fallback comparisons
-   *  when client-side z-scores aren't meaningful (n<3). */
-  company_avg?: Partial<Record<keyof PeopleRow, number>>;
-};
-
 /** At-risk pool aggregated by owning doctor across the user's branches.
  *  Backed by the new `/api/management-dashboard/at-risk-by-doctor` endpoint
  *  which reuses `AtRiskPatientsMetric`'s per-branch pool cache. */
