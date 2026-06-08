@@ -286,7 +286,10 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
   // on the original record. Lead_id is often empty from the lookup (it only
   // resolves when a lead matches the service), so patient_id is the load-
   // bearing field; the backend resolves/creates the lead from it.
-  const [resolvedIdentity, setResolvedIdentity] = useState<{ patient_id: number; lead_id: number | null } | null>(null);
+  // patient_id is nullable: a phone can match an existing LEAD that has no
+  // patient row yet. In that case we still carry the lead_id so the backend
+  // links the consultation to that lead (and creates the patient from it).
+  const [resolvedIdentity, setResolvedIdentity] = useState<{ patient_id: number | null; lead_id: number | null } | null>(null);
 
   // Apply the lookup result whenever it lands. We track the last applied
   // phone so a stale result doesn't stomp over a newer user edit.
@@ -297,7 +300,9 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     if (!resp || !debouncedPhone || debouncedPhone === lastAppliedPhone) return;
     setLastAppliedPhone(debouncedPhone);
 
-    if (resp.status === 0 && resp.patient_id) {
+    // A match is either an existing patient OR an existing lead (which may not
+    // have a patient row yet). Both prefill the form and suppress new_patient.
+    if (resp.status === 0 && (resp.patient_id || resp.lead_id)) {
       setValue('patient_name', resp.name ?? '', { shouldDirty: true });
       setValue('email', resp.email ?? '', { shouldDirty: true });
       if (resp.gender != null && ['0', '1', '2'].includes(String(resp.gender))) {
@@ -305,7 +310,7 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
       }
       setValue('new_patient', false, { shouldDirty: true });
       setResolvedIdentity({
-        patient_id: Number(resp.patient_id),
+        patient_id: resp.patient_id ? Number(resp.patient_id) : null,
         lead_id: resp.lead_id ? Number(resp.lead_id) : null,
       });
     } else {
@@ -330,7 +335,9 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
     if (debouncedPhone.length < 5) return 'idle';
     if (phoneLookup.isLoading || phoneLookup.isFetching) return 'searching';
     if (!phoneLookup.data) return 'idle';
-    return phoneLookup.data.status === 0 && phoneLookup.data.patient_id ? 'found' : 'not-found';
+    return phoneLookup.data.status === 0 && (phoneLookup.data.patient_id || phoneLookup.data.lead_id)
+      ? 'found'
+      : 'not-found';
   })();
   const foundName = phoneLookup.data?.name ?? '';
 
@@ -395,9 +402,11 @@ export function ConsultationFormDialog({ mode, consultancyId, open, onOpenChange
         payload.new_patient = true;
         payload.email = values.email || null;
       } else if (resolvedIdentity) {
-        // Existing patient matched by phone — carry the identity so the
-        // backend attaches to that patient instead of creating a duplicate.
-        payload.patient_id = resolvedIdentity.patient_id;
+        // Existing patient and/or lead matched by phone — carry the identity so
+        // the backend attaches to it instead of creating a duplicate. A
+        // lead-only match has no patient_id yet; send just the lead_id and let
+        // the backend create + link the patient from that lead.
+        if (resolvedIdentity.patient_id) payload.patient_id = resolvedIdentity.patient_id;
         if (resolvedIdentity.lead_id) payload.lead_id = resolvedIdentity.lead_id;
       }
 

@@ -40,3 +40,23 @@ export function deriveLeadLockState(
 
   return { locked };
 }
+
+/**
+ * List-row variant of the same lock policy.
+ *
+ * Datatable rows carry only the status *name* (`lead_status_id`), not the
+ * boolean flags the detail drawer reads. Resolve the lock by collecting the
+ * names of every flagged (booked / arrived / converted) status from the
+ * `/api/leads/lead_statuses` payload, then test the row's current status
+ * name against that set. Reuses `deriveLeadLockState` so the row action and
+ * the detail dropdown lock on exactly the same statuses.
+ */
+export function lockedStatusNames(
+  statuses: ReadonlyArray<LeadStatusFlags & { text?: string | null }> | null | undefined,
+): Set<string> {
+  const set = new Set<string>();
+  for (const s of statuses ?? []) {
+    if (s.text && deriveLeadLockState(s).locked) set.add(s.text);
+  }
+  return set;
+}

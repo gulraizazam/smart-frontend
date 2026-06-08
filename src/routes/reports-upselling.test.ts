@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { collectedRatio, monthLabel, monthRange, rankByCollected, shiftMonth } from './reports-upselling';
+import { collectedRatio, monthLabel, monthRange, rankByCollected, shiftMonth, upsellDrilldownLinks } from './reports-upselling';
 
 /**
  * Pure display/period logic for the report. The heavy cash-allocation math is
@@ -45,6 +45,32 @@ describe('Upselling report — helpers', () => {
       expect(shiftMonth('2026-06', 1, '2026-06')).toBe('2026-06'); // already at the cap → unchanged
       expect(shiftMonth('2026-05', 1, '2026-06')).toBe('2026-06'); // up to the cap is allowed
       expect(shiftMonth('2026-06', -1, '2026-06')).toBe('2026-05'); // backward is never clamped
+    });
+  });
+
+  /**
+   * Regression: the doctor-name link used to point at the COLLECTED ledger,
+   * which is empty until cash arrives — so clicking a doctor with booked-but-
+   * uncollected upsells opened a blank page. The doctor link must open the
+   * upsold-SERVICES detail (date-range based); only the Collected amount goes
+   * to the cash ledger (month based).
+   */
+  describe('upsellDrilldownLinks (row drill-downs)', () => {
+    it('doctor link opens the upsold-services detail for the month range', () => {
+      const { doctorHref } = upsellDrilldownLinks({ month: '2026-06', centreIds: [] });
+      expect(doctorHref(42)).toBe('/reports/upselling/doctor/42?from=2026-06-01&to=2026-06-30');
+    });
+
+    it('collected link opens the cash ledger for the month', () => {
+      const { collectedHref } = upsellDrilldownLinks({ month: '2026-06', centreIds: [] });
+      expect(collectedHref(42)).toBe('/reports/upselling/collected/42?month=2026-06');
+    });
+
+    it('threads the selected centres onto both links', () => {
+      const { doctorHref, collectedHref } = upsellDrilldownLinks({ month: '2026-05', centreIds: [3, 5] });
+      // URLSearchParams encodes the comma as %2C; the detail pages split on ','.
+      expect(doctorHref(7)).toBe('/reports/upselling/doctor/7?from=2026-05-01&to=2026-05-31&centres=3%2C5');
+      expect(collectedHref(7)).toBe('/reports/upselling/collected/7?month=2026-05&centres=3%2C5');
     });
   });
 
