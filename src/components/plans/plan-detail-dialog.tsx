@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPlanEditData } from '@/lib/plan-api';
+import { deriveRowPricing } from '@/lib/plan-row-pricing';
 import { ClipboardList, Download, Pencil, Printer, ScrollText } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -57,6 +58,9 @@ type PackageServiceLine = {
 type PackageBundle = {
   id: number;
   service_price: number;
+  // Stored markdown on the package_bundles row. crm2 shows this verbatim
+  // as the Discount column; the backend sends it on /plans/display.
+  discount_price?: number | string | null;
   net_amount: number;
   tax_percentage: number;
   tax_price: number;
@@ -392,36 +396,18 @@ export function PlanDetailDialog({
                           const parentId = `pb-${pb.id}`;
                           const pbTaxInc = Number(pb.tax_including_price ?? 0);
                           const pbTax = Number(pb.tax_price ?? 0);
-                          const pbServicePrice = Number(pb.service_price ?? 0);
-                          // Catalog regular price hierarchy:
-                          //   • Bundle.services_price (sum of component
-                          //     services at full rate) — when present.
-                          //   • service_bundle.service.price × sessions —
-                          //     for service_bundle multi-session packs.
-                          //   • Fall back to pb.service_price (sold rate)
-                          //     so rows without a separate list price
-                          //     stay rendered.
-                          const bundleRegular = Number(pb.bundle?.services_price ?? 0);
-                          const sbRegular =
-                            Number(pb.service_bundle?.service?.price ?? 0) * totalSessions;
-                          const regularPrice =
-                            bundleRegular > 0 ? bundleRegular
-                              : sbRegular > 0 ? sbRegular
-                                : pbServicePrice;
-
-                          // Discount delta compares like-with-like: pre-tax
-                          // regular minus pre-tax sold (pbServicePrice). The
-                          // earlier `regularPrice - pbTaxInc` mixed pre-tax
-                          // regular against post-tax inclusive total, which
-                          // collapsed real savings (e.g. 3,995 → 595 because
-                          // tax was eating most of the gap).
+                          // crm2 parity: Regular/Discount read straight from
+                          // the stored package_bundles row, never the live
+                          // catalog (collision-immune). Shared helper keeps
+                          // the view + edit dialogs identical.
+                          const { regularPrice, discountDelta } = deriveRowPricing(pb);
                           rows.push({
                             id: parentId,
                             serviceName: pb.bundle?.name ?? pb.service?.name ?? 'Bundle',
                             sourceType: pb.source_type ?? null,
                             regularPrice,
                             discountName: pb.discount?.name ?? null,
-                            discountDelta: Math.max(0, regularPrice - pbServicePrice),
+                            discountDelta,
                             preTaxAmount: pbTaxInc - pbTax,
                             taxPrice: pb.tax_percentage ? pbTax : 0,
                             totalPrice: pbTaxInc,
@@ -452,7 +438,11 @@ export function PlanDetailDialog({
                           }
                         } else {
                           // Plan subtype / single-session bundles render
-                          // each service flat — same shape as before.
+                          // each service flat. crm2 parity: Regular/Discount
+                          // come from the stored package_bundles row, not the
+                          // live catalog or a recomputed delta (one child per
+                          // row here, so the parent figures apply directly).
+                          const { regularPrice, discountDelta } = deriveRowPricing(pb);
                           for (const svc of children) {
                             seenServiceIds.add(svc.id);
                             const taxInc = Number(svc.tax_including_price ?? svc.price);
@@ -461,9 +451,9 @@ export function PlanDetailDialog({
                               id: svc.id,
                               serviceName: svc.service?.name ?? `Service #${svc.service_id}`,
                               sourceType: pb.source_type ?? null,
-                              regularPrice: Number(svc.orignal_price),
+                              regularPrice,
                               discountName: pb.discount?.name ?? null,
-                              discountDelta: Math.max(0, Number(svc.orignal_price) - Number(svc.price)),
+                              discountDelta,
                               preTaxAmount: taxInc - tax,
                               taxPrice: svc.tax_percentage ? tax : 0,
                               totalPrice: taxInc,
