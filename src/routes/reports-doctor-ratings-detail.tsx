@@ -1,6 +1,7 @@
 import { CentresPill } from '@/components/filters/centres-pill';
 import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { CalendarDays, FileSpreadsheet, FileText, ListChecks, Search, Star, Stethoscope, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
@@ -22,42 +23,45 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
-import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-function defaultDateRange(): { from: string; to: string } {
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { toLocalISO } from '@/lib/date';
+// Last 30 days INCLUDING today — the report now counts today's feedback, and
+// toLocalISO keeps the boundary on the user's local day (toISOString() would
+// roll it back east of GMT).
+export function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
-  to.setDate(to.getDate() - 1);
   const from = new Date(to);
-  from.setDate(from.getDate() - 30);
+  from.setDate(from.getDate() - 29);
   return {
-    from: from.toISOString().slice(0, 10),
-    to: to.toISOString().slice(0, 10),
+    from: toLocalISO(from),
+    to: toLocalISO(to),
   };
-}
+}
 export default function DoctorRatingsDetailPage() {
   const { has } = usePermissions();
-  const canView = has('feedbacks_manage');
+  const canView = has('feedbacks_manage');
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
   const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [doctorId, setDoctorId] = useState<string>('');
   const [serviceId, setServiceId] = useState<string>('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState('');
   const filters = useQuery({
     queryKey: ['reports', 'doctor-ratings-detail', 'filters'] as const,
     queryFn: ({ signal }) => fetchDoctorRatingsDetailFilters(signal),
     enabled: canView,
-  });
+  });
   const doctorsForCentres = useQuery({
     queryKey: ['reports', 'doctor-ratings-detail', 'doctors', centreIds] as const,
     queryFn: ({ signal }) => fetchDoctorsForCentres(centreIds, signal),
     enabled: canView && centreIds.length > 0,
     placeholderData: keepPreviousData,
-  });
+  });
   const doctorOptions = useMemo(() => {
     if (centreIds.length > 0) return doctorsForCentres.data ?? [];
     return filters.data?.doctors ?? [];
-  }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
+  }, [centreIds, doctorsForCentres.data, filters.data?.doctors]);
   // Drop the picked doctor when it disappears from the narrowed list so
   // we never submit a doctor_id that's no longer valid for the picked centres.
   useEffect(() => {
@@ -68,13 +72,13 @@ export default function DoctorRatingsDetailPage() {
     }
     const stillPresent = doctorOptions.some((d) => String(d.id) === doctorId);
     if (!stillPresent && doctorOptions.length > 0) setDoctorId('');
-  }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
+  }, [doctorOptions, doctorId, centreIds.length, doctorsForCentres.isLoading]);
   type ReportOverride = {
     location_id: number[];
     doctor_id: number | null;
     service_id: number | null;
     date_range: string;
-  };
+  };
   const buildPayload = (overrides?: Partial<ReportOverride>): ReportOverride => ({
     location_id:
       overrides?.location_id !== undefined ? overrides.location_id : centreIds,
@@ -92,26 +96,26 @@ export default function DoctorRatingsDetailPage() {
           : null,
     date_range:
       overrides?.date_range !== undefined ? overrides.date_range : buildDateRange(dateFrom, dateTo),
-  });
+  });
   const report = useMutation({
     mutationFn: (overrides?: Partial<ReportOverride>) =>
       fetchDoctorRatingsDetailReport(buildPayload(overrides)),
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
-  });
+  });
   useEffect(() => {
     if (canView) report.mutate(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView]);
+  }, [canView]);
   const rows = report.data?.rows ?? [];
   const stats = report.data?.stats;
-  const grouping = report.data?.meta.grouping ?? 'doctor';
+  const grouping = report.data?.meta.grouping ?? 'doctor';
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter(
       (r) => (r.doctor ?? '').toLowerCase().includes(q) || (r.service ?? '').toLowerCase().includes(q),
     );
-  }, [rows, search]);
+  }, [rows, search]);
   const clearFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
@@ -126,14 +130,14 @@ export default function DoctorRatingsDetailPage() {
       service_id: null,
       date_range: buildDateRange(def.from, def.to),
     });
-  };
+  };
   const hasFilters =
     centreIds.length > 0 ||
     doctorId !== '' ||
     serviceId !== '' ||
     search.trim() !== '' ||
     dateFrom !== initial.from ||
-    dateTo !== initial.to;
+    dateTo !== initial.to;
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -143,7 +147,7 @@ export default function DoctorRatingsDetailPage() {
         </Card>
       </div>
     );
-  }
+  }
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -151,7 +155,7 @@ export default function DoctorRatingsDetailPage() {
         <p className="text-12p5 text-fg-subtle">
           Average rating and feedback count, grouped by doctor or service depending on the filters you pick.
         </p>
-      </div>
+      </div>
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <CentresPill
@@ -248,10 +252,10 @@ export default function DoctorRatingsDetailPage() {
             </Button>
           </div>
         </div>
-      </Card>
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
-      )}
+      )}
       {stats && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <KpiTile tone="info" label="Total feedbacks" value={stats.total_feedbacks.toLocaleString()} />
@@ -269,7 +273,7 @@ export default function DoctorRatingsDetailPage() {
             sub={stats.worst_rated ? `${stats.worst_rated.avg_rating.toFixed(2)} / 10` : undefined}
           />
         </div>
-      )}
+      )}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
           <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
@@ -326,7 +330,19 @@ export default function DoctorRatingsDetailPage() {
             {filteredRows.map((r, i) => (
               <TableRow key={`${r.doctor_id ?? 'd'}-${r.service_id ?? 's'}-${i}`}>
                 {(grouping === 'doctor' || grouping === 'doctor_service') && (
-                  <TableCell className="py-2 pl-4 text-13 font-medium text-fg">{r.doctor ?? '—'}</TableCell>
+                  <TableCell className="py-2 pl-4 text-13 font-medium text-fg">
+                    {r.doctor_id != null ? (
+                      <Link
+                        to={`/reports/feedbacks/${r.doctor_id}?from=${encodeURIComponent(dateFrom)}&to=${encodeURIComponent(dateTo)}`}
+                        className="text-info hover:underline focus-visible:outline-none focus-visible:underline"
+                        aria-label={`View category and service breakdown for ${r.doctor ?? 'doctor'}`}
+                      >
+                        {r.doctor ?? '—'}
+                      </Link>
+                    ) : (
+                      (r.doctor ?? '—')
+                    )}
+                  </TableCell>
                 )}
                 {(grouping === 'service' || grouping === 'doctor_service') && (
                   <TableCell className="text-12p5 text-fg-muted">{r.service ?? '—'}</TableCell>
@@ -347,7 +363,7 @@ export default function DoctorRatingsDetailPage() {
       </Card>
     </div>
   );
-}
+}
 function KpiTile({
   tone,
   label,
@@ -374,7 +390,7 @@ function KpiTile({
       {sub && <div className="mt-0.5 text-11 text-fg-subtle">{sub}</div>}
     </Card>
   );
-}
+}
 function FilterSelect({
   icon: Icon,
   label,
@@ -411,4 +427,4 @@ function FilterSelect({
       </select>
     </label>
   );
-}
+}

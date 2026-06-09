@@ -1,10 +1,11 @@
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, MessageSquare, Star, Stethoscope } from 'lucide-react';
 import {
   type DoctorFeedbackService,
   fetchDoctorFeedbackByService,
 } from '@/lib/reports/doctor-ratings-api';
+import { formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { Badge } from '@/components/ui/badge';
@@ -23,10 +24,16 @@ export default function DoctorFeedbackDetailPage() {
   const canView = has('feedbacks_manage');
   const { doctorId } = useParams<{ doctorId: string }>();
   const id = Number(doctorId);
+  // Date window carried from the Doctor Ratings report (?from=&to=). Both must
+  // be present to scope the breakdown; otherwise it stays all-time.
+  const [searchParams] = useSearchParams();
+  const from = searchParams.get('from');
+  const to = searchParams.get('to');
+  const hasRange = Boolean(from && to);
 
   const breakdown = useQuery({
-    queryKey: ['reports', 'doctor-ratings', 'by-service', id] as const,
-    queryFn: ({ signal }) => fetchDoctorFeedbackByService(id, signal),
+    queryKey: ['reports', 'doctor-ratings', 'by-service', id, from, to] as const,
+    queryFn: ({ signal }) => fetchDoctorFeedbackByService(id, { from, to }, signal),
     enabled: canView && Number.isFinite(id) && id > 0,
     staleTime: 60_000,
   });
@@ -65,7 +72,9 @@ export default function DoctorFeedbackDetailPage() {
               <h1 className="truncate text-xl font-semibold tracking-tight">
                 {breakdown.isLoading ? <Skeleton className="h-6 w-48" /> : doctorName}
               </h1>
-              <p className="text-12 text-fg-subtle">Feedback breakdown · all-time</p>
+              <p className="text-12 text-fg-subtle">
+                Feedback breakdown · {hasRange ? formatDateRangeLabel(from as string, to as string) : 'all-time'}
+              </p>
             </div>
           </div>
         </div>

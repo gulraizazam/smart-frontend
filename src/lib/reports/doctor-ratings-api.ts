@@ -93,9 +93,8 @@ export async function fetchDoctorsForCentres(
 
 /**
  * Per-doctor category-wise (parent service → child treatments) average
- * ratings. Mirrors the legacy `/admin/dashboard/feedback/view/{id}` page.
- * All-time scope; the SPA's filter state is intentionally ignored to
- * match the legacy behaviour the user expects.
+ * ratings. Optionally scoped to the date range carried from the Doctor
+ * Ratings report; omit the range for an all-time breakdown.
  */
 export type DoctorFeedbackTreatment = {
   id: number;
@@ -122,10 +121,17 @@ export type DoctorFeedbackByService = {
 
 export async function fetchDoctorFeedbackByService(
   doctorId: number,
+  range?: { from?: string | null; to?: string | null },
   signal?: AbortSignal,
 ): Promise<DoctorFeedbackByService> {
+  const qs = new URLSearchParams();
+  if (range?.from && range?.to) {
+    qs.set('date_from', range.from);
+    qs.set('date_to', range.to);
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
   return api.get<DoctorFeedbackByService>(
-    `/api/reports/doctor-ratings/${doctorId}/by-service`,
+    `/api/reports/doctor-ratings/${doctorId}/by-service${suffix}`,
     { signal },
   );
 }

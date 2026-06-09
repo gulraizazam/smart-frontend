@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import {
   ChevronLeft,
   ChevronRight,
   Crown,
   FileSpreadsheet,
   FileText,
+  Gift,
   ListPlus,
   Loader2,
   Pencil,
@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { initials } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
@@ -50,8 +49,10 @@ import {
   useToggleMembershipStatus,
   type MembershipRow,
 } from '@/lib/memberships-api';
+import { PatientCell } from '@/components/ui/patient-cell';
 import { MembershipFormDialog } from '@/components/memberships/membership-form-dialog';
 import { MembershipBulkCodesDialog } from '@/components/memberships/membership-bulk-codes-dialog';
+import { MembershipConsumptionDialog } from '@/components/memberships/membership-consumption-dialog';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -93,6 +94,7 @@ export default function MembershipsPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [statusTarget, setStatusTarget] = useState<MembershipRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MembershipRow | null>(null);
+  const [consumptionTarget, setConsumptionTarget] = useState<MembershipRow | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
@@ -331,23 +333,15 @@ export default function MembershipsPage() {
                 <TableRow key={row.id} className="transition-colors hover:bg-surface/40">
                   <TableCell className="py-2.5 pl-4">
                     {isAssigned ? (
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-8 shrink-0">
-                          <AvatarFallback>{initials(row.patient)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <Link
-                            to={`/patients/${row.patient_id}`}
-                            className="block truncate text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
-                          >
-                            {row.patient}
-                          </Link>
-                          {row.patient_phone && (
-                            <div className="mt-0.5 truncate text-11p5 text-fg-subtle nums-tabular">
-                              {row.patient_phone}
-                            </div>
-                          )}
-                        </div>
+                      <div className="flex items-center gap-2">
+                        <PatientCell
+                          name={row.patient}
+                          patientId={row.patient_id}
+                          phone={row.patient_phone ?? null}
+                          search={debouncedSearch}
+                          avatar
+                        />
+                        {row.is_referral && <Badge variant="accent">Ref</Badge>}
                       </div>
                     ) : (
                       <div className="flex items-center gap-3">
@@ -402,6 +396,13 @@ export default function MembershipsPage() {
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
                     <div className="flex items-center justify-end gap-0.5">
+                      {isAssigned && hasPermission('memberships.detail.view') && (
+                        <RowIconAction
+                          icon={Gift}
+                          label="Consumption history"
+                          onClick={() => setConsumptionTarget(row)}
+                        />
+                      )}
                       {(row.active ? perms.inactive : perms.active) !== false && (
                         <RowIconAction
                           icon={row.active ? PowerOff : Power}
@@ -482,6 +483,13 @@ export default function MembershipsPage() {
         open={editId != null}
         onOpenChange={(o) => !o && setEditId(null)}
         membershipId={editId}
+      />
+
+      <MembershipConsumptionDialog
+        membershipId={consumptionTarget?.id ?? null}
+        code={consumptionTarget?.code}
+        type={consumptionTarget?.membership_type_id}
+        onClose={() => setConsumptionTarget(null)}
       />
 
       {/* Status toggle confirm */}
