@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -11,13 +11,12 @@ import {
   Eye,
   FileText,
   Loader2,
-  Search,
   Tag,
-  User,
   X,
 } from 'lucide-react';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
+import { ListSearchInput } from '@/components/ui/list-search-input';
 import { PresetChip } from '@/components/ui/preset-chip';
 import { todayISO, toLocalISO } from '@/lib/date';
 import {
@@ -89,7 +88,10 @@ export default function InvoicesPage() {
   // can also re-send a previously-logged SMS.
   const canResendSms = has('invoices.sms_log.view');
 
-  const [patient, setPatient] = useState<PatientSelection | null>(null);
+  // Unified search box — same `q` engine as Plans / Treatments /
+  // Consultations: name / phone / client ID (C-…) plus the invoice number.
+  const [searchInput, setSearchInput] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [locationId, setLocationId] = useState('');
   const [appointmentTypeId, setAppointmentTypeId] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
@@ -140,7 +142,7 @@ export default function InvoicesPage() {
     feature: 'invoices',
     endpoint: '/api/invoices',
     params: {
-      patient_id: patient ? String(patient.id) : undefined,
+      q: debouncedSearch || undefined,
       location_id: locationId || undefined,
       appointment_type_id: appointmentTypeId || undefined,
       invoice_status_id: invoiceStatusId || undefined,
@@ -150,7 +152,7 @@ export default function InvoicesPage() {
       created_to: createdTo || undefined,
     },
     filterDeps: [
-      patient?.id ?? '',
+      debouncedSearch,
       locationId,
       appointmentTypeId,
       invoiceStatusId,
@@ -238,7 +240,7 @@ export default function InvoicesPage() {
     setStatusSlug((s) => (s === 'cancelled' ? '' : 'cancelled'));
 
   const hasFilters =
-    !!patient ||
+    !!debouncedSearch ||
     !!locationId ||
     !!appointmentTypeId ||
     !!invoiceStatusId ||
@@ -248,7 +250,7 @@ export default function InvoicesPage() {
     !!createdTo;
 
   const clearAll = () => {
-    setPatient(null);
+    setSearchInput('');
     setLocationId('');
     setAppointmentTypeId('');
     setInvoiceStatusId('');
@@ -277,9 +279,11 @@ export default function InvoicesPage() {
       <ListPageHeader title="Invoices" total={total} />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <PatientSearch
-          value={patient}
-          onChange={(p) => setPatient(p)}
+        <ListSearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder="Search by name, phone, invoice #, or client ID (C-…)"
+          ariaLabel="Search invoices"
         />
         <FilterPill
           icon={Building}
@@ -695,161 +699,6 @@ function RowIconAction({
  *  Primary filters (patient, centre, type, created range) are always
  *  visible and don't participate in this catalogue. */
 type SecondaryKey = 'invoiceStatus' | 'service';
-
-
-type PatientSelection = { id: number; name: string; phone: string | null };
-
-/**
- * Server-side patient typeahead. Hits `GET /api/patients/search?q=…` (the
- * shared search endpoint the appointments/plans flows already use) and
- * debounces at 250ms. When a patient is picked, the trigger collapses to
- * a chip the user can clear to drop the filter.
- */
-function PatientSearch({
-  value,
-  onChange,
-}: {
-  value: PatientSelection | null;
-  onChange: (next: PatientSelection | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const debouncedQuery = useDebouncedValue(query.trim(), 250);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
-
-  const results = useQuery({
-    queryKey: ['patients', 'search', debouncedQuery],
-    queryFn: () =>
-      api.get<{ patients: { id: number; name: string; phone: string | null }[] }>(
-        `/api/patients/search?q=${encodeURIComponent(debouncedQuery)}`,
-      ),
-    enabled: open && debouncedQuery.length >= 2,
-    staleTime: 30_000,
-  });
-
-  if (value && !open) {
-    return (
-      <div className="inline-flex h-8 items-center overflow-hidden rounded-lg bg-accent-cyan/10 ring-1 ring-inset ring-accent-cyan/30">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="flex items-center gap-1.5 px-2.5 text-12p5 font-medium text-fg"
-        >
-          <User className="size-3.5 text-accent-cyan-hover" />
-          <span>Patient</span>
-          <span className="text-fg-subtle">·</span>
-          <span className="truncate max-w-[180px]">{value.name}</span>
-        </button>
-        <button
-          type="button"
-          aria-label="Clear patient filter"
-          onClick={() => {
-            onChange(null);
-            setQuery('');
-          }}
-          className="flex h-full items-center border-l border-accent-cyan/20 px-1.5 text-fg-subtle transition-colors hover:bg-surface hover:text-fg"
-        >
-          <X className="size-3" />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div ref={rootRef} className="relative min-w-[240px] flex-1 basis-[280px]">
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-      <input
-        ref={inputRef}
-        type="search"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        placeholder="Search by patient name or phone…"
-        aria-label="Search invoices by patient"
-        className="h-8 w-full rounded-lg bg-elevated pl-9 pr-8 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-      />
-      {query && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={() => {
-            setQuery('');
-            setOpen(false);
-          }}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex size-5 items-center justify-center rounded text-fg-subtle hover:bg-surface hover:text-fg"
-        >
-          <X className="size-3" />
-        </button>
-      )}
-
-      {open && (
-        <div className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg bg-elevated shadow-lg ring-1 ring-inset ring-hairline">
-          {debouncedQuery.length < 2 ? (
-            <div className="px-3 py-3 text-12 text-fg-subtle">
-              Type at least 2 characters to search.
-            </div>
-          ) : results.isLoading ? (
-            <div className="flex items-center gap-2 px-3 py-3 text-12 text-fg-subtle">
-              <Loader2 className="size-3.5 animate-spin" /> Searching…
-            </div>
-          ) : results.error ? (
-            <div className="px-3 py-3 text-12 text-danger">
-              {(results.error as Error).message}
-            </div>
-          ) : (results.data?.patients ?? []).length === 0 ? (
-            <div className="px-3 py-3 text-12 text-fg-subtle">No matches.</div>
-          ) : (
-            <ul className="max-h-[280px] overflow-y-auto py-1">
-              {(results.data?.patients ?? []).map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChange({ id: p.id, name: p.name, phone: p.phone ?? null });
-                      setQuery('');
-                      setOpen(false);
-                    }}
-                    className={cn(
-                      'flex w-full items-center gap-2 px-3 py-1.5 text-left text-12p5 text-fg',
-                      'hover:bg-surface focus-visible:outline-none focus-visible:bg-surface',
-                    )}
-                  >
-                    <User className="size-3 shrink-0 text-fg-subtle" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                    {p.phone && (
-                      <span className="shrink-0 text-11 text-fg-subtle nums-tabular">
-                        {formatPhone(p.phone)}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function InvoiceStatusBadge({
   slug,
