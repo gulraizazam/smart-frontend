@@ -23,6 +23,7 @@ import {
   type StagedPlanRow,
 } from '@/lib/plan-api';
 import { ApiError } from '@/lib/api';
+import { deriveRowPricing } from '@/lib/plan-row-pricing';
 import { PlanCashEditDialog, type PlanCashEditPermissions } from './plan-cash-edit-dialog';
 import { PlanLogDialog } from './plan-log-dialog';
 import { PlanSoldByDialog } from './plan-sold-by-dialog';
@@ -45,6 +46,7 @@ import { PaymentHistoryList } from './payment-history-list';
 import { PlanServicesTable } from './plan-services-table';
 import { SoldBySelect } from './sold-by-select';
 import { ConfigurableDiscountPreview } from './configurable-discount-preview';
+import { ServicePricePreview } from './service-price-preview';
 
 /**
  * Plan create dialog (plan subtype only — bundle/membership follow).
@@ -1280,6 +1282,22 @@ export function PlanCreateDialog({
                     Add row
                   </Button>
                 </div>
+
+                {/* Inline price read-out — shows the catalog price the
+                    instant a service is picked, and the server's
+                    after-discount net once a simple discount is selected.
+                    Hidden for configurable Buy/Get discounts (their own
+                    richer preview renders below) and for the bundle subtype
+                    (no per-service discount picker there). */}
+                {subtype !== 'bundle' && draftServiceId && !discountPreview.data?.is_configurable && (() => {
+                  const selected = (services.data ?? []).find((s) => s.id === Number(draftServiceId));
+                  const price = selected ? Number(selected.price) : null;
+                  const discountedNet =
+                    draftDiscountId && discountPreview.data
+                      ? Number(discountPreview.data.net_amount)
+                      : null;
+                  return <ServicePricePreview price={price} discountedNet={discountedNet} />;
+                })()}
                 {addRow.error && (addRow.error as Error).message !== 'CUSTOM_DISCOUNT_FORM_OPEN' && (
                   <div className="mt-2 text-[12px] text-danger">
                     {addRow.error instanceof ApiError ? addRow.error.message : (addRow.error as Error).message}
@@ -1413,36 +1431,13 @@ export function PlanCreateDialog({
                     // session slices visually carry the same state as
                     // their parent.
                     const isMarkedForRemoval = pendingRemovedServiceIds.has(r.id);
-                    // Catalog regular price hierarchy — mirrors
-                    // PlanDetailDialog so the Regular column reads the
-                    // SAME number whether the operator is viewing or
-                    // editing the plan. `r.service_price` is the
-                    // already-distributed SOLD price stored on
-                    // `package_bundles.service_price`; for a bundle row
-                    // the catalog regular total lives on
-                    // `bundle.services_price` (sum of components at full
-                    // rate). Service-bundle multi-session packs derive
-                    // from `service_bundle.service.price × sessions`.
-                    // Falling back to `r.service_price` keeps non-bundle
-                    // rows (configurable BUY/GET, plain service rows)
-                    // rendering as before.
-                    const sessionCountForRegular = Number(r.session_count ?? r.children?.length ?? 1);
-                    const bundleRegular = Number(r.bundle?.services_price ?? 0);
-                    const sbRegular = Number(r.service_bundle?.service?.price ?? 0) * sessionCountForRegular;
-                    const rowSoldPrice = Number(r.service_price);
-                    const regularPrice =
-                      bundleRegular > 0 ? bundleRegular
-                        : sbRegular > 0 ? sbRegular
-                          : rowSoldPrice;
-                    // Discount delta on bundle rows compares like-with-
-                    // like: catalog regular total minus sold price. The
-                    // backend's `discount_price` on a saved bundle is
-                    // historically zero (the markdown is baked into the
-                    // distributed per-session prices), so we recompute
-                    // here when the catalog gives us a real Regular.
-                    const discountDelta = regularPrice > rowSoldPrice
-                      ? regularPrice - rowSoldPrice
-                      : Number(r.discount_price ?? 0);
+                    // crm2 parity: Regular/Discount come straight from the
+                    // stored package_bundles row (service_price /
+                    // discount_price), never the live catalog — so a
+                    // single-service line whose bundle_id collides with an
+                    // unrelated bundles.id can't pull a phantom Regular.
+                    // Shared with PlanDetailDialog via deriveRowPricing.
+                    const { regularPrice, discountDelta } = deriveRowPricing(r);
                     const parent = {
                       id: r.id,
                       serviceName: r.service_name,
