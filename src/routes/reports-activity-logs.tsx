@@ -20,6 +20,7 @@ import {
   fetchActivityLogsFilters,
 } from '@/lib/reports/activity-logs-api';
 import { cn } from '@/lib/cn';
+import { SearchableSelectField } from '@/components/filters/filter-pill';
 import { toLocalISO } from '@/lib/date';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
@@ -271,11 +272,11 @@ export default function ActivityLogsReportPage() {
             </FieldGroup>
 
             <FieldGroup label="EVENT TYPE" className="w-[180px]">
-              <PlainSelect
+              <SearchableSelectField
                 value={eventTag}
                 onChange={setEventTag}
                 placeholder="All events"
-                options={(filters.data?.tags ?? []).map((t) => ({ value: t.id, label: t.name }))}
+                options={filters.data?.tags ?? []}
                 loading={filters.isLoading}
               />
             </FieldGroup>
@@ -290,11 +291,11 @@ export default function ActivityLogsReportPage() {
             </FieldGroup>
 
             <FieldGroup label="ACTOR" className="w-[200px]">
-              <PlainSelect
+              <SearchableSelectField
                 value={actorId}
                 onChange={setActorId}
                 placeholder="All"
-                options={(filters.data?.users ?? []).map((u) => ({ value: String(u.id), label: u.name }))}
+                options={filters.data?.users ?? []}
                 loading={filters.isLoading}
               />
             </FieldGroup>
@@ -557,38 +558,6 @@ function CustomRangePill({
   );
 }
 
-function PlainSelect({
-  value,
-  onChange,
-  placeholder,
-  options,
-  loading,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  options: { value: string; label: string }[];
-  loading: boolean;
-}) {
-  return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={loading}
-        className="h-9 w-full appearance-none rounded-md bg-elevated px-2.5 pr-7 text-12p5 text-fg shadow-xs ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
-      >
-        <option value="">{placeholder}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
-    </div>
-  );
-}
 
 function CentresField({
   options,

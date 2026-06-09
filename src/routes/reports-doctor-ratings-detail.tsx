@@ -3,10 +3,11 @@ import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarDays, FileSpreadsheet, FileText, ListChecks, Search, Star, Stethoscope, X } from 'lucide-react';
+import { CalendarDays, FileSpreadsheet, FileText, ListChecks, Search, Star, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
 import { buildDateRange, buildDoctorRatingsDetailExportBody, fetchDoctorRatingsDetailFilters, fetchDoctorRatingsDetailReport, fetchDoctorsForCentres } from '@/lib/reports/doctor-ratings-detail-api';
 import { cn } from '@/lib/cn';
+import { DoctorFilterPill } from '@/components/filters/doctor-filter-pill';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
@@ -22,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FilterPill } from '@/components/filters/filter-pill';
+import { FilterPill, SearchableSelectPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { toLocalISO } from '@/lib/date';
 // Last 30 days INCLUDING today — the report now counts today's feedback, and
@@ -165,27 +166,13 @@ export default function DoctorRatingsDetailPage() {
             loading={filters.isLoading}
             locked={centresLocked}
           />
-          <FilterSelect
-            icon={Stethoscope}
-            label="Doctor"
-            placeholder={
-              centreIds.length > 0 && doctorOptions.length === 0 && !doctorsForCentres.isLoading
-                ? 'No doctors in selected centres'
-                : 'All doctors'
-            }
-            value={doctorId}
-            onChange={setDoctorId}
-            options={doctorOptions.map((d) => ({ value: String(d.id), label: d.name }))}
-            loading={filters.isLoading || doctorsForCentres.isLoading}
-          />
-          <FilterSelect
+          <DoctorFilterPill doctors={doctorOptions} value={doctorId} onChange={setDoctorId} />
+          <SearchableSelectPill
             icon={ListChecks}
             label="Service"
-            placeholder="All services"
+            options={filters.data?.services ?? []}
             value={serviceId}
             onChange={setServiceId}
-            options={(filters.data?.services ?? []).map((s) => ({ value: String(s.id), label: s.name }))}
-            loading={filters.isLoading}
           />
           <FilterPill
             icon={CalendarDays}
@@ -389,42 +376,5 @@ function KpiTile({
       <div className="mt-0.5 truncate text-16 font-semibold tabular-nums text-fg">{value}</div>
       {sub && <div className="mt-0.5 text-11 text-fg-subtle">{sub}</div>}
     </Card>
-  );
-}
-function FilterSelect({
-  icon: Icon,
-  label,
-  placeholder,
-  value,
-  onChange,
-  options,
-  loading,
-}: {
-  icon?: typeof Stethoscope;
-  label: string;
-  placeholder: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  loading: boolean;
-}) {
-  return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
-      {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-11 font-medium text-fg-subtle">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={loading}
-        className="bg-transparent pr-1 text-fg focus:outline-none disabled:opacity-50"
-      >
-        <option value="">{placeholder}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CalendarDays } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
-import { FilterPill } from './filter-pill';
+import { CalendarDays, Stethoscope } from 'lucide-react';
+import { describe, expect, it, vi } from 'vitest';
+import { FilterPill, SearchableSelectField, SearchableSelectPill } from './filter-pill';
 
 /**
  * FilterPill has three display states:
@@ -87,5 +87,79 @@ describe('FilterPill', () => {
     expect(
       screen.queryByRole('button', { name: 'Clear Date range' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * The select2-style searchable single-select used for the report shelves'
+ * doctor / service / user dropdowns (replaces the plain native <select>).
+ */
+describe('SearchableSelectPill', () => {
+  const OPTIONS = [
+    { id: 1, name: 'Dr Khunsha Khalid' },
+    { id: 2, name: 'Dr Hira Nazir' },
+    { id: 3, name: 'Dr Zehra Batool' },
+  ];
+
+  it('shows the label when unset and the selected name when set', () => {
+    const { rerender } = render(
+      <SearchableSelectPill icon={Stethoscope} label="Doctor" options={OPTIONS} value="" onChange={noop} />,
+    );
+    expect(screen.getByRole('button', { name: 'Doctor' })).toBeInTheDocument();
+
+    rerender(
+      <SearchableSelectPill icon={Stethoscope} label="Doctor" options={OPTIONS} value="2" onChange={noop} />,
+    );
+    expect(screen.getByRole('button', { name: /Dr Hira Nazir/ })).toBeInTheDocument();
+  });
+
+  it('filters options by the search box and selects by id', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchableSelectPill icon={Stethoscope} label="Doctor" options={OPTIONS} value="" onChange={onChange} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Doctor' }));
+    await user.type(await screen.findByPlaceholderText(/search doctor/i), 'zehra');
+
+    expect(screen.getByRole('option', { name: /Dr Zehra Batool/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Dr Hira Nazir/ })).toBeNull();
+
+    await user.click(screen.getByRole('option', { name: /Dr Zehra Batool/ }));
+    expect(onChange).toHaveBeenCalledWith('3');
+  });
+});
+
+/**
+ * The field-style (full-width) searchable single-select used for the Activity
+ * Logs report's labeled EVENT TYPE / ACTOR columns.
+ */
+describe('SearchableSelectField', () => {
+  const OPTS = [
+    { id: 5, name: 'Aliya Raza' },
+    { id: 6, name: 'Bilal Khan' },
+  ];
+
+  it('shows the placeholder when unset and the selected name when set', () => {
+    const { rerender } = render(
+      <SearchableSelectField options={OPTS} value="" onChange={noop} placeholder="All" />,
+    );
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
+
+    rerender(<SearchableSelectField options={OPTS} value="6" onChange={noop} placeholder="All" />);
+    expect(screen.getByRole('button', { name: 'Bilal Khan' })).toBeInTheDocument();
+  });
+
+  it('searches and selects an option by id', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<SearchableSelectField options={OPTS} value="" onChange={onChange} placeholder="All events" />);
+
+    await user.click(screen.getByRole('button', { name: 'All events' }));
+    await user.type(await screen.findByPlaceholderText(/search/i), 'bil');
+    await user.click(screen.getByRole('option', { name: 'Bilal Khan' }));
+
+    expect(onChange).toHaveBeenCalledWith('6');
   });
 });

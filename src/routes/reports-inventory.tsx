@@ -6,6 +6,7 @@ import { Box, CalendarDays, FileSpreadsheet, FileText, Search, Stethoscope, Tag,
 import { ApiError, downloadBlob } from '@/lib/api';
 import { type AdditionRequest, type AdditionResponse, type DoctorSalesRequest, type DoctorSalesResponse, type InventoryReportType, type SalesRequest, type SalesResponse, type StockRequest, type StockResponse, buildAdditionExportBody, buildDateRange, buildDoctorSalesExportBody, buildSalesExportBody, buildStockExportBody, fetchAdditionReport, fetchDoctorSalesReport, fetchDoctorsForCentres, fetchInventoryFilters, fetchSalesReport, fetchStockReport, paymentModeLabel } from '@/lib/reports/inventory-api';
 import { cn } from '@/lib/cn';
+import { DoctorFilterPill } from '@/components/filters/doctor-filter-pill';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
@@ -209,19 +210,7 @@ export default function InventoryReportPage() {
             />
           )}
           {showDoctor && (
-            <FilterSelect
-              icon={Stethoscope}
-              label="Doctor"
-              placeholder={
-                centreIds.length > 0 && doctorOptions.length === 0 && !doctorsForCentres.isLoading
-                  ? 'No doctors in selected centres'
-                  : 'All doctors'
-              }
-              value={doctorId}
-              onChange={setDoctorId}
-              options={doctorOptions.map((d) => ({ value: String(d.id), label: d.name }))}
-              loading={filters.isLoading || doctorsForCentres.isLoading}
-            />
+            <DoctorFilterPill doctors={doctorOptions} value={doctorId} onChange={setDoctorId} />
           )}
           <FilterPill
             icon={CalendarDays}
