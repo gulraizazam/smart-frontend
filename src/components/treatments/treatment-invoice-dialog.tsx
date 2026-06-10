@@ -95,14 +95,15 @@ function formatNow(): string {
  *      plan is fully paid (the legacy code allows a 1-rupee tolerance
  *      already in `is_plan_fully_paid`).
  */
-function checkConsumptionLock(args: {
+export function checkConsumptionLock(args: {
   service: TreatmentInvoiceService;
   configGroupServices: TreatmentInvoicePlanInfo['config_group_services'];
   totalPlanPayments: number;
-  totalConsumedValue: number;
+  totalConsumedRequired: number;
+  totalPlanValue: number;
   isPlanFullyPaid: boolean;
 }): string | null {
-  const { service, configGroupServices, totalPlanPayments, totalConsumedValue, isPlanFullyPaid } = args;
+  const { service, configGroupServices, totalPlanPayments, totalConsumedRequired, totalPlanValue, isPlanFullyPaid } = args;
 
   if (isPlanFullyPaid) return null;
 
@@ -121,9 +122,19 @@ function checkConsumptionLock(args: {
     }
   }
 
+  // Mirror the backend gate (saveinvoice): require cumulative payments to
+  // cover the REGULAR price of sessions consumed-so-far (this one included),
+  // capped at the plan's sold total. `required_to_consume` is the regular
+  // amount for a bundle/package line, the sold price otherwise — server-
+  // computed, so this matches exactly what happens on actual consume. (The
+  // old check used the sold `tax_including_price`, so a Bundle paid at its
+  // discounted price looked consumable below its regular price.)
   const thisPrice = num(service.tax_including_price);
-  if (thisPrice > 0 && totalPlanPayments < (totalConsumedValue + thisPrice)) {
-    const shortfall = Math.ceil((totalConsumedValue + thisPrice) - totalPlanPayments);
+  if (thisPrice <= 0) return null; // free/GET session — no payment gate
+  const thisRequired = num(service.required_to_consume ?? service.tax_including_price);
+  const threshold = Math.min(totalConsumedRequired + thisRequired, totalPlanValue);
+  if (totalPlanPayments < threshold) {
+    const shortfall = Math.ceil(threshold - totalPlanPayments);
     return `Insufficient payment on this plan. Collect Rs. ${fmt(shortfall)} before consuming this service.`;
   }
 
@@ -263,7 +274,11 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       service: pickedService,
       configGroupServices: planQuery.data.config_group_services,
       totalPlanPayments: planQuery.data.total_plan_payments,
-      totalConsumedValue: planQuery.data.total_consumed_value,
+      // Regular-price basis (falls back to the old sold-based values if an
+      // older API build doesn't send them — no cap when total_plan_value is
+      // absent, so min() is a no-op).
+      totalConsumedRequired: planQuery.data.total_consumed_required ?? planQuery.data.total_consumed_value,
+      totalPlanValue: planQuery.data.total_plan_value ?? Number.POSITIVE_INFINITY,
       isPlanFullyPaid: planQuery.data.is_plan_fully_paid,
     });
   }, [planQuery.data, pickedService]);
