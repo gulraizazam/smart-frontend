@@ -1382,7 +1382,7 @@ export async function updatePlan(payload: {
  * Download the plan's PDF invoice as a real file. Rendered server-side
  * (dompdf, GET /api/packages/pdf/{id} — account-scoped + permission-gated);
  * the saved filename comes from the server's Content-Disposition
- * (treatment-plans-invoice-C-{patient_id}.pdf). This backs the dialog's
+ * (C-{patient_id}-{plan_id}.pdf). This backs the dialog's
  * "Save PDF" button — it must download immediately, not open the
  * print-styled tab (that's the Print button's job).
  */

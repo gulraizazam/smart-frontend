@@ -827,7 +827,7 @@ describe('downloadPlanPdf', () => {
         status: 200,
         headers: {
           'Content-Type': 'application/pdf',
-          'Content-Disposition': 'inline; filename="treatment-plans-invoice-C-34.pdf"',
+          'Content-Disposition': 'inline; filename="C-34-50408.pdf"',
         },
       }),
     );
