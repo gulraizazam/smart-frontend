@@ -251,11 +251,42 @@ async function refreshPassportTokens(): Promise<PassportTokens | null> {
   return passportRefreshPromise;
 }
 
+/**
+ * A fresh URL-safe idempotency key. Sent on every mutating request so the
+ * backend's EnsureIdempotency middleware (mounted on the money-write routes)
+ * can replay a duplicate delivery instead of writing twice. Call sites that
+ * want a STABLE key across user retries (e.g. plan create keyed on the
+ * plan's random_id) pass their own `Idempotency-Key` header, which this
+ * leaves untouched.
+ */
+function newIdempotencyKey(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // fall through to the timestamp+random fallback
+  }
+  return `idk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 async function request<T>(
   method: string,
   path: string,
   opts: RequestOptions = {},
 ): Promise<T> {
+  // Attach an Idempotency-Key to mutations unless the caller set one. Done
+  // here (not in requestOnce) so the 419 CSRF-replay reuses the SAME key —
+  // a retried write must dedupe against its first attempt, not look new.
+  if (
+    MUTATING_METHODS.has(method.toUpperCase()) &&
+    !(opts.headers && 'Idempotency-Key' in opts.headers)
+  ) {
+    opts = {
+      ...opts,
+      headers: { ...(opts.headers ?? {}), 'Idempotency-Key': newIdempotencyKey() },
+    };
+  }
   return requestOnce<T>(method, path, opts, true);
 }
 

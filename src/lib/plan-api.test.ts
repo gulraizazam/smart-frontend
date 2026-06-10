@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addBundleRow, addServiceRow, cascadeDeleteGroup, fetchPlanEditData } from './plan-api';
+import { addBundleRow, addServiceRow, cascadeDeleteGroup, fetchPlanEditData, savePlan, updatePlan } from './plan-api';
 
 /**
  * Regression suite for the "Regular column shows the SOLD price on
@@ -627,5 +627,96 @@ describe('cascadeDeleteGroup — atomic teardown of a configurable group', () =>
     await expect(
       cascadeDeleteGroup({ ids: [1, 2], patient_id: 100, vouchers: [{ voucher_id: 5, amount: 100 }] }),
     ).rejects.toThrow();
+  });
+});
+
+describe('GET-mutate cleanup — staging + update use POST, not GET', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const mockOk = (data: unknown) =>
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, status: true, message: 'ok', data, errors: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+  const lastCall = () => (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+
+  it('addServiceRow POSTs (no GET-mutate, no query string) with the fields in the body', async () => {
+    mockOk({
+      is_configurable: false,
+      myarray: {
+        record: { id: 1, net_amount: 5000, tax_percentage: 0, tax_price: 0, tax_including_price: 5000 },
+        service_id: 100, service_name: 'X', service_price: 6000,
+        discount_name: null, discount_type: null, discount_price: 0,
+      },
+    });
+
+    await addServiceRow({
+      bundle_id: 100, discount_id: null, discount_price: 0, net_amount: 5000,
+      random_id: 'r-1', location_id: 46, user_id: 7,
+    });
+
+    const [url, init] = lastCall();
+    expect(init.method).toBe('POST');
+    expect(url).toBe('/api/packages/savepackages_service_for_plan'); // no `?...`
+    expect(JSON.parse(init.body)).toMatchObject({ service_id: 100, net_amount: 5000, random_id: 'r-1' });
+  });
+
+  it('updatePlan POSTs (no GET-mutate) with package_bundles in the body', async () => {
+    mockOk({ status: true });
+
+    await updatePlan({
+      random_id: 'r-2', patient_id: 1, location_id: 46, appointment_id: '5.A',
+      total: '5000', package_bundles: [11, 12],
+    });
+
+    const [url, init] = lastCall();
+    expect(init.method).toBe('POST');
+    expect(url).toBe('/api/packages/updatepackages'); // no `?...`
+    expect(JSON.parse(init.body)).toMatchObject({ package_bundles: [11, 12], random_id: 'r-2' });
+  });
+});
+
+describe('savePlan — stable idempotency key', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sends an Idempotency-Key derived from the plan random_id (so a reclick dedupes server-side)', async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: true, package_id: 1 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await savePlan({
+      random_id: 'ABC123',
+      patient_id: 1,
+      location_id: 3,
+      appointment_id: '5.A',
+      plan_type: 'plan',
+      total: '1000',
+      package_bundles: [10],
+    });
+
+    const headers = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1]
+      .headers as Record<string, string>;
+    // Stable per plan-creation attempt — the WHOLE point: two saves of the
+    // same staged plan carry the same key, so the backend replays instead
+    // of creating a second plan.
+    expect(headers['Idempotency-Key']).toBe('plan-create-ABC123');
   });
 });

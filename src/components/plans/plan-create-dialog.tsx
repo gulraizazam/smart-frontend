@@ -238,6 +238,24 @@ export function PlanCreateDialog({
     if (lockedPatient) setPatient(lockedPatient);
   }, [lockedPatient]);
 
+  // Fresh random_id per CREATE session. On the patient-detail page the
+  // dialog is permanently mounted, so without this the captured
+  // `stableCreateRandomId` (set once) leaks into the NEXT plan — and since
+  // the plan-create idempotency key is `plan-create-<random_id>`, a second
+  // plan would replay the first's response and silently NOT save. On close
+  // we drop the captured id AND remove the cached form-data so the next
+  // open refetches a brand-new random_id (removeQueries, not invalidate, so
+  // the capture effect can't grab the stale value before the refetch lands).
+  const prevOpenRef = useRef(open);
+  useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (wasOpen && !open && !isEdit) {
+      setStableCreateRandomId('');
+      qc.removeQueries({ queryKey: ['plans', 'create', 'form-data', patient?.id ?? 0] });
+    }
+  }, [open, isEdit, qc, patient?.id]);
+
   // Edit mode no longer fetches the per-location appointment list — the
   // consultation is rendered as static display info inside the summary
   // header (its label is pre-formatted server-side as
@@ -438,11 +456,18 @@ export function PlanCreateDialog({
           setCustomDiscountOpen(true);
           throw new Error('CUSTOM_DISCOUNT_FORM_OPEN');
         }
-        if (info) {
-          netAmount = Number(info.net_amount || 0);
-          discountPrice = Number(info.discount_price || 0);
-          isVoucher = info.discount_is_voucher === true;
+        if (!info) {
+          // Price lookup failed (network blip / server error). DO NOT fall
+          // through with netAmount=0 and stage a row — that silently
+          // undercharges the plan by the full service price (the realistic
+          // P0 the audit flagged). Abort so nothing is staged and the
+          // operator sees the error (onError below). The server-side price
+          // cap is the backstop, but failing here is the right UX.
+          throw new Error('PRICE_LOOKUP_FAILED');
         }
+        netAmount = Number(info.net_amount || 0);
+        discountPrice = Number(info.discount_price || 0);
+        isVoucher = info.discount_is_voucher === true;
 
         // Vouchers must be reserved server-side BEFORE creating the package_bundles
         // row — otherwise the ledger (user_vouchers.amount) could drift.
@@ -460,7 +485,12 @@ export function PlanCreateDialog({
           patient_id: patient.id,
           subtype,
         });
-        netAmount = Number(info?.net_amount ?? info?.service_price ?? 0);
+        if (!info) {
+          // Same guard as the discount branch — a failed catalog lookup
+          // must NOT stage a 0-priced (undercharged) row.
+          throw new Error('PRICE_LOOKUP_FAILED');
+        }
+        netAmount = Number(info.net_amount ?? info.service_price ?? 0);
       }
 
       const rows = await addServiceRow({
@@ -531,6 +561,22 @@ export function PlanCreateDialog({
       }
       setDraftServiceId('');
       setDraftDiscountId('');
+    },
+    onError: (err) => {
+      // CUSTOM_DISCOUNT_FORM_OPEN is an intentional control-flow throw (the
+      // inline custom-discount form was just revealed) — not a failure, so
+      // stay silent and leave the draft selections in place.
+      if (err instanceof Error && err.message === 'CUSTOM_DISCOUNT_FORM_OPEN') return;
+      // PRICE_LOOKUP_FAILED (and any other add-row error): nothing was
+      // staged. Tell the operator so they retry rather than silently
+      // saving an undercharged 0 row or losing the click.
+      const msg =
+        err instanceof Error && err.message === 'PRICE_LOOKUP_FAILED'
+          ? 'Could not fetch the price for this service. Please try adding it again.'
+          : err instanceof ApiError
+            ? err.message
+            : 'Could not add the service. Please try again.';
+      toast.error(msg);
     },
   });
 
@@ -1868,6 +1914,13 @@ export function PlanCreateDialog({
             onClick={() => save.mutate()}
             disabled={
               save.isPending ||
+              // Block Save while a row add/remove is still in flight —
+              // otherwise a trash-then-quick-Save can persist a total that
+              // doesn't match the rows, and a late add-row onSuccess can
+              // append a phantom staged row after the dialog has saved.
+              addRow.isPending ||
+              addCustomDiscountRow.isPending ||
+              removeRow.isPending ||
               settled ||
               !patient ||
               !locationId ||

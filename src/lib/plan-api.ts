@@ -667,25 +667,28 @@ export async function addServiceRow(payload: {
    *  refunds from that journal, so the round-trip is correct. */
   voucher_pre_reserved?: boolean;
 }): Promise<StagedPlanRow[]> {
-  // The legacy admin's plan-form.js passes the request as a GET with
-  // every field on the URL. Mirror that contract so the SPA hits the
-  // same persistence path — no duplicate logic.
-  const qs = new URLSearchParams({
+  // Staging a row is a state change — POST, not GET. (The legacy admin's
+  // plan-form.js used GET-with-query, which is CSRF-exposed; the backend
+  // keeps the GET route as a legacy alias but the SPA uses the POST twin.)
+  // The controller reads these via $request->all(), so the field names are
+  // unchanged from the old query string.
+  const body = {
     random_id: payload.random_id,
-    service_id: String(payload.bundle_id),
-    discount_id: payload.discount_id ? String(payload.discount_id) : '',
-    discount_price: String(payload.discount_price),
-    net_amount: String(payload.net_amount),
-    location_id: String(payload.location_id),
-    user_id: String(payload.user_id),
+    service_id: payload.bundle_id,
+    discount_id: payload.discount_id ?? '',
+    discount_price: payload.discount_price,
+    net_amount: payload.net_amount,
+    location_id: payload.location_id,
+    user_id: payload.user_id,
     is_exclusive: '0',
     package_total: '0', // only used by the Configurable branch on the server
-    ...(payload.sold_by ? { sold_by: String(payload.sold_by) } : {}),
+    ...(payload.sold_by ? { sold_by: payload.sold_by } : {}),
     ...(payload.voucher_pre_reserved ? { voucher_pre_reserved: '1' } : {}),
-  }).toString();
+  };
 
-  const resp = await api.get<SaveServiceForPlanResp>(
-    `/api/packages/savepackages_service_for_plan?${qs}`,
+  const resp = await api.post<SaveServiceForPlanResp>(
+    '/api/packages/savepackages_service_for_plan',
+    body,
   );
 
   const sentinelOrNull = (v: string | null | undefined) =>
@@ -940,7 +943,15 @@ export async function savePlan(payload: SavePlanPayload): Promise<{ status: bool
   return await api.post<{ status: boolean; package_id?: number; message?: string }>(
     '/api/packages/savepackages',
     payload,
-    { raw: true },
+    {
+      raw: true,
+      // STABLE idempotency key per plan-creation attempt. The dialog
+      // threads one random_id through the whole staging session, so a
+      // double-click / reclick-after-lost-ACK re-POSTs the SAME key and the
+      // backend replays the first response instead of creating a SECOND
+      // plan. (api.ts only auto-generates a random key when none is set.)
+      headers: { 'Idempotency-Key': `plan-create-${payload.random_id}` },
+    },
   );
 }
 
@@ -1331,11 +1342,11 @@ export async function fetchPlanEditData(packageId: number): Promise<EditFormData
 }
 
 /**
- * Update existing plan. Note: legacy uses GET /packages/updatepackages
- * (weird for a mutation — predates the REST convention), so the SPA goes
- * through the same URL with a GET that carries the payload in query params.
- * The safer path is to mirror the legacy endpoint; calling with POST would
- * 405 against the `GET` route declaration.
+ * Update existing plan. The legacy route was GET /packages/updatepackages
+ * (a mutation behind GET — predates REST + CSRF-exposed). The backend now
+ * also exposes a POST twin (same controller method, which reads via
+ * $request->all()); the SPA uses POST. The GET alias stays for legacy
+ * callers but the SPA never issues a GET-mutate.
  */
 export async function updatePlan(payload: {
   random_id: string;
@@ -1347,18 +1358,9 @@ export async function updatePlan(payload: {
   payment_mode_id?: number | null;
   cash_amount?: number;
 }): Promise<{ status: boolean; message?: string; data?: { setteled?: number } }> {
-  // Legacy route is GET with a long query string — flatten the array.
-  const qs = new URLSearchParams();
-  Object.entries(payload).forEach(([k, v]) => {
-    if (v === null || v === undefined) return;
-    if (Array.isArray(v)) {
-      v.forEach((item) => qs.append(`${k}[]`, String(item)));
-    } else {
-      qs.append(k, String(v));
-    }
-  });
-  return await api.get<{ status: boolean; message?: string; data?: { setteled?: number } }>(
-    `/api/packages/updatepackages?${qs.toString()}`,
+  return await api.post<{ status: boolean; message?: string; data?: { setteled?: number } }>(
+    '/api/packages/updatepackages',
+    payload,
     { raw: true },
   );
 }

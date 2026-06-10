@@ -196,3 +196,45 @@ describe('api client — cookie-mode CSRF recovery (419)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1); // no re-seed, no replay
   });
 });
+
+describe('api client — Idempotency-Key', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const ok = () =>
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, status: true, data: {}, errors: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+  const headersOf = (callIndex = 0): Record<string, string> =>
+    ((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[callIndex][1] as RequestInit)
+      .headers as Record<string, string>;
+
+  it('attaches an Idempotency-Key to a mutating request (POST)', async () => {
+    ok();
+    await api.post('/api/treatments', { x: 1 });
+    expect(headersOf()['Idempotency-Key']).toMatch(/^.{8,128}$/);
+  });
+
+  it('does NOT attach an Idempotency-Key to a GET', async () => {
+    ok();
+    await api.get('/api/treatments');
+    expect(headersOf()['Idempotency-Key']).toBeUndefined();
+  });
+
+  it('preserves a caller-supplied Idempotency-Key (stable-key call sites)', async () => {
+    ok();
+    await api.post('/api/packages/savepackages', { random_id: 'RID9' }, {
+      headers: { 'Idempotency-Key': 'plan-create-RID9' },
+    });
+    expect(headersOf()['Idempotency-Key']).toBe('plan-create-RID9');
+  });
+});
