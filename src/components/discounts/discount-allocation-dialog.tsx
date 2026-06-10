@@ -93,6 +93,9 @@ export type DraftAllocation = {
   /** Simple only. */
   type?: 'Fixed' | 'Percentage';
   amount?: number;
+  /** 'custom' marks an operator-set cap ("up to X%"); 'default' auto-applies
+   *  the configured rate. Simple only. */
+  slug?: 'default' | 'custom';
   serviceIds?: number[];
   serviceCount?: number;
 };
@@ -100,11 +103,13 @@ export type DraftAllocation = {
 /**
  * Build the POST body for a simple (fixed/percentage) allocation save.
  *
- * `allocation_slug` MUST be 'default' — that's the auto-apply path. Tagging
- * simple allocations 'custom' (the previous behaviour) routed them through the
- * operator-entered, percentage-oriented validation that rejected fixed rupee
- * amounts on a plan ("limit exceed"). The per-centre amount is still honoured
- * regardless of slug.
+ * `allocation_slug` is 'default' for an auto-applied fixed/percentage rate,
+ * or 'custom' for an operator-set CAP ("up to X%") — the plan-side Add-service
+ * row then lets the operator enter any value up to that cap and the server
+ * enforces it. A custom allocation is always Percentage (the cap is a %), so
+ * the historical "fixed rupee amount rejected as a percentage" bug — which
+ * came from tagging *every* simple allocation 'custom' — cannot recur: a
+ * plain fixed/percentage rate stays 'default'.
  */
 export function buildSimpleAllocationPayload(
   discountId: number | undefined,
@@ -115,7 +120,7 @@ export function buildSimpleAllocationPayload(
     location_id: draft.locationId,
     allocation_type: draft.type,
     allocation_amount: draft.amount,
-    allocation_slug: 'default' as const,
+    allocation_slug: draft.slug ?? 'default',
     service_ids: draft.serviceIds ?? [],
   };
 }
@@ -123,7 +128,10 @@ export function buildSimpleAllocationPayload(
 export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Props) {
   const qc = useQueryClient();
   const [locationId, setLocationId] = useState<string>('');
-  const [allocType, setAllocType] = useState<'Fixed' | 'Percentage'>('Percentage');
+  // "Mode" the operator picks: a fixed/percentage rate that auto-applies, or
+  // a Custom percentage CAP they fill in per-plan. Maps to (allocation_type,
+  // slug) at draft time — see addToDraft.
+  const [allocMode, setAllocMode] = useState<'Fixed' | 'Percentage' | 'Custom'>('Percentage');
   const [allocAmount, setAllocAmount] = useState<string>('');
   const [selectedServices, setSelectedServices] = useState<Set<number>>(new Set());
   const [drafts, setDrafts] = useState<DraftAllocation[]>([]);
@@ -261,6 +269,9 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
         setStageError('Pick at least one service.');
         return;
       }
+      // Custom is a percentage cap → store type=Percentage, slug=custom.
+      const draftType: 'Fixed' | 'Percentage' = allocMode === 'Fixed' ? 'Fixed' : 'Percentage';
+      const draftSlug: 'default' | 'custom' = allocMode === 'Custom' ? 'custom' : 'default';
       setDrafts((prev) => [
         ...prev,
         {
@@ -268,7 +279,8 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
           locationId: Number(locationId),
           locationName: locName,
           isConfigurable: false,
-          type: allocType,
+          type: draftType,
+          slug: draftSlug,
           amount: Number(allocAmount),
           serviceIds: Array.from(selectedServices),
           serviceCount: selectedServices.size,
@@ -277,7 +289,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
     }
 
     setStageError(null);
-    // Clear the form to prepare for the next entry; keep allocType default.
+    // Clear the form to prepare for the next entry; keep allocMode default.
     setLocationId('');
     setAllocAmount('');
     setSelectedServices(new Set());
@@ -536,7 +548,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                               {a.location?.name ?? `Location #${a.location_id}`}
                               {a.type && a.amount && (
                                 <>
-                                  {' '}· <span className="text-fg">{a.type === 'Percentage' ? `${Number(a.amount).toFixed(0)}%` : Number(a.amount).toLocaleString()}</span>
+                                  {' '}· <span className="text-fg">{a.slug === 'custom' ? `up to ${Number(a.amount).toFixed(0)}%` : a.type === 'Percentage' ? `${Number(a.amount).toFixed(0)}%` : Number(a.amount).toLocaleString()}</span>
                                 </>
                               )}
                             </>
@@ -570,9 +582,11 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                           ) : (
                             <>
                               <span className="text-fg">
-                                {d.type === 'Percentage'
-                                  ? `${d.amount}%`
-                                  : Number(d.amount).toLocaleString()}
+                                {d.slug === 'custom'
+                                  ? `up to ${d.amount}%`
+                                  : d.type === 'Percentage'
+                                    ? `${d.amount}%`
+                                    : Number(d.amount).toLocaleString()}
                               </span>{' '}
                               · {d.serviceCount} {d.serviceCount === 1 ? 'service' : 'services'}
                             </>
@@ -623,11 +637,11 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                 above (with "Pending" badges) so "Add to list" visibly
                 bumps the Allocations count. No separate drafts section. */}
 
-            {/* Add new allocation */}
+            {/* Add new allocation — no section heading: it read as a
+                clickable "Add allocation" button but was only a label, and
+                the fields below (Centre / Type / Amount / Services) are
+                self-evident. */}
             <section className="rounded-lg ring-1 ring-inset ring-hairline">
-              <div className="border-b border-hairline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
-                Add allocation
-              </div>
               <div className="space-y-4 p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="sm:col-span-3">
@@ -641,15 +655,15 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                       }}
                     >
                       <option value="">Choose centre…</option>
-                      {Object.values(tree).map((region) => (
-                        <optgroup key={region.id} label={region.optgroup}>
-                          {Object.values(region.children).map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name.replace(/&nbsp;/g, '').trim()}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
+                      {/* Flat centre list — region grouping was noise here;
+                          the search box covers finding a centre fast. */}
+                      {Object.values(tree).flatMap((region) =>
+                        Object.values(region.children).map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name.replace(/&nbsp;/g, '').trim()}
+                          </option>
+                        )),
+                      )}
                     </Select>
                   </div>
 
@@ -659,16 +673,20 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                         <Label htmlFor="alloc-type">Type <span className="text-danger">*</span></Label>
                         <Select
                           id="alloc-type"
-                          value={allocType}
-                          onChange={(e) => setAllocType(e.target.value as 'Fixed' | 'Percentage')}
+                          value={allocMode}
+                          onChange={(e) => setAllocMode(e.target.value as 'Fixed' | 'Percentage' | 'Custom')}
                         >
                           <option value="Percentage">Percentage</option>
                           <option value="Fixed">Fixed</option>
+                          <option value="Custom">Custom — up to a cap (%)</option>
                         </Select>
                       </div>
                       <div className="sm:col-span-2">
                         <Label htmlFor="alloc-amount">
-                          Amount {allocType === 'Percentage' ? '(%)' : ''} <span className="text-danger">*</span>
+                          {allocMode === 'Custom'
+                            ? 'Cap — up to (%)'
+                            : `Amount ${allocMode === 'Percentage' ? '(%)' : ''}`}{' '}
+                          <span className="text-danger">*</span>
                         </Label>
                         <Input
                           id="alloc-amount"
@@ -677,8 +695,13 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
                           min="0"
                           value={allocAmount}
                           onChange={(e) => setAllocAmount(e.target.value)}
-                          placeholder={allocType === 'Percentage' ? '15' : '500'}
+                          placeholder={allocMode === 'Fixed' ? '500' : '50'}
                         />
+                        {allocMode === 'Custom' && (
+                          <p className="mt-1 text-[11px] text-fg-subtle">
+                            Operators can apply any discount up to this percentage when adding it to a plan.
+                          </p>
+                        )}
                       </div>
                     </>
                   )}
