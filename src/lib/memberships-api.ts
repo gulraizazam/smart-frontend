@@ -312,3 +312,42 @@ export function useStudentVerification(membershipId: number | null) {
     enabled: !!membershipId,
   });
 }
+
+/** One service a member's discount was applied to (consumption history). */
+export interface MembershipConsumptionService {
+  service_name: string;
+  service_price: number | string;
+  /** Raw stored discount value — a PERCENT for percentage discounts, not money. */
+  discount_amount: number | string;
+  /** Actual money saved (price − net). Use this for the displayed amount. */
+  discount_saved: number | string;
+  discount_type: string | null;
+  net_amount: number | string;
+  plan_id: number | null;
+  plan_date: string | null;
+  is_consumed: boolean;
+  consumed_at: string | null;
+}
+
+export interface MembershipConsumptionData {
+  membership_code: string;
+  membership_type: string;
+  patient_name: string | null;
+  total_services: number;
+  total_discount_saved: number | string;
+  services: MembershipConsumptionService[];
+}
+
+/**
+ * Consumption history for one membership code: which services its member
+ * discount was applied to, and the benefit (discount saved). Mirrors
+ * useStudentVerification — GET /api/memberships/{id}/consumption.
+ */
+export function useMembershipConsumption(membershipId: number | null) {
+  return useQuery({
+    queryKey: ['memberships', 'consumption', membershipId],
+    queryFn: () =>
+      api.get<MembershipConsumptionData>(`/api/memberships/${membershipId}/consumption`),
+    enabled: !!membershipId,
+  });
+}

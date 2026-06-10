@@ -84,7 +84,7 @@ interface Props {
  * Local-only draft row. Lives in component state until Save commits it
  * via the API. Kept minimal — just the shape we need to render + send.
  */
-type DraftAllocation = {
+export type DraftAllocation = {
   /** Random local id for react keys + remove; server never sees this. */
   key: string;
   locationId: number;
@@ -96,6 +96,29 @@ type DraftAllocation = {
   serviceIds?: number[];
   serviceCount?: number;
 };
+
+/**
+ * Build the POST body for a simple (fixed/percentage) allocation save.
+ *
+ * `allocation_slug` MUST be 'default' — that's the auto-apply path. Tagging
+ * simple allocations 'custom' (the previous behaviour) routed them through the
+ * operator-entered, percentage-oriented validation that rejected fixed rupee
+ * amounts on a plan ("limit exceed"). The per-centre amount is still honoured
+ * regardless of slug.
+ */
+export function buildSimpleAllocationPayload(
+  discountId: number | undefined,
+  draft: DraftAllocation,
+) {
+  return {
+    discount_id: discountId,
+    location_id: draft.locationId,
+    allocation_type: draft.type,
+    allocation_amount: draft.amount,
+    allocation_slug: 'default' as const,
+    service_ids: draft.serviceIds ?? [],
+  };
+}
 
 export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Props) {
   const qc = useQueryClient();
@@ -358,14 +381,7 @@ export function DiscountAllocationDialog({ discountId, open, onOpenChange }: Pro
         } else {
           const resp = await api.post<{ status?: boolean; message?: string } | null>(
             '/api/discounts/saveDervice',
-            {
-              discount_id: discountId,
-              location_id: draft.locationId,
-              allocation_type: draft.type,
-              allocation_amount: draft.amount,
-              allocation_slug: 'custom',
-              service_ids: draft.serviceIds ?? [],
-            },
+            buildSimpleAllocationPayload(discountId, draft),
             { raw: true },
           );
           if (resp && resp.status === false) {

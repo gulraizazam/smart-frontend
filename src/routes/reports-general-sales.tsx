@@ -20,6 +20,7 @@ import { ApiError, downloadBlob } from '@/lib/api';
 import { type DoctorWiseSummaryRow, type GenderWiseRevenueRow, type GeneralSalesReportType, type GeneralSalesResponse, type SalesDetailRow, type SalesSummaryRow, type ServicesSoldRow, buildDateRange, buildGeneralSalesExportBody, fetchDoctorsForCentres, fetchGeneralSalesFilters, fetchGeneralSalesReport } from '@/lib/reports/general-sales-api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
+import { DoctorFilterPill } from '@/components/filters/doctor-filter-pill';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
@@ -37,7 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FilterPill } from '@/components/filters/filter-pill';
+import { FilterPill, SearchableSelectPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 type TabKey = GeneralSalesReportType;
 // Exported for the gate-config test — each sub-report's `gate` must mirror
@@ -266,29 +267,16 @@ export default function GeneralSalesReportPage() {
             locked={centresLocked}
           />
           {activeTab === 'services_sold' && (
-            <FilterSelect
+            <SearchableSelectPill
+              icon={ListChecks}
               label="Service"
-              placeholder="All services"
+              options={filters.data?.services ?? []}
               value={serviceId}
               onChange={setServiceId}
-              options={(filters.data?.services ?? []).map((s) => ({ value: String(s.id), label: s.name }))}
-              loading={filters.isLoading}
             />
           )}
           {activeTab === 'daily_employee_stats' && (
-            <FilterSelect
-              icon={Stethoscope}
-              label="Doctor"
-              placeholder={
-                centreIds.length > 0 && doctorOptions.length === 0 && !doctorsForCentres.isLoading
-                  ? 'No doctors in selected centres'
-                  : 'All doctors'
-              }
-              value={doctorId}
-              onChange={setDoctorId}
-              options={doctorOptions.map((d) => ({ value: String(d.id), label: d.name }))}
-              loading={filters.isLoading || doctorsForCentres.isLoading}
-            />
+            <DoctorFilterPill doctors={doctorOptions} value={doctorId} onChange={setDoctorId} />
           )}
           {activeTab === 'gender_wise_revenue' && (
             <FilterSelect

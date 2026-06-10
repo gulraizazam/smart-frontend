@@ -198,6 +198,95 @@ export function ComboPicker({
   );
 }
 
+/* ───────── Searchable single-select pill ───────── */
+
+/**
+ * A {@link FilterPill} whose popover is a type-to-search {@link ComboPicker} —
+ * the select2-style replacement for a plain native <select> on the filter
+ * shelves, so large option lists (doctors, services) can be searched instead
+ * of scrolled. An empty `value` means "unset" (the pill's ✕ clears to it).
+ */
+export function SearchableSelectPill({
+  icon,
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  icon: LucideIcon;
+  label: string;
+  options: LookupOption[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const selected = options.find((o) => String(o.id) === value);
+  return (
+    <FilterPill
+      icon={icon}
+      label={label}
+      value={selected ? selected.name : undefined}
+      onClear={() => onChange('')}
+      popover={<ComboPicker title={label} options={options} value={value} onChange={onChange} />}
+    />
+  );
+}
+
+/* ───────── Searchable single-select FIELD ───────── */
+
+/**
+ * Field-style searchable single-select — a full-width `h-9` trigger (matching
+ * the labeled FieldGroup layout used by the Activity Logs report) whose popover
+ * is a type-to-search {@link ComboPicker}. Use this where the report shelf is a
+ * column of labeled fields rather than inline pills; use {@link
+ * SearchableSelectPill} on the pill shelves. An empty `value` = the placeholder
+ * (a leading "all" row resets to it); selecting closes the popover.
+ */
+export function SearchableSelectField({
+  options,
+  value,
+  onChange,
+  placeholder,
+  loading,
+}: {
+  options: LookupOption[];
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  loading?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => String(o.id) === value);
+  const withReset: LookupOption[] = [{ id: '', name: placeholder }, ...options];
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={loading}
+          className="inline-flex h-9 w-full items-center gap-1 rounded-md bg-elevated px-2.5 text-12p5 shadow-xs ring-1 ring-inset ring-hairline transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 disabled:opacity-50"
+        >
+          <span className={cn('truncate', selected ? 'text-fg' : 'text-fg-subtle')}>
+            {selected ? selected.name : placeholder}
+          </span>
+          <ChevronDown className="ml-auto size-3.5 shrink-0 text-fg-subtle" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[240px] p-0">
+        <ComboPicker
+          title={placeholder}
+          options={withReset}
+          value={value}
+          onChange={(v) => {
+            onChange(v);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /* ───────── Radio picker (small sets) ───────── */
 
 export function RadioPicker({

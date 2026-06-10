@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CalendarRange, ChevronsUpDown, Loader2, Search, Tag, X } from 'lucide-react';
+import { CalendarRange, Loader2, Tag } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { MultiCheckbox } from '@/components/ui/multi-checkbox';
 import { api, ApiError } from '@/lib/api';
-import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -516,11 +516,12 @@ export function DiscountFormDialog({ mode, discountId, open, onOpenChange, onCre
                 control={control}
                 name="roles"
                 render={({ field }) => (
-                  <RolesMultiSelect
-                    options={roles}
+                  <MultiCheckbox<number>
+                    options={Object.entries(roles).map(([id, name]) => ({ id: Number(id), name }))}
                     value={(field.value ?? []).map(Number)}
                     onChange={field.onChange}
                     disabled={loading}
+                    emptyLabel="No roles available."
                   />
                 )}
               />
@@ -666,147 +667,3 @@ function formatDateLabel(value: string): string {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/**
- * Compact roles multi-select. Trigger shows chips for the current
- * selection (truncated to 3, with "+N more" badge beyond). Opens a
- * popover with a search filter, scrollable options list, and quick
- * Select all / Clear helpers.
- */
-function RolesMultiSelect({
-  options,
-  value,
-  onChange,
-  disabled,
-}: {
-  options: Record<string, string>;
-  value: number[];
-  onChange: (next: number[]) => void;
-  disabled?: boolean;
-}) {
-  const [query, setQuery] = useState('');
-  const debounced = useDebouncedValue(query.trim().toLowerCase(), 120);
-
-  const entries = Object.entries(options); // [id, name]
-  const filtered = debounced
-    ? entries.filter(([, name]) => name.toLowerCase().includes(debounced))
-    : entries;
-
-  const selectedSet = new Set(value);
-  const selectedEntries = entries.filter(([id]) => selectedSet.has(Number(id)));
-  const visibleChips = selectedEntries.slice(0, 3);
-  const overflow = selectedEntries.length - visibleChips.length;
-
-  const toggle = (id: number) => {
-    const next = new Set(value);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    onChange(Array.from(next));
-  };
-
-  const selectAll = () => onChange(entries.map(([id]) => Number(id)));
-  const clearAll = () => onChange([]);
-
-  const allChecked = selectedSet.size === entries.length && entries.length > 0;
-
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={disabled}
-          aria-label="Select roles"
-          className={
-            'mt-1 flex min-h-9 w-full items-center gap-2 rounded-lg bg-elevated px-3 py-1 text-left text-[13px] ring-1 ring-inset ring-hairline ' +
-            'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50 ' +
-            'disabled:cursor-not-allowed disabled:opacity-60'
-          }
-        >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-            {selectedEntries.length === 0 ? (
-              <span className="text-fg-subtle">Select roles…</span>
-            ) : (
-              <>
-                {visibleChips.map(([id, name]) => (
-                  <span
-                    key={id}
-                    className="inline-flex items-center gap-1 rounded-md bg-brand-blue-soft px-1.5 py-0.5 text-[11.5px] text-brand-blue"
-                  >
-                    <span className="truncate max-w-[140px]">{name}</span>
-                  </span>
-                ))}
-                {overflow > 0 && (
-                  <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-[11.5px] text-fg-muted ring-1 ring-inset ring-hairline">
-                    +{overflow} more
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[320px] p-0" align="start">
-        <div className="border-b border-hairline p-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter roles…"
-              aria-label="Filter roles"
-              autoFocus
-              className="h-8 w-full rounded-md bg-elevated pl-7 pr-2 text-[12.5px] ring-1 ring-inset ring-hairline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-            />
-          </div>
-        </div>
-        <ul className="max-h-60 overflow-y-auto p-1">
-          {filtered.length === 0 ? (
-            <li className="px-2 py-1.5 text-[12.5px] text-fg-muted">No matches.</li>
-          ) : (
-            filtered.map(([id, name]) => {
-              const idNum = Number(id);
-              const checked = selectedSet.has(idNum);
-              return (
-                <li key={id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(idNum)}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors hover:bg-surface"
-                  >
-                    <input
-                      type="checkbox"
-                      tabIndex={-1}
-                      readOnly
-                      checked={checked}
-                      className="size-3.5 rounded border-hairline text-brand-blue pointer-events-none"
-                    />
-                    <span className="truncate">{name}</span>
-                  </button>
-                </li>
-              );
-            })
-          )}
-        </ul>
-        <div className="flex items-center justify-between border-t border-hairline p-2 text-[11.5px]">
-          <button
-            type="button"
-            onClick={allChecked ? clearAll : selectAll}
-            className="font-medium text-fg-subtle hover:text-fg"
-          >
-            {allChecked ? 'Clear all' : 'Select all'}
-          </button>
-          {selectedEntries.length > 0 && !allChecked && (
-            <button
-              type="button"
-              onClick={clearAll}
-              className="inline-flex items-center gap-1 font-medium text-fg-subtle hover:text-fg"
-            >
-              <X className="size-3" /> Clear ({selectedEntries.length})
-            </button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}

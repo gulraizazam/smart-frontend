@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
   fetchSoldByCandidates: vi.fn(),
   fetchServiceInfo: vi.fn(),
   fetchDiscountInfo: vi.fn(),
+  fetchCustomDiscountInfo: vi.fn(),
   addServiceRow: vi.fn(),
 }));
 const toastError = vi.hoisted(() => vi.fn());
@@ -41,6 +42,7 @@ vi.mock('@/lib/plan-api', async (importActual) => {
     fetchSoldByCandidates: api.fetchSoldByCandidates,
     fetchServiceInfo: api.fetchServiceInfo,
     fetchDiscountInfo: api.fetchDiscountInfo,
+    fetchCustomDiscountInfo: api.fetchCustomDiscountInfo,
     addServiceRow: api.addServiceRow,
   };
 });
@@ -195,5 +197,83 @@ describe('PlanCreateDialog — add-row price-lookup safety', () => {
     await waitFor(() => expect(save).toBeDisabled());
 
     release({ net_amount: 9000, service_price: 10000 });
+  });
+});
+
+/**
+ * The Add Service row carries inline Discount Type (%/Flat) + Value fields
+ * (crm2 parity). For a PRESET discount they show the configured rate
+ * read-only; for a CUSTOM discount they're editable and route the Add
+ * through the custom-apply path (getdiscountinfo_custom → savepackagesservice).
+ * Pinned because a regression here either lets an operator edit a preset
+ * rate (mis-price) or breaks the custom-discount apply entirely.
+ */
+describe('PlanCreateDialog — inline discount Type + Value fields', () => {
+  // A discount allocated to service 10, so the filtered dropdown surfaces it.
+  const DISCOUNT = { id: 99, name: 'Flexi', type: 'Fixed', discount_type: null, service_ids: [10] };
+
+  function primeWithDiscount() {
+    api.fetchPlanCreateData.mockResolvedValue({ ...FORM_DATA, discounts: [DISCOUNT] });
+    api.fetchServicesForLocation.mockResolvedValue([{ id: 10, name: 'Laser Session', price: 10000 }]);
+    api.fetchSoldByCandidates.mockResolvedValue({ users: { '7': 'Dr Who' } });
+  }
+
+  const typeSelect = () => document.querySelector('select[aria-label="Discount type"]') as HTMLSelectElement;
+  const valueInput = () => document.querySelector('input[aria-label="Discount value"]') as HTMLInputElement;
+
+  it('shows a PRESET discount rate read-only (Type + Value disabled)', async () => {
+    primeWithDiscount();
+    // getdiscountinfo for a preset percentage discount.
+    api.fetchDiscountInfo.mockResolvedValue({
+      discount_type: 'Percentage', discount_price: 10, net_amount: 9000,
+      custom_checked: 0, discount_is_voucher: false,
+    });
+
+    renderDialog();
+    await reachAddRowReady();
+    await pick('Discount', '99');
+
+    await waitFor(() => {
+      expect(typeSelect().value).toBe('Percentage');
+      expect(typeSelect().disabled).toBe(true);
+    });
+    expect(valueInput().value).toBe('10');
+    expect(valueInput().disabled).toBe(true);
+  });
+
+  it('enables Type + Value for a CUSTOM discount and applies via the custom path', async () => {
+    primeWithDiscount();
+    api.fetchDiscountInfo.mockResolvedValue({
+      discount_type: '', discount_price: 0, net_amount: 10000,
+      custom_checked: 1, discount_is_voucher: false,
+    });
+    api.fetchCustomDiscountInfo.mockResolvedValue({ net_amount: 8000 });
+    api.addServiceRow.mockResolvedValue([
+      {
+        id: 601, service_id: 10, service_name: 'Laser Session', service_price: 10000,
+        discount_name: 'Flexi', discount_type: 'Fixed', discount_price: 2000, net_amount: 8000,
+        tax_percentage: 0, tax_price: 0, tax_including_price: 8000, sold_by: 7, sold_by_name: 'Dr Who',
+      },
+    ]);
+
+    renderDialog();
+    await reachAddRowReady();
+    await pick('Discount', '99');
+
+    // custom_checked=1 → the inputs become editable.
+    await waitFor(() => expect(valueInput().disabled).toBe(false));
+    await pick('Discount type', 'Fixed');
+    fireEvent.change(valueInput(), { target: { value: '2000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+
+    await waitFor(() => expect(api.fetchCustomDiscountInfo).toHaveBeenCalledTimes(1));
+    expect(api.fetchCustomDiscountInfo.mock.calls[0][0]).toMatchObject({
+      service_id: 10, discount_id: 99, discount_value: 2000, discount_type: 'Fixed',
+    });
+    await waitFor(() => expect(api.addServiceRow).toHaveBeenCalledTimes(1));
+    expect(api.addServiceRow.mock.calls[0][0]).toMatchObject({
+      bundle_id: 10, discount_id: 99, discount_price: 2000, net_amount: 8000,
+    });
   });
 });
