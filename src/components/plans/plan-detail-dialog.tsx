@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchPlanEditData } from '@/lib/plan-api';
+import { downloadPlanPdf, fetchPlanEditData } from '@/lib/plan-api';
+import { toast } from '@/lib/toast';
 import { deriveRowPricing } from '@/lib/plan-row-pricing';
 import { ClipboardList, Download, Pencil, Printer, ScrollText } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -164,6 +165,7 @@ export function PlanDetailDialog({
   const [cashEditId, setCashEditId] = useState<number | null>(null);
   const [soldByServiceId, setSoldByServiceId] = useState<number | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [savingPdf, setSavingPdf] = useState(false);
   const qc = useQueryClient();
 
   const detail = useQuery({
@@ -258,6 +260,21 @@ export function PlanDetailDialog({
       '_blank',
       'noopener',
     );
+  };
+
+  const handleSavePdf = async () => {
+    if (!planId || savingPdf) return;
+    // Save PDF must download a real .pdf immediately — operators reported
+    // the old behavior (opening the print-styled tab and expecting a manual
+    // Print → Save as PDF) as broken. The server renders it via dompdf.
+    setSavingPdf(true);
+    try {
+      await downloadPlanPdf(planId);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not download the PDF.');
+    } finally {
+      setSavingPdf(false);
+    }
   };
 
   return (
@@ -557,16 +574,11 @@ export function PlanDetailDialog({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() =>
-                      window.open(
-                        `${import.meta.env.BASE_URL}plans/${planId}/print`,
-                        '_blank',
-                        'noopener',
-                      )
-                    }
+                    disabled={savingPdf}
+                    onClick={handleSavePdf}
                   >
                     <Download className="size-3.5" />
-                    Save PDF
+                    {savingPdf ? 'Saving…' : 'Save PDF'}
                   </Button>
                 </>
               )}
