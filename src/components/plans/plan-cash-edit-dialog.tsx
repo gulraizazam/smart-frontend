@@ -93,8 +93,18 @@ export function PlanCashEditDialog({
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['plans', 'detail', packageId] });
-      qc.invalidateQueries({ queryKey: ['plans', 'global'] });
+      // The global plans list is keyed ['plans-global', ...] (one segment),
+      // NOT ['plans','global'] — the old key matched nothing, so the list's
+      // Cash received / Outstanding columns stayed stale after a payment
+      // edit. Matches plan-create-dialog's invalidation.
+      qc.invalidateQueries({ queryKey: ['plans-global'] });
       qc.invalidateQueries({ queryKey: ['plans', 'patient-list'] });
+      // Refresh the open edit dialog's form-data so its cashIn / outstanding
+      // reconcile after a payment edit. Without this the membership-edit
+      // dialog (which reads ['plans','edit','form-data',packageId] and does
+      // NOT refetch on cash-dialog close) showed stale totals — the operator
+      // could then record a follow-up payment against a wrong outstanding.
+      qc.invalidateQueries({ queryKey: ['plans', 'edit', 'form-data', packageId] });
       // Editing a payment may re-trigger the lead/leads_services
       // converted cascade (PackageAdvances::updateLeadStatusToConverted
       // runs on every cash-in write, now gated by appointment state).

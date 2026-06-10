@@ -105,7 +105,10 @@ Stale tests are usually *brittle* tests. These rules prevent rot at the source:
   the behaviour: `"returns dash for null"`, `"hides Save when role lacks edit"`.
 - **Deterministic, always.** Control time (`vi.useFakeTimers`), seed randomness,
   pin locale; **never** real network — mock at the `api.ts` boundary or with MSW.
-  No `sleep`. A flaky test is a broken test.
+  No `sleep`. **Flaky = broken (no "green on re-run"):** a test that fails once and
+  passes on re-run is a DEFECT, not a pass — diagnose the nondeterminism (shared
+  state across tests, test-order coupling, unfaked time, unseeded randomness, a real
+  timer/network) and fix it, or quarantine it with a tracked owner. Never shrug it off.
 - **Data via builders/factories**, not copy-pasted fixtures.
 - **No logic in tests** — no `if`/loops choosing assertions.
 - **Cover the unhappy paths**: null / empty / zero / max / permission-denied /
@@ -183,6 +186,11 @@ it shows in `git status`, so it can't hide. Don't commit it.
 ---
 
 ## 9. Commands
+
+**The gate run must NAME its failures.** Vitest's default reporter lists each failed
+test; don't gate on a dots-only/summary reporter that shows a pass/fail COUNT but not
+WHICH test failed (a single failure then forces a full re-run just to learn the name).
+A quick local loop can be terse; the run that decides "done" names its failures.
 
 ```bash
 npm test                 # unit + integration (Vitest) — the suite CI gates on

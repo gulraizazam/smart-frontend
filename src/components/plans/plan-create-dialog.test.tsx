@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { PlanCreateDialog } from './plan-create-dialog';
+
+/**
+ * Integration coverage for the plan CREATE dialog's add-row money path —
+ * the first harness for this no-waiver critical module.
+ *
+ * The 2026-06-10 audit found a P0: when the per-row price lookup
+ * (fetchServiceInfo / fetchDiscountInfo) failed, the catch-all swallowed
+ * the error to null and addRow staged the row at net_amount = 0 — a silent
+ * undercharge by the full service price (one network blip is enough; the
+ * mutation never retries). The fix makes addRow ABORT on a failed lookup:
+ * nothing is staged and the operator is told. The server-side price cap is
+ * the backstop, but failing at "Add" time is the correct UX.
+ *
+ * These tests drive the real dialog to the add-row state (auto-selecting
+ * the centre from the consultation list) and pin both directions:
+ *   - lookup fails  → addServiceRow NOT called, error toast shown.
+ *   - lookup OK     → addServiceRow called with the resolved net_amount.
+ */
+
+const api = vi.hoisted(() => ({
+  fetchPlanCreateData: vi.fn(),
+  fetchServicesForLocation: vi.fn(),
+  fetchSoldByCandidates: vi.fn(),
+  fetchServiceInfo: vi.fn(),
+  fetchDiscountInfo: vi.fn(),
+  addServiceRow: vi.fn(),
+}));
+const toastError = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/plan-api', async (importActual) => {
+  const actual = await importActual<typeof import('@/lib/plan-api')>();
+  return {
+    ...actual,
+    fetchPlanCreateData: api.fetchPlanCreateData,
+    fetchServicesForLocation: api.fetchServicesForLocation,
+    fetchSoldByCandidates: api.fetchSoldByCandidates,
+    fetchServiceInfo: api.fetchServiceInfo,
+    fetchDiscountInfo: api.fetchDiscountInfo,
+    addServiceRow: api.addServiceRow,
+  };
+});
+
+vi.mock('@/lib/toast', () => ({
+  toast: { error: toastError, success: vi.fn(), message: vi.fn() },
+}));
+
+const FORM_DATA = {
+  locations: { '3': 'Centre A' },
+  random_id: 'RID-1',
+  paymentmodes: { '1': 'Cash' },
+  range: [0, 100] as [number, number],
+  discount_type: {},
+  discounts: [],
+  // One arrived consultation → PlanHeaderPicker auto-selects it, which
+  // sets locationId = 3 and unblocks the service picker.
+  appointmentArray: [{ id: '55.A', name: 'Consultation — Centre A', doctor_id: 7, location_id: 3 }],
+  patient_specific_data_loaded: true,
+};
+
+function renderDialog() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const ui: ReactNode = (
+    <QueryClientProvider client={qc}>
+      <PlanCreateDialog open onOpenChange={vi.fn()} lockedPatient={{ id: 1, name: 'Test Patient' }} />
+    </QueryClientProvider>
+  );
+  return render(ui);
+}
+
+// The dialog renders through a Radix portal into document.body, and the
+// ui/select primitive keeps its source-of-truth in a hidden (aria-hidden,
+// sr-only) native <select>. Query that hidden select from the document and
+// fire change on it — the component forwards the dialog's onChange to it.
+async function pick(label: string, value: string) {
+  let el!: HTMLSelectElement;
+  await waitFor(() => {
+    el = document.querySelector(`select[aria-label="${label}"]`) as HTMLSelectElement;
+    expect(el).toBeTruthy();
+    expect(el.querySelector(`option[value="${value}"]`)).toBeTruthy();
+  });
+  fireEvent.change(el, { target: { value } });
+}
+
+async function reachAddRowReady() {
+  // Auto-selected centre (from appointmentArray) triggers the services
+  // query; once its option exists the picker is usable.
+  await pick('Service', '10');
+  await pick('Sold by', '7');
+}
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('PlanCreateDialog — add-row price-lookup safety', () => {
+  function primeQueries() {
+    api.fetchPlanCreateData.mockResolvedValue(FORM_DATA);
+    api.fetchServicesForLocation.mockResolvedValue([
+      { id: 10, name: 'Laser Session', price: 10000 },
+    ]);
+    api.fetchSoldByCandidates.mockResolvedValue({ users: { '7': 'Dr Who' } });
+  }
+
+  it('does NOT stage a row (and warns) when the price lookup fails', async () => {
+    primeQueries();
+    // Swallowed-lookup case: fetchServiceInfo resolves null.
+    api.fetchServiceInfo.mockResolvedValue(null);
+
+    renderDialog();
+    await reachAddRowReady();
+
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(api.addServiceRow).not.toHaveBeenCalled();
+    expect(toastError.mock.calls[0][0]).toMatch(/price/i);
+  });
+
+  it('stages the row with the resolved net_amount when the lookup succeeds', async () => {
+    primeQueries();
+    api.fetchServiceInfo.mockResolvedValue({ net_amount: 9000, service_price: 10000 });
+    api.addServiceRow.mockResolvedValue([
+      {
+        id: 501, service_id: 10, service_name: 'Laser Session', service_price: 10000,
+        discount_name: null, discount_type: null, discount_price: 0, net_amount: 9000,
+        tax_percentage: 0, tax_price: 0, tax_including_price: 9000, sold_by: 7, sold_by_name: 'Dr Who',
+      },
+    ]);
+
+    renderDialog();
+    await reachAddRowReady();
+
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+
+    await waitFor(() => expect(api.addServiceRow).toHaveBeenCalledTimes(1));
+    expect(api.addServiceRow.mock.calls[0][0]).toMatchObject({ bundle_id: 10, net_amount: 9000 });
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('drops the cached form-data on close so the next create session gets a fresh random_id', async () => {
+    primeQueries();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <PlanCreateDialog open onOpenChange={vi.fn()} lockedPatient={{ id: 1, name: 'Test Patient' }} />
+      </QueryClientProvider>,
+    );
+
+    // Form-data (carrying random_id) is cached for this create session.
+    await waitFor(() => expect(qc.getQueryData(['plans', 'create', 'form-data', 1])).toBeTruthy());
+
+    // Close the dialog (patient page keeps it mounted) — the cache entry
+    // must be removed so the next open fetches a brand-new random_id.
+    view.rerender(
+      <QueryClientProvider client={qc}>
+        <PlanCreateDialog open={false} onOpenChange={vi.fn()} lockedPatient={{ id: 1, name: 'Test Patient' }} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(qc.getQueryData(['plans', 'create', 'form-data', 1])).toBeUndefined());
+  });
+
+  it('disables Save while an add-row is in flight (no trash-then-save total mismatch)', async () => {
+    primeQueries();
+    // First add succeeds → a row is staged → Save becomes enabled.
+    api.fetchServiceInfo.mockResolvedValueOnce({ net_amount: 9000, service_price: 10000 });
+    api.addServiceRow.mockResolvedValueOnce([
+      {
+        id: 501, service_id: 10, service_name: 'Laser Session', service_price: 10000,
+        discount_name: null, discount_type: null, discount_price: 0, net_amount: 9000,
+        tax_percentage: 0, tax_price: 0, tax_including_price: 9000, sold_by: 7, sold_by_name: 'Dr Who',
+      },
+    ]);
+
+    renderDialog();
+    await reachAddRowReady();
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+
+    const save = await screen.findByRole('button', { name: /save plan/i });
+    await waitFor(() => expect(save).toBeEnabled());
+
+    // Start a SECOND add that hangs in flight (lookup unresolved).
+    let release!: (v: unknown) => void;
+    api.fetchServiceInfo.mockReturnValueOnce(new Promise((r) => { release = r; }));
+    await pick('Service', '10'); // draft was cleared on the first success
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+
+    // While the add-row mutation is pending, Save must be blocked so the
+    // operator can't commit a total that doesn't yet include this row.
+    await waitFor(() => expect(save).toBeDisabled());
+
+    release({ net_amount: 9000, service_price: 10000 });
+  });
+});
