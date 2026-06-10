@@ -23,7 +23,7 @@
  * job as a backstop.
  */
 
-import { api } from '@/lib/api';
+import { api, downloadBlob } from '@/lib/api';
 
 // ── Create form prefill ─────────────────────────────────
 
@@ -812,7 +812,12 @@ export async function addBundleRow(payload: {
   // path cannot match.
   const resp = await api.post<BundleSaveResp>('/api/packages/savebundle_service', {
     ...payload,
-    source_type: 'bundle',
+    // Send the ACTUAL kind the operator picked. Hardcoding 'bundle' made the
+    // server resolve a service_bundle's id against the `bundles` table (an
+    // id-collision) and return the wrong item — e.g. picking "Coolglide face"
+    // (service_bundle) showed "CoolGlide - Forehead" (bundle). The catalog
+    // dropdown tags each item's source_type; forward it.
+    source_type: payload.catalog_source_type ?? 'bundle',
     stage_draft: 1,
   });
   const bd = resp.servicesData.bundlesData;
@@ -1371,4 +1376,16 @@ export async function updatePlan(payload: {
     payload,
     { raw: true },
   );
+}
+
+/**
+ * Download the plan's PDF invoice as a real file. Rendered server-side
+ * (dompdf, GET /api/packages/pdf/{id} — account-scoped + permission-gated);
+ * the saved filename comes from the server's Content-Disposition
+ * (treatment-plans-invoice-C-{patient_id}.pdf). This backs the dialog's
+ * "Save PDF" button — it must download immediately, not open the
+ * print-styled tab (that's the Print button's job).
+ */
+export function downloadPlanPdf(planId: number): Promise<void> {
+  return downloadBlob('GET', `/api/packages/pdf/${planId}`);
 }
