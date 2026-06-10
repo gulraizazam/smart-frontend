@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addBundleRow, addServiceRow, cascadeDeleteGroup, fetchPlanEditData, savePlan, updatePlan } from './plan-api';
+import { addBundleRow, addServiceRow, cascadeDeleteGroup, fetchDiscountInfo, fetchPlanEditData, savePlan, updatePlan } from './plan-api';
 
 /**
  * Regression suite for the "Regular column shows the SOLD price on
@@ -718,5 +718,54 @@ describe('savePlan — stable idempotency key', () => {
     // same staged plan carry the same key, so the backend replays instead
     // of creating a second plan.
     expect(headers['Idempotency-Key']).toBe('plan-create-ABC123');
+  });
+});
+
+describe('fetchDiscountInfo — custom cap passthrough', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // A custom ("up to X%") allocation: getdiscountinfo returns the caps the
+  // operator-entered value is validated against. The SPA reads these to show
+  // the EXACT allowed range (0–30 / its rupee equivalent) instead of a
+  // generic 0–100. If this passthrough breaks, the cap UI silently lies.
+  it('surfaces max_percentage + max_fixed_amount for a custom discount', async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          status: true,
+          message: 'custom',
+          data: {
+            custom_checked: 1,
+            allocation_type: 'Percentage',
+            allocation_amount: 30,
+            service_price: 10000,
+            max_percentage: 30,
+            max_fixed_amount: 3000,
+          },
+          errors: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const info = await fetchDiscountInfo({
+      service_id: 10,
+      discount_id: 99,
+      patient_id: 1,
+      location_id: 3,
+    });
+
+    expect(info).not.toBeNull();
+    expect(info?.custom_checked).toBe(1);
+    expect(Number(info?.max_percentage)).toBe(30);
+    expect(Number(info?.max_fixed_amount)).toBe(3000);
   });
 });

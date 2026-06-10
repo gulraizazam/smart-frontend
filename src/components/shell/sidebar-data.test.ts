@@ -44,6 +44,9 @@ describe('sidebar IA', () => {
 describe('activeGroupForPath', () => {
   it('returns the owning group key for a leaf path', () => {
     expect(activeGroupForPath('/leads')).toBe('clinic');
+    expect(activeGroupForPath('/plans')).toBe('clinic');
+    expect(activeGroupForPath('/scheduling-shifts')).toBe('settings');
+    expect(activeGroupForPath('/business-working-days')).toBe('settings');
     expect(activeGroupForPath('/cashflow/payments')).toBe('cashflow');
     expect(activeGroupForPath('/hr/employees')).toBe('people');
     expect(activeGroupForPath('/settings/regions')).toBe('settings');
@@ -68,45 +71,67 @@ describe('isSubsection type guard', () => {
 
 describe('filterNavByPermissions', () => {
   /**
-   * Pins the gate on Scheduling Shifts. FDM and other roles without
+   * Pins the gate on Scheduling Shifts (now under Settings → Scheduling —
+   * 2026-06-10 IA clean-up). FDM and other roles without
    * `scheduling_shifts.list.view` reported the entry was visible despite
    * the underlying page returning the "you don't have permission" panel —
    * the menu must hide it up-front.
    */
   it('hides Scheduling Shifts when scheduling_shifts.list.view is missing', () => {
-    // Grant only the four FDM-style Clinic perms so the group survives
-    // pruning. Without these the entire Clinic group is now collapsed (every
-    // Clinic entry is gated since 2026-05-22).
-    const granted = new Set([
-      'patients.list.view',
-      'leads.list.view',
-      'consultations.list.view',
-      'treatments.list.view',
-    ]);
+    // Grant a settings perm so the Settings group itself survives pruning.
+    const granted = new Set(['settings_manage']);
     const filtered = filterNavByPermissions(NAV, (g) => granted.has(g));
-    const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
-    expect(clinic).toBeTruthy();
-    if (clinic?.type === 'group') {
-      const labels = clinic.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).not.toContain('Scheduling Shifts');
+    const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
+    expect(settings).toBeTruthy();
+    if (settings?.type === 'group') {
+      const leaves = settings.group.items.flatMap((i) => (isSubsection(i) ? i.items : [i]));
+      expect(leaves.map((l) => l.label)).not.toContain('Scheduling Shifts');
       // Sanity: entries the user does hold survive.
-      expect(labels).toContain('Treatments');
+      expect(leaves.map((l) => l.label)).toContain('Global Settings');
     }
   });
 
-  it('keeps Scheduling Shifts when scheduling_shifts.list.view is granted', () => {
+  it('keeps Scheduling Shifts (Settings → Scheduling) when scheduling_shifts.list.view is granted', () => {
     const filtered = filterNavByPermissions(
       NAV,
       (g) => g === 'scheduling_shifts.list.view',
     );
-    const clinic = filtered.find((n) => n.type === 'group' && n.group.key === 'clinic');
-    if (clinic?.type === 'group') {
-      const labels = clinic.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).toContain('Scheduling Shifts');
+    const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
+    expect(settings).toBeTruthy();
+    if (settings?.type === 'group') {
+      const scheduling = settings.group.items.find(
+        (i) => isSubsection(i) && i.label === 'Scheduling',
+      );
+      expect(scheduling).toBeTruthy();
+      if (scheduling && isSubsection(scheduling)) {
+        expect(scheduling.items.map((l) => l.label)).toEqual(['Scheduling Shifts']);
+      }
+    }
+  });
+
+  /**
+   * 2026-06-10 IA clean-up, pinned so a merge can't drift items back:
+   * - Plans = a patient's purchase (package_advances), so it lives in
+   *   Clinic with the rest of the daily patient flow — NOT in Catalog,
+   *   which holds only sellable definitions.
+   * - Working Days / Closed Periods / Scheduling Shifts are clinic-time
+   *   configuration → Settings → Scheduling, keeping Clinic daily-work only.
+   */
+  it('homes Plans in Clinic and the schedule config in Settings → Scheduling', () => {
+    const group = (key: string) =>
+      NAV.find((n) => n.type === 'group' && n.group.key === key);
+    const labelsOf = (key: string) => {
+      const g = group(key);
+      return g?.type === 'group'
+        ? g.group.items.flatMap((i) => (isSubsection(i) ? i.items.map((l) => l.label) : [i.label]))
+        : [];
+    };
+
+    expect(labelsOf('clinic')).toContain('Plans');
+    expect(labelsOf('catalog')).not.toContain('Plans');
+    for (const moved of ['Working Days', 'Closed Periods', 'Scheduling Shifts']) {
+      expect(labelsOf('clinic')).not.toContain(moved);
+      expect(labelsOf('settings')).toContain(moved);
     }
   });
 
@@ -226,7 +251,7 @@ describe('filterNavByPermissions', () => {
     expect(settings).toBeTruthy();
     if (settings?.type === 'group') {
       const subs = settings.group.items.filter(isSubsection).map((s) => s.label);
-      expect(subs).toEqual(['General', 'Locations', 'Taxonomies', 'Forms']);
+      expect(subs).toEqual(['General', 'Scheduling', 'Locations', 'Taxonomies', 'Forms']);
     }
   });
 
