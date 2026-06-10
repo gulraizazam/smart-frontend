@@ -302,10 +302,24 @@ export function PlanCreateDialog({
     staleTime: 30_000,
   });
 
-  // Custom discount inline form (revealed when getdiscountinfo returns custom_checked=1).
-  const [customDiscountOpen, setCustomDiscountOpen] = useState(false);
+  // Discount Type (%/Flat) + Value inputs sit inline in the add-service row
+  // (matching crm2). For a PRESET discount they display the configured rate
+  // read-only; for a CUSTOM discount (getdiscountinfo → custom_checked=1)
+  // they become editable and feed the addCustomDiscountRow apply path.
   const [customDiscountType, setCustomDiscountType] = useState<'Fixed' | 'Percentage'>('Percentage');
   const [customDiscountValue, setCustomDiscountValue] = useState('');
+  const discInfo = subtype === 'bundle' ? undefined : discountPreview.data;
+  const isCustomDiscount = discInfo?.custom_checked === 1 && discInfo?.is_configurable !== true;
+  // Preset (non-custom, non-configurable) discounts surface their configured
+  // Type + amount read-only, so the operator sees the rate without a field.
+  const presetRateType =
+    discInfo && !isCustomDiscount && discInfo.is_configurable !== true
+      ? String(discInfo.discount_type ?? '')
+      : '';
+  const presetRateValue =
+    discInfo && !isCustomDiscount && discInfo.is_configurable !== true
+      ? String(discInfo.discount_price ?? '')
+      : '';
 
   // Pending-voucher ledger — tracks voucher_id + amount per staged row so
   // we can refund on delete/cancel. Keyed by staged row id.
@@ -451,10 +465,11 @@ export function PlanCreateDialog({
           subtype,
         });
         if (info?.custom_checked) {
-          // Custom discount requires extra form input — reveal inline form
-          // and abort. The submit happens in handleAddCustomDiscount below.
-          setCustomDiscountOpen(true);
-          throw new Error('CUSTOM_DISCOUNT_FORM_OPEN');
+          // Custom discount: the Type + Value inputs are inline in the row.
+          // Abort the preset-add path — once the preview resolves the Add
+          // button routes to addCustomDiscountRow instead. (Reached only if
+          // Add is clicked before the discount preview has loaded.)
+          throw new Error('This is a custom discount — set the Type and Value, then Add.');
         }
         if (!info) {
           // Price lookup failed (network blip / server error). DO NOT fall
@@ -563,19 +578,18 @@ export function PlanCreateDialog({
       setDraftDiscountId('');
     },
     onError: (err) => {
-      // CUSTOM_DISCOUNT_FORM_OPEN is an intentional control-flow throw (the
-      // inline custom-discount form was just revealed) — not a failure, so
-      // stay silent and leave the draft selections in place.
-      if (err instanceof Error && err.message === 'CUSTOM_DISCOUNT_FORM_OPEN') return;
       // PRICE_LOOKUP_FAILED (and any other add-row error): nothing was
       // staged. Tell the operator so they retry rather than silently
-      // saving an undercharged 0 row or losing the click.
+      // saving an undercharged 0 row or losing the click. Plain-Error
+      // messages (e.g. the custom-discount guard) pass through verbatim.
       const msg =
         err instanceof Error && err.message === 'PRICE_LOOKUP_FAILED'
           ? 'Could not fetch the price for this service. Please try adding it again.'
           : err instanceof ApiError
             ? err.message
-            : 'Could not add the service. Please try again.';
+            : err instanceof Error
+              ? err.message
+              : 'Could not add the service. Please try again.';
       toast.error(msg);
     },
   });
@@ -625,7 +639,6 @@ export function PlanCreateDialog({
       setStagedRows((prev) => [...prev, ...rows]);
       setDraftServiceId('');
       setDraftDiscountId('');
-      setCustomDiscountOpen(false);
       setCustomDiscountValue('');
     },
   });
@@ -939,7 +952,6 @@ export function PlanCreateDialog({
       setVoucherLedger(new Map());
       setPendingRemovedServiceIds(new Set());
       setPendingRemovedPaymentIds(new Set());
-      setCustomDiscountOpen(false);
       setCustomDiscountValue('');
       onOpenChange(false);
     },
@@ -977,7 +989,6 @@ export function PlanCreateDialog({
     if (!randomId) {
       // Reset local state regardless and bail.
       setVoucherLedger(new Map());
-      setCustomDiscountOpen(false);
       setCustomDiscountValue('');
       setStagedRows([]);
       setDraftServiceId('');
@@ -1035,7 +1046,6 @@ export function PlanCreateDialog({
     }
 
     setVoucherLedger(new Map());
-    setCustomDiscountOpen(false);
     setCustomDiscountValue('');
     setStagedRows([]);
     setDraftServiceId('');
@@ -1219,13 +1229,13 @@ export function PlanCreateDialog({
                     'grid grid-cols-1 gap-2 ' +
                     (subtype === 'bundle'
                       ? 'md:grid-cols-[1fr_1fr_auto]'
-                      : 'md:grid-cols-[1fr_1fr_1fr_auto]')
+                      : 'md:grid-cols-[1.2fr_1.2fr_auto_auto_1.2fr_auto]')
                   }
                 >
                   <Select
                     aria-label={subtype === 'bundle' ? 'Bundle' : 'Service'}
                     value={draftServiceId}
-                    onChange={(e) => setDraftServiceId(e.target.value)}
+                    onChange={(e) => { setDraftServiceId(e.target.value); setCustomDiscountValue(''); }}
                     disabled={!locationId || services.isLoading}
                   >
                     <option value="">
@@ -1256,7 +1266,7 @@ export function PlanCreateDialog({
                       <Select
                         aria-label="Discount"
                         value={draftDiscountId}
-                        onChange={(e) => setDraftDiscountId(e.target.value)}
+                        onChange={(e) => { setDraftDiscountId(e.target.value); setCustomDiscountValue(''); }}
                         disabled={!draftServiceId || eligibleDiscounts.length === 0}
                       >
                         <option value="">
@@ -1295,6 +1305,46 @@ export function PlanCreateDialog({
                       </Select>
                     );
                   })()}
+                  {/* Discount Type + Value (crm2 parity). Read-only display
+                      of the chosen discount's configured rate; for a Custom
+                      discount they're editable and drive addCustomDiscountRow. */}
+                  {subtype !== 'bundle' && (
+                    <Select
+                      aria-label="Discount type"
+                      value={
+                        isCustomDiscount
+                          ? customDiscountType
+                          : presetRateType === 'Percentage' || presetRateType === 'Fixed'
+                            ? presetRateType
+                            : ''
+                      }
+                      onChange={(e) => setCustomDiscountType(e.target.value as 'Fixed' | 'Percentage')}
+                      disabled={!isCustomDiscount}
+                      title={isCustomDiscount ? undefined : 'Set by the chosen discount'}
+                    >
+                      <option value="">Type</option>
+                      <option value="Percentage">%</option>
+                      <option value="Fixed">Flat</option>
+                    </Select>
+                  )}
+                  {subtype !== 'bundle' && (
+                    <Input
+                      aria-label="Discount value"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      className="md:w-24"
+                      value={isCustomDiscount ? customDiscountValue : presetRateValue}
+                      onChange={(e) => setCustomDiscountValue(e.target.value)}
+                      placeholder={
+                        isCustomDiscount ? (customDiscountType === 'Percentage' ? '0–100' : 'Amount') : 'Value'
+                      }
+                      disabled={!isCustomDiscount}
+                      readOnly={!isCustomDiscount}
+                      title={isCustomDiscount ? undefined : 'Set by the chosen discount'}
+                    />
+                  )}
                   <SoldBySelect
                     users={soldByCandidates.users}
                     value={soldByPick}
@@ -1306,13 +1356,18 @@ export function PlanCreateDialog({
                   />
                   <Button
                     size="sm"
-                    onClick={() => addRow.mutate()}
+                    onClick={() => (isCustomDiscount ? addCustomDiscountRow.mutate() : addRow.mutate())}
                     disabled={
                       !draftServiceId
                       || !soldByPick
                       || addRow.isPending
+                      || addCustomDiscountRow.isPending
                       || addLocked
                       || bundleAlreadyAdded
+                      // Wait for the discount preview so the Add routes to the
+                      // right path (preset vs custom) and never acts on a stale rate.
+                      || (!!draftDiscountId && discountPreview.isLoading)
+                      || (isCustomDiscount && (!customDiscountValue || Number(customDiscountValue) <= 0))
                     }
                     title={
                       bundleAlreadyAdded
@@ -1321,10 +1376,14 @@ export function PlanCreateDialog({
                           ? (addLockReason ?? undefined)
                           : !soldByPick
                             ? 'Pick a Sold by before adding'
-                            : undefined
+                            : isCustomDiscount && (!customDiscountValue || Number(customDiscountValue) <= 0)
+                              ? 'Enter the custom discount value before adding'
+                              : undefined
                     }
                   >
-                    {addRow.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                    {addRow.isPending || addCustomDiscountRow.isPending
+                      ? <Loader2 className="size-3.5 animate-spin" />
+                      : <Plus className="size-3.5" />}
                     Add row
                   </Button>
                 </div>
@@ -1344,9 +1403,16 @@ export function PlanCreateDialog({
                       : null;
                   return <ServicePricePreview price={price} discountedNet={discountedNet} />;
                 })()}
-                {addRow.error && (addRow.error as Error).message !== 'CUSTOM_DISCOUNT_FORM_OPEN' && (
+                {addRow.error && (
                   <div className="mt-2 text-[12px] text-danger">
                     {addRow.error instanceof ApiError ? addRow.error.message : (addRow.error as Error).message}
+                  </div>
+                )}
+                {addCustomDiscountRow.error && (
+                  <div className="mt-2 text-[12px] text-danger">
+                    {addCustomDiscountRow.error instanceof ApiError
+                      ? addCustomDiscountRow.error.message
+                      : (addCustomDiscountRow.error as Error).message}
                   </div>
                 )}
 
@@ -1365,71 +1431,11 @@ export function PlanCreateDialog({
                   />
                 )}
 
-                {/* Custom discount inline form — only shows when the discount's
-                    slug === 'custom' and getdiscountinfo flagged it. */}
-                {customDiscountOpen && (
-                  <div className="mt-3 rounded-md bg-elevated p-3 ring-1 ring-inset ring-accent-cyan/30">
-                    <div className="mb-2 flex items-center justify-between">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
-                        Custom discount
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCustomDiscountOpen(false);
-                          setCustomDiscountValue('');
-                        }}
-                        className="text-fg-subtle hover:text-fg"
-                        aria-label="Cancel custom discount"
-                      >
-                        ×
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-[auto_1fr_auto]">
-                      <Select
-                        aria-label="Custom discount type"
-                        value={customDiscountType}
-                        onChange={(e) => setCustomDiscountType(e.target.value as 'Fixed' | 'Percentage')}
-                      >
-                        <option value="Percentage">%</option>
-                        <option value="Fixed">Flat</option>
-                      </Select>
-                      <Input
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        step="0.01"
-                        value={customDiscountValue}
-                        onChange={(e) => setCustomDiscountValue(e.target.value)}
-                        placeholder={customDiscountType === 'Percentage' ? '0–100' : 'Amount'}
-                        autoFocus
-                      />
-                      <Button
-                        size="sm"
-                        onClick={() => addCustomDiscountRow.mutate()}
-                        disabled={
-                          !customDiscountValue
-                          || !soldByPick
-                          || addCustomDiscountRow.isPending
-                        }
-                        title={!soldByPick ? 'Pick a Sold by before adding' : undefined}
-                      >
-                        {addCustomDiscountRow.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-                        Apply
-                      </Button>
-                    </div>
-                    {formData.data?.range && (
-                      <div className="mt-1 text-[11px] text-fg-subtle">
-                        Allowed range: {formData.data.range[0]}–{formData.data.range[1]}
-                      </div>
-                    )}
-                    {addCustomDiscountRow.error && (
-                      <div className="mt-2 text-[12px] text-danger">
-                        {addCustomDiscountRow.error instanceof ApiError
-                          ? addCustomDiscountRow.error.message
-                          : (addCustomDiscountRow.error as Error).message}
-                      </div>
-                    )}
+                {/* Allowed range for a custom discount (sys-discounts setting).
+                    The Type + Value inputs live inline in the row above. */}
+                {isCustomDiscount && formData.data?.range && (
+                  <div className="mt-2 text-[11px] text-fg-subtle">
+                    Allowed range: {formData.data.range[0]}–{formData.data.range[1]}
                   </div>
                 )}
               </section>

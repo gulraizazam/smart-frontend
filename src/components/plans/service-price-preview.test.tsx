@@ -1,16 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { ServicePricePreview } from './service-price-preview';
 
 /**
  * Inline price read-out under the plan row builder. Surfaces the service's
- * list price the moment it's picked and the server's after-discount figure
- * once a discount is chosen — the gut-check operators previously only got
- * AFTER a row was added to the staged table.
+ * list price the moment it's picked and — once a discount applies — a tidy
+ * "Regular (struck) / Price / Save Rs X (Y% off)" read-out, the gut-check
+ * operators previously only got AFTER a row was added to the staged table.
  *
- * Pinned because the whole point is the at-a-glance "price -> discounted
- * price" signal: a regression that drops the after-discount branch (or shows
- * it when no discount actually applies) silently misleads on money.
+ * Pinned because the whole point is the at-a-glance money signal: a
+ * regression that drops the savings, mis-computes the rate, or shows the
+ * discount branch when none applies silently misleads on money.
  *
  * Amounts are asserted via regex on the numeric part (comma grouping)
  * rather than the full string — the currency symbol/spacing comes from Intl
@@ -23,36 +23,55 @@ describe('ServicePricePreview', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows only the list price when no discount is applied', () => {
-    render(<ServicePricePreview price={1000} />);
-    expect(screen.getByText('Price')).toBeInTheDocument();
-    expect(screen.getByText(/1,000/)).toBeInTheDocument();
-    expect(screen.queryByText('After discount')).not.toBeInTheDocument();
-  });
-
-  it('shows the struck-through list price and the after-discount figure when a discount lowers it', () => {
-    render(<ServicePricePreview price={1000} discountedNet={800} />);
-    expect(screen.getByText('After discount')).toBeInTheDocument();
-    expect(screen.getByText(/800/)).toBeInTheDocument();
-    // The original price is struck through — the visual cue a discount applied.
-    expect(screen.getByText(/1,000/).className).toContain('line-through');
-  });
-
-  it('does NOT show after-discount when the net equals the list price (no real discount)', () => {
-    render(<ServicePricePreview price={1000} discountedNet={1000} />);
-    expect(screen.queryByText('After discount')).not.toBeInTheDocument();
-    expect(screen.getByText(/1,000/).className).not.toContain('line-through');
-  });
-
-  it('treats a null discountedNet as no discount', () => {
-    render(<ServicePricePreview price={1000} discountedNet={null} />);
-    expect(screen.queryByText('After discount')).not.toBeInTheDocument();
-  });
-
   it('renders nothing for an unparseable price (NaN) instead of an em-dash', () => {
     // Guards the regression where the dropdown row arrived without a price
     // column: Number(undefined) === NaN previously rendered "Price —".
     const { container } = render(<ServicePricePreview price={NaN} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows only the list price when no discount is applied', () => {
+    const { container } = render(<ServicePricePreview price={1000} />);
+    expect(container.textContent).toMatch(/Price/);
+    expect(container.textContent).toMatch(/1,000/);
+    // No savings, no struck-through regular when nothing is discounted.
+    expect(container.textContent).not.toMatch(/Save/);
+    expect(container.textContent).not.toMatch(/Regular/);
+    expect(container.querySelector('.line-through')).toBeNull();
+  });
+
+  it('strikes the regular price and shows the payable price + savings when a discount lowers it', () => {
+    const { container } = render(<ServicePricePreview price={1000} discountedNet={800} />);
+    // Regular price struck through — the visual cue a discount applied.
+    const struck = container.querySelector('.line-through');
+    expect(struck?.textContent).toMatch(/1,000/);
+    // Discounted price shown.
+    expect(container.textContent).toMatch(/Price/);
+    expect(container.textContent).toMatch(/800/);
+    // Savings: amount + whole-number rate (no trailing ".0").
+    expect(container.textContent).toMatch(/Save/);
+    expect(container.textContent).toMatch(/200/);
+    expect(container.textContent).toMatch(/20% off/);
+  });
+
+  it('renders a whole-number rate without trailing decimals (30% off)', () => {
+    const { container } = render(<ServicePricePreview price={10000} discountedNet={7000} />);
+    expect(container.textContent).toMatch(/30% off/);
+  });
+
+  it('renders a fractional rate to one decimal (15.5% off)', () => {
+    const { container } = render(<ServicePricePreview price={1000} discountedNet={845} />); // saved 155 → 15.5%
+    expect(container.textContent).toMatch(/15\.5% off/);
+  });
+
+  it('does NOT show a discount read-out when the net equals the list price (no real discount)', () => {
+    const { container } = render(<ServicePricePreview price={1000} discountedNet={1000} />);
+    expect(container.textContent).not.toMatch(/Save/);
+    expect(container.querySelector('.line-through')).toBeNull();
+  });
+
+  it('treats a null discountedNet as no discount', () => {
+    const { container } = render(<ServicePricePreview price={1000} discountedNet={null} />);
+    expect(container.textContent).not.toMatch(/Save/);
   });
 });
