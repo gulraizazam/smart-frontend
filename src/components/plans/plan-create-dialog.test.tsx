@@ -314,4 +314,24 @@ describe('PlanCreateDialog — inline discount Type + Value fields', () => {
     expect(api.fetchCustomDiscountInfo).not.toHaveBeenCalled();
     expect(api.addServiceRow).not.toHaveBeenCalled();
   });
+
+  it('clears a stale over-cap error when the operator switches discounts', async () => {
+    primeWithDiscount();
+    api.fetchDiscountInfo.mockResolvedValue(CUSTOM_INFO);
+
+    renderDialog();
+    await reachAddRowReady();
+    await pick('Discount', '99');
+
+    await waitFor(() => expect(valueInput().disabled).toBe(false));
+    fireEvent.change(valueInput(), { target: { value: '50' } }); // over the 30% cap
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+    expect(await screen.findByText(/Maximum allowed is 30%/)).toBeInTheDocument();
+
+    // Switch the discount back to "No discount" — the old error must NOT linger.
+    await pick('Discount', '');
+    await waitFor(() =>
+      expect(screen.queryByText(/Maximum allowed is 30%/)).not.toBeInTheDocument(),
+    );
+  });
 });

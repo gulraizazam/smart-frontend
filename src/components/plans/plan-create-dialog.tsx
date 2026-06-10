@@ -1256,7 +1256,15 @@ export function PlanCreateDialog({
                   <Select
                     aria-label={subtype === 'bundle' ? 'Bundle' : 'Service'}
                     value={draftServiceId}
-                    onChange={(e) => { setDraftServiceId(e.target.value); setCustomDiscountValue(''); }}
+                    onChange={(e) => {
+                      setDraftServiceId(e.target.value);
+                      setCustomDiscountValue('');
+                      // Clear any stale add error so a previous discount's
+                      // message (e.g. "Maximum allowed is 30%") doesn't linger
+                      // over the new pick.
+                      addRow.reset();
+                      addCustomDiscountRow.reset();
+                    }}
                     disabled={!locationId || services.isLoading}
                   >
                     <option value="">
@@ -1287,7 +1295,14 @@ export function PlanCreateDialog({
                       <Select
                         aria-label="Discount"
                         value={draftDiscountId}
-                        onChange={(e) => { setDraftDiscountId(e.target.value); setCustomDiscountValue(''); }}
+                        onChange={(e) => {
+                          setDraftDiscountId(e.target.value);
+                          setCustomDiscountValue('');
+                          // Same: drop a stale over-cap / lookup error when the
+                          // operator switches discounts.
+                          addRow.reset();
+                          addCustomDiscountRow.reset();
+                        }}
                         disabled={!draftServiceId || eligibleDiscounts.length === 0}
                       >
                         <option value="">
