@@ -1,9 +1,13 @@
 /**
  * Sidebar information architecture — single source of truth for the
- * navigation tree. Mirrors `resources/views/admin/partials/sidebar-v2.blade.php`
- * structurally (same 8 groups, same order); labels diverge where crm2's
- * were misnamed or padded (Consultations, plural Inventory, no "Report"
- * suffix, Front Desk Cash, …) — naming clean-up 2026-06-10.
+ * navigation tree. Started as a mirror of
+ * `resources/views/admin/partials/sidebar-v2.blade.php` (same 8 groups, same
+ * order) but now intentionally diverges (2026-06-10 IA clean-up):
+ * - labels: Consultations, plural Inventory, no "Report" suffix, Front Desk
+ *   Cash, Closed Periods / Working Days
+ * - placement: Plans sits in Clinic (patient purchases, not catalog);
+ *   Working Days / Closed Periods / Scheduling Shifts sit in Settings →
+ *   Scheduling (clinic-time configuration, not daily work)
  *
  * `to` is a SPA route. `implemented: false` items render with a "Soon" pill
  * and route to /coming-soon — Sprint 1 only ships Dashboard + Leads.
@@ -81,9 +85,10 @@ export const NAV: NavItem[] = [
         { label: 'Leads', to: '/leads', implemented: true, permission: 'leads.list.view' },
         { label: 'Consultations', to: '/consultancies', implemented: true, permission: 'consultations.list.view' },
         { label: 'Treatments', to: '/treatments', implemented: true, permission: 'treatments.list.view' },
-        { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true, permission: 'scheduling_shifts.list.view' },
-        { label: 'Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures.list.view' },
-        { label: 'Working Days', to: '/business-working-days', implemented: true, permission: ['business_working_days.list.view', 'business_working_days.edit'] },
+        // Plans live here, not Catalog: a plan is a patient's purchase
+        // (package_advances), part of the daily clinical/sales flow —
+        // Catalog holds only the sellable definitions.
+        { label: 'Plans', to: '/plans', implemented: true, permission: 'plans.list.view' },
       ],
     },
   },
@@ -97,7 +102,6 @@ export const NAV: NavItem[] = [
         { label: 'Services', to: '/services', implemented: true, permission: 'services.list.view' },
         { label: 'Bundles', to: '/bundles', implemented: true, permission: 'bundles.list.view' },
         { label: 'Packages', to: '/packages', implemented: true, permission: 'packages.list.view' },
-        { label: 'Plans', to: '/plans', implemented: true, permission: 'plans.list.view' },
         { label: 'Discounts', to: '/discounts', implemented: true, permission: 'discounts.list.view' },
         { label: 'Voucher Types', to: '/voucher-types', implemented: true, permission: 'voucher_types.list.view' },
         { label: 'Vouchers', to: '/vouchers', implemented: true, permission: 'vouchers.list.view' },
@@ -284,6 +288,18 @@ export const NAV: NavItem[] = [
             { label: 'Operator Settings', to: '/settings/operators', implemented: true, permission: 'user_operator_settings_manage' },
             { label: 'SMS Templates', to: '/settings/sms', implemented: true, permission: 'sms_templates_manage' },
             { label: 'Google Reviews', to: '/settings/google-reviews', implemented: false, permission: 'settings_manage' },
+          ],
+        },
+        {
+          type: 'subsection',
+          label: 'Scheduling',
+          items: [
+            // Set-and-forget clinic-time configuration, moved out of Clinic
+            // (2026-06-10) so that group stays daily-work only. Order: the
+            // weekly open pattern, then closure exceptions, then staff rotas.
+            { label: 'Working Days', to: '/business-working-days', implemented: true, permission: ['business_working_days.list.view', 'business_working_days.edit'] },
+            { label: 'Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures.list.view' },
+            { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true, permission: 'scheduling_shifts.list.view' },
           ],
         },
         {
