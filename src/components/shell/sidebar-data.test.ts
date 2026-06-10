@@ -3,12 +3,18 @@ import { Stethoscope } from 'lucide-react';
 import { NAV, activeGroupForPath, filterNavByPermissions, isSubsection } from './sidebar-data';
 
 describe('sidebar IA', () => {
-  it('Dashboard is the only top-level link, rest are groups', () => {
+  it('Dashboard + WhatsApp are the only top-level links, rest are groups', () => {
     const links = NAV.filter((n) => n.type === 'link');
     const groups = NAV.filter((n) => n.type === 'group');
-    expect(links).toHaveLength(1);
-    expect(links[0].type === 'link' && links[0].label).toBe('Dashboard');
+    // WhatsApp joined Dashboard at top level 2026-06-10: it's a daily-use
+    // comms surface (inbox), not a member of any catalog/finance group.
+    expect(links.map((l) => l.type === 'link' && l.label)).toEqual(['Dashboard', 'WhatsApp']);
     expect(groups.length).toBe(8); // Clinic, Catalog, Finance, Cash Flow, Inventory, Reports, People, Settings
+  });
+
+  it('WhatsApp entry is gated by the inbox view permission', () => {
+    const whatsapp = NAV.find((n) => n.type === 'link' && n.to === '/whatsapp');
+    expect(whatsapp?.type === 'link' && whatsapp.permission).toBe('whatsapp.inbox.view');
   });
 
   /**
