@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addBundleRow, addServiceRow, cascadeDeleteGroup, fetchDiscountInfo, fetchPlanEditData, savePlan, updatePlan } from './plan-api';
+import { addBundleRow, addServiceRow, cascadeDeleteGroup, downloadPlanPdf, fetchDiscountInfo, fetchPlanEditData, savePlan, updatePlan } from './plan-api';
 
 /**
  * Regression suite for the "Regular column shows the SOLD price on
@@ -167,6 +167,34 @@ describe('addBundleRow — catalog regular passthrough', () => {
     expect(row.children).toHaveLength(2);
     expect(row.children?.[0].service_id).toBe(56);
     expect(Number(row.children?.[0].tax_including_price)).toBe(9997.5);
+  });
+
+  it('forwards the catalog source_type (service_bundle), not a hardcoded "bundle"', async () => {
+    // The bug: hardcoding source_type='bundle' made the server resolve a
+    // service_bundle's id against the `bundles` table (id-collision) and
+    // return the wrong item ("Coolglide face" → "CoolGlide - Forehead").
+    mockSaveBundleResponse();
+    await addBundleRow({
+      bundle_id: 186,
+      location_id: 46,
+      net_amount: 20990,
+      random_id: 'rand-sb',
+      catalog_regular_price: 29985,
+      catalog_source_type: 'service_bundle',
+    });
+    const body = JSON.parse(
+      (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string,
+    );
+    expect(body.source_type).toBe('service_bundle');
+  });
+
+  it('defaults source_type to "bundle" when the caller omits it (legacy fallback)', async () => {
+    mockSaveBundleResponse();
+    await addBundleRow({ bundle_id: 400, location_id: 46, net_amount: 19995, random_id: 'rand-b' });
+    const body = JSON.parse(
+      (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string,
+    );
+    expect(body.source_type).toBe('bundle');
   });
 });
 
@@ -767,5 +795,62 @@ describe('fetchDiscountInfo — custom cap passthrough', () => {
     expect(info?.custom_checked).toBe(1);
     expect(Number(info?.max_percentage)).toBe(30);
     expect(Number(info?.max_fixed_amount)).toBe(3000);
+  });
+});
+
+/**
+ * "Save PDF" must download a real .pdf immediately. Operators reported the
+ * old behavior — opening the print-styled tab and expecting a manual
+ * Print → Save as PDF — as broken (2026-06-10). Pins that the helper hits
+ * the server-rendered dompdf endpoint with GET and hands the bytes to a
+ * browser download (anchor click), honouring the server's
+ * Content-Disposition filename.
+ */
+describe('downloadPlanPdf', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:plan-pdf'),
+      revokeObjectURL: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('GETs /api/packages/pdf/{id} and triggers an anchor download', async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new Response(new Blob(['%PDF-1.7'], { type: 'application/pdf' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'inline; filename="treatment-plans-invoice-C-34.pdf"',
+        },
+      }),
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    await downloadPlanPdf(50408);
+
+    const [url, init] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(String(url)).toContain('/api/packages/pdf/50408');
+    expect((init as RequestInit).method).toBe('GET');
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces a server error instead of silently downloading nothing', async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'You are not authorized.' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(downloadPlanPdf(50408)).rejects.toThrow('You are not authorized.');
   });
 });
