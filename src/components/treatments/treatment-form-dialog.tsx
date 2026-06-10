@@ -152,6 +152,13 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
 
   const locationId = useWatch({ control, name: 'location_id' });
 
+  // Tracks the phone whose lookup result we last applied, so a stale
+  // result can't stomp a newer user edit. Declared here (not next to the
+  // apply effect) so the open-reset effect can clear it — otherwise a
+  // second create with the SAME phone short-circuits and never fills the
+  // name. See the apply effect below.
+  const [lastAppliedPhone, setLastAppliedPhone] = useState('');
+
   // Treatment doctor list: Consultants, Lifestyle Consultants AND all
   // Aesthetic Doctors. (The consultant list — used by consultations — also
   // requires `can_perform_consultation` for Aesthetic Doctors, which wrongly
@@ -215,6 +222,10 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
     if (!open) return;
     if (mode === 'create') {
       reset({ ...EMPTY, ...(prefill ?? {}) });
+      // Clear the applied-phone marker so reopening the dialog and
+      // re-entering the SAME phone re-applies the (cached) lookup result
+      // instead of short-circuiting on `debouncedPhone === lastAppliedPhone`.
+      setLastAppliedPhone('');
       return;
     }
     const d = editPayload.data;
@@ -258,12 +269,15 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
     staleTime: 30_000,
   });
 
-  // Apply the lookup result whenever it lands. We track the last applied
-  // phone so a stale result doesn't stomp over a newer user edit.
-  const [lastAppliedPhone, setLastAppliedPhone] = useState('');
+  // Apply the lookup result whenever it lands.
   useEffect(() => {
     if (mode !== 'create') return;
     const resp = phoneLookup.data;
+    // Only act on a result that matches what's CURRENTLY in the phone box.
+    // Right after the form resets (e.g. reopening to book again) the field
+    // is empty but `debouncedPhone` still lags on the previous number — its
+    // cached result would otherwise prefill the last patient's name.
+    if (debouncedPhone !== (watchedPhone ?? '').trim()) return;
     if (!resp || !debouncedPhone || debouncedPhone === lastAppliedPhone) return;
     setLastAppliedPhone(debouncedPhone);
 
@@ -275,7 +289,7 @@ export function TreatmentFormDialog({ mode, treatmentId, open, onOpenChange, pre
       // form state changes are needed beyond clearing the name.
       setValue('patient_name', '', { shouldDirty: true });
     }
-  }, [phoneLookup.data, debouncedPhone, lastAppliedPhone, mode, setValue]);
+  }, [phoneLookup.data, debouncedPhone, watchedPhone, lastAppliedPhone, mode, setValue]);
 
   /** Derive the UI status chip that sits under the phone field. */
   const phoneStatus: 'idle' | 'searching' | 'found' | 'not-found' = (() => {
