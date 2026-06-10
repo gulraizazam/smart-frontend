@@ -34,8 +34,8 @@ vi.mock('@/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-import { TreatmentInvoiceDialog } from './treatment-invoice-dialog';
-import { treatmentsApi } from '@/lib/treatments-api';
+import { TreatmentInvoiceDialog, checkConsumptionLock } from './treatment-invoice-dialog';
+import { treatmentsApi, type TreatmentInvoiceService } from '@/lib/treatments-api';
 
 const invoiceShow = treatmentsApi.invoice.show as ReturnType<typeof vi.fn>;
 const invoicePlan = treatmentsApi.invoice.plan as ReturnType<typeof vi.fn>;
@@ -223,5 +223,51 @@ describe('TreatmentInvoiceDialog — plan-availability warnings', () => {
     expect(
       screen.queryByText(/All sessions of this service are already consumed/i),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('checkConsumptionLock — regular-price consume gate (mirrors saveinvoice)', () => {
+  const svc = (over: Partial<TreatmentInvoiceService> = {}): TreatmentInvoiceService => ({
+    id: 1, package_id: 1, service_id: 10, package_bundle_id: 1, servicename: 'Hydrafacial',
+    config_group_id: null, is_consumed: false, consumption_order: 0,
+    tax_exclusive_price: 0, tax_price: 0, tax_including_price: 6997,
+    tax_percentage: 0, price: 6997, required_to_consume: 9995, // regular (a Bundle line)
+    ...over,
+  });
+  const base = {
+    service: svc(),
+    configGroupServices: {},
+    totalPlanPayments: 7000,
+    totalConsumedRequired: 0,
+    totalPlanValue: 20990,
+    isPlanFullyPaid: false,
+  };
+
+  it('blocks a Bundle session below its REGULAR price (paid 7000 < regular 9995)', () => {
+    const msg = checkConsumptionLock(base);
+    expect(msg).toMatch(/Collect Rs/);
+    expect(msg).toMatch(/2,?995/); // shortfall = 9995 - 7000
+  });
+
+  it('allows once the regular price is covered', () => {
+    expect(checkConsumptionLock({ ...base, totalPlanPayments: 9995 })).toBeNull();
+  });
+
+  it('uses the sold price for a single service (required_to_consume = sold)', () => {
+    const single = svc({ required_to_consume: 6997 });
+    expect(checkConsumptionLock({ ...base, service: single, totalPlanValue: 6997 })).toBeNull();
+  });
+
+  it('caps the requirement at the plan sold total (never more than the plan costs)', () => {
+    expect(checkConsumptionLock({ ...base, totalPlanValue: 8000, totalPlanPayments: 8000 })).toBeNull();
+  });
+
+  it('skips the gate when the plan is fully paid', () => {
+    expect(checkConsumptionLock({ ...base, isPlanFullyPaid: true, totalPlanPayments: 0 })).toBeNull();
+  });
+
+  it('does not gate a free/GET session (sold price 0)', () => {
+    const free = svc({ tax_including_price: 0, required_to_consume: 0 });
+    expect(checkConsumptionLock({ ...base, service: free, totalPlanPayments: 0 })).toBeNull();
   });
 });

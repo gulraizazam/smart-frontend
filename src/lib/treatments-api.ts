@@ -294,6 +294,11 @@ export type TreatmentInvoiceService = {
   tax_including_price: number | string | null;
   tax_percentage: number | string | null;
   price: number | string | null;
+  /** Minimum cumulative payment this session needs before it can be consumed
+   *  — the REGULAR price for a bundle/package line (floored at sold), else the
+   *  sold price. Server-computed (mirrors saveinvoice). The consume gate uses
+   *  this instead of the sold `tax_including_price`. */
+  required_to_consume?: number | string | null;
 };
 
 /** Response from `GET /api/treatment/invoice/{id}/plan/{packageId}`. */
@@ -304,6 +309,13 @@ export type TreatmentInvoicePlanInfo = {
   total_plan_payments: number;
   /** Sum of `tax_including_price` across already-consumed services. */
   total_consumed_value: number;
+  /** Cumulative REGULAR requirement of already-consumed sessions (mirrors
+   *  saveinvoice's `consumedRequired`). The gate adds this to the current
+   *  session's `required_to_consume`, capped at `total_plan_value`. */
+  total_consumed_required?: number;
+  /** Sold plan total — caps the requirement so a client never has to pay more
+   *  than the plan's price. */
+  total_plan_value?: number;
   /** True when payments cover the full plan (1-rupee tolerance). */
   is_plan_fully_paid: boolean;
   /** Map of `config_group_id → services in that group` (for the

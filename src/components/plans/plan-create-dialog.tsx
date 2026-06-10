@@ -149,6 +149,12 @@ export function PlanCreateDialog({
     queryFn: () => fetchPlanCreateData(patient?.id),
     enabled: open && (!isEdit || !!patient?.id),
     staleTime: 60_000,
+    // gcTime 0 so the cached random_id does NOT survive an unmount. The /plans
+    // page mounts this dialog on demand and unmounts it on close; the default
+    // 5-min cache let the NEXT plan reuse the PREVIOUS plan's random_id, which
+    // tripped the backend one-bundle guard on a 2nd bundle create. Discarding
+    // on unmount forces a fresh random_id per create session.
+    gcTime: 0,
     // Keep the previous payload visible while a new one (different
     // patient) is in flight — without this, picking a patient flashed
     // the entire form to a skeleton because the queryKey changed and
@@ -250,6 +256,11 @@ export function PlanCreateDialog({
   useEffect(() => {
     const wasOpen = prevOpenRef.current;
     prevOpenRef.current = open;
+    // Permanently-mounted (patient) page: drop the captured id + cached
+    // form-data on CLOSE so the next open refetches a fresh random_id. The
+    // /plans page unmounts the dialog on close instead — `gcTime: 0` on the
+    // form-data query (below) covers that path by discarding the cache on
+    // unmount, so a remount can't reuse the previous plan's random_id.
     if (wasOpen && !open && !isEdit) {
       setStableCreateRandomId('');
       qc.removeQueries({ queryKey: ['plans', 'create', 'form-data', patient?.id ?? 0] });
