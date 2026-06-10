@@ -1467,15 +1467,9 @@ export function PlanCreateDialog({
                   />
                 )}
 
-                {/* Exact allowed range for THIS custom discount (the
-                    allocation cap), not a generic one — switches between the
-                    % cap and its rupee equivalent as the operator toggles
-                    Type. */}
-                {isCustomDiscount && customCapMax > 0 && (
-                  <div className="mt-2 text-[11px] text-fg-subtle">
-                    Allowed: up to {customCapLabel}
-                  </div>
-                )}
+                {/* No separate "allowed range" hint — the Value placeholder
+                    ("0–30" / "0–<30% of price>") already shows the cap, and
+                    the over-cap error names it exactly. */}
               </section>
             )}
 
