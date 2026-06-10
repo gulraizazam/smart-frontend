@@ -167,6 +167,27 @@ describe('PlanCreateDialog — add-row price-lookup safety', () => {
     await waitFor(() => expect(qc.getQueryData(['plans', 'create', 'form-data', 1])).toBeUndefined());
   });
 
+  it('discards cached form-data when the dialog UNMOUNTS so a remount never reuses an old random_id', async () => {
+    // The /plans page mounts this dialog on demand and unmounts it on close,
+    // so the close-path reset never runs. gcTime:0 must drop the cached
+    // form-data (carrying random_id) on unmount — otherwise the 2nd bundle
+    // create reused the 1st plan's random_id and tripped the one-bundle guard.
+    primeQueries();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <PlanCreateDialog open onOpenChange={vi.fn()} lockedPatient={{ id: 1, name: 'Test Patient' }} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(qc.getQueryData(['plans', 'create', 'form-data', 1])).toBeTruthy());
+
+    view.unmount(); // dialog unmounts on close (the /plans page pattern)
+
+    // gcTime:0 → the cached random_id is gone, so the next mount fetches fresh.
+    await waitFor(() => expect(qc.getQueryData(['plans', 'create', 'form-data', 1])).toBeUndefined());
+  });
+
   it('disables Save while an add-row is in flight (no trash-then-save total mismatch)', async () => {
     primeQueries();
     // First add succeeds → a row is staged → Save becomes enabled.
