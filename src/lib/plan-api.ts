@@ -398,6 +398,14 @@ export type DiscountInfo = {
   preview_rows?: ConfigurablePreviewRow[];
   total_net_amount?: number | string;
   slug?: string;
+  /** Custom (cap) discounts only. The operator-entered value is validated
+   *  against these server-side: `max_percentage` caps a % input (the
+   *  allocation's "up to X%"); `max_fixed_amount` caps a flat-rupee input
+   *  (= service price × max_percentage / 100). Surfaced so the SPA can show
+   *  the exact allowed range instead of a generic one. */
+  max_percentage?: number | string;
+  max_fixed_amount?: number | string;
+  service_price?: number | string;
 };
 
 export async function fetchDiscountInfo(params: {

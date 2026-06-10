@@ -320,6 +320,22 @@ export function PlanCreateDialog({
     discInfo && !isCustomDiscount && discInfo.is_configurable !== true
       ? String(discInfo.discount_price ?? '')
       : '';
+  // Custom (cap) discounts: the real allowed range, from the allocation —
+  // a % input is capped at max_percentage ("up to 30%"); a flat input at
+  // max_fixed_amount (= 30% of the price). These drive the placeholder,
+  // the range hint, and the over-cap error so the operator sees the EXACT
+  // limit, not a generic 0–100. (See PlanDiscountService custom validation.)
+  const customMaxPct = isCustomDiscount ? Number(discInfo?.max_percentage ?? 0) : 0;
+  const customMaxFixed = isCustomDiscount ? Number(discInfo?.max_fixed_amount ?? 0) : 0;
+  const customCapMax = customDiscountType === 'Percentage' ? customMaxPct : customMaxFixed;
+  // "0–30" for %, "0–4,500" for a flat-rupee cap.
+  const customRangeText = `0–${customDiscountType === 'Percentage'
+    ? customMaxPct
+    : Math.round(customMaxFixed).toLocaleString()}`;
+  // Human label for the cap, reused in the hint + over-cap error.
+  const customCapLabel = customDiscountType === 'Percentage'
+    ? `${customMaxPct}%`
+    : `Rs ${Math.round(customMaxFixed).toLocaleString()} (${customMaxPct}% of the price)`;
 
   // Pending-voucher ledger — tracks voucher_id + amount per staged row so
   // we can refund on delete/cancel. Keyed by staged row id.
@@ -607,6 +623,11 @@ export function PlanCreateDialog({
       }
       const value = Number(customDiscountValue);
       if (!value || value <= 0) throw new Error('Enter a discount value greater than zero.');
+      // Pre-check against the exact cap so the operator gets a specific
+      // message instantly (the server is still the authority below).
+      if (customCapMax > 0 && value > customCapMax) {
+        throw new Error(`Maximum allowed is ${customCapLabel}.`);
+      }
 
       const info = await fetchCustomDiscountInfo({
         service_id: Number(draftServiceId),
@@ -618,7 +639,7 @@ export function PlanCreateDialog({
         subtype,
       });
       if (!info) {
-        throw new Error('Discount value is outside the allowed range for this service.');
+        throw new Error(`Maximum allowed is ${customCapLabel}.`);
       }
 
       const netAmount = Number(info.net_amount || 0);
@@ -1338,7 +1359,7 @@ export function PlanCreateDialog({
                       value={isCustomDiscount ? customDiscountValue : presetRateValue}
                       onChange={(e) => setCustomDiscountValue(e.target.value)}
                       placeholder={
-                        isCustomDiscount ? (customDiscountType === 'Percentage' ? '0–100' : 'Amount') : 'Value'
+                        isCustomDiscount ? customRangeText : 'Value'
                       }
                       disabled={!isCustomDiscount}
                       readOnly={!isCustomDiscount}
@@ -1431,11 +1452,13 @@ export function PlanCreateDialog({
                   />
                 )}
 
-                {/* Allowed range for a custom discount (sys-discounts setting).
-                    The Type + Value inputs live inline in the row above. */}
-                {isCustomDiscount && formData.data?.range && (
+                {/* Exact allowed range for THIS custom discount (the
+                    allocation cap), not a generic one — switches between the
+                    % cap and its rupee equivalent as the operator toggles
+                    Type. */}
+                {isCustomDiscount && customCapMax > 0 && (
                   <div className="mt-2 text-[11px] text-fg-subtle">
-                    Allowed range: {formData.data.range[0]}–{formData.data.range[1]}
+                    Allowed: up to {customCapLabel}
                   </div>
                 )}
               </section>

@@ -241,12 +241,17 @@ describe('PlanCreateDialog — inline discount Type + Value fields', () => {
     expect(valueInput().disabled).toBe(true);
   });
 
+  // A custom (cap) discount: "up to 30%" → max_percentage 30, and its rupee
+  // equivalent max_fixed_amount = 30% of the 10,000 price = 3,000.
+  const CUSTOM_INFO = {
+    discount_type: '', discount_price: 0, net_amount: 10000,
+    custom_checked: 1, discount_is_voucher: false,
+    max_percentage: 30, max_fixed_amount: 3000, service_price: 10000,
+  };
+
   it('enables Type + Value for a CUSTOM discount and applies via the custom path', async () => {
     primeWithDiscount();
-    api.fetchDiscountInfo.mockResolvedValue({
-      discount_type: '', discount_price: 0, net_amount: 10000,
-      custom_checked: 1, discount_is_voucher: false,
-    });
+    api.fetchDiscountInfo.mockResolvedValue(CUSTOM_INFO);
     api.fetchCustomDiscountInfo.mockResolvedValue({ net_amount: 8000 });
     api.addServiceRow.mockResolvedValue([
       {
@@ -263,7 +268,7 @@ describe('PlanCreateDialog — inline discount Type + Value fields', () => {
     // custom_checked=1 → the inputs become editable.
     await waitFor(() => expect(valueInput().disabled).toBe(false));
     await pick('Discount type', 'Fixed');
-    fireEvent.change(valueInput(), { target: { value: '2000' } });
+    fireEvent.change(valueInput(), { target: { value: '2000' } }); // 2,000 ≤ 3,000 cap
 
     fireEvent.click(screen.getByRole('button', { name: /add row/i }));
 
@@ -275,5 +280,38 @@ describe('PlanCreateDialog — inline discount Type + Value fields', () => {
     expect(api.addServiceRow.mock.calls[0][0]).toMatchObject({
       bundle_id: 10, discount_id: 99, discount_price: 2000, net_amount: 8000,
     });
+  });
+
+  it('shows the exact percentage cap as the Value placeholder (0–30, not 0–100)', async () => {
+    primeWithDiscount();
+    api.fetchDiscountInfo.mockResolvedValue(CUSTOM_INFO);
+
+    renderDialog();
+    await reachAddRowReady();
+    await pick('Discount', '99');
+
+    // Default input type is Percentage → range reflects the 30% cap.
+    await waitFor(() => expect(valueInput().disabled).toBe(false));
+    expect(valueInput().placeholder).toBe('0–30');
+  });
+
+  it('rejects an over-cap custom value with the exact limit, without calling the server', async () => {
+    primeWithDiscount();
+    api.fetchDiscountInfo.mockResolvedValue(CUSTOM_INFO);
+
+    renderDialog();
+    await reachAddRowReady();
+    await pick('Discount', '99');
+
+    await waitFor(() => expect(valueInput().disabled).toBe(false));
+    fireEvent.change(valueInput(), { target: { value: '50' } }); // 50% > 30% cap
+
+    fireEvent.click(screen.getByRole('button', { name: /add row/i }));
+
+    // The inline error names the exact cap, not a generic "outside the allowed range".
+    expect(await screen.findByText(/Maximum allowed is 30%/)).toBeInTheDocument();
+    // Client-side cap check short-circuits — the custom-price endpoint is never hit.
+    expect(api.fetchCustomDiscountInfo).not.toHaveBeenCalled();
+    expect(api.addServiceRow).not.toHaveBeenCalled();
   });
 });
