@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FilterPill } from '@/components/filters/filter-pill';
+import { FilterPill, SearchableSelectPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 const TIME_OPTIONS: ReadonlyArray<{ value: TimeInterval; label: string }> = [
   { value: 10, label: '10 minutes' },
@@ -166,14 +166,12 @@ export default function AppointmentsReportPage() {
             options={TIME_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
             loading={false}
           />
-          <FilterSelect
+          <SearchableSelectPill
             icon={UserCog}
             label="Created by"
-            placeholder="All users"
+            options={filters.data?.users ?? []}
             value={createdBy}
             onChange={setCreatedBy}
-            options={(filters.data?.users ?? []).map((u) => ({ value: String(u.id), label: u.name }))}
-            loading={filters.isLoading}
           />
           <FilterPill
             icon={CalendarDays}

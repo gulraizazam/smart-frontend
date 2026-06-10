@@ -1,10 +1,11 @@
 import { CentresPill } from '@/components/filters/centres-pill';
+import { SearchableSelectPill } from '@/components/filters/filter-pill';
 import { useCentreFilterState } from '@/lib/use-centre-filter-state';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CalendarClock, FileSpreadsheet, FileText, ListChecks, Search, X } from 'lucide-react';
 import { ApiError, downloadBlob } from '@/lib/api';
-import { buildFutureTreatmentsExportBody, fetchFutureTreatmentsFilters, fetchFutureTreatmentsReport } from '@/lib/reports/future-treatments-api';
+import { buildFutureTreatmentsExportBody, fetchFutureTreatmentsFilters, fetchFutureTreatmentsReport } from '@/lib/reports/future-treatments-api';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
@@ -20,26 +21,26 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@/components/ui/table';
 export default function FutureTreatmentsReportPage() {
   const { has } = usePermissions();
-  const canView = has('followuppatient_manage');
+  const canView = has('followuppatient_manage');
   const { centreIds, setCentreIds, centresLocked } = useCentreFilterState();
   const [serviceId, setServiceId] = useState<string>('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState('');
   const filters = useQuery({
     queryKey: ['reports', 'future-treatments', 'filters'] as const,
     queryFn: ({ signal }) => fetchFutureTreatmentsFilters(signal),
     enabled: canView,
-  });
+  });
   type ReportOverride = {
     location_id: number[];
     service_id: string;
-  };
+  };
   const buildPayload = (overrides?: Partial<ReportOverride>) => ({
     location_id: overrides?.location_id !== undefined ? overrides.location_id : centreIds,
     service_id: overrides?.service_id !== undefined ? overrides.service_id : serviceId,
-  });
+  });
   const report = useMutation({
     mutationFn: (overrides?: Partial<ReportOverride>) =>
       fetchFutureTreatmentsReport({
@@ -47,11 +48,11 @@ export default function FutureTreatmentsReportPage() {
         service_id: buildPayload(overrides).service_id || null,
       }),
     onError: (err) => toast.error((err as ApiError).message || 'Could not load report'),
-  });
+  });
   useEffect(() => {
     if (canView) report.mutate(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView]);
+  }, [canView]);
   const rows = report.data?.rows ?? [];
   const meta = report.data?.meta;
   const filteredRows = useMemo(() => {
@@ -63,14 +64,14 @@ export default function FutureTreatmentsReportPage() {
         r.service_name.toLowerCase().includes(q) ||
         r.appointment_status.toLowerCase().includes(q),
     );
-  }, [rows, search]);
+  }, [rows, search]);
   const clearFilters = () => {
     setCentreIds([]);
     setServiceId('');
     setSearch('');
     report.mutate({ location_id: [], service_id: '' });
-  };
-  const hasFilters = centreIds.length > 0 || serviceId !== '' || search.trim() !== '';
+  };
+  const hasFilters = centreIds.length > 0 || serviceId !== '' || search.trim() !== '';
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -80,7 +81,7 @@ export default function FutureTreatmentsReportPage() {
         </Card>
       </div>
     );
-  }
+  }
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -93,7 +94,7 @@ export default function FutureTreatmentsReportPage() {
             </span>
           )}
         </p>
-      </div>
+      </div>
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <CentresPill
@@ -103,14 +104,12 @@ export default function FutureTreatmentsReportPage() {
             loading={filters.isLoading}
             locked={centresLocked}
           />
-          <FilterSelect
+          <SearchableSelectPill
             icon={ListChecks}
             label="Service"
-            placeholder="All services"
+            options={filters.data?.services ?? []}
             value={serviceId}
             onChange={setServiceId}
-            options={(filters.data?.services ?? []).map((s) => ({ value: String(s.id), label: s.name }))}
-            loading={filters.isLoading}
           />
           {hasFilters && (
             <button
@@ -163,10 +162,10 @@ export default function FutureTreatmentsReportPage() {
             </Button>
           </div>
         </div>
-      </Card>
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
-      )}
+      )}
       <Card className="overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
           <h2 className="flex items-center gap-2 text-14 font-semibold text-fg">
@@ -235,7 +234,7 @@ export default function FutureTreatmentsReportPage() {
       </Card>
     </div>
   );
-}
+}
 function formatDateTime(s: string): string {
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return s;
@@ -246,41 +245,4 @@ function formatDateTime(s: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-function FilterSelect({
-  icon: Icon,
-  label,
-  placeholder,
-  value,
-  onChange,
-  options,
-  loading,
-}: {
-  icon?: typeof ListChecks;
-  label: string;
-  placeholder: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  loading: boolean;
-}) {
-  return (
-    <label className="inline-flex h-8 items-center gap-1 rounded-lg bg-elevated px-2 text-12p5 text-fg-muted shadow-xs ring-1 ring-inset ring-hairline">
-      {Icon && <Icon className="size-3.5 text-fg-subtle" />}
-      <span className="text-11 font-medium text-fg-subtle">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={loading}
-        className="bg-transparent pr-1 text-fg focus:outline-none disabled:opacity-50"
-      >
-        <option value="">{placeholder}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+}

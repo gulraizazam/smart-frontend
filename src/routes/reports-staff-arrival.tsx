@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
-import { FilterPill } from '@/components/filters/filter-pill';
+import { FilterPill, SearchableSelectPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 
 type ReportType = 'consultancy' | 'treatment';
@@ -174,14 +174,12 @@ export default function StaffArrivalReportPage() {
               />
             }
           />
-          <FilterSelect
+          <SearchableSelectPill
             icon={UserCog}
             label="Created by"
-            placeholder="All users"
+            options={filters.data?.users ?? []}
             value={createdBy}
             onChange={setCreatedBy}
-            options={(filters.data?.users ?? []).map((u) => ({ value: String(u.id), label: u.name }))}
-            loading={filters.isLoading}
           />
           {hasFilters && (
             <button
