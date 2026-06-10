@@ -14,6 +14,7 @@ import {
 import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { MultiCheckbox } from '@/components/ui/multi-checkbox';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { UserCreateLookup, UserEditLookup, UserFormPayload } from './types';
@@ -333,54 +334,6 @@ export function UserFormDialog({ mode, userId, open, onOpenChange }: UserFormDia
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function MultiCheckbox<T extends number | string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: Array<{ id: T; name: string }>;
-  value: T[];
-  onChange: (next: T[]) => void;
-}) {
-  const selected = new Set(value.map(String));
-  return (
-    <div className="flex flex-wrap gap-1.5 rounded-lg bg-elevated p-2 ring-1 ring-inset ring-hairline">
-      {options.length === 0 ? (
-        <span className="text-11p5 text-fg-subtle italic">No options available.</span>
-      ) : (
-        options.map((opt) => {
-          const key = String(opt.id);
-          const active = selected.has(key);
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                const next = new Set(selected);
-                if (active) next.delete(key);
-                else next.add(key);
-                onChange(Array.from(next).map((id) => {
-                  // Preserve the original type: numbers stay numbers.
-                  const orig = options.find((o) => String(o.id) === id);
-                  return (orig ? orig.id : (id as unknown)) as T;
-                }));
-              }}
-              className={
-                'inline-flex items-center rounded-full px-3 py-1 text-12 font-medium ring-1 ring-inset transition-colors ' +
-                (active
-                  ? 'bg-accent-cyan/10 text-accent-cyan ring-accent-cyan/40'
-                  : 'bg-surface text-fg-muted ring-hairline hover:text-fg hover:ring-fg-subtle')
-              }
-            >
-              {opt.name}
-            </button>
-          );
-        })
-      )}
-    </div>
   );
 }
 

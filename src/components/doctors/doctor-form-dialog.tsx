@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Loader2, Stethoscope } from 'lucide-react';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
 import { FormDialogFooter } from '@/components/ui/form-dialog-footer';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { MultiCheckbox } from '@/components/ui/multi-checkbox';
 import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type {
@@ -304,10 +304,11 @@ export function DoctorFormDialog({ mode, doctorId, open, onOpenChange }: DoctorF
                     control={control}
                     name="roles"
                     render={({ field }) => (
-                      <MultiCheckbox
+                      <MultiCheckbox<number>
                         options={roleOptions}
                         value={field.value}
                         onChange={(ids) => field.onChange(ids)}
+                        emptyLabel="No roles available."
                       />
                     )}
                   />
@@ -341,45 +342,3 @@ function isClinicalRole(name: string): boolean {
   );
 }
 
-function MultiCheckbox({
-  options,
-  value,
-  onChange,
-}: {
-  options: Array<{ id: number; name: string }>;
-  value: number[];
-  onChange: (next: number[]) => void;
-}) {
-  const selected = new Set(value);
-  return (
-    <div className="flex flex-wrap gap-1.5 rounded-lg bg-elevated p-2 ring-1 ring-inset ring-hairline">
-      {options.length === 0 ? (
-        <span className="text-11p5 text-fg-subtle italic">No roles available.</span>
-      ) : (
-        options.map((opt) => {
-          const active = selected.has(opt.id);
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => {
-                const next = new Set(selected);
-                if (active) next.delete(opt.id);
-                else next.add(opt.id);
-                onChange(Array.from(next));
-              }}
-              className={cn(
-                'inline-flex items-center rounded-full px-3 py-1 text-12 font-medium ring-1 ring-inset transition-colors',
-                active
-                  ? 'bg-accent-cyan/10 text-accent-cyan ring-accent-cyan/40'
-                  : 'bg-surface text-fg-muted ring-hairline hover:text-fg hover:ring-fg-subtle',
-              )}
-            >
-              {opt.name}
-            </button>
-          );
-        })
-      )}
-    </div>
-  );
-}
