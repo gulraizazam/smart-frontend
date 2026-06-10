@@ -184,7 +184,7 @@ export default function ConversionReportPage() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Conversion Report</h1>
         <p className="text-12p5 text-fg-subtle">
-          Consultancies that converted to spend in the selected window. KPIs, per-service breakdown, and the full conversion ledger.
+          Consultations that converted to spend in the selected window. KPIs, per-service breakdown, and the full conversion ledger.
         </p>
       </div>
 

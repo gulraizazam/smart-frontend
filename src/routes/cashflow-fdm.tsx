@@ -8,14 +8,14 @@ import { FdmCashPanel } from '@/components/management-dashboard/panels/fdm-cash-
  * user's assigned branch (the panel surfaces a clear message if none is
  * attached).
  *
- * Reached from the Cash Flow → "FDM View" sidebar item, gated on
+ * Reached from the Cash Flow → "Front Desk Cash" sidebar item, gated on
  * `cashflow.fdm.view`. Exists so an FDM — whose only cashflow permission
  * is that view gate — has a Cash Flow menu in the SPA, matching Blade.
  */
 export default function CashFlowFdmPage() {
   return (
     <div className="mx-auto max-w-[1100px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
-      <ListPageHeader title="FDM View" />
+      <ListPageHeader title="Front Desk Cash" />
       <FdmCashPanel />
     </div>
   );

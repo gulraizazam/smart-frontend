@@ -144,17 +144,17 @@ describe('filterNavByPermissions', () => {
       const labels = reports.group.items
         .filter((i) => !isSubsection(i))
         .map((i) => (i as { label: string }).label);
-      expect(labels).toEqual(['Conversion Report']);
+      expect(labels).toEqual(['Conversion']);
     }
   });
 
   /**
-   * Gender-wise Sales is a tab inside General Sales Report, so the standalone
-   * "Gender-wise Sales Report" sidebar entry was removed as redundant. Its
+   * Gender-wise Sales is a tab inside the General Sales report, so the
+   * standalone "Gender-wise Sales" sidebar entry was removed as redundant. Its
    * route (/reports/gender-wise-sales) stays wired for deep links, but the
-   * menu shows only General Sales Report. Pinned so a merge can't re-add it.
+   * menu shows only General Sales. Pinned so a merge can't re-add it.
    */
-  it('does not list a standalone Gender-wise Sales Report entry (folded into General Sales)', () => {
+  it('does not list a standalone Gender-wise Sales entry (folded into General Sales)', () => {
     const filtered = filterNavByPermissions(
       NAV,
       (g) => g === 'finance_general_revenue_reports_manage',
@@ -165,8 +165,8 @@ describe('filterNavByPermissions', () => {
       const labels = reports.group.items
         .filter((i) => !isSubsection(i))
         .map((i) => (i as { label: string }).label);
-      expect(labels).toContain('General Sales Report');
-      expect(labels).not.toContain('Gender-wise Sales Report');
+      expect(labels).toContain('General Sales');
+      expect(labels).not.toContain('Gender-wise Sales');
     }
   });
 
@@ -293,10 +293,11 @@ describe('filterNavByPermissions', () => {
   /**
    * Coexistence with Blade: an FDM holds `cashflow.fdm.view` only (no
    * `cashflow.manage`/expense/etc.), so the SPA must show the Cash Flow →
-   * FDM View item — mirroring the Blade `admin.cashflow.fdm` entry.
-   * Pre-fix the SPA had no FDM View item, so an FDM saw no Cash Flow menu.
+   * Front Desk Cash item — mirroring the Blade `admin.cashflow.fdm` entry
+   * (labelled "FDM View" there). Pre-fix the SPA had no such item, so an
+   * FDM saw no Cash Flow menu.
    */
-  it('shows Cash Flow → FDM View to an FDM (cashflow.fdm.view only)', () => {
+  it('shows Cash Flow → Front Desk Cash to an FDM (cashflow.fdm.view only)', () => {
     const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.fdm.view');
     const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
     expect(cashflow).toBeTruthy();
@@ -304,19 +305,19 @@ describe('filterNavByPermissions', () => {
       const labels = cashflow.group.items
         .filter((i) => !isSubsection(i))
         .map((i) => (i as { label: string }).label);
-      expect(labels).toEqual(['FDM View']);
+      expect(labels).toEqual(['Front Desk Cash']);
     }
   });
 
   /**
    * Coexistence with Blade: an FDM holds `inventory.manage` (group-visibility
    * twin of crm2's `inventory_manage`) + `inventory.order.view`, but NO
-   * brand/product perms. It must see ONLY Order — matching Blade and the
+   * brand/product perms. It must see ONLY Orders — matching Blade and the
    * backend (which gates Brand/Product on brand_manage/product_manage).
-   * Pre-fix `inventory.manage` was an item-level OR, so Brand + Product
+   * Pre-fix `inventory.manage` was an item-level OR, so Brands + Products
    * showed too (then 403'd on click).
    */
-  it('shows only Order in Inventory for an FDM (inventory.manage + inventory.order.view)', () => {
+  it('shows only Orders in Inventory for an FDM (inventory.manage + inventory.order.view)', () => {
     const fdm = new Set(['inventory.manage', 'inventory.order.view']);
     const filtered = filterNavByPermissions(NAV, (g) => fdm.has(g));
     const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
@@ -325,11 +326,51 @@ describe('filterNavByPermissions', () => {
       const labels = inventory.group.items
         .filter((i) => !isSubsection(i))
         .map((i) => (i as { label: string }).label);
-      expect(labels).toEqual(['Order']);
+      expect(labels).toEqual(['Orders']);
     }
   });
 
-  it('shows Brand + Product (not Order) to a stock-keeper holding the granular view perms', () => {
+  /**
+   * Naming clean-up (2026-06-10): menu labels are concise — "Consultations"
+   * (not the misnomer "Consultancies"), no "Business" prefix on Closed
+   * Periods / Working Days, plural Inventory items, "Front Desk Cash" (not
+   * the jargon "FDM View"), and no "Report(s)" suffix inside the Reports
+   * group. The ONLY suffixed reports are the two whose bare name would
+   * duplicate a Catalog item (Doctor Ratings, Memberships) — two identical
+   * labels in the menu/filter would be worse than the suffix. Pinned so a
+   * merge from the Blade-mirroring era can't silently restore old labels
+   * or introduce a duplicate.
+   */
+  it('uses concise labels; "Report(s)" suffix survives only to avoid duplicate menu entries', () => {
+    const leafLabels: string[] = [];
+    for (const item of NAV) {
+      if (item.type !== 'group') continue;
+      for (const sub of item.group.items) {
+        if (isSubsection(sub)) leafLabels.push(...sub.items.map((l) => l.label));
+        else leafLabels.push(sub.label);
+      }
+    }
+
+    expect(leafLabels).toContain('Consultations');
+    expect(leafLabels).toContain('Closed Periods');
+    expect(leafLabels).toContain('Working Days');
+    expect(leafLabels).not.toContain('Consultancies');
+    expect(leafLabels).not.toContain('FDM View');
+
+    const reports = NAV.find((n) => n.type === 'group' && n.group.key === 'reports');
+    const reportLabels =
+      reports?.type === 'group'
+        ? reports.group.items.filter((i) => !isSubsection(i)).map((i) => (i as { label: string }).label)
+        : [];
+    const suffixed = reportLabels.filter((l) => / Reports?$/.test(l)).sort();
+    expect(suffixed).toEqual(['Doctor Ratings Report', 'Membership Reports']);
+
+    // No two menu entries may share a label — the invariant behind the
+    // two suffix exceptions above.
+    expect(new Set(leafLabels).size).toBe(leafLabels.length);
+  });
+
+  it('shows Brands + Products (not Orders) to a stock-keeper holding the granular view perms', () => {
     const stocks = new Set(['inventory.brand.view', 'inventory.product.view']);
     const filtered = filterNavByPermissions(NAV, (g) => stocks.has(g));
     const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
@@ -338,9 +379,9 @@ describe('filterNavByPermissions', () => {
       const labels = inventory.group.items
         .filter((i) => !isSubsection(i))
         .map((i) => (i as { label: string }).label);
-      expect(labels).toContain('Brand');
-      expect(labels).toContain('Product');
-      expect(labels).not.toContain('Order');
+      expect(labels).toContain('Brands');
+      expect(labels).toContain('Products');
+      expect(labels).not.toContain('Orders');
     }
   });
 });
