@@ -120,7 +120,7 @@ export default function BusinessWorkingDaysPage() {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
-          <h1 className="text-lg font-semibold text-fg">Business Working Days</h1>
+          <h1 className="text-lg font-semibold text-fg">Working Days</h1>
           <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to manage working days.
           </p>
@@ -135,7 +135,7 @@ export default function BusinessWorkingDaysPage() {
     <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Business Working Days</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Working Days</h1>
           <p className="mt-0.5 text-12p5 text-fg-muted">
             Define the default weekly pattern; override specific dates via exceptions.
           </p>

@@ -138,7 +138,7 @@ export default function BusinessClosuresPage() {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
         <Card className="px-6 py-10">
-          <h1 className="text-lg font-semibold text-fg">Business Closed Periods</h1>
+          <h1 className="text-lg font-semibold text-fg">Closed Periods</h1>
           <p className="mt-2 text-13 text-fg-muted">
             You don't have permission to view business closures.
           </p>
@@ -150,7 +150,7 @@ export default function BusinessClosuresPage() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <ListPageHeader
-        title="Business Closed Periods"
+        title="Closed Periods"
         total={total}
         actions={
           canCreate && (

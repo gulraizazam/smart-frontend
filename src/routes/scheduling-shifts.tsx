@@ -50,7 +50,7 @@ import { timeToMinutes, to12h, trimSeconds } from '@/components/scheduling-shift
  * Operators pick a centre + resource type (Doctors / Machines), see the
  * current week as a 7-column grid (Mon–Sun), and manage each cell's shifts
  * inline. Time-offs span across days as a coloured bar; business closures
- * render as read-only badges that link out to the Business Closed Periods
+ * render as read-only badges that link out to the Closed Periods
  * surface (so the closure source-of-truth lives in one place).
  *
  * Backend lives at `/api/schedule/*` (`Api\ScheduleController`) — the

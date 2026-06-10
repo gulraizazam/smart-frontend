@@ -1,7 +1,9 @@
 /**
  * Sidebar information architecture — single source of truth for the
  * navigation tree. Mirrors `resources/views/admin/partials/sidebar-v2.blade.php`
- * exactly (same 8 groups, same labels, same order).
+ * structurally (same 8 groups, same order); labels diverge where crm2's
+ * were misnamed or padded (Consultations, plural Inventory, no "Report"
+ * suffix, Front Desk Cash, …) — naming clean-up 2026-06-10.
  *
  * `to` is a SPA route. `implemented: false` items render with a "Soon" pill
  * and route to /coming-soon — Sprint 1 only ships Dashboard + Leads.
@@ -77,11 +79,11 @@ export const NAV: NavItem[] = [
       items: [
         { label: 'Patients', to: '/patients', implemented: true, permission: 'patients.list.view' },
         { label: 'Leads', to: '/leads', implemented: true, permission: 'leads.list.view' },
-        { label: 'Consultancies', to: '/consultancies', implemented: true, permission: 'consultations.list.view' },
+        { label: 'Consultations', to: '/consultancies', implemented: true, permission: 'consultations.list.view' },
         { label: 'Treatments', to: '/treatments', implemented: true, permission: 'treatments.list.view' },
         { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true, permission: 'scheduling_shifts.list.view' },
-        { label: 'Business Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures.list.view' },
-        { label: 'Business Working Days', to: '/business-working-days', implemented: true, permission: ['business_working_days.list.view', 'business_working_days.edit'] },
+        { label: 'Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures.list.view' },
+        { label: 'Working Days', to: '/business-working-days', implemented: true, permission: ['business_working_days.list.view', 'business_working_days.edit'] },
       ],
     },
   },
@@ -140,12 +142,12 @@ export const NAV: NavItem[] = [
         // bookmarks land here.
         { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow.transfer.view', 'cashflow.staff_advance.view', 'cashflow.manage'] },
         { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.vendor.manage', 'cashflow.manage'] },
-        // FDM View — the branch-cash screen FDMs live in. Mirrors the
-        // Blade `admin.cashflow.fdm` item gated on `cashflow_fdm_view`
+        // Front Desk Cash — the branch-cash screen FDMs live in. Mirrors the
+        // Blade `admin.cashflow.fdm` item ("FDM View") gated on `cashflow_fdm_view`
         // (→ dotted `cashflow.fdm.view`). Without it an FDM — whose ONLY
         // cashflow perm is `cashflow.fdm.view` — saw no Cash Flow menu at
         // all in the SPA while Blade showed them this item.
-        { label: 'FDM View', to: '/cashflow/fdm', implemented: true, permission: ['cashflow.fdm.view', 'cashflow.manage'] },
+        { label: 'Front Desk Cash', to: '/cashflow/fdm', implemented: true, permission: ['cashflow.fdm.view', 'cashflow.manage'] },
         // Settings is deliberately gated on `cashflow.settings.manage` ALONE —
         // the module-wide `cashflow.manage` override does NOT grant it (backend
         // `routes/cashflow.php` settings group + inline
@@ -176,9 +178,9 @@ export const NAV: NavItem[] = [
         // showed Brand + Product to FDM (then 403'd on click), diverging
         // from Blade. Every role that should see Brand/Product holds the
         // granular `inventory.*.view` perm, so this hides nothing it shouldn't.
-        { label: 'Brand', to: '/inventory/brands', implemented: true, permission: 'inventory.brand.view' },
-        { label: 'Product', to: '/inventory/products', implemented: true, permission: 'inventory.product.view' },
-        { label: 'Order', to: '/inventory/orders', implemented: true, permission: 'inventory.order.view' },
+        { label: 'Brands', to: '/inventory/brands', implemented: true, permission: 'inventory.brand.view' },
+        { label: 'Products', to: '/inventory/products', implemented: true, permission: 'inventory.product.view' },
+        { label: 'Orders', to: '/inventory/orders', implemented: true, permission: 'inventory.order.view' },
       ],
     },
   },
@@ -193,28 +195,32 @@ export const NAV: NavItem[] = [
         // (the `has(...)` in the matching src/routes/reports-*.tsx). The page
         // stays authoritative; this just stops roles like FDM seeing menu
         // entries for reports they can't open. Array = any-of.
-        { label: 'General Sales Report', to: '/reports/general-sales', implemented: true, permission: 'finance_general_revenue_reports_manage' },
+        { label: 'General Sales', to: '/reports/general-sales', implemented: true, permission: 'finance_general_revenue_reports_manage' },
         // Gender-wise and Services Sold are tabs inside General Sales Report
         // (/reports/general-sales → Gender-wise / Services Sold), so neither is
         // a separate sidebar item. Their routes (/reports/gender-wise-sales,
         // /reports/services-sold) stay wired so deep links / the tabs work.
-        { label: 'Tax Calculation Report', to: '/reports/tax', implemented: true, permission: 'operations_reports_operations_tax_calculation_report' },
+        { label: 'Tax Calculation', to: '/reports/tax', implemented: true, permission: 'operations_reports_operations_tax_calculation_report' },
+        // Keeps the "Reports" suffix — a bare "Memberships" would duplicate
+        // the Catalog → Memberships item in the menu + filter search.
         { label: 'Membership Reports', to: '/reports/memberships', implemented: true, permission: 'operations_reports_manage' },
-        { label: 'Doctor Incentive Report', to: '/reports/doctor-incentive', implemented: true, permission: 'staff_wise_arrival_manage' },
-        { label: 'Appointments Report', to: '/reports/appointments', implemented: true, permission: ['appointments_reports_manage', 'reports_appointments_manage'] },
+        { label: 'Doctor Incentive', to: '/reports/doctor-incentive', implemented: true, permission: 'staff_wise_arrival_manage' },
+        { label: 'Appointments', to: '/reports/appointments', implemented: true, permission: ['appointments_reports_manage', 'reports_appointments_manage'] },
         { label: 'CSR Dashboard', to: '/reports/csr', implemented: true, permission: 'csr_dashboard_report' },
-        { label: 'Non-Converted Customer Report', to: '/reports/non-converted', implemented: true, permission: 'non_converted_customers_manage' },
-        { label: 'Conversion Report', to: '/reports/conversion', implemented: true, permission: 'conversion_report_manage' },
+        { label: 'Non-Converted Customers', to: '/reports/non-converted', implemented: true, permission: 'non_converted_customers_manage' },
+        { label: 'Conversion', to: '/reports/conversion', implemented: true, permission: 'conversion_report_manage' },
         { label: 'Activity Logs', to: '/reports/activity-logs', implemented: true, permission: 'activity_logs_manage' },
-        { label: 'Staff Wise Arrival Report', to: '/reports/staff-arrival', implemented: true, permission: ['staff_wise_arrival_manage', 'reports_staff_arrival_manage'] },
-        { label: 'Follow Up Report', to: '/reports/follow-up', implemented: true, permission: 'follow_up_manage' },
-        { label: 'Inventory Report', to: '/reports/inventory', implemented: true, permission: 'inventory_report_manage' },
+        { label: 'Staff Wise Arrival', to: '/reports/staff-arrival', implemented: true, permission: ['staff_wise_arrival_manage', 'reports_staff_arrival_manage'] },
+        { label: 'Follow Up', to: '/reports/follow-up', implemented: true, permission: 'follow_up_manage' },
+        { label: 'Inventory', to: '/reports/inventory', implemented: true, permission: 'inventory_report_manage' },
+        // Keeps the "Report" suffix — a bare "Doctor Ratings" would duplicate
+        // the Catalog → Doctor Ratings item in the menu + filter search.
         { label: 'Doctor Ratings Report', to: '/reports/feedback-detail', implemented: true, permission: 'feedbacks_manage' },
-        { label: 'Future Treatments Report', to: '/reports/future-treatments', implemented: true, permission: 'followuppatient_manage' },
-        { label: 'Doctors Upselling Report', to: '/reports/upselling', implemented: true, permission: 'upselling_report' },
-        { label: 'Consultants Revenue Report', to: '/reports/consultant-revenue', implemented: true, permission: 'consultant_revenue_report' },
-        { label: 'Doctor Revenue Report', to: '/reports/doctor-revenue', implemented: true, permission: ['doctor_revenue_manage', 'finance_doctor_revenue_manage'] },
-        { label: 'Celebrations Report', to: '/reports/celebrations', implemented: true, permission: 'hr_employees_view' },
+        { label: 'Future Treatments', to: '/reports/future-treatments', implemented: true, permission: 'followuppatient_manage' },
+        { label: 'Doctors Upselling', to: '/reports/upselling', implemented: true, permission: 'upselling_report' },
+        { label: 'Consultants Revenue', to: '/reports/consultant-revenue', implemented: true, permission: 'consultant_revenue_report' },
+        { label: 'Doctor Revenue', to: '/reports/doctor-revenue', implemented: true, permission: ['doctor_revenue_manage', 'finance_doctor_revenue_manage'] },
+        { label: 'Celebrations', to: '/reports/celebrations', implemented: true, permission: 'hr_employees_view' },
       ],
     },
   },
