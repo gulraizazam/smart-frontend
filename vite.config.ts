@@ -75,22 +75,11 @@ export default defineConfig(({ mode }) => {
       // 'hidden' = emit maps but no `//# sourceMappingURL` in the bundles; the
       // Sentry plugin uploads then deletes them, so prod serves no source maps.
       sourcemap: uploadSourceMaps ? 'hidden' : false,
-      rollupOptions: {
-        output: {
-          // Split heavy single-feature libs into their own chunks so the
-          // shared vendor bundle stays slim. Routes that don't touch these
-          // libs never download them.
-          manualChunks: {
-            recharts: ['recharts'],
-            tiptap: [
-              '@tiptap/react',
-              '@tiptap/starter-kit',
-              '@tiptap/extension-placeholder',
-            ],
-            dnd: ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
-          },
-        },
-      },
+      // No manualChunks: hand-pinning libs into named chunks wires them into
+      // the entry's modulepreload graph even when only lazy routes import
+      // them (recharts + tiptap were preloaded on /login because of this).
+      // Rollup's automatic chunking already gives each heavy lib a shared
+      // chunk that loads with the first route that needs it — and only then.
     },
     // Build-time provenance stamp. scripts/deploy-crm3.sh sets VITE_COMMIT to
     // the git short SHA before `npm run build`, so the live SPA can answer
