@@ -11,16 +11,6 @@ import { Shell } from '@/components/shell/shell';
 import { AppErrorBoundary } from '@/components/shell/app-error-boundary';
 import { initMonitoring, wrapCreateBrowserRouter } from '@/lib/monitoring';
 import LoginPage from '@/routes/login';
-import VoucherTypesPage from '@/routes/voucher-types';
-import VouchersPage from '@/routes/vouchers';
-import MembershipTypesPage from '@/routes/membership-types';
-import MembershipsPage from '@/routes/memberships';
-import BrandsPage from '@/routes/brands';
-import ProductsPage from '@/routes/products';
-import OrdersPage from '@/routes/orders';
-import TreatmentsPage from '@/routes/treatments';
-import SchedulingShiftsPage from '@/routes/scheduling-shifts';
-import SchedulingShiftsRepeatingPage from '@/routes/scheduling-shifts-repeating';
 import './styles/globals.css';
 
 // Routes are split into per-page chunks so the initial bundle stays small.
@@ -113,6 +103,16 @@ const OrderInvoicePrintPage = lazy(() => import('@/routes/order-invoice-print'))
 const InvoicePrintPage = lazy(() => import('@/routes/invoice-print'));
 const ForgotPasswordPage = lazy(() => import('@/routes/forgot-password'));
 const ResetPasswordPage = lazy(() => import('@/routes/reset-password'));
+const VoucherTypesPage = lazy(() => import('@/routes/voucher-types'));
+const VouchersPage = lazy(() => import('@/routes/vouchers'));
+const MembershipTypesPage = lazy(() => import('@/routes/membership-types'));
+const MembershipsPage = lazy(() => import('@/routes/memberships'));
+const BrandsPage = lazy(() => import('@/routes/brands'));
+const ProductsPage = lazy(() => import('@/routes/products'));
+const OrdersPage = lazy(() => import('@/routes/orders'));
+const TreatmentsPage = lazy(() => import('@/routes/treatments'));
+const SchedulingShiftsPage = lazy(() => import('@/routes/scheduling-shifts'));
+const SchedulingShiftsRepeatingPage = lazy(() => import('@/routes/scheduling-shifts-repeating'));
 
 // Router basename mirrors Vite's BASE_URL. The SPA is served at the domain
 // root (crm3.cutera.pk) so BASE_URL is '/'; if ever mounted under a sub-path
