@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
  * Pins the menu-filter auto-expand behavior. Before the 2026-05-14 fix,
@@ -33,7 +34,14 @@ vi.mock('@/lib/page-frecency', () => ({
 import { Sidebar } from './sidebar';
 
 function wrap(children: React.ReactNode) {
-  return <MemoryRouter initialEntries={['/dashboard']}>{children}</MemoryRouter>;
+  // QueryClientProvider: the WhatsApp nav badge (2026-06-10) polls the
+  // unread count via React Query, same as the app shell provides.
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/dashboard']}>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
 }
 
 describe('Sidebar — menu filter', () => {
