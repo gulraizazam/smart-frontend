@@ -36,6 +36,7 @@ vi.mock('@/lib/toast', () => ({
 
 import { TreatmentInvoiceDialog, checkConsumptionLock } from './treatment-invoice-dialog';
 import { treatmentsApi, type TreatmentInvoiceService } from '@/lib/treatments-api';
+import { toast } from '@/lib/toast';
 
 const invoiceShow = treatmentsApi.invoice.show as ReturnType<typeof vi.fn>;
 const invoicePlan = treatmentsApi.invoice.plan as ReturnType<typeof vi.fn>;
@@ -165,6 +166,40 @@ describe('TreatmentInvoiceDialog — datatable refreshes before print', () => {
 
     await waitFor(() => expect(popup.close).toHaveBeenCalledTimes(1));
     expect(popup.location.href).toBe('');
+  });
+});
+
+describe('TreatmentInvoiceDialog — reprint', () => {
+  it('opens the print tab with NO false "Popup blocked" toast', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    invoiceShow.mockResolvedValue({ ...FRESH_INVOICE, invoice_status: true, invoice_id: 55 });
+
+    // Emulate the real browser contract the old code tripped over: with
+    // 'noopener' in the features string window.open returns null EVEN when
+    // the tab opens fine (per the HTML spec), so the old null check toasted
+    // "Popup blocked" on every successful reprint.
+    const popup = { location: { href: '' }, close: vi.fn() };
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(
+      (_url?: string | URL, _target?: string, features?: string) =>
+        features?.includes('noopener') ? null : (popup as unknown as Window),
+    );
+
+    render(wrap(<TreatmentInvoiceDialog treatmentId={100} onOpenChange={() => {}} />, qc));
+
+    const printBtn = await screen.findByRole('button', { name: /Print Invoice \(Reprint\)/i });
+    await waitFor(() => expect(printBtn).not.toBeDisabled());
+    fireEvent.click(printBtn);
+
+    await waitFor(() =>
+      expect(openSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/treatments\/100\/invoice\/print\?auto=1$/),
+        '_blank',
+      ),
+    );
+    // The whole bug: a successful reprint must not report a blocked popup.
+    expect(toast.error).not.toHaveBeenCalled();
+    // Reprint never re-saves the invoice.
+    expect(saveTreatment).not.toHaveBeenCalled();
   });
 });
 
