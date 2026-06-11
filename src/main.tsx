@@ -65,6 +65,7 @@ const CashFlowIndexPage = lazy(() => import('@/routes/cashflow-index'));
 const CashFlowSettingsPage = lazy(() => import('@/routes/cashflow-settings'));
 const CashFlowExpensesPage = lazy(() => import('@/routes/cashflow-expenses'));
 const CashFlowMovementsPage = lazy(() => import('@/routes/cashflow-movements'));
+const WhatsAppPage = lazy(() => import('@/routes/whatsapp'));
 const CashFlowVendorsPage = lazy(() => import('@/routes/cashflow-vendors'));
 const CashFlowFdmPage = lazy(() => import('@/routes/cashflow-fdm'));
 const MyLeavesPage = lazy(() => import('@/routes/my-leaves'));
@@ -241,6 +242,7 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
       // /cashflow/payments on 2026-05-13. Keep any old bookmarks working.
       { path: 'cashflow/expenses', element: <Navigate to="/cashflow/payments" replace /> },
       { path: 'cashflow/movements', element: <CashFlowMovementsPage /> },
+      { path: 'whatsapp', element: <WhatsAppPage /> },
       // Legacy /cashflow/transfers and /cashflow/staff redirect to the
       // unified Cash Movements page. Any bookmarks (or external email
       // links from older sessions) land in the right place; the FDM

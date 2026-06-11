@@ -19,6 +19,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard,
+  MessageCircle,
   Stethoscope,
   Layers,
   Wallet,
@@ -73,6 +74,14 @@ export const NAV: NavItem[] = [
     to: '/',
     icon: LayoutDashboard,
     implemented: true,
+  },
+  {
+    type: 'link',
+    label: 'WhatsApp',
+    to: '/whatsapp',
+    icon: MessageCircle,
+    implemented: true,
+    permission: 'whatsapp.inbox.view',
   },
   {
     type: 'group',

@@ -34,6 +34,7 @@ vi.mock('@/lib/toast', () => ({
 
 import { ConsultationInvoiceDialog } from './consultation-invoice-dialog';
 import { consultationsApi } from '@/lib/consultations-api';
+import { toast } from '@/lib/toast';
 
 const invoiceShow = consultationsApi.invoice.show as ReturnType<typeof vi.fn>;
 const invoiceSave = consultationsApi.invoice.save as ReturnType<typeof vi.fn>;
@@ -142,5 +143,59 @@ describe('ConsultationInvoiceDialog — datatable refreshes before print', () =>
     await waitFor(() => expect(popup.close).toHaveBeenCalledTimes(1));
     // Never navigated to the print page on failure.
     expect(popup.location.href).toBe('');
+  });
+});
+
+describe('ConsultationInvoiceDialog — print without a false "Popup blocked" toast', () => {
+  // Emulates the real browser contract the old code tripped over: with
+  // 'noopener' in the features string window.open returns null EVEN when
+  // the tab opens fine (per the HTML spec), so the old null check toasted
+  // "Popup blocked" on every successful print.
+  const popup = { location: { href: '' }, close: vi.fn() };
+  function stubBrowserOpen() {
+    return vi.spyOn(window, 'open').mockImplementation(
+      (_url?: string | URL, _target?: string, features?: string) =>
+        features?.includes('noopener') ? null : (popup as unknown as Window),
+    );
+  }
+
+  it('reprint (already invoiced) opens the print tab and skips the save', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    invoiceShow.mockResolvedValue({ ...FRESH_INVOICE, invoice_status: true });
+    const openSpy = stubBrowserOpen();
+
+    render(wrap(<ConsultationInvoiceDialog consultancyId={100} onOpenChange={() => {}} />, qc));
+
+    const printBtn = await screen.findByRole('button', { name: /Print Invoice/i });
+    fireEvent.click(printBtn);
+
+    await waitFor(() =>
+      expect(openSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/consultations\/100\/invoice\/print\?auto=1$/),
+        '_blank',
+      ),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(invoiceSave).not.toHaveBeenCalled();
+  });
+
+  it('Print consultation form opens the form print tab without toasting', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    invoiceShow.mockResolvedValue({ ...FRESH_INVOICE, invoice_status: true });
+    const openSpy = stubBrowserOpen();
+
+    render(wrap(<ConsultationInvoiceDialog consultancyId={100} onOpenChange={() => {}} />, qc));
+
+    const formBtn = await screen.findByRole('button', { name: /Print consultation form/i });
+    await waitFor(() => expect(formBtn).not.toBeDisabled());
+    fireEvent.click(formBtn);
+
+    await waitFor(() =>
+      expect(openSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/consultations\/100\/form\/print\?auto=1$/),
+        '_blank',
+      ),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

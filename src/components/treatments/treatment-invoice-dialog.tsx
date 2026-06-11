@@ -11,6 +11,7 @@ import {
   type TreatmentInvoiceService,
 } from '@/lib/treatments-api';
 import { toast } from '@/lib/toast';
+import { openPrintWindow } from '@/lib/print-window';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -293,14 +294,7 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
     // with the same `invoice-logo.png` the plans and consultancy prints
     // use; the legacy `/api/invoices/{id}/pdf/print/1` PDF didn't.
     if (alreadyPaid) {
-      const popup = window.open(
-        `${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`,
-        '_blank',
-        'noopener',
-      );
-      if (!popup) {
-        toast.error('Popup blocked. Allow popups for this site to print.');
-      }
+      openPrintWindow(`${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`);
       return;
     }
 
@@ -390,10 +384,7 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
       if (popup) {
         popup.location.href = printUrl;
       } else {
-        popup = window.open(printUrl, '_blank', 'noopener');
-      }
-      if (!popup) {
-        toast.error('Popup blocked. Allow popups for this site to print.');
+        popup = openPrintWindow(printUrl);
       }
     } catch (err) {
       // Tear down the blank tab we pre-opened so a failed save doesn't

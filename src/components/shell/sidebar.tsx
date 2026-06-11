@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { WhatsAppNavBadge } from '@/components/whatsapp/nav-badge';
 import { useAuth } from '@/lib/auth';
 import { usePermissions } from '@/lib/permissions';
 import { recordVisit } from '@/lib/page-frecency';
@@ -164,6 +165,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                 >
                   <Icon className={cn('size-[18px] shrink-0', active ? 'text-accent-cyan' : 'text-white/60')} />
                   {!collapsed && <span className="truncate">{item.label}</span>}
+                  {!collapsed && item.to === '/whatsapp' && <WhatsAppNavBadge />}
                   {!collapsed && item.implemented === false && <SoonPill />}
                 </NavLink>
               );

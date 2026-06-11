@@ -12,6 +12,7 @@ import {
 import { ApiError, api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
+import { openPrintWindow } from '@/lib/print-window';
 import { useLocations } from '@/lib/lookups';
 import { searchPatients, type PatientSearchResult } from '@/lib/plan-api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -310,14 +311,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
       // closes the tab on `afterprint`. BASE_URL handles the production
       // `/` basename.
       if (typeof orderId === 'number' && Number.isFinite(orderId)) {
-        const popup = window.open(
-          `${import.meta.env.BASE_URL}orders/${orderId}/invoice/print?auto=1`,
-          '_blank',
-          'noopener',
-        );
-        if (!popup) {
-          toast.error('Popup blocked. Allow popups for this site to print.');
-        }
+        openPrintWindow(`${import.meta.env.BASE_URL}orders/${orderId}/invoice/print?auto=1`);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : (err as Error).message);
