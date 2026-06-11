@@ -217,7 +217,7 @@ export const NAV: NavItem[] = [
         // Keeps the "Reports" suffix — a bare "Memberships" would duplicate
         // the Catalog → Memberships item in the menu + filter search.
         { label: 'Membership Reports', to: '/reports/memberships', implemented: true, permission: 'operations_reports_manage' },
-        { label: 'Doctor Incentive', to: '/reports/doctor-incentive', implemented: true, permission: 'staff_wise_arrival_manage' },
+        { label: 'Doctor Incentive', to: '/reports/doctor-incentive', implemented: true, permission: 'doctor_incentive_report' },
         { label: 'Appointments', to: '/reports/appointments', implemented: true, permission: ['appointments_reports_manage', 'reports_appointments_manage'] },
         { label: 'CSR Dashboard', to: '/reports/csr', implemented: true, permission: 'csr_dashboard_report' },
         { label: 'Non-Converted Customers', to: '/reports/non-converted', implemented: true, permission: 'non_converted_customers_manage' },

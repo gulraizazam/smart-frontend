@@ -27,9 +27,8 @@ import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/cn';
-import { Link } from 'react-router';
-import { formatCurrency, formatPhone, formatTableDate, initials } from '@/lib/format';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { formatCurrency, formatTableDate } from '@/lib/format';
+import { PatientCell } from '@/components/ui/patient-cell';
 import { usePermissions } from '@/lib/permissions';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { Badge } from '@/components/ui/badge';
@@ -479,6 +478,7 @@ export default function InvoicesPage() {
                 <InvoiceRow
                   key={inv.id}
                   inv={inv}
+                  search={debouncedSearch}
                   canCancel={canCancel}
                   onOpen={() => setDetailId(inv.id)}
                   onCancel={() => setCancelTarget(inv)}
@@ -563,11 +563,13 @@ export default function InvoicesPage() {
 
 function InvoiceRow({
   inv,
+  search,
   canCancel,
   onOpen,
   onCancel,
 }: {
   inv: Invoice;
+  search: string;
   canCancel: boolean;
   onOpen: () => void;
   onCancel: () => void;
@@ -593,34 +595,15 @@ function InvoiceRow({
         <div>{stamp.date}</div>
         <div className="text-11 text-fg-subtle">{stamp.time}</div>
       </TableCell>
-      <TableCell className="py-2.5">
-        {inv.patient_name && inv.patient_id ? (
-          <div className="flex items-center gap-3">
-            <Avatar className="size-8 shrink-0">
-              <AvatarFallback>{initials(inv.patient_name)}</AvatarFallback>
-            </Avatar>
-            <div className="min-w-0">
-              <Link
-                to={`/patients/${inv.patient_id}`}
-                onClick={(e) => e.stopPropagation()}
-                className="block truncate text-13 font-medium text-fg transition-colors hover:text-accent-cyan-hover hover:underline"
-              >
-                {inv.patient_name}
-              </Link>
-              {inv.patient_phone && (
-                <div className="mt-0.5 truncate text-11p5 text-fg-subtle nums-tabular">
-                  {formatPhone(inv.patient_phone)}
-                </div>
-              )}
-            </div>
-          </div>
-        ) : inv.patient_name ? (
-          <div className="flex items-center gap-3">
-            <Avatar className="size-8 shrink-0">
-              <AvatarFallback>{initials(inv.patient_name)}</AvatarFallback>
-            </Avatar>
-            <span className="truncate text-13 font-medium text-fg">{inv.patient_name}</span>
-          </div>
+      <TableCell className="py-2.5" onClick={(e) => e.stopPropagation()}>
+        {inv.patient_name ? (
+          <PatientCell
+            name={inv.patient_name}
+            patientId={inv.patient_id ?? null}
+            phone={inv.patient_phone ?? null}
+            search={search}
+            avatar
+          />
         ) : (
           <span className="text-12p5 text-fg-subtle">—</span>
         )}

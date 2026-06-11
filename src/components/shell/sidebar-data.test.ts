@@ -180,6 +180,28 @@ describe('filterNavByPermissions', () => {
   });
 
   /**
+   * Doctor Incentive has its own dedicated gate (`doctor_incentive_report`)
+   * so a role's access to it can be toggled independently of Staff Wise
+   * Arrival. It previously shared `staff_wise_arrival_manage`, which meant
+   * revoking one revoked both. Pinned both directions: the new gate reveals
+   * it, and the old shared gate no longer does.
+   */
+  it('gates Doctor Incentive on its own doctor_incentive_report permission', () => {
+    const shown = filterNavByPermissions(NAV, (g) => g === 'doctor_incentive_report');
+    const reports = shown.find((n) => n.type === 'group' && n.group.key === 'reports');
+    expect(reports?.type === 'group'
+      ? reports.group.items.filter((i) => !isSubsection(i)).map((i) => (i as { label: string }).label)
+      : []).toEqual(['Doctor Incentive']);
+
+    // Staff Wise Arrival's gate must no longer surface Doctor Incentive.
+    const arrivalOnly = filterNavByPermissions(NAV, (g) => g === 'staff_wise_arrival_manage');
+    const arrivalReports = arrivalOnly.find((n) => n.type === 'group' && n.group.key === 'reports');
+    expect(arrivalReports?.type === 'group'
+      ? arrivalReports.group.items.filter((i) => !isSubsection(i)).map((i) => (i as { label: string }).label)
+      : []).not.toContain('Doctor Incentive');
+  });
+
+  /**
    * Gender-wise Sales is a tab inside the General Sales report, so the
    * standalone "Gender-wise Sales" sidebar entry was removed as redundant. Its
    * route (/reports/gender-wise-sales) stays wired for deep links, but the

@@ -64,6 +64,50 @@ beforeEach(() => {
   });
 });
 
+const INVOICE_ROW = {
+  id: 1,
+  invoice_number: 'INV-100',
+  total_price: 5000,
+  appointment_type_id: null,
+  appointment_type_label: 'Service',
+  patient_id: 218250,
+  patient_name: 'Ayesha Khan',
+  patient_phone: '03001234567',
+  location_name: 'Lahore',
+  invoice_status_id: 1,
+  invoice_status_name: 'Paid',
+  invoice_status_slug: 'paid',
+  created_at: '2026-06-01 10:00:00',
+};
+
+describe('Invoices list — patient identity column', () => {
+  beforeEach(() => {
+    apiGetMock.mockImplementation((url: string) => {
+      if (url.startsWith('/api/centres/dropdown')) return Promise.resolve([]);
+      if (url.startsWith('/api/locations/create')) return Promise.resolve({ services: [] });
+      if (url.startsWith('/api/invoices')) {
+        return Promise.resolve({
+          items: [INVOICE_ROW],
+          meta: { total: 1, last_page: 1, current_page: 1, per_page: 25 },
+        });
+      }
+      return Promise.resolve({});
+    });
+  });
+
+  it('shows the patient name, copyable client id (C-…) and phone together', async () => {
+    renderPage();
+
+    expect(await screen.findByText('Ayesha Khan')).toBeInTheDocument();
+    // Client id is surfaced alongside the name as a copyable C-id pill.
+    expect(
+      screen.getByRole('button', { name: /Copy patient id C-218250/i }),
+    ).toBeInTheDocument();
+    // Phone still shows next to the id.
+    expect(screen.getAllByText('03001234567').length).toBeGreaterThan(0);
+  });
+});
+
 describe('Invoices list search', () => {
   it('sends the typed text as the unified `q` param, not patient_id', async () => {
     renderPage();

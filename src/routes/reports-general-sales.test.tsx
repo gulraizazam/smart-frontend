@@ -84,6 +84,16 @@ describe('Sales Detail table — patient identity columns', () => {
     expect(screen.getAllByText('03001234567').length).toBeGreaterThan(0);
   });
 
+  it('shows the transaction time alongside the date (not just the date)', async () => {
+    render(<DetailTable response={detailResponse()} />);
+    await userEvent.click(screen.getByRole('button', { name: /Lahore/i }));
+
+    // The column now renders date + time via DateTimeCell. Previously it
+    // sliced the timestamp to the date only, dropping the time.
+    expect(screen.getByText(/10:00\s*AM/i)).toBeInTheDocument();
+    expect(screen.getByText(/Jun 1/i)).toBeInTheDocument();
+  });
+
   it('copies the patient id and phone number on click', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });

@@ -41,6 +41,7 @@ import {
 import { FilterPill, SearchableSelectPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
 import { CopyableId } from '@/components/ui/copyable-id';
+import { DateTimeCell } from '@/components/ui/date-time-cell';
 import { PhoneLink } from '@/components/ui/phone-link';
 type TabKey = GeneralSalesReportType;
 // Exported for the gate-config test — each sub-report's `gate` must mirror
@@ -627,8 +628,8 @@ export function DetailTable({ response }: { response: GeneralSalesResponse<Sales
                     )}
                     {txns.map((tx, idx) => (
                       <TableRow key={`${centre.id}-${idx}-${tx.patient_id ?? idx}`}>
-                        <TableCell className="py-2 pl-4 text-12 text-fg-muted nums-tabular">
-                          {tx.created_at?.slice(0, 10) ?? '—'}
+                        <TableCell className="py-2 pl-4 text-fg-muted">
+                          <DateTimeCell value={tx.created_at} />
                         </TableCell>
                         <TableCell className="text-12p5 text-fg">
                           <div className="truncate">{tx.patient ?? '—'}</div>
