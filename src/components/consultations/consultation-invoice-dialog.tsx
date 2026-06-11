@@ -7,6 +7,7 @@ import {
   type ConsultancyInvoice,
 } from '@/lib/consultations-api';
 import { toast } from '@/lib/toast';
+import { openPrintWindow } from '@/lib/print-window';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { DialogTitle } from '@radix-ui/react-dialog';
@@ -209,10 +210,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
       if (popup) {
         popup.location.href = printUrl;
       } else {
-        popup = window.open(printUrl, '_blank', 'noopener');
-      }
-      if (!popup) {
-        toast.error('Popup blocked. Allow popups for this site to print.');
+        popup = openPrintWindow(printUrl);
       }
     } catch (e) {
       // Tear down the blank tab we pre-opened so a failed save doesn't
@@ -232,14 +230,7 @@ export function ConsultationInvoiceDialog({ consultancyId, onOpenChange }: Props
     // settle, then close on `afterprint`. Keeps the form and invoice
     // prints rendered by React (not raw HTML strings) so they share the
     // same logo, header strip, and styling source-of-truth.
-    const popup = window.open(
-      `${import.meta.env.BASE_URL}consultations/${consultancyId}/form/print?auto=1`,
-      '_blank',
-      'noopener',
-    );
-    if (!popup) {
-      toast.error('Popup blocked. Allow popups for this site to print.');
-    }
+    openPrintWindow(`${import.meta.env.BASE_URL}consultations/${consultancyId}/form/print?auto=1`);
   };
 
   const headerTitle = invoice?.patient?.name

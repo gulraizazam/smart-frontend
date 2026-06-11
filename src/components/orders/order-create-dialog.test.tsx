@@ -66,6 +66,7 @@ vi.mock('@/lib/orders-api', () => ({
 }));
 
 import { OrderCreateDialog } from './order-create-dialog';
+import { toast } from '@/lib/toast';
 
 function wrap(children: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -102,9 +103,14 @@ beforeEach(() => {
     return null;
   });
   apiPostMock.mockResolvedValue(null);
-  // The success path opens a print tab — stub so jsdom doesn't warn / fall
-  // into the popup-blocked toast branch.
-  vi.stubGlobal('open', vi.fn(() => ({})));
+  // The success path opens a print tab — stub window.open with the REAL
+  // browser contract: 'noopener' in the features string → null even when
+  // the tab opens fine (per the HTML spec). The old code passed 'noopener'
+  // and read the null as "popup blocked", toasting on every success.
+  vi.stubGlobal('open', vi.fn(
+    (_url?: string | URL, _target?: string, features?: string) =>
+      (features?.includes('noopener') ? null : ({} as Window)),
+  ));
 });
 
 async function fillCommonOrderFields() {
@@ -143,6 +149,16 @@ describe('OrderCreateDialog — order-only patient creation', () => {
     expect(payload.phone).toBe('03001234567');
     expect('patient_id' in payload).toBe(false);
     expect(payload.product_id).toEqual([100]);
+
+    // Success auto-opens the printable invoice tab — and a successful open
+    // must NOT toast "Popup blocked" (the noopener null-return regression).
+    await waitFor(() =>
+      expect(window.open).toHaveBeenCalledWith(
+        expect.stringMatching(/orders\/123\/invoice\/print\?auto=1$/),
+        '_blank',
+      ),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('requires a name and phone before the new patient can be used', async () => {
