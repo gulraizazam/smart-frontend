@@ -474,7 +474,7 @@ function BreakdownRow({ label, value, bold }: { label: string; value: number; bo
 // ---------------------------------------------------------------------------
 // Doctor Sales Report — sales grouped by doctor
 // ---------------------------------------------------------------------------
-function DoctorSalesResult({
+export function DoctorSalesResult({
   data,
   isPending,
   search,
@@ -491,6 +491,23 @@ function DoctorSalesResult({
     if (!q) return rows;
     return rows.filter((r) => r.doctor_name.toLowerCase().includes(q));
   }, [rows, search]);
+
+  // Grand totals across the visible doctors so the operator can read, at a
+  // glance, how many product units were sold (and their revenue). Summed
+  // client-side from the filtered groups so the footer always matches what's
+  // shown when the doctor search narrows the table.
+  const totalQty = useMemo(
+    () =>
+      filtered.reduce(
+        (sum, d) => sum + d.product_sales.reduce((s, p) => s + p.total_quantity, 0),
+        0,
+      ),
+    [filtered],
+  );
+  const totalRevenue = useMemo(
+    () => filtered.reduce((sum, d) => sum + d.grand_total, 0),
+    [filtered],
+  );
   return (
     <>
       <ResultCard
@@ -519,6 +536,23 @@ function DoctorSalesResult({
             {filtered.map((doctor) => (
               <DoctorSalesGroup key={doctor.doctor_name} doctor={doctor} />
             ))}
+            {!isPending && filtered.length > 0 && (
+              <TableRow className="border-t-2 border-hairline bg-surface/70">
+                <TableCell
+                  colSpan={2}
+                  className="pl-4 py-2 text-11p5 font-semibold uppercase tracking-wide text-fg"
+                >
+                  Total products sold
+                </TableCell>
+                <TableCell className="text-end text-13 font-bold tabular-nums text-fg">
+                  {totalQty}
+                </TableCell>
+                <TableCell className="text-end text-13 font-bold tabular-nums text-fg">
+                  {formatCurrency(totalRevenue)}
+                </TableCell>
+                <TableCell className="pr-4" />
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </ResultCard>

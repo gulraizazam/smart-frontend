@@ -143,12 +143,16 @@ describe('ConsultationResourceCalendar — unauthorized slot click', () => {
 
     // Find the first slot button by its aria-label suffix — when
     // canCreate is false the label is annotated "(no permission)".
-    const slot = await screen.findByLabelText(/Create consultation at 10:00 AM \(no permission\)/);
+    // The calendar window starts at 11 AM, so even though the rota opens at
+    // 10:00 the first rendered slot is 11:00 — this pins the window clamp.
+    const slot = await screen.findByLabelText(/Create consultation at 11:00 AM \(no permission\)/);
     expect(slot).toBeEnabled();
+    // The 10:00 slot is before the window and must not render.
+    expect(screen.queryByLabelText(/Create consultation at 10:00 AM/)).toBeNull();
     await userEvent.click(slot);
     expect(onCreate).toHaveBeenCalledTimes(1);
     expect(onCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ locationId: 1, doctorId: 7, time: '10:00' }),
+      expect.objectContaining({ locationId: 1, doctorId: 7, time: '11:00' }),
     );
   });
 });

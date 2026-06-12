@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CalendarRange,
   ChevronLeft,
   ChevronRight,
   Crown,
@@ -24,6 +25,8 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
 import { FilterPill, ComboPicker, RadioPicker, SearchableSelectPill, type LookupOption } from '@/components/filters/filter-pill';
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -71,6 +74,20 @@ const ASSIGNED_OPTIONS = [
 ];
 
 /**
+ * Secondary filters — hidden behind "+ Add filter" so the shelf shows only
+ * Search + the two primary pills (Status, Type) by default. Each reveals on
+ * pick and is removable from its own pill (✕ on the empty pill).
+ */
+type SecondaryKey = 'assignment' | 'location' | 'soldBy' | 'assignedAt';
+
+const SECONDARY_FILTERS: { key: SecondaryKey; label: string; icon: typeof UserCheck }[] = [
+  { key: 'assignment', label: 'Assignment', icon: UserCheck },
+  { key: 'location', label: 'Location', icon: MapPin },
+  { key: 'soldBy', label: 'Sold by', icon: Stethoscope },
+  { key: 'assignedAt', label: 'Assigned at', icon: CalendarRange },
+];
+
+/**
  * Memberships — global membership-code catalog.
  *
  * Backend already returns the type **name** under `membership_type_id`
@@ -94,6 +111,20 @@ export default function MembershipsPage() {
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [locationFilter, setLocationFilter] = useState<string>('');
   const [soldByFilter, setSoldByFilter] = useState<string>('');
+  // "Assigned at" date range (ISO Y-m-d). Sent to the datatable as the
+  // backend's combined "<from> - <to>" string (see assignedAtRange below).
+  const [assignedFrom, setAssignedFrom] = useState<string>('');
+  const [assignedTo, setAssignedTo] = useState<string>('');
+  // Secondary filters revealed via "+ Add filter" (Status + Type are always
+  // shown). A filter auto-reveals if it already holds a value so it can't be
+  // hidden while still narrowing the list.
+  const [revealed, setRevealed] = useState<SecondaryKey[]>([]);
+  const revealSecondary = (k: SecondaryKey) =>
+    setRevealed((r) => (r.includes(k) ? r : [...r, k]));
+  const hideSecondary = (k: SecondaryKey) =>
+    setRevealed((r) => r.filter((x) => x !== k));
+  const isRevealed = (k: SecondaryKey, hasValue: boolean) =>
+    hasValue || revealed.includes(k);
   const [addOpen, setAddOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
@@ -106,9 +137,15 @@ export default function MembershipsPage() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
+  // Backend parses `assigned_at` as a "<from> - <to>" string (strtotime, so
+  // ISO Y-m-d works). Only send a completed range — a half-picked start
+  // would parse its empty end to the epoch and filter out everything.
+  const assignedAtRange =
+    assignedFrom && assignedTo ? `${assignedFrom} - ${assignedTo}` : undefined;
+
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, statusFilter, assignedFilter, typeFilter, locationFilter, soldByFilter, perPage]);
+  }, [debouncedSearch, statusFilter, assignedFilter, typeFilter, locationFilter, soldByFilter, assignedAtRange, perPage]);
 
   const list = useMembershipsDatatable({
     page,
@@ -119,6 +156,7 @@ export default function MembershipsPage() {
     membership_type_id: typeFilter ? Number(typeFilter) : undefined,
     location_id: locationFilter ? Number(locationFilter) : undefined,
     sold_by: soldByFilter ? Number(soldByFilter) : undefined,
+    assigned_at: assignedAtRange,
   });
 
   const toggleStatus = useToggleMembershipStatus();
@@ -177,7 +215,9 @@ export default function MembershipsPage() {
     assignedFilter ||
     typeFilter ||
     locationFilter ||
-    soldByFilter
+    soldByFilter ||
+    assignedFrom ||
+    assignedTo
   );
 
   const clearFilters = () => {
@@ -187,6 +227,9 @@ export default function MembershipsPage() {
     setTypeFilter('');
     setLocationFilter('');
     setSoldByFilter('');
+    setAssignedFrom('');
+    setAssignedTo('');
+    setRevealed([]);
   };
 
   const onConfirmStatus = async () => {
@@ -283,6 +326,7 @@ export default function MembershipsPage() {
           placeholder="Search by code…"
           ariaLabel="Search memberships by code"
         />
+        {/* Primary filters — always visible. */}
         <FilterPill
           icon={Tag}
           label="Status"
@@ -294,20 +338,6 @@ export default function MembershipsPage() {
               options={STATUS_OPTIONS}
               value={statusFilter}
               onChange={setStatusFilter}
-            />
-          }
-        />
-        <FilterPill
-          icon={UserCheck}
-          label="Assignment"
-          value={ASSIGNED_OPTIONS.find((o) => o.id === assignedFilter)?.name}
-          onClear={() => setAssignedFilter('')}
-          popover={
-            <RadioPicker
-              title="Assignment"
-              options={ASSIGNED_OPTIONS}
-              value={assignedFilter}
-              onChange={setAssignedFilter}
             />
           }
         />
@@ -325,19 +355,92 @@ export default function MembershipsPage() {
             />
           }
         />
-        <SearchableSelectPill
-          icon={MapPin}
-          label="Location"
-          options={locationOptions}
-          value={locationFilter}
-          onChange={onLocationChange}
-        />
-        <SearchableSelectPill
-          icon={Stethoscope}
-          label="Sold by"
-          options={soldByOptions}
-          value={soldByFilter}
-          onChange={setSoldByFilter}
+
+        {/* Secondary filters — revealed via "+ Add filter", removable from
+            their own pill (✕ on the empty pill). */}
+        {isRevealed('assignment', !!assignedFilter) && (
+          <FilterPill
+            icon={UserCheck}
+            label="Assignment"
+            value={ASSIGNED_OPTIONS.find((o) => o.id === assignedFilter)?.name}
+            removable
+            onRemove={() => {
+              setAssignedFilter('');
+              hideSecondary('assignment');
+            }}
+            onClear={() => setAssignedFilter('')}
+            popover={
+              <RadioPicker
+                title="Assignment"
+                options={ASSIGNED_OPTIONS}
+                value={assignedFilter}
+                onChange={setAssignedFilter}
+              />
+            }
+          />
+        )}
+        {isRevealed('location', !!locationFilter) && (
+          <SearchableSelectPill
+            icon={MapPin}
+            label="Location"
+            options={locationOptions}
+            value={locationFilter}
+            onChange={onLocationChange}
+            removable
+            onRemove={() => {
+              onLocationChange('');
+              hideSecondary('location');
+            }}
+          />
+        )}
+        {isRevealed('soldBy', !!soldByFilter) && (
+          <SearchableSelectPill
+            icon={Stethoscope}
+            label="Sold by"
+            options={soldByOptions}
+            value={soldByFilter}
+            onChange={setSoldByFilter}
+            removable
+            onRemove={() => {
+              setSoldByFilter('');
+              hideSecondary('soldBy');
+            }}
+          />
+        )}
+        {isRevealed('assignedAt', !!(assignedFrom || assignedTo)) && (
+          <FilterPill
+            icon={CalendarRange}
+            label="Assigned at"
+            value={formatDateRangeLabel(assignedFrom, assignedTo)}
+            removable
+            onRemove={() => {
+              setAssignedFrom('');
+              setAssignedTo('');
+              hideSecondary('assignedAt');
+            }}
+            onClear={() => {
+              setAssignedFrom('');
+              setAssignedTo('');
+            }}
+            popoverWidth="w-[300px]"
+            popover={
+              <DateRangePicker
+                from={assignedFrom}
+                to={assignedTo}
+                presets={['today', 'yesterday', 'last7days', 'thisweek', 'thismonth', 'lastmonth']}
+                onChange={(from, to) => {
+                  setAssignedFrom(from);
+                  setAssignedTo(to);
+                }}
+              />
+            }
+          />
+        )}
+
+        <AddFilterMenu
+          items={SECONDARY_FILTERS}
+          revealed={revealed}
+          onAdd={revealSecondary}
         />
         {hasFilters && (
           <button

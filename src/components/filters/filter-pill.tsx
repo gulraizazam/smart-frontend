@@ -212,12 +212,19 @@ export function SearchableSelectPill({
   options,
   value,
   onChange,
+  removable,
+  onRemove,
 }: {
   icon: LucideIcon;
   label: string;
   options: LookupOption[];
   value: string;
   onChange: (v: string) => void;
+  /** When the pill is shown via a "+ Add filter" shelf, expose a ✕ on the
+   *  empty pill that removes it from the shelf (vs. Clear, which only
+   *  resets the value). Passed through to {@link FilterPill}. */
+  removable?: boolean;
+  onRemove?: () => void;
 }) {
   const selected = options.find((o) => String(o.id) === value);
   return (
@@ -226,6 +233,8 @@ export function SearchableSelectPill({
       label={label}
       value={selected ? selected.name : undefined}
       onClear={() => onChange('')}
+      removable={removable}
+      onRemove={onRemove}
       popover={<ComboPicker title={label} options={options} value={value} onChange={onChange} />}
     />
   );

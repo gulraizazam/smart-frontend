@@ -46,10 +46,21 @@ describe('hasAnyPermission', () => {
 });
 
 describe('isSuperAdminRole', () => {
-  it('matches role strings containing "super" case-insensitively', () => {
+  it('matches the canonical super-admin role regardless of separators/case', () => {
     expect(isSuperAdminRole('Super Admin')).toBe(true);
+    expect(isSuperAdminRole('Super-Admin')).toBe(true);
     expect(isSuperAdminRole('super-admin')).toBe(true);
     expect(isSuperAdminRole('SUPERADMIN')).toBe(true);
+    expect(isSuperAdminRole('super_admin')).toBe(true);
+  });
+
+  it('does not match roles that merely contain "super"', () => {
+    // Regression: "CSR Supervisor" contains the substring "super" but is a
+    // normal role — it must NOT bypass permission gates (was leaking the
+    // entire sidebar before the exact-match fix).
+    expect(isSuperAdminRole('CSR Supervisor')).toBe(false);
+    expect(isSuperAdminRole('Supervisor')).toBe(false);
+    expect(isSuperAdminRole('Super User')).toBe(false);
   });
 
   it('does not match other roles', () => {
