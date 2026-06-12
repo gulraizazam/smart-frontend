@@ -139,6 +139,50 @@ describe('MembershipsPage — consumption action gating', () => {
   });
 });
 
+/** Reveal a secondary filter via the "+ Add filter" dropdown. */
+async function addFilter(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByRole('button', { name: /Add filter/ }));
+  await user.click(await screen.findByRole('menuitem', { name: label }));
+}
+
+/**
+ * Filter shelf layout: only Search + the two primary pills (Status, Type)
+ * show by default; Assignment, Location, Sold by, Assigned at live behind
+ * "+ Add filter" and are removable from their own pill.
+ */
+describe('MembershipsPage — add-filter shelf', () => {
+  it('shows only Status and Type pills by default, the rest behind "+ Add filter"', () => {
+    grant('memberships.list.view');
+    renderPage();
+    expect(screen.getByRole('button', { name: /^Status$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Type$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Assignment$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Location$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Sold by$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Assigned at$/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Add filter/ })).toBeInTheDocument();
+  });
+
+  it('reveals a secondary filter when picked from the dropdown', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    await addFilter(user, 'Location');
+    expect(screen.getByRole('button', { name: /^Location$/ })).toBeInTheDocument();
+  });
+
+  it('removes a revealed-but-empty secondary filter from the shelf', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    await addFilter(user, 'Location');
+    await user.click(screen.getByRole('button', { name: 'Remove Location filter' }));
+    expect(screen.queryByRole('button', { name: /^Location$/ })).toBeNull();
+  });
+});
+
 /**
  * Location + Sold-by (doctor) filters. The backend already resolves
  * `location_id` (via the patient's appointments) and `sold_by` (via
@@ -146,19 +190,13 @@ describe('MembershipsPage — consumption action gating', () => {
  * dropdowns and pass the selected ids into the datatable query.
  */
 describe('MembershipsPage — location + sold-by filters', () => {
-  it('renders the Location and Sold by filter pills', () => {
-    grant('memberships.list.view');
-    renderPage();
-    expect(screen.getByRole('button', { name: /Location/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sold by/ })).toBeInTheDocument();
-  });
-
   it('passes the chosen location into the datatable query as location_id', async () => {
     const user = userEvent.setup();
     grant('memberships.list.view');
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Location/ }));
+    await addFilter(user, 'Location');
+    await user.click(screen.getByRole('button', { name: /^Location$/ }));
     await user.click(screen.getByRole('option', { name: 'Lahore Clinic' }));
 
     expect((lastQuery.value as MembershipDatatableQuery).location_id).toBe(3);
@@ -169,7 +207,8 @@ describe('MembershipsPage — location + sold-by filters', () => {
     grant('memberships.list.view');
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Sold by/ }));
+    await addFilter(user, 'Sold by');
+    await user.click(screen.getByRole('button', { name: /^Sold by$/ }));
     await user.click(screen.getByRole('option', { name: 'Dr. Smith' }));
 
     expect((lastQuery.value as MembershipDatatableQuery).sold_by).toBe(7);
@@ -183,7 +222,8 @@ describe('MembershipsPage — location + sold-by filters', () => {
     // No location yet → the sold-by list is fetched unscoped.
     expect(lastSoldByLocation.value).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: /Location/ }));
+    await addFilter(user, 'Location');
+    await user.click(screen.getByRole('button', { name: /^Location$/ }));
     await user.click(screen.getByRole('option', { name: 'Lahore Clinic' }));
 
     // Selecting a location re-fetches the sold-by list scoped to that centre.
@@ -195,13 +235,56 @@ describe('MembershipsPage — location + sold-by filters', () => {
     grant('memberships.list.view');
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Sold by/ }));
+    await addFilter(user, 'Sold by');
+    await user.click(screen.getByRole('button', { name: /^Sold by$/ }));
     await user.click(screen.getByRole('option', { name: 'Dr. Smith' }));
     expect((lastQuery.value as MembershipDatatableQuery).sold_by).toBe(7);
 
-    await user.click(screen.getByRole('button', { name: /Location/ }));
+    await addFilter(user, 'Location');
+    await user.click(screen.getByRole('button', { name: /^Location$/ }));
     await user.click(screen.getByRole('option', { name: 'Lahore Clinic' }));
 
     expect((lastQuery.value as MembershipDatatableQuery).sold_by).toBeUndefined();
+  });
+});
+
+/**
+ * "Assigned at" date-range filter. The backend datatable already parses an
+ * `assigned_at` "<from> - <to>" string (strtotime, so ISO works); the list
+ * just needs to surface the shared DateRangePicker and forward the picked
+ * range. Days are chosen inside the current month so the calendar view
+ * (which anchors to today) doesn't shift between the two clicks.
+ */
+describe('MembershipsPage — assigned-at date range filter', () => {
+  // Current month prefix "YYYY-MM" — the picker opens on today's month, so
+  // any day 1–28 of it is on screen and clickable by its ISO aria-label.
+  const ym = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  it('forwards a completed range into the query as the "<from> - <to>" assigned_at string', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    await addFilter(user, 'Assigned at');
+    await user.click(screen.getByRole('button', { name: /^Assigned at$/ }));
+    await user.click(screen.getByRole('button', { name: `${ym}-10` }));
+    await user.click(screen.getByRole('button', { name: `${ym}-20` }));
+
+    expect((lastQuery.value as MembershipDatatableQuery).assigned_at).toBe(`${ym}-10 - ${ym}-20`);
+  });
+
+  it('does not send assigned_at until both ends of the range are picked', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    await addFilter(user, 'Assigned at');
+    await user.click(screen.getByRole('button', { name: /^Assigned at$/ }));
+    await user.click(screen.getByRole('button', { name: `${ym}-15` })); // start only
+
+    expect((lastQuery.value as MembershipDatatableQuery).assigned_at).toBeUndefined();
   });
 });

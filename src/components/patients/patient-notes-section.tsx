@@ -23,10 +23,8 @@ type NotesResponse = PatientNote[];
 export function PatientNotesSection({ patientId }: PatientNotesSectionProps) {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const { has } = usePermissions();
+  const { has, isSuperAdmin } = usePermissions();
   const currentUserId = typeof user?.id === 'number' ? user.id : 0;
-  const isSuperAdmin =
-    typeof user?.role === 'string' && user.role.toLowerCase().includes('super');
   const canViewNotes = has('patients.notes.view');
   const canCreateNote = has('patients.notes.create');
   const canPinNote = has('patients.notes.pin');

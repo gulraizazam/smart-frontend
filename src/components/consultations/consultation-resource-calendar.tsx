@@ -44,8 +44,8 @@ import { Select } from '@/components/ui/select';
 
 const SLOT_MINUTES = 15;
 const SLOT_HEIGHT_PX = 84;
-/** Calendar is a fixed 10 AM – 10 PM window. */
-const CAL_START_MIN = 10 * 60;
+/** Calendar is a fixed 11 AM – 10 PM window. */
+const CAL_START_MIN = 11 * 60;
 const CAL_END_MIN = 22 * 60;
 
 type CalendarEvent = {

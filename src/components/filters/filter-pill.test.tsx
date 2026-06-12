@@ -129,6 +129,42 @@ describe('SearchableSelectPill', () => {
     await user.click(screen.getByRole('option', { name: /Dr Zehra Batool/ }));
     expect(onChange).toHaveBeenCalledWith('3');
   });
+
+  it('when removable + empty, exposes Remove (for "+ Add filter" shelves) and fires onRemove', async () => {
+    const user = userEvent.setup();
+    const onRemove = vi.fn();
+    render(
+      <SearchableSelectPill
+        icon={Stethoscope}
+        label="Doctor"
+        options={OPTIONS}
+        value=""
+        onChange={noop}
+        removable
+        onRemove={onRemove}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remove Doctor filter' }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it('once a value is set, shows Clear (not Remove) so the pill stays on the shelf', () => {
+    render(
+      <SearchableSelectPill
+        icon={Stethoscope}
+        label="Doctor"
+        options={OPTIONS}
+        value="2"
+        onChange={noop}
+        removable
+        onRemove={noop}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Clear Doctor' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Doctor filter' })).toBeNull();
+  });
 });
 
 /**

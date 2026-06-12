@@ -33,9 +33,17 @@ export function hasAnyPermission(
  * the backend never lists every gate in the serialized permissions array
  * for a super admin, it just bypasses the gate check entirely. We do the
  * same on the client so UX gates don't hide actions the server will allow.
+ *
+ * Match the canonical role ONLY. A substring test for "super" wrongly
+ * classified roles like "CSR Supervisor" (contains "super") as super-admin,
+ * bypassing every gate and leaking the whole sidebar. The backend short-
+ * circuits on the exact `Super-Admin` role, so we normalise separators/case
+ * and compare to that single token — "Super Admin", "Super-Admin" and
+ * "superadmin" all collapse to `superadmin`; "CSR Supervisor" does not.
  */
 export function isSuperAdminRole(role: unknown): boolean {
-  return typeof role === 'string' && role.toLowerCase().includes('super');
+  if (typeof role !== 'string') return false;
+  return role.toLowerCase().replace(/[\s_-]+/g, '') === 'superadmin';
 }
 
 export function usePermissions() {

@@ -162,6 +162,14 @@ export function ConsultationDetailDialog({ id, onOpenChange, onEdit, onPrintInvo
                 />
                 <Cell label="Treatment" value={d.service?.name ?? '—'} />
               </InfoRow>
+              <InfoRow>
+                <Cell label="Created By" value={d.created_by?.name ?? '—'} />
+                <Cell label="Updated By" value={d.updated_by?.name ?? '—'} />
+              </InfoRow>
+              <InfoRow>
+                <Cell label="Rescheduled By" value={d.rescheduled_by?.name ?? '—'} />
+                <Cell label="" value={null} />
+              </InfoRow>
             </div>
           )}
 

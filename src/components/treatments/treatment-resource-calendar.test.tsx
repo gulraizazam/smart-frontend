@@ -77,3 +77,38 @@ describe('TreatmentResourceCalendar — drag-drop reschedule is blocked', () => 
     expect((button as HTMLButtonElement).draggable).toBe(false);
   });
 });
+
+describe('TreatmentResourceCalendar — calendar window', () => {
+  afterEach(() => apiGet.mockReset());
+
+  it('renders the time axis starting at 11 AM, not 10 AM', async () => {
+    const today = localToday();
+    // Rota opens at 10:00, but the fixed calendar window starts at 11 AM —
+    // the axis must clamp to 11:00 and never show a 10:00 row.
+    apiGet.mockResolvedValue({
+      status: 1,
+      events: [],
+      rotas: [
+        {
+          external_id: 7,
+          doctor_rotas: [{ date: today, active: 1, start_time: '10:00', end_time: '22:00' }],
+        },
+      ],
+      start_time: '10:00',
+      end_time: '22:00',
+      closures: [],
+      time_offs: [],
+      working_days: null,
+      working_day_exceptions: [],
+    });
+
+    await act(async () => {
+      render(
+        wrap(<TreatmentResourceCalendar onOpenEvent={() => {}} initialLocationId={1} />),
+      );
+    });
+
+    expect(await screen.findByText('11:00 AM')).toBeInTheDocument();
+    expect(screen.queryByText('10:00 AM')).toBeNull();
+  });
+});
