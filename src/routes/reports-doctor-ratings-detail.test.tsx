@@ -2,7 +2,7 @@
 process.env.TZ = 'Asia/Karachi';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 
@@ -29,6 +29,12 @@ vi.mock('@/lib/use-centre-filter-state', () => ({
   useCentreFilterState: () => ({ centreIds: [], setCentreIds: vi.fn(), centresLocked: false }),
 }));
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+
+const downloadBlob = vi.fn().mockResolvedValue(undefined);
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  downloadBlob: (...args: unknown[]) => downloadBlob(...args),
+}));
 
 import DoctorRatingsDetailPage, { defaultDateRange } from './reports-doctor-ratings-detail';
 
@@ -74,5 +80,36 @@ describe('DoctorRatingsDetailPage', () => {
     const link = await screen.findByRole('link', { name: /breakdown for Dr Test/i });
     const href = link.getAttribute('href') ?? '';
     expect(href).toMatch(/^\/reports\/feedbacks\/7\?from=.+&to=.+$/);
+  });
+
+  // Without an explicit filename, downloadBlob falls back to `download.bin`
+  // because the browser can't read the server's Content-Disposition header
+  // (not CORS-exposed in prod). Each export must name its own file.
+  it('exports Excel with an .xlsx filename, not a .bin fallback', async () => {
+    downloadBlob.mockClear();
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Excel/i }));
+
+    expect(downloadBlob).toHaveBeenCalledWith(
+      'POST',
+      '/api/reports/doctor-ratings-detail/export',
+      expect.anything(),
+      'doctor-ratings.xlsx',
+    );
+  });
+
+  it('exports PDF with a .pdf filename, not a .bin fallback', async () => {
+    downloadBlob.mockClear();
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /PDF/i }));
+
+    expect(downloadBlob).toHaveBeenCalledWith(
+      'POST',
+      '/api/reports/doctor-ratings-detail/export',
+      expect.anything(),
+      'doctor-ratings.pdf',
+    );
   });
 });

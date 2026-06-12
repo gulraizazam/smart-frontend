@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
+import type { MembershipDatatableQuery } from '@/lib/memberships-api';
 
 /**
  * Pins the new "Consumption history" row action on the Memberships list: it
@@ -9,9 +11,11 @@ import { MemoryRouter } from 'react-router';
  * (the same gate the backend endpoint enforces), and is hidden otherwise.
  */
 
-const { mockHas, rowState } = vi.hoisted(() => ({
+const { mockHas, rowState, lastQuery, lastSoldByLocation } = vi.hoisted(() => ({
   mockHas: vi.fn<(g: string) => boolean>(),
   rowState: { isReferral: false },
+  lastQuery: { value: null as unknown },
+  lastSoldByLocation: { value: undefined as number | null | undefined },
 }));
 
 vi.mock('@/lib/permissions', () => ({
@@ -39,16 +43,27 @@ vi.mock('@/lib/memberships-api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/memberships-api')>('@/lib/memberships-api');
   return {
     ...actual,
-    useMembershipsDatatable: () => ({
-      data: {
-        data: [{ ...membershipRow, is_referral: rowState.isReferral }],
-        meta: { total: 1, page: 1 },
-        permissions: {},
-        filter_values: { membershipType: {} },
-      },
-      isLoading: false,
-      isFetching: false,
-    }),
+    useMembershipsDatatable: (q: MembershipDatatableQuery) => {
+      lastQuery.value = q;
+      return {
+        data: {
+          data: [{ ...membershipRow, is_referral: rowState.isReferral }],
+          meta: { total: 1, page: 1 },
+          permissions: {},
+          filter_values: {
+            membershipType: {},
+            locations: { '3': 'Lahore Clinic' },
+          },
+        },
+        isLoading: false,
+        isFetching: false,
+      };
+    },
+    // Sold-by options come from this endpoint, re-fetched per location.
+    useSoldByUsers: (locationId?: number | null) => {
+      lastSoldByLocation.value = locationId;
+      return { data: { users: { '7': 'Dr. Smith' } }, isLoading: false };
+    },
   };
 });
 
@@ -80,6 +95,8 @@ function grant(...gates: string[]) {
 afterEach(() => {
   mockHas.mockReset();
   rowState.isReferral = false;
+  lastQuery.value = null;
+  lastSoldByLocation.value = undefined;
 });
 
 describe('MembershipsPage — consumption action gating', () => {
@@ -119,5 +136,72 @@ describe('MembershipsPage — consumption action gating', () => {
     grant('memberships.list.view');
     renderPage();
     expect(screen.queryByText('Ref')).toBeNull();
+  });
+});
+
+/**
+ * Location + Sold-by (doctor) filters. The backend already resolves
+ * `location_id` (via the patient's appointments) and `sold_by` (via
+ * package_services.sold_by) — the list just needs to surface the two
+ * dropdowns and pass the selected ids into the datatable query.
+ */
+describe('MembershipsPage — location + sold-by filters', () => {
+  it('renders the Location and Sold by filter pills', () => {
+    grant('memberships.list.view');
+    renderPage();
+    expect(screen.getByRole('button', { name: /Location/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sold by/ })).toBeInTheDocument();
+  });
+
+  it('passes the chosen location into the datatable query as location_id', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /Location/ }));
+    await user.click(screen.getByRole('option', { name: 'Lahore Clinic' }));
+
+    expect((lastQuery.value as MembershipDatatableQuery).location_id).toBe(3);
+  });
+
+  it('passes the chosen doctor into the datatable query as sold_by', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /Sold by/ }));
+    await user.click(screen.getByRole('option', { name: 'Dr. Smith' }));
+
+    expect((lastQuery.value as MembershipDatatableQuery).sold_by).toBe(7);
+  });
+
+  it('fetches sold-by users for the chosen location (doctors + FDM of that centre)', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    // No location yet → the sold-by list is fetched unscoped.
+    expect(lastSoldByLocation.value).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Location/ }));
+    await user.click(screen.getByRole('option', { name: 'Lahore Clinic' }));
+
+    // Selecting a location re-fetches the sold-by list scoped to that centre.
+    expect(lastSoldByLocation.value).toBe(3);
+  });
+
+  it('clears a chosen doctor when the location changes', async () => {
+    const user = userEvent.setup();
+    grant('memberships.list.view');
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /Sold by/ }));
+    await user.click(screen.getByRole('option', { name: 'Dr. Smith' }));
+    expect((lastQuery.value as MembershipDatatableQuery).sold_by).toBe(7);
+
+    await user.click(screen.getByRole('button', { name: /Location/ }));
+    await user.click(screen.getByRole('option', { name: 'Lahore Clinic' }));
+
+    expect((lastQuery.value as MembershipDatatableQuery).sold_by).toBeUndefined();
   });
 });

@@ -40,6 +40,9 @@ import {
 } from '@/components/ui/table';
 import { FilterPill, SearchableSelectPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { CopyableId } from '@/components/ui/copyable-id';
+import { DateTimeCell } from '@/components/ui/date-time-cell';
+import { PhoneLink } from '@/components/ui/phone-link';
 type TabKey = GeneralSalesReportType;
 // Exported for the gate-config test — each sub-report's `gate` must mirror
 // the Blade `accountsalesreport` view so crm2/crm3 show the same tabs.
@@ -561,7 +564,7 @@ function SummaryTable({ response }: { response: GeneralSalesResponse<SalesSummar
 // ---------------------------------------------------------------------------
 // Sales Detail — nested per-centre with expandable patient rows.
 // ---------------------------------------------------------------------------
-function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailRow> }) {
+export function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailRow> }) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const toggle = (id: number) =>
     setExpanded((prev) => {
@@ -625,14 +628,30 @@ function DetailTable({ response }: { response: GeneralSalesResponse<SalesDetailR
                     )}
                     {txns.map((tx, idx) => (
                       <TableRow key={`${centre.id}-${idx}-${tx.patient_id ?? idx}`}>
-                        <TableCell className="py-2 pl-4 text-12 text-fg-muted nums-tabular">
-                          {tx.created_at?.slice(0, 10) ?? '—'}
+                        <TableCell className="py-2 pl-4 text-fg-muted">
+                          <DateTimeCell value={tx.created_at} />
                         </TableCell>
                         <TableCell className="text-12p5 text-fg">
                           <div className="truncate">{tx.patient ?? '—'}</div>
-                          {tx.gender && <div className="text-11 text-fg-subtle">{tx.gender}</div>}
+                          {(tx.patient_id != null || tx.gender) && (
+                            <div className="flex items-center gap-1 text-11 text-fg-subtle">
+                              {tx.patient_id != null && (
+                                <CopyableId
+                                  value={String(tx.patient_id)}
+                                  ariaLabel={`Copy patient id ${tx.patient_id}`}
+                                  className="text-11 text-fg-subtle"
+                                >
+                                  #{tx.patient_id}
+                                </CopyableId>
+                              )}
+                              {tx.patient_id != null && tx.gender && <span>·</span>}
+                              {tx.gender && <span>{tx.gender}</span>}
+                            </div>
+                          )}
                         </TableCell>
-                        <TableCell className="text-12 text-fg-muted">{tx.phone ?? '—'}</TableCell>
+                        <TableCell className="text-12 text-fg-muted">
+                          {tx.phone ? <PhoneLink phone={tx.phone} /> : '—'}
+                        </TableCell>
                         <TableCell className="text-12 text-fg-muted">{tx.transtype ?? '—'}</TableCell>
                         <TableCell className="text-12 text-fg-muted">{tx.payment_mode ?? '—'}</TableCell>
                         <Money value={tx.revenue_cash_in} />

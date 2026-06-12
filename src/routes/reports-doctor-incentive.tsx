@@ -37,7 +37,7 @@ function defaultDateRange(): { from: string; to: string } {
 }
 export default function DoctorIncentiveReportPage() {
   const { has } = usePermissions();
-  const canView = has('staff_wise_arrival_manage');
+  const canView = has('doctor_incentive_report');
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);

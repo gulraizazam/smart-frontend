@@ -8,10 +8,12 @@ import {
   Gift,
   ListPlus,
   Loader2,
+  MapPin,
   Pencil,
   Plus,
   Power,
   PowerOff,
+  Stethoscope,
   Tag,
   Trash2,
   UserCheck,
@@ -21,7 +23,7 @@ import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
-import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
+import { FilterPill, ComboPicker, RadioPicker, SearchableSelectPill, type LookupOption } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -46,6 +48,7 @@ import {
 import {
   useDeleteMembership,
   useMembershipsDatatable,
+  useSoldByUsers,
   useToggleMembershipStatus,
   type MembershipRow,
 } from '@/lib/memberships-api';
@@ -89,6 +92,8 @@ export default function MembershipsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [assignedFilter, setAssignedFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
+  const [locationFilter, setLocationFilter] = useState<string>('');
+  const [soldByFilter, setSoldByFilter] = useState<string>('');
   const [addOpen, setAddOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
@@ -103,7 +108,7 @@ export default function MembershipsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, statusFilter, assignedFilter, typeFilter, perPage]);
+  }, [debouncedSearch, statusFilter, assignedFilter, typeFilter, locationFilter, soldByFilter, perPage]);
 
   const list = useMembershipsDatatable({
     page,
@@ -112,6 +117,8 @@ export default function MembershipsPage() {
     status: statusFilter || undefined,
     assigned: assignedFilter || undefined,
     membership_type_id: typeFilter ? Number(typeFilter) : undefined,
+    location_id: locationFilter ? Number(locationFilter) : undefined,
+    sold_by: soldByFilter ? Number(soldByFilter) : undefined,
   });
 
   const toggleStatus = useToggleMembershipStatus();
@@ -132,13 +139,54 @@ export default function MembershipsPage() {
     [filterValues.membershipType],
   );
 
-  const hasFilters = !!(debouncedSearch || statusFilter || assignedFilter || typeFilter);
+  // Location options ship in the datatable `filter_values` as an { id: name }
+  // dict (Laravel pluck), same shape as membershipType. The backend resolves
+  // `location_id` (via the patient's appointments) and `sold_by` (via
+  // package_services.sold_by) into membership filters.
+  const locationOptions = useMemo<LookupOption[]>(
+    () =>
+      Object.entries(filterValues.locations ?? {}).map(([id, name]) => ({
+        id,
+        name: String(name),
+      })),
+    [filterValues.locations],
+  );
+
+  // Sold-by (doctor / FDM) options depend on the chosen location: with a
+  // location the endpoint returns that centre's allocated doctors + its FDM
+  // staff; with none, the full active doctor/FDM list. Re-fetches on change.
+  const soldByUsers = useSoldByUsers(locationFilter ? Number(locationFilter) : null, canView);
+  const soldByOptions = useMemo<LookupOption[]>(() => {
+    const users = soldByUsers.data?.users;
+    if (!users) return [];
+    return Array.isArray(users)
+      ? users.map((u) => ({ id: u.id, name: u.name }))
+      : Object.entries(users).map(([id, name]) => ({ id, name: String(name) }));
+  }, [soldByUsers.data]);
+
+  // Changing the location invalidates a previously-picked doctor (they may not
+  // work at the new centre), so reset the sold-by selection alongside it.
+  const onLocationChange = (v: string) => {
+    setLocationFilter(v);
+    setSoldByFilter('');
+  };
+
+  const hasFilters = !!(
+    debouncedSearch ||
+    statusFilter ||
+    assignedFilter ||
+    typeFilter ||
+    locationFilter ||
+    soldByFilter
+  );
 
   const clearFilters = () => {
     setSearchInput('');
     setStatusFilter('');
     setAssignedFilter('');
     setTypeFilter('');
+    setLocationFilter('');
+    setSoldByFilter('');
   };
 
   const onConfirmStatus = async () => {
@@ -276,6 +324,20 @@ export default function MembershipsPage() {
               onChange={setTypeFilter}
             />
           }
+        />
+        <SearchableSelectPill
+          icon={MapPin}
+          label="Location"
+          options={locationOptions}
+          value={locationFilter}
+          onChange={onLocationChange}
+        />
+        <SearchableSelectPill
+          icon={Stethoscope}
+          label="Sold by"
+          options={soldByOptions}
+          value={soldByFilter}
+          onChange={setSoldByFilter}
         />
         {hasFilters && (
           <button

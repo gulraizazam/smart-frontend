@@ -126,6 +126,97 @@ describe('TreatmentFormDialog — patient policy', () => {
     expect(createBtn).toBeDisabled();
   });
 
+  // Regression: creating a treatment, closing the dialog (without a page
+  // reload), reopening it and re-entering the SAME phone must re-fill the
+  // patient name. A stale `lastAppliedPhone` marker used to short-circuit
+  // the cached lookup, leaving Name blank so the form couldn't submit.
+  it('re-fills the patient name on a second create with the same phone (no reload)', async () => {
+    apiPostMock.mockImplementation(async (url: string) => {
+      if (url === '/api/appointments/load/lead') {
+        return { status: 0, patient_id: 999, name: 'Jane Doe', phone: '0321234567' };
+      }
+      return null;
+    });
+
+    // Stable client so the phone lookup stays cached across reopen — that
+    // cache is exactly what made the stale-marker bug bite.
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (open: boolean) => (
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <TreatmentFormDialog mode="create" open={open} onOpenChange={() => {}} />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    const user = userEvent.setup();
+    const { rerender } = render(ui(true));
+
+    const nameInput = () => screen.getByLabelText(/^Name/) as HTMLInputElement;
+
+    await act(async () => {
+      await user.type(screen.getByPlaceholderText(/Search patient by phone/i), '0321234567');
+    });
+    await waitFor(() => expect(nameInput().value).toBe('Jane Doe'), { timeout: 2000 });
+
+    // Close the dialog (success path does this), component stays mounted
+    // so `lastAppliedPhone` would survive without the open-reset clear.
+    rerender(ui(false));
+    // Reopen for the next booking and re-enter the SAME phone. Without the
+    // fix the stale marker short-circuits the cached lookup and Name stays
+    // blank (the original bug); with it, the name fills again.
+    rerender(ui(true));
+    await act(async () => {
+      await user.type(screen.getByPlaceholderText(/Search patient by phone/i), '0321234567');
+    });
+    await waitFor(() => expect(nameInput().value).toBe('Jane Doe'), { timeout: 2000 });
+  });
+
+  // Regression: reopening the form for the next booking must start blank —
+  // the previous patient's name must NOT prefill while the phone box is
+  // empty. The cached lookup used to re-apply during the post-reset debounce
+  // lag (phone field empty, debounced value still on the old number).
+  it('does not prefill the previous patient name when reopened with an empty phone', async () => {
+    apiPostMock.mockImplementation(async (url: string) => {
+      if (url === '/api/appointments/load/lead') {
+        return { status: 0, patient_id: 999, name: 'Jane Doe', phone: '0321234567' };
+      }
+      return null;
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (open: boolean) => (
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <TreatmentFormDialog mode="create" open={open} onOpenChange={() => {}} />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    const user = userEvent.setup();
+    const { rerender } = render(ui(true));
+    const nameInput = () => screen.getByLabelText(/^Name/) as HTMLInputElement;
+    const phoneInput = () =>
+      screen.getByPlaceholderText(/Search patient by phone/i) as HTMLInputElement;
+
+    await act(async () => {
+      await user.type(phoneInput(), '0321234567');
+    });
+    await waitFor(() => expect(nameInput().value).toBe('Jane Doe'), { timeout: 2000 });
+
+    // Reopen the (still-mounted) dialog for the next booking.
+    rerender(ui(false));
+    rerender(ui(true));
+
+    // Let the debounce fully settle past the old number, then assert the
+    // form is genuinely blank — both phone and name.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 500));
+    });
+    expect(phoneInput().value).toBe('');
+    expect(nameInput().value).toBe('');
+  });
+
   it('does not show the policy CTA when the phone resolves to an existing patient', async () => {
     apiPostMock.mockImplementation(async (url: string) => {
       if (url === '/api/appointments/load/lead') {

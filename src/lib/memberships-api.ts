@@ -70,7 +70,8 @@ export interface MembershipDatatableResponse {
     status?: Record<string, string>;
     users?: Record<string, string>;
     membershipType?: Record<string, string>;
-    locations?: unknown[];
+    /** { id: name } dict of active centres the user can see (Laravel pluck). */
+    locations?: Record<string, string>;
     soldByUsers?: Record<string, string>;
   };
   active_filters?: Record<string, unknown>;

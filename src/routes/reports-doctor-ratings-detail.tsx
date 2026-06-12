@@ -215,6 +215,7 @@ export default function DoctorRatingsDetailPage() {
                   'POST',
                   '/api/reports/doctor-ratings-detail/export',
                   buildDoctorRatingsDetailExportBody({ ...buildPayload(), format: 'pdf' }),
+                  'doctor-ratings.pdf',
                 ).catch((e) => toast.error((e as ApiError).message || 'Could not export PDF'))
               }
             >
@@ -229,6 +230,7 @@ export default function DoctorRatingsDetailPage() {
                   'POST',
                   '/api/reports/doctor-ratings-detail/export',
                   buildDoctorRatingsDetailExportBody({ ...buildPayload(), format: 'excel' }),
+                  'doctor-ratings.xlsx',
                 ).catch((e) => toast.error((e as ApiError).message || 'Could not export Excel'))
               }
             >
