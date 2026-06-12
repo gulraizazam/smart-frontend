@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -86,6 +86,17 @@ function renderInbox(conversations: WhatsappConversation[], messages: WhatsappMe
   );
   return render(<WhatsAppInbox />, { wrapper });
 }
+
+// Fixtures use absolute timestamps; the window pill and day separators compute
+// against the real clock, so freeze Date (only Date — userEvent needs real
+// timers) or the open-window assertions expire as calendar time passes.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-10T12:00:00') });
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 afterEach(() => {
   vi.clearAllMocks();
