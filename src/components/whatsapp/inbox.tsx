@@ -10,8 +10,8 @@
  * 24h service window is closed (no template path exists in v1 — free-tier +
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
-import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, CircleAlert, Lock, MessageCircle, RefreshCw, SendHorizonal } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, Check, CheckCheck, CircleAlert, Download, Lock, MessageCircle, Mic, RefreshCw, SendHorizonal, Square, Trash2 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,8 +19,10 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { Spinner } from '@/components/ui/spinner';
+import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
+import { notificationsSupported } from '@/lib/whatsapp-notify';
 import { toast } from '@/lib/toast';
 import {
   conversationTitle,
@@ -29,11 +31,13 @@ import {
   useMarkConversationRead,
   useWhatsappConversations,
   useWhatsappReply,
+  useWhatsappReplyMedia,
   useWhatsappThread,
   windowRemainingLabel,
   type WhatsappConversation,
   type WhatsappMessage,
 } from '@/lib/whatsapp-api';
+import { formatDuration, useVoiceRecorder } from '@/lib/whatsapp-voice';
 
 const MAX_MESSAGE_LENGTH = 4096;
 
@@ -82,6 +86,7 @@ export function WhatsAppInbox() {
                 {f}
               </button>
             ))}
+            <NotificationOptIn />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -274,7 +279,14 @@ function MessageBubble({ message: m }: { message: WhatsappMessage }) {
           outbound ? 'bg-brand-blue text-white' : 'bg-elevated text-fg',
         )}
       >
-        <p className="whitespace-pre-wrap break-words text-13">{m.body ?? `[${m.type}]`}</p>
+        {m.media_url ? (
+          <>
+            <WhatsAppMedia message={m} />
+            {m.body && <p className="mt-1 whitespace-pre-wrap break-words text-13">{m.body}</p>}
+          </>
+        ) : (
+          <p className="whitespace-pre-wrap break-words text-13">{m.body ?? `[${m.type}]`}</p>
+        )}
         <span
           className={cn(
             'mt-0.5 flex items-center justify-end gap-1 text-11',
@@ -306,15 +318,147 @@ function DeliveryTicks({ status }: { status: string | null }) {
   return <Check className="size-3.5" aria-label="Sent" />;
 }
 
+/**
+ * Renders an inbound media attachment. The bytes are fetched through the
+ * authenticated api client (Meta media URLs are short-lived + bearer-auth'd,
+ * and the API is a different origin in prod, so a bare <img src> won't work)
+ * and shown via an object URL that's revoked on unmount.
+ */
+function WhatsAppMedia({ message }: { message: WhatsappMessage }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const url = message.media_url;
+    if (!url) return;
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    apiFetch('GET', url)
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [message.media_url]);
+
+  if (failed) {
+    return (
+      <span className="flex items-center gap-1 text-12 italic opacity-80">
+        <CircleAlert className="size-3.5 shrink-0" aria-hidden />
+        Attachment unavailable (it may have expired on WhatsApp).
+      </span>
+    );
+  }
+
+  if (!src) {
+    return (
+      <span className="flex items-center gap-2 py-3 text-12 opacity-80">
+        <Spinner className="size-4" /> Loading {message.type}…
+      </span>
+    );
+  }
+
+  if (message.type === 'image' || message.type === 'sticker') {
+    return <img src={src} alt={message.body ?? 'Photo'} className="max-h-72 max-w-full rounded-md" />;
+  }
+  if (message.type === 'video') {
+    return <video src={src} controls className="max-h-72 max-w-full rounded-md" />;
+  }
+  if (message.type === 'audio' || message.type === 'voice') {
+    return <audio src={src} controls className="max-w-full" />;
+  }
+  return (
+    <a href={src} download className="flex items-center gap-1.5 text-13 underline">
+      <Download className="size-3.5 shrink-0" aria-hidden /> Download {message.type}
+    </a>
+  );
+}
+
+/**
+ * One-time prompt to enable desktop alerts (browser notification + sound) for
+ * new customer messages. Renders only while the choice is still pending —
+ * once granted or denied (or unsupported), it disappears.
+ */
+function NotificationOptIn() {
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
+    notificationsSupported() ? Notification.permission : 'unsupported',
+  );
+
+  if (permission !== 'default') return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => void Notification.requestPermission().then(setPermission)}
+      title="Get a desktop alert and sound when a customer messages"
+      className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-11 font-medium text-brand-blue transition-colors hover:bg-surface"
+    >
+      <Bell className="size-3.5" aria-hidden /> Enable alerts
+    </button>
+  );
+}
+
 function ReplyComposer({ conversation }: { conversation: WhatsappConversation }) {
   const [draft, setDraft] = useState('');
   const reply = useWhatsappReply(conversation.id);
+  const replyMedia = useWhatsappReplyMedia(conversation.id);
+  const voice = useVoiceRecorder();
 
   if (!conversation.window_open) {
     return (
       <div className="flex shrink-0 items-center gap-2 border-t border-hairline bg-surface px-4 py-3 text-12p5 text-fg-muted">
         <Lock className="size-3.5 shrink-0" aria-hidden />
         Reply window closed. It reopens when the customer messages again.
+      </div>
+    );
+  }
+
+  // A recorded voice note awaiting review → send or discard.
+  if (voice.state === 'recorded' && voice.blob) {
+    return (
+      <VoiceReview
+        blob={voice.blob}
+        sending={replyMedia.isPending}
+        onDiscard={voice.reset}
+        onSend={() =>
+          replyMedia.mutate(voice.blob!, {
+            onSuccess: voice.reset,
+            onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not send the voice note'),
+          })
+        }
+      />
+    );
+  }
+
+  // Recording in progress.
+  if (voice.state === 'recording') {
+    return (
+      <div className="flex shrink-0 items-center gap-3 border-t border-hairline px-3 py-2.5">
+        <span className="flex items-center gap-2 text-13 font-medium text-danger">
+          <span className="size-2 animate-pulse rounded-full bg-danger" aria-hidden />
+          Recording {formatDuration(voice.seconds)}
+        </span>
+        <span className="ml-auto flex items-center gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={voice.cancel} aria-label="Cancel recording">
+            <Trash2 className="size-3.5" aria-hidden /> Cancel
+          </Button>
+          <Button type="button" variant="danger" size="sm" onClick={voice.stop} aria-label="Stop recording">
+            <Square className="size-3.5" aria-hidden /> Stop
+          </Button>
+        </span>
       </div>
     );
   }
@@ -350,10 +494,51 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
         placeholder="Type a reply… (Enter to send, Shift+Enter for a new line)"
         className="max-h-32 min-h-9 flex-1 resize-none rounded-lg border border-hairline bg-surface px-3 py-2 text-13 text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
       />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() =>
+          void voice
+            .start()
+            .catch(() => toast.error('Could not access the microphone. Check the browser permission.'))
+        }
+        aria-label="Record voice note"
+      >
+        <Mic className="size-4" aria-hidden />
+      </Button>
       <Button type="submit" size="sm" disabled={!draft.trim() || reply.isPending} aria-label="Send reply">
         {reply.isPending ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : <SendHorizonal className="size-3.5" aria-hidden />}
         Send
       </Button>
     </form>
+  );
+}
+
+function VoiceReview({
+  blob,
+  sending,
+  onSend,
+  onDiscard,
+}: {
+  blob: Blob;
+  sending: boolean;
+  onSend: () => void;
+  onDiscard: () => void;
+}) {
+  const url = useMemo(() => URL.createObjectURL(blob), [blob]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-t border-hairline px-3 py-2.5">
+      <Button type="button" variant="ghost" size="icon" onClick={onDiscard} disabled={sending} aria-label="Discard voice note">
+        <Trash2 className="size-4" aria-hidden />
+      </Button>
+      <audio src={url} controls className="h-9 min-w-0 flex-1" />
+      <Button type="button" size="sm" onClick={onSend} disabled={sending} aria-label="Send voice note">
+        {sending ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : <SendHorizonal className="size-3.5" aria-hidden />}
+        Send
+      </Button>
+    </div>
   );
 }
