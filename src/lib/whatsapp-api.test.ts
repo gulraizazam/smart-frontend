@@ -6,7 +6,13 @@ import {
   conversationTitle,
   messageDayLabel,
   messageTimeLabel,
+  useAssignConversation,
+  useCannedReplies,
+  useCreateCannedReply,
+  useDeleteCannedReply,
   useMarkConversationRead,
+  useResolveConversation,
+  useRetryMessage,
   useWhatsappConversations,
   useWhatsappReply,
   useWhatsappReplyMedia,
@@ -22,6 +28,7 @@ vi.mock('@/lib/api', async (importActual) => {
     api: {
       get: vi.fn().mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, total: 0 } }),
       post: vi.fn().mockResolvedValue({}),
+      delete: vi.fn().mockResolvedValue({}),
     },
   };
 });
@@ -41,6 +48,11 @@ describe('conversationTitle', () => {
     expect(conversationTitle({ profile_name: 'Ayesha', wa_id: '923001234567' })).toBe('Ayesha');
     expect(conversationTitle({ profile_name: '  ', wa_id: '923001234567' })).toBe('+923001234567');
     expect(conversationTitle({ profile_name: null, wa_id: '923001234567' })).toBe('+923001234567');
+  });
+
+  it('prefers the matched patient name over the profile name and phone', () => {
+    expect(conversationTitle({ profile_name: 'wa name', wa_id: '923001234567', patient: { name: 'Bilal Ahmed' } })).toBe('Bilal Ahmed');
+    expect(conversationTitle({ profile_name: 'wa name', wa_id: '923001234567', patient: null })).toBe('wa name');
   });
 });
 
@@ -89,6 +101,37 @@ describe('wire contracts', () => {
     );
   });
 
+  it('useWhatsappConversations builds the resolved + search query params', async () => {
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappConversations('resolved', 'zara'), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith(
+      '/api/whatsapp/conversations?resolved=1&search=zara',
+      expect.objectContaining({ raw: true }),
+    );
+  });
+
+  it('useResolveConversation POSTs the flag and refreshes list + thread', async () => {
+    const { wrapper, spy } = makeWrapper();
+    const { result } = renderHook(() => useResolveConversation(7), { wrapper });
+
+    await result.current.mutateAsync(true);
+
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/resolve', { resolved: true });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] }));
+  });
+
+  it('useRetryMessage POSTs to the message retry endpoint', async () => {
+    const { wrapper, spy } = makeWrapper();
+    const { result } = renderHook(() => useRetryMessage(7), { wrapper });
+
+    await result.current.mutateAsync(99);
+
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/messages/99/retry');
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] }));
+  });
+
   it('useWhatsappReply POSTs the message and refreshes thread + list', async () => {
     const { wrapper, spy } = makeWrapper();
     const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
@@ -128,7 +171,11 @@ describe('wire contracts', () => {
     const { wrapper, spy } = makeWrapper();
     const { result } = renderHook(() => useWhatsappReplyMedia(7), { wrapper });
 
-    await result.current.mutateAsync(new Blob(['oggbytes'], { type: 'audio/ogg' }));
+    await result.current.mutateAsync({
+      file: new Blob(['imgbytes'], { type: 'image/jpeg' }),
+      filename: 'offer.jpg',
+      caption: 'June offers',
+    });
 
     expect(api.post).toHaveBeenCalledWith(
       '/api/whatsapp/conversations/7/reply-media',
@@ -136,10 +183,45 @@ describe('wire contracts', () => {
     );
     const form = vi.mocked(api.post).mock.calls.at(-1)?.[1] as FormData;
     expect(form.get('file')).toBeInstanceOf(File); // Blob + filename → File part
+    expect(form.get('caption')).toBe('June offers');
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] });
       expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
     });
+  });
+
+  it('useAssignConversation POSTs the assignee and refreshes list + thread', async () => {
+    const { wrapper, spy } = makeWrapper();
+    const { result } = renderHook(() => useAssignConversation(7), { wrapper });
+
+    await result.current.mutateAsync(42);
+
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/assign', { assigned_to_id: 42 });
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] });
+    });
+  });
+
+  it('useCannedReplies GETs the canned-replies endpoint', async () => {
+    const { wrapper } = makeWrapper();
+    vi.mocked(api.get).mockResolvedValueOnce([{ id: 1, title: 'Prices', body: 'x' }]);
+    const { result } = renderHook(() => useCannedReplies(true), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith('/api/whatsapp/canned-replies', expect.anything());
+  });
+
+  it('useCreateCannedReply POSTs the reply and useDeleteCannedReply DELETEs it', async () => {
+    const { wrapper, spy } = makeWrapper();
+    const create = renderHook(() => useCreateCannedReply(), { wrapper });
+    await create.result.current.mutateAsync({ title: 'Hours', body: '10–10' });
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/canned-replies', { title: 'Hours', body: '10–10' });
+
+    const del = renderHook(() => useDeleteCannedReply(), { wrapper });
+    await del.result.current.mutateAsync(5);
+    expect(api.delete).toHaveBeenCalledWith('/api/whatsapp/canned-replies/5');
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'canned-replies'] }));
   });
 
   it('useMarkConversationRead POSTs read and refreshes list + badge count', async () => {

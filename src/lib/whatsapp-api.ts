@@ -33,10 +33,16 @@ export interface WhatsappConversation {
   wa_id: string;
   profile_name: string | null;
   patient_id: number | null;
+  /** Matched CRM patient (by phone), or null when unmatched. */
+  patient: { id: number; name: string } | null;
+  /** Staff member handling this chat, or null when unassigned. */
+  assigned_to: { id: number; name: string } | null;
   last_inbound_at: string | null;
   last_read_at: string | null;
   window_open: boolean;
   window_expires_at: string | null;
+  opted_out: boolean;
+  resolved: boolean;
   unread_count: number;
   last_message: WhatsappMessage | null;
 }
@@ -51,9 +57,11 @@ interface ThreadResponse {
   messages: WhatsappMessage[];
 }
 
-/** Display name for a conversation: profile name, else the phone number. */
-export function conversationTitle(c: Pick<WhatsappConversation, 'profile_name' | 'wa_id'>): string {
-  return c.profile_name?.trim() || `+${c.wa_id}`;
+/** Display name: matched patient's CRM name, else WhatsApp profile name, else the phone number. */
+export function conversationTitle(
+  c: Pick<WhatsappConversation, 'profile_name' | 'wa_id'> & { patient?: { name: string } | null },
+): string {
+  return c.patient?.name?.trim() || c.profile_name?.trim() || `+${c.wa_id}`;
 }
 
 /**
@@ -89,12 +97,20 @@ export function messageTimeLabel(createdAt: string): string {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
-export function useWhatsappConversations(filter: 'all' | 'unread') {
+export type ConversationFilter = 'all' | 'unread' | 'resolved';
+
+export function useWhatsappConversations(filter: ConversationFilter, search = '') {
+  const params = new URLSearchParams();
+  if (filter === 'unread') params.set('unread', '1');
+  if (filter === 'resolved') params.set('resolved', '1');
+  if (search.trim()) params.set('search', search.trim());
+  const qs = params.toString();
+
   return useQuery({
-    queryKey: ['whatsapp', 'conversations', filter] as const,
+    queryKey: ['whatsapp', 'conversations', filter, search.trim()] as const,
     queryFn: ({ signal }) =>
       api.get<ConversationListResponse>(
-        `/api/whatsapp/conversations${filter === 'unread' ? '?unread=1' : ''}`,
+        `/api/whatsapp/conversations${qs ? `?${qs}` : ''}`,
         { raw: true, signal },
       ),
     refetchInterval: 15_000,
@@ -147,19 +163,93 @@ export function useWhatsappReply(conversationId: number) {
   });
 }
 
-/** Send a recorded voice note (multipart upload) as a reply. */
+/** Send media (voice note, photo, video, or document) with an optional caption. */
 export function useWhatsappReplyMedia(conversationId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (file: Blob) => {
+    mutationFn: ({ file, filename, caption }: { file: Blob; filename: string; caption?: string }) => {
       const form = new FormData();
-      form.append('file', file, 'voice-note.ogg');
+      form.append('file', file, filename);
+      if (caption) form.append('caption', caption);
       return api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply-media`, form);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
       qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
     },
+  });
+}
+
+/** Assign the conversation to a staff member (id) or unassign (null). */
+export function useAssignConversation(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (assignedToId: number | null) =>
+      api.post<WhatsappConversation>(`/api/whatsapp/conversations/${conversationId}/assign`, {
+        assigned_to_id: assignedToId,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+    },
+  });
+}
+
+/** Mark a conversation resolved/done (true) or reopen it (false). */
+export function useResolveConversation(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (resolved: boolean) =>
+      api.post<WhatsappConversation>(`/api/whatsapp/conversations/${conversationId}/resolve`, { resolved }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+    },
+  });
+}
+
+/** Resend a failed outbound text message. */
+export function useRetryMessage(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: number) =>
+      api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/messages/${messageId}/retry`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+    },
+  });
+}
+
+export interface CannedReply {
+  id: number;
+  title: string;
+  body: string;
+}
+
+export function useCannedReplies(enabled: boolean) {
+  return useQuery({
+    queryKey: ['whatsapp', 'canned-replies'] as const,
+    queryFn: ({ signal }) => api.get<CannedReply[]>('/api/whatsapp/canned-replies', { signal }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateCannedReply() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { title: string; body: string }) =>
+      api.post<CannedReply>('/api/whatsapp/canned-replies', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['whatsapp', 'canned-replies'] }),
+  });
+}
+
+export function useDeleteCannedReply() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete(`/api/whatsapp/canned-replies/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['whatsapp', 'canned-replies'] }),
   });
 }
 
