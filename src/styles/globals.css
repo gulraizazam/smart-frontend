@@ -56,25 +56,27 @@
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 
   /* Type scale — the single source for every font size in the app.
-     11px is the readability FLOOR; no token is defined below it, so a
-     size smaller than 11px is no longer expressible. Values are px to
-     match the prior hand-typed `text-[Npx]` literals 1:1 (zero visual
-     change on migration). `p` reads as a decimal point (text-12p5 = 12.5px).
-     To restyle a size everywhere, edit it HERE — never re-sweep components. */
-  --text-11: 11px;
-  --text-11p5: 11.5px;
-  --text-12: 12px;
-  --text-12p5: 12.5px;
-  --text-13: 13px;
-  --text-13p5: 13.5px;
-  --text-14: 14px;
-  --text-14p5: 14.5px;
-  --text-15: 15px;
-  --text-16: 16px;
-  --text-17: 17px;
-  --text-18: 18px;
-  --text-20: 20px;
-  --text-22: 22px;
+     Each token is its design px value scaled by --type-scale, so ONE
+     number controls overall readability everywhere. The `Npx` in each
+     token name is the *base* (unscaled) size; the rendered size is
+     base * --type-scale. `p` reads as a decimal point (text-12p5 = 12.5px).
+     To make all text bigger/smaller everywhere, edit --type-scale ONLY —
+     never re-sweep components. To restyle one size, edit its base here. */
+  --type-scale: 1.14;                               /* +14% — doctor readability feedback (2026-06-14) */
+  --text-11: calc(11px * var(--type-scale));        /* readability floor — ~12.5px */
+  --text-11p5: calc(11.5px * var(--type-scale));
+  --text-12: calc(12px * var(--type-scale));
+  --text-12p5: calc(12.5px * var(--type-scale));
+  --text-13: calc(13px * var(--type-scale));
+  --text-13p5: calc(13.5px * var(--type-scale));
+  --text-14: calc(14px * var(--type-scale));        /* body — ~16px */
+  --text-14p5: calc(14.5px * var(--type-scale));
+  --text-15: calc(15px * var(--type-scale));
+  --text-16: calc(16px * var(--type-scale));
+  --text-17: calc(17px * var(--type-scale));
+  --text-18: calc(18px * var(--type-scale));
+  --text-20: calc(20px * var(--type-scale));
+  --text-22: calc(22px * var(--type-scale));        /* headings — ~25px */
 
   /* Radius */
   --radius-sm: 6px;
