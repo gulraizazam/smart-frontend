@@ -11,7 +11,9 @@
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, CheckCheck, CircleAlert, Download, Lock, MessageCircle, Mic, RefreshCw, SendHorizonal, Square, Trash2 } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, Download, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, Trash2, UserRound, X } from 'lucide-react';
+import { Link } from 'react-router';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,16 +30,25 @@ import {
   conversationTitle,
   messageDayLabel,
   messageTimeLabel,
+  useAssignConversation,
+  useCannedReplies,
+  useCreateCannedReply,
+  useDeleteCannedReply,
   useMarkConversationRead,
+  useResolveConversation,
+  useRetryMessage,
   useWhatsappConversations,
   useWhatsappReply,
   useWhatsappReplyMedia,
   useWhatsappThread,
   windowRemainingLabel,
+  type ConversationFilter,
   type WhatsappConversation,
   type WhatsappMessage,
 } from '@/lib/whatsapp-api';
 import { formatDuration, useVoiceRecorder } from '@/lib/whatsapp-voice';
+import { useAuth } from '@/lib/auth';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 const MAX_MESSAGE_LENGTH = 4096;
 
@@ -45,10 +56,12 @@ export function WhatsAppInbox() {
   const { has } = usePermissions();
   const canReply = has('whatsapp.inbox.reply');
 
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<ConversationFilter>('all');
+  const [searchInput, setSearchInput] = useState('');
+  const search = useDebouncedValue(searchInput, 300);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  const list = useWhatsappConversations(filter);
+  const list = useWhatsappConversations(filter, search);
   const markRead = useMarkConversationRead();
 
   const conversations = list.data?.data ?? [];
@@ -70,8 +83,21 @@ export function WhatsAppInbox() {
       <Card className="flex min-h-0 flex-1 rounded-none">
         {/* Left rail — conversation list */}
         <div className="flex w-full max-w-[340px] shrink-0 flex-col border-r border-hairline">
+          <div className="shrink-0 border-b border-hairline p-2">
+            <label className="flex items-center gap-2 rounded-lg bg-surface px-2.5 py-1.5">
+              <Search className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search name or number…"
+                aria-label="Search conversations"
+                className="min-w-0 flex-1 bg-transparent text-13 text-fg placeholder:text-fg-subtle focus:outline-none"
+              />
+            </label>
+          </div>
           <div className="flex shrink-0 items-center gap-1.5 border-b border-hairline px-3 py-2.5">
-            {(['all', 'unread'] as const).map((f) => (
+            {(['all', 'unread', 'resolved'] as const).map((f) => (
               <button
                 key={f}
                 type="button"
@@ -94,7 +120,13 @@ export function WhatsAppInbox() {
               <div className="flex justify-center py-10"><Spinner /></div>
             ) : conversations.length === 0 ? (
               <EmptyState icon={<MessageCircle className="size-5" />}>
-                {filter === 'unread' ? 'No unread conversations.' : 'No conversations yet.'}
+                {search.trim()
+                  ? 'No matches.'
+                  : filter === 'unread'
+                    ? 'No unread conversations.'
+                    : filter === 'resolved'
+                      ? 'No resolved conversations.'
+                      : 'No conversations yet.'}
               </EmptyState>
             ) : (
               <ul>
@@ -172,11 +204,20 @@ function ConversationRow({
               <Badge variant="brand" className="shrink-0 nums-tabular">{c.unread_count}</Badge>
             )}
           </span>
-          <span className="mt-1 block">
-            {c.window_open && windowLabel ? (
+          <span className="mt-1 flex items-center gap-1.5">
+            {c.resolved && <Badge variant="success">Resolved</Badge>}
+            {c.opted_out ? (
+              <Badge variant="danger">Opted out</Badge>
+            ) : c.window_open && windowLabel ? (
               <Badge variant="success" dot>Open · {windowLabel}</Badge>
             ) : (
               <Badge variant="neutral">Expired</Badge>
+            )}
+            {c.assigned_to && (
+              <span className="inline-flex items-center gap-0.5 text-11 text-fg-subtle">
+                <UserRound className="size-3" aria-hidden />
+                {c.assigned_to.name.split(' ')[0]}
+              </span>
             )}
           </span>
         </span>
@@ -206,10 +247,25 @@ function ConversationThread({
         </Avatar>
         <div className="min-w-0">
           <div className="truncate text-13 font-semibold text-fg">{conversationTitle(conversation)}</div>
-          <div className="text-11 text-fg-subtle">+{conversation.wa_id}</div>
+          <div className="flex items-center gap-2 text-11 text-fg-subtle">
+            <span>+{conversation.wa_id}</span>
+            {conversation.patient && (
+              <Link
+                to={`/patients/${conversation.patient.id}`}
+                className="inline-flex items-center gap-0.5 font-medium text-brand-blue hover:underline"
+              >
+                <UserRound className="size-3" aria-hidden /> View patient
+              </Link>
+            )}
+          </div>
         </div>
-        <div className="ml-auto">
-          {conversation.window_open ? (
+        <div className="ml-auto flex items-center gap-3">
+          <AssignControl conversation={conversation} />
+          <ResolveControl conversation={conversation} />
+          {conversation.resolved && <Badge variant="success">Resolved</Badge>}
+          {conversation.opted_out ? (
+            <Badge variant="danger">Opted out</Badge>
+          ) : conversation.window_open ? (
             <Badge variant="success" dot>
               Reply window open{windowRemainingLabel(conversation.window_expires_at) ? ` · ${windowRemainingLabel(conversation.window_expires_at)}` : ''}
             </Badge>
@@ -220,7 +276,7 @@ function ConversationThread({
       </div>
 
       {/* Messages */}
-      <MessageList messages={messages} loading={thread.isPending} />
+      <MessageList messages={messages} loading={thread.isPending} conversationId={conversation.id} />
 
       {/* Composer */}
       {canReply && (
@@ -230,7 +286,154 @@ function ConversationThread({
   );
 }
 
-function MessageList({ messages, loading }: { messages: WhatsappMessage[]; loading: boolean }) {
+/** "Assign to me" / "Unassign" so the team can see who's handling each chat. */
+function AssignControl({ conversation }: { conversation: WhatsappConversation }) {
+  const { user } = useAuth();
+  const meId = typeof user?.id === 'number' ? user.id : null;
+  const assign = useAssignConversation(conversation.id);
+  const assignee = conversation.assigned_to;
+  const mine = assignee != null && assignee.id === meId;
+
+  return (
+    <span className="flex items-center gap-1.5 text-11">
+      <span className="text-fg-subtle">
+        {assignee ? (
+          <>Assigned · <span className="font-medium text-fg">{mine ? 'you' : assignee.name}</span></>
+        ) : (
+          'Unassigned'
+        )}
+      </span>
+      {mine ? (
+        <Button type="button" variant="ghost" size="sm" onClick={() => assign.mutate(null)} disabled={assign.isPending}>
+          Unassign
+        </Button>
+      ) : (
+        meId != null && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => assign.mutate(meId)} disabled={assign.isPending}>
+            Assign to me
+          </Button>
+        )
+      )}
+    </span>
+  );
+}
+
+/** Mark a chat resolved/done or reopen it (triage). */
+function ResolveControl({ conversation }: { conversation: WhatsappConversation }) {
+  const resolve = useResolveConversation(conversation.id);
+  return conversation.resolved ? (
+    <Button type="button" variant="ghost" size="sm" onClick={() => resolve.mutate(false)} disabled={resolve.isPending}>
+      <RotateCcw className="size-3.5" aria-hidden /> Reopen
+    </Button>
+  ) : (
+    <Button type="button" variant="ghost" size="sm" onClick={() => resolve.mutate(true)} disabled={resolve.isPending}>
+      <CircleCheck className="size-3.5" aria-hidden /> Resolve
+    </Button>
+  );
+}
+
+/** Saved quick-answers — click to insert into the draft; add/delete inline. */
+function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
+  const list = useCannedReplies(true);
+  const create = useCreateCannedReply();
+  const remove = useDeleteCannedReply();
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const replies = list.data ?? [];
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" aria-label="Canned replies">
+          <MessageSquareText className="size-4" aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-0">
+        <div className="max-h-64 overflow-y-auto">
+          {replies.length === 0 ? (
+            <p className="px-3 py-3 text-12 text-fg-subtle">No saved replies yet.</p>
+          ) : (
+            <ul>
+              {replies.map((r) => (
+                <li key={r.id} className="flex items-start gap-2 border-b border-hairline px-3 py-2 hover:bg-surface">
+                  <PopoverClose asChild>
+                    <button type="button" onClick={() => onInsert(r.body)} className="min-w-0 flex-1 text-left">
+                      <span className="block truncate text-13 font-medium text-fg">{r.title}</span>
+                      <span className="block truncate text-12 text-fg-subtle">{r.body}</span>
+                    </button>
+                  </PopoverClose>
+                  <button
+                    type="button"
+                    onClick={() => remove.mutate(r.id)}
+                    aria-label={`Delete ${r.title}`}
+                    className="mt-0.5 shrink-0 text-fg-subtle hover:text-danger"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {adding ? (
+          <form
+            className="space-y-2 border-t border-hairline p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!title.trim() || !body.trim()) return;
+              create.mutate(
+                { title: title.trim(), body: body.trim() },
+                {
+                  onSuccess: () => {
+                    setTitle('');
+                    setBody('');
+                    setAdding(false);
+                  },
+                  onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not save'),
+                },
+              );
+            }}
+          >
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Title (e.g. Prices)"
+              aria-label="Canned reply title"
+              className="w-full rounded-lg border border-hairline bg-surface px-2 py-1 text-12 text-fg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            />
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Reply text…"
+              aria-label="Canned reply text"
+              rows={2}
+              className="w-full resize-none rounded-lg border border-hairline bg-surface px-2 py-1 text-12 text-fg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={create.isPending || !title.trim() || !body.trim()}>
+                Save
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="flex w-full items-center gap-1.5 border-t border-hairline px-3 py-2 text-12 font-medium text-brand-blue hover:bg-surface"
+          >
+            <Plus className="size-3.5" aria-hidden /> Add canned reply
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function MessageList({ messages, loading, conversationId }: { messages: WhatsappMessage[]; loading: boolean; conversationId: number }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Pin the view to the newest message when the thread loads or grows —
@@ -260,7 +463,7 @@ function MessageList({ messages, loading }: { messages: WhatsappMessage[]; loadi
                 </span>
               </div>
             )}
-            <MessageBubble message={m} />
+            <MessageBubble message={m} conversationId={conversationId} />
           </div>
         );
       })}
@@ -269,8 +472,9 @@ function MessageList({ messages, loading }: { messages: WhatsappMessage[]; loadi
   );
 }
 
-function MessageBubble({ message: m }: { message: WhatsappMessage }) {
+function MessageBubble({ message: m, conversationId }: { message: WhatsappMessage; conversationId: number }) {
   const outbound = m.direction === 'outbound';
+  const canRetry = outbound && m.status === 'failed' && m.type === 'text';
   return (
     <div className={cn('flex', outbound ? 'justify-end' : 'justify-start')}>
       <div
@@ -295,9 +499,29 @@ function MessageBubble({ message: m }: { message: WhatsappMessage }) {
         >
           {messageTimeLabel(m.created_at)}
           {outbound && <DeliveryTicks status={m.status} />}
+          {canRetry && <RetryButton conversationId={conversationId} messageId={m.id} />}
         </span>
       </div>
     </div>
+  );
+}
+
+/** Resend a failed outbound text message. */
+function RetryButton({ conversationId, messageId }: { conversationId: number; messageId: number }) {
+  const retry = useRetryMessage(conversationId);
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        retry.mutate(messageId, {
+          onError: (e) => toast.error(e instanceof Error ? e.message : 'Retry failed'),
+        })
+      }
+      disabled={retry.isPending}
+      className="ml-1 inline-flex items-center gap-0.5 font-medium text-danger underline hover:no-underline disabled:opacity-50"
+    >
+      <RefreshCw className={cn('size-3', retry.isPending && 'animate-spin')} aria-hidden /> Retry
+    </button>
   );
 }
 
@@ -416,6 +640,18 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
   const reply = useWhatsappReply(conversation.id);
   const replyMedia = useWhatsappReplyMedia(conversation.id);
   const voice = useVoiceRecorder();
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [caption, setCaption] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  if (conversation.opted_out) {
+    return (
+      <div className="flex shrink-0 items-center gap-2 border-t border-hairline bg-surface px-4 py-3 text-12p5 text-danger">
+        <Ban className="size-3.5 shrink-0" aria-hidden />
+        This customer opted out (texted STOP). You can't message them unless they opt back in.
+      </div>
+    );
+  }
 
   if (!conversation.window_open) {
     return (
@@ -434,12 +670,61 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
         sending={replyMedia.isPending}
         onDiscard={voice.reset}
         onSend={() =>
-          replyMedia.mutate(voice.blob!, {
-            onSuccess: voice.reset,
-            onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not send the voice note'),
-          })
+          replyMedia.mutate(
+            { file: voice.blob!, filename: 'voice-note.ogg' },
+            {
+              onSuccess: voice.reset,
+              onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not send the voice note'),
+            },
+          )
         }
       />
+    );
+  }
+
+  // An attached file (photo / video / document) awaiting send.
+  if (attachment) {
+    const discard = () => {
+      setAttachment(null);
+      setCaption('');
+    };
+    return (
+      <div className="flex shrink-0 items-center gap-2 border-t border-hairline px-3 py-2.5">
+        <Button type="button" variant="ghost" size="icon" onClick={discard} disabled={replyMedia.isPending} aria-label="Discard attachment">
+          <Trash2 className="size-4" aria-hidden />
+        </Button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 truncate text-13 font-medium text-fg">
+            <Paperclip className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
+            {attachment.name}
+          </div>
+          <input
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            placeholder="Add a caption…"
+            aria-label="Attachment caption"
+            className="mt-1 w-full bg-transparent text-12 text-fg placeholder:text-fg-subtle focus:outline-none"
+          />
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          disabled={replyMedia.isPending}
+          aria-label="Send attachment"
+          onClick={() =>
+            replyMedia.mutate(
+              { file: attachment, filename: attachment.name, caption: caption.trim() || undefined },
+              {
+                onSuccess: discard,
+                onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not send the attachment'),
+              },
+            )
+          }
+        >
+          {replyMedia.isPending ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : <SendHorizonal className="size-3.5" aria-hidden />}
+          Send
+        </Button>
+      </div>
     );
   }
 
@@ -494,6 +779,21 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
         placeholder="Type a reply… (Enter to send, Shift+Enter for a new line)"
         className="max-h-32 min-h-9 flex-1 resize-none rounded-lg border border-hairline bg-surface px-3 py-2 text-13 text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
       />
+      <CannedReplies onInsert={(body) => setDraft((d) => (d.trim() ? `${d} ${body}` : body))} />
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) setAttachment(f);
+          e.target.value = '';
+        }}
+      />
+      <Button type="button" variant="ghost" size="icon" onClick={() => fileRef.current?.click()} aria-label="Attach a file">
+        <Paperclip className="size-4" aria-hidden />
+      </Button>
       <Button
         type="button"
         variant="ghost"

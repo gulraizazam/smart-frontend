@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import type { ReactNode } from 'react';
 import type { WhatsappConversation, WhatsappMessage } from '@/lib/whatsapp-api';
 
@@ -11,6 +12,12 @@ const {
   replyMutateMock,
   replyMediaMutateMock,
   markReadMutateMock,
+  assignMutateMock,
+  resolveMutateMock,
+  retryMutateMock,
+  cannedListMock,
+  cannedCreateMock,
+  cannedDeleteMock,
   permissionsMock,
   apiFetchMock,
 } = vi.hoisted(() => ({
@@ -19,6 +26,12 @@ const {
   replyMutateMock: vi.fn(),
   replyMediaMutateMock: vi.fn(),
   markReadMutateMock: vi.fn(),
+  assignMutateMock: vi.fn(),
+  resolveMutateMock: vi.fn(),
+  retryMutateMock: vi.fn(),
+  cannedListMock: vi.fn(() => ({ data: [] as unknown[] })),
+  cannedCreateMock: vi.fn(),
+  cannedDeleteMock: vi.fn(),
   permissionsMock: vi.fn<(slug: string) => boolean>(() => true),
   apiFetchMock: vi.fn(),
 }));
@@ -48,6 +61,12 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useWhatsappReply: () => ({ mutate: replyMutateMock, isPending: false }),
     useWhatsappReplyMedia: () => ({ mutate: replyMediaMutateMock, isPending: false }),
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
+    useAssignConversation: () => ({ mutate: assignMutateMock, isPending: false }),
+    useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
+    useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
+    useCannedReplies: () => cannedListMock(),
+    useCreateCannedReply: () => ({ mutate: cannedCreateMock, isPending: false }),
+    useDeleteCannedReply: () => ({ mutate: cannedDeleteMock, isPending: false }),
   };
 });
 
@@ -57,6 +76,10 @@ vi.mock('@/lib/permissions', () => ({
     hasAny: () => true,
     list: [],
   }),
+}));
+
+vi.mock('@/lib/auth', () => ({
+  useAuth: () => ({ user: { id: 7, name: 'Me' } }),
 }));
 
 import { WhatsAppInbox } from './inbox';
@@ -84,6 +107,10 @@ function conversation(overrides: Partial<WhatsappConversation> = {}): WhatsappCo
     last_read_at: null,
     window_open: true,
     window_expires_at: '2026-06-11 11:00:00',
+    opted_out: false,
+    resolved: false,
+    patient: null,
+    assigned_to: null,
     unread_count: 2,
     last_message: message(),
     ...overrides,
@@ -104,7 +131,9 @@ function renderInbox(conversations: WhatsappConversation[], messages: WhatsappMe
 
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
   );
   return render(<WhatsAppInbox />, { wrapper });
 }
@@ -125,6 +154,7 @@ afterAll(() => {
 afterEach(() => {
   vi.clearAllMocks();
   permissionsMock.mockImplementation(() => true);
+  cannedListMock.mockReturnValue({ data: [] }); // clearAllMocks keeps return overrides
 });
 
 describe('WhatsAppInbox', () => {
@@ -219,6 +249,84 @@ describe('WhatsAppInbox', () => {
     expect(screen.getByText('My skin concern')).toBeInTheDocument();
   });
 
+  it('marks a conversation resolved and shows a Resolved badge when resolved', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderInbox([conversation({ unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: 'Resolve' }));
+    expect(resolveMutateMock).toHaveBeenCalledWith(true);
+
+    // A resolved conversation shows the badge + a Reopen action.
+    conversationsMock.mockReturnValue({
+      data: { data: [conversation({ resolved: true, unread_count: 0 })], meta: { current_page: 1, last_page: 1, total: 1 } },
+      isPending: false,
+    });
+    threadMock.mockReturnValue({ data: { conversation: conversation({ resolved: true }), messages: [message()] }, isPending: false });
+    rerender(<WhatsAppInbox />);
+    expect(screen.getAllByText('Resolved').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
+  });
+
+  it('shows a Retry action on a failed outbound message', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 5, direction: 'outbound', type: 'text', body: 'See you at 5', status: 'failed' })],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: /Retry/ }));
+    expect(retryMutateMock.mock.calls[0][0]).toBe(5);
+  });
+
+  it('renders a search box for the conversation list', () => {
+    renderInbox([conversation()]);
+    expect(screen.getByRole('searchbox', { name: 'Search conversations' })).toBeInTheDocument();
+  });
+
+  it('assigns the conversation to the current user', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ assigned_to: null, unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: 'Assign to me' }));
+    expect(assignMutateMock).toHaveBeenCalledWith(7); // current user id
+  });
+
+  it('shows "you" and allows unassigning a chat assigned to me', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ assigned_to: { id: 7, name: 'Me' }, unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByText(/Assigned ·/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Unassign' }));
+    expect(assignMutateMock).toHaveBeenCalledWith(null);
+  });
+
+  it('shows the matched patient name as the title and a profile link', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ patient: { id: 42, name: 'Bilal Ahmed' }, profile_name: 'whatsappname', unread_count: 0 })],
+      [message()],
+    );
+    // The CRM patient name wins over the WhatsApp profile name.
+    await user.click(screen.getByRole('button', { name: /Bilal Ahmed/ }));
+
+    expect(screen.getByRole('link', { name: /View patient/i })).toHaveAttribute('href', '/patients/42');
+  });
+
+  it('blocks the composer and shows a badge when the customer opted out', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ opted_out: true, unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByText(/opted out \(texted STOP\)/i)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Reply message' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record voice note' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Opted out').length).toBeGreaterThan(0);
+  });
+
   it('records a voice note and sends it as a media reply', async () => {
     const user = userEvent.setup();
     renderInbox([conversation({ unread_count: 0 })], [message()]);
@@ -233,6 +341,38 @@ describe('WhatsAppInbox', () => {
     await user.click(await screen.findByRole('button', { name: 'Send voice note' }));
 
     expect(replyMediaMutateMock).toHaveBeenCalledTimes(1);
-    expect(replyMediaMutateMock.mock.calls[0][0]).toBeInstanceOf(Blob);
+    const arg = replyMediaMutateMock.mock.calls[0][0];
+    expect(arg.file).toBeInstanceOf(Blob);
+    expect(arg.filename).toBe('voice-note.ogg');
+  });
+
+  it('inserts a canned reply into the draft', async () => {
+    cannedListMock.mockReturnValue({ data: [{ id: 1, title: 'Prices', body: 'Our prices are great' }] });
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: 'Canned replies' }));
+    await user.click(await screen.findByText('Prices'));
+
+    expect(screen.getByRole('textbox', { name: 'Reply message' })).toHaveValue('Our prices are great');
+  });
+
+  it('attaches a photo and sends it with a caption', async () => {
+    const user = userEvent.setup();
+    const { container } = renderInbox([conversation({ unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['x'], 'offer.jpg', { type: 'image/jpeg' }));
+
+    expect(screen.getByText('offer.jpg')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Attachment caption' }), 'June offers');
+    await user.click(screen.getByRole('button', { name: 'Send attachment' }));
+
+    expect(replyMediaMutateMock).toHaveBeenCalledTimes(1);
+    const sent = replyMediaMutateMock.mock.calls[0][0];
+    expect(sent.filename).toBe('offer.jpg');
+    expect(sent.caption).toBe('June offers');
   });
 });
