@@ -9,15 +9,35 @@ const {
   conversationsMock,
   threadMock,
   replyMutateMock,
+  replyMediaMutateMock,
   markReadMutateMock,
   permissionsMock,
+  apiFetchMock,
 } = vi.hoisted(() => ({
   conversationsMock: vi.fn(),
   threadMock: vi.fn(),
   replyMutateMock: vi.fn(),
+  replyMediaMutateMock: vi.fn(),
   markReadMutateMock: vi.fn(),
   permissionsMock: vi.fn<(slug: string) => boolean>(() => true),
+  apiFetchMock: vi.fn(),
 }));
+
+vi.mock('@/lib/api', async (importActual) => {
+  const actual = await importActual<typeof import('@/lib/api')>();
+  return { ...actual, apiFetch: apiFetchMock };
+});
+
+// opus-recorder is loaded lazily by the voice recorder; mock it so the
+// record → stop → send flow runs deterministically without a real mic.
+vi.mock('opus-recorder', () => {
+  class MockRecorder {
+    ondataavailable: ((d: Uint8Array) => void) | null = null;
+    start = () => Promise.resolve();
+    stop = () => this.ondataavailable?.(new Uint8Array([1, 2, 3]));
+  }
+  return { default: MockRecorder };
+});
 
 vi.mock('@/lib/whatsapp-api', async (importActual) => {
   const actual = await importActual<typeof import('@/lib/whatsapp-api')>();
@@ -26,6 +46,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useWhatsappConversations: conversationsMock,
     useWhatsappThread: threadMock,
     useWhatsappReply: () => ({ mutate: replyMutateMock, isPending: false }),
+    useWhatsappReplyMedia: () => ({ mutate: replyMediaMutateMock, isPending: false }),
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
   };
 });
@@ -47,6 +68,7 @@ function message(overrides: Partial<WhatsappMessage> = {}): WhatsappMessage {
     type: 'text',
     body: 'Hello, I want to book a consultation',
     status: 'received',
+    media_url: null,
     created_at: '2026-06-10 11:00:00',
     ...overrides,
   };
@@ -92,6 +114,8 @@ function renderInbox(conversations: WhatsappConversation[], messages: WhatsappMe
 // timers) or the open-window assertions expire as calendar time passes.
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-10T12:00:00') });
+  URL.createObjectURL = vi.fn(() => 'blob:mock-url');
+  URL.revokeObjectURL = vi.fn();
 });
 
 afterAll(() => {
@@ -166,5 +190,49 @@ describe('WhatsAppInbox', () => {
     renderInbox([]);
 
     expect(screen.getByText('No conversations yet.')).toBeInTheDocument();
+  });
+
+  it('renders an inbound image attachment fetched through the authenticated api', async () => {
+    apiFetchMock.mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(['imgbytes'], { type: 'image/jpeg' })),
+    } as unknown as Response);
+
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [
+        message({
+          id: 9,
+          type: 'image',
+          body: 'My skin concern',
+          media_url: '/api/whatsapp/conversations/1/media/9',
+        }),
+      ],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    const img = await screen.findByRole('img', { name: 'My skin concern' });
+    expect(img).toHaveAttribute('src', 'blob:mock-url');
+    expect(apiFetchMock).toHaveBeenCalledWith('GET', '/api/whatsapp/conversations/1/media/9');
+    // Caption renders under the image.
+    expect(screen.getByText('My skin concern')).toBeInTheDocument();
+  });
+
+  it('records a voice note and sends it as a media reply', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    // Start recording → the recording bar appears.
+    await user.click(screen.getByRole('button', { name: 'Record voice note' }));
+    expect(await screen.findByText(/Recording/)).toBeInTheDocument();
+
+    // Stop → review bar with a Send button.
+    await user.click(screen.getByRole('button', { name: 'Stop recording' }));
+    await user.click(await screen.findByRole('button', { name: 'Send voice note' }));
+
+    expect(replyMediaMutateMock).toHaveBeenCalledTimes(1);
+    expect(replyMediaMutateMock.mock.calls[0][0]).toBeInstanceOf(Blob);
   });
 });

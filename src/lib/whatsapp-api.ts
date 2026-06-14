@@ -14,7 +14,18 @@ export interface WhatsappMessage {
   type: string;
   body: string | null;
   status: string | null;
+  /** Proxy URL for inbound media (image/voice/video/document); null for text. */
+  media_url: string | null;
   created_at: string;
+}
+
+/** Summary of the newest inbound message — drives the desktop notification. */
+export interface LatestInbound {
+  message_id: number;
+  conversation_id: number;
+  wa_id: string;
+  profile_name: string | null;
+  preview: string | null;
 }
 
 export interface WhatsappConversation {
@@ -87,6 +98,9 @@ export function useWhatsappConversations(filter: 'all' | 'unread') {
         { raw: true, signal },
       ),
     refetchInterval: 15_000,
+    // Keep polling when the tab is backgrounded — the team often works in
+    // another tab/app and still needs the list to stay current.
+    refetchIntervalInBackground: true,
     placeholderData: keepPreviousData,
   });
 }
@@ -98,16 +112,26 @@ export function useWhatsappThread(conversationId: number | null) {
       api.get<ThreadResponse>(`/api/whatsapp/conversations/${conversationId}`, { signal }),
     enabled: conversationId != null,
     refetchInterval: 10_000,
+    refetchIntervalInBackground: true,
   });
+}
+
+export interface UnreadCountResponse {
+  count: number;
+  latest: LatestInbound | null;
 }
 
 export function useWhatsappUnreadCount(enabled: boolean) {
   return useQuery({
     queryKey: ['whatsapp', 'unread-count'] as const,
     queryFn: ({ signal }) =>
-      api.get<{ count: number }>('/api/whatsapp/conversations/unread-count', { signal }),
+      api.get<UnreadCountResponse>('/api/whatsapp/conversations/unread-count', { signal }),
     enabled,
-    refetchInterval: 60_000,
+    // This single cheap poll drives the sidebar badge, the tab-title count
+    // AND the new-message notification, so it runs app-wide and in the
+    // background. 20s keeps alerts timely without hammering the server.
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: true,
   });
 }
 
@@ -116,6 +140,22 @@ export function useWhatsappReply(conversationId: number) {
   return useMutation({
     mutationFn: (message: string) =>
       api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply`, { message }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+    },
+  });
+}
+
+/** Send a recorded voice note (multipart upload) as a reply. */
+export function useWhatsappReplyMedia(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: Blob) => {
+      const form = new FormData();
+      form.append('file', file, 'voice-note.ogg');
+      return api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply-media`, form);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
       qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });

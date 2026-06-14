@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router';
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { WhatsAppNavBadge } from '@/components/whatsapp/nav-badge';
+import { WhatsAppNotifier } from '@/components/whatsapp/use-whatsapp-notifier';
 import { useAuth } from '@/lib/auth';
 import { usePermissions } from '@/lib/permissions';
 import { recordVisit } from '@/lib/page-frecency';
@@ -56,6 +57,8 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
 
   return (
     <>
+      {/* App-wide WhatsApp alerting (renders nothing); permission-gated inside. */}
+      <WhatsAppNotifier />
       {mobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-fg/40 backdrop-blur-sm lg:hidden"

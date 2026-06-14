@@ -9,6 +9,8 @@ import {
   useMarkConversationRead,
   useWhatsappConversations,
   useWhatsappReply,
+  useWhatsappReplyMedia,
+  useWhatsappUnreadCount,
   windowRemainingLabel,
 } from './whatsapp-api';
 import { api } from '@/lib/api';
@@ -96,6 +98,44 @@ describe('wire contracts', () => {
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/reply', {
       message: 'On our way!',
     });
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
+    });
+  });
+
+  it('useWhatsappUnreadCount GETs the count endpoint and exposes the latest inbound summary', async () => {
+    const { wrapper } = makeWrapper();
+    vi.mocked(api.get).mockResolvedValueOnce({
+      count: 3,
+      latest: { message_id: 9, conversation_id: 1, wa_id: '923001234567', profile_name: 'Ayesha', preview: 'Hi' },
+    });
+
+    const { result } = renderHook(() => useWhatsappUnreadCount(true), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith(
+      '/api/whatsapp/conversations/unread-count',
+      expect.anything(),
+    );
+    expect(result.current.data).toEqual({
+      count: 3,
+      latest: expect.objectContaining({ message_id: 9, preview: 'Hi' }),
+    });
+  });
+
+  it('useWhatsappReplyMedia POSTs the recording as multipart and refreshes thread + list', async () => {
+    const { wrapper, spy } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappReplyMedia(7), { wrapper });
+
+    await result.current.mutateAsync(new Blob(['oggbytes'], { type: 'audio/ogg' }));
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/api/whatsapp/conversations/7/reply-media',
+      expect.any(FormData),
+    );
+    const form = vi.mocked(api.post).mock.calls.at(-1)?.[1] as FormData;
+    expect(form.get('file')).toBeInstanceOf(File); // Blob + filename → File part
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] });
       expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
