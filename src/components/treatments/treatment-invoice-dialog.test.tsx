@@ -37,6 +37,7 @@ vi.mock('@/lib/toast', () => ({
 import { TreatmentInvoiceDialog, checkConsumptionLock } from './treatment-invoice-dialog';
 import { treatmentsApi, type TreatmentInvoiceService } from '@/lib/treatments-api';
 import { toast } from '@/lib/toast';
+import { ApiError } from '@/lib/api';
 
 const invoiceShow = treatmentsApi.invoice.show as ReturnType<typeof vi.fn>;
 const invoicePlan = treatmentsApi.invoice.plan as ReturnType<typeof vi.fn>;
@@ -258,6 +259,36 @@ describe('TreatmentInvoiceDialog — plan-availability warnings', () => {
     expect(
       screen.queryByText(/All sessions of this service are already consumed/i),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('TreatmentInvoiceDialog — picked service vanished (404)', () => {
+  it('shows a "no longer available" prompt and reloads the plan on refresh', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // The service was deleted out from under the operator → price lookup 404s.
+    packagePrice.mockRejectedValue(new ApiError('Package service not found.', 404));
+
+    render(wrap(<TreatmentInvoiceDialog treatmentId={100} onOpenChange={() => {}} />, qc));
+
+    // Plan auto-selects (single package) → loads once. Pick the service.
+    fireEvent.click(await screen.findByLabelText('Consume Laser Session'));
+
+    // The clear prompt appears instead of a dead price panel…
+    expect(
+      await screen.findByText(/This service is no longer available/i),
+    ).toBeInTheDocument();
+    // …and Print stays disabled (there is no price to consume).
+    expect(screen.getByRole('button', { name: /Print Invoice/i })).toBeDisabled();
+    expect(invoicePlan).toHaveBeenCalledTimes(1);
+
+    // Refresh reloads the plan and clears the stale pick, dismissing the prompt.
+    fireEvent.click(screen.getByRole('button', { name: /Refresh plan/i }));
+    await waitFor(() => expect(invoicePlan).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/This service is no longer available/i),
+      ).not.toBeInTheDocument(),
+    );
   });
 });
 

@@ -199,7 +199,22 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
     }),
     enabled: open && !!selectedPlanId && !!selectedServiceId,
     staleTime: 0,
+    // The picked service can be deleted out from under us (plan edited or
+    // consumed elsewhere — incl. crm2 on the shared DB) between loading the
+    // plan and pricing it. A 404 here is that expected data race, handled in
+    // the UI below — keep it out of Sentry (see query-client isMetaExpected).
+    meta: { expectedStatuses: [404] },
   });
+
+  // A 404 means the picked service no longer exists; prompt a plan reload
+  // rather than leaving a dead price panel + a misleading "pick a service".
+  const serviceGone =
+    priceQuery.error instanceof ApiError && priceQuery.error.status === 404;
+
+  const handleRefreshPlan = () => {
+    setSelectedServiceId(null); // drop the stale pick (also resets priceQuery.error)
+    void planQuery.refetch();
+  };
 
   /* ───────── Cash + live recalc ───────── */
 
@@ -515,7 +530,31 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
                 />
               )}
 
-              {!alreadyPaid && !blockedByPlan && pickedService && lockReason && (
+              {/* The picked service vanished (plan changed elsewhere) — the
+                  price lookup 404'd. Prompt a reload instead of a dead panel. */}
+              {!alreadyPaid && !blockedByPlan && serviceGone && (
+                <div role="alert" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-13 text-warning ring-1 ring-inset ring-warning/40">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                  <div className="flex-1">
+                    <div className="font-semibold">This service is no longer available.</div>
+                    <p className="mt-0.5 text-12 text-warning/90">
+                      The selected service was changed or removed — the plan may have been edited elsewhere. Refresh the plan and pick again.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="mt-2"
+                      onClick={handleRefreshPlan}
+                      disabled={planQuery.isFetching}
+                    >
+                      {planQuery.isFetching && <Loader2 className="size-3.5 animate-spin" />}
+                      Refresh plan
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {!alreadyPaid && !blockedByPlan && pickedService && lockReason && !serviceGone && (
                 <div role="alert" className="flex items-start gap-2 rounded-lg bg-danger-soft p-3 text-13 text-danger ring-1 ring-inset ring-danger/20">
                   <Lock className="mt-0.5 size-4 shrink-0" />
                   <div>
