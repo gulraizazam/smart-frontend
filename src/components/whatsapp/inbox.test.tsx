@@ -11,6 +11,7 @@ const {
   threadMock,
   replyMutateMock,
   replyMediaMutateMock,
+  typingMutateMock,
   markReadMutateMock,
   markUnreadMutateMock,
   assignMutateMock,
@@ -38,6 +39,7 @@ const {
   threadMock: vi.fn(),
   replyMutateMock: vi.fn(),
   replyMediaMutateMock: vi.fn(),
+  typingMutateMock: vi.fn(),
   markReadMutateMock: vi.fn(),
   markUnreadMutateMock: vi.fn(),
   assignMutateMock: vi.fn(),
@@ -90,6 +92,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useWhatsappConversations: conversationsMock,
     useWhatsappThread: threadMock,
     useWhatsappReply: () => ({ mutate: replyMutateMock, isPending: false }),
+    useWhatsappTyping: () => ({ mutate: typingMutateMock }),
     useWhatsappReplyMedia: () => ({ mutate: replyMediaMutateMock, isPending: false }),
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
     useMarkConversationUnread: () => ({ mutate: markUnreadMutateMock, isPending: false }),
@@ -251,6 +254,15 @@ describe('WhatsAppInbox', () => {
 
     expect(replyMutateMock).toHaveBeenCalledTimes(1);
     expect(replyMutateMock.mock.calls[0][0]).toBe('See you at 5pm');
+  });
+
+  it('pings the typing indicator when the agent starts composing', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.type(screen.getByRole('textbox', { name: 'Reply message' }), 'Hi');
+    expect(typingMutateMock).toHaveBeenCalled();
   });
 
   it('locks the composer when the 24h window is closed', async () => {

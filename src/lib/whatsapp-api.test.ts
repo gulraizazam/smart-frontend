@@ -13,6 +13,7 @@ import {
   useDeleteCannedReply,
   useMarkConversationRead,
   useMarkConversationUnread,
+  useWhatsappTyping,
   useResolveConversation,
   useRetryMessage,
   useCreateTag,
@@ -334,6 +335,13 @@ describe('wire contracts', () => {
     expect((qc.getQueryData(['whatsapp', 'unread-count']) as { count: number }).count).toBe(4);
     // onSettled reconciles with the server.
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'unread-count'] }));
+  });
+
+  it('useWhatsappTyping POSTs to the typing endpoint', async () => {
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappTyping(7), { wrapper });
+    await result.current.mutateAsync();
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/typing');
   });
 
   it('useMarkConversationUnread optimistically re-flags the row + bumps the count', async () => {
