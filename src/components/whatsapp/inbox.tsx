@@ -12,7 +12,6 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
-import { Link } from 'react-router';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -321,14 +320,6 @@ function ConversationThread({
           <div className="truncate text-13 font-semibold text-fg">{conversationTitle(conversation)}</div>
           <div className="flex items-center gap-2 text-11 text-fg-subtle">
             <span>+{conversation.wa_id}</span>
-            {conversation.patient && (
-              <Link
-                to={`/patients/${conversation.patient.id}`}
-                className="inline-flex items-center gap-0.5 font-medium text-brand-blue hover:underline"
-              >
-                <UserRound className="size-3" aria-hidden /> View patient
-              </Link>
-            )}
           </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
