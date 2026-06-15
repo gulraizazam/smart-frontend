@@ -28,6 +28,7 @@ const {
   deleteNoteMock,
   fetchNextPageMock,
   healthMock,
+  qualityMock,
   permissionsMock,
   apiFetchMock,
 } = vi.hoisted(() => ({
@@ -52,6 +53,12 @@ const {
   deleteNoteMock: vi.fn(),
   fetchNextPageMock: vi.fn(),
   healthMock: vi.fn(() => ({ data: { healthy: true } })),
+  qualityMock: vi.fn(() => ({
+    data: {
+      quality_rating: 'GREEN' as 'GREEN' | 'YELLOW' | 'RED' | null,
+      display_phone_number: '+92 311 1113366' as string | null,
+    },
+  })),
   permissionsMock: vi.fn<(slug: string) => boolean>(() => true),
   apiFetchMock: vi.fn(),
 }));
@@ -96,6 +103,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useAddNote: () => ({ mutate: addNoteMock, isPending: false }),
     useDeleteNote: () => ({ mutate: deleteNoteMock }),
     useWhatsappHealth: () => healthMock(),
+    useWhatsappNumberQuality: () => qualityMock(),
   };
 });
 
@@ -199,6 +207,7 @@ afterEach(() => {
   tagsListMock.mockReturnValue({ data: [] });
   notesListMock.mockReturnValue({ data: [], isPending: false });
   healthMock.mockReturnValue({ data: { healthy: true } });
+  qualityMock.mockReturnValue({ data: { quality_rating: 'GREEN', display_phone_number: '+92 311 1113366' } });
 });
 
 describe('WhatsAppInbox', () => {
@@ -266,6 +275,23 @@ describe('WhatsAppInbox', () => {
     expect(screen.getByText('No conversations yet.')).toBeInTheDocument();
   });
 
+  it('shows the number quality rating in the header', () => {
+    renderInbox([conversation()]);
+    expect(screen.getByText('Number health: High')).toBeInTheDocument();
+  });
+
+  it('maps a poor rating to "Low"', () => {
+    qualityMock.mockReturnValue({ data: { quality_rating: 'RED', display_phone_number: '+92 311 1113366' } });
+    renderInbox([conversation()]);
+    expect(screen.getByText('Number health: Low')).toBeInTheDocument();
+  });
+
+  it('hides the quality badge when the rating is unknown', () => {
+    qualityMock.mockReturnValue({ data: { quality_rating: null, display_phone_number: null } });
+    renderInbox([conversation()]);
+    expect(screen.queryByText(/Number health/)).not.toBeInTheDocument();
+  });
+
   it('shows a webhook-down alert when health reports unhealthy', () => {
     healthMock.mockReturnValue({ data: { healthy: false } });
     renderInbox([conversation()]);
@@ -304,6 +330,40 @@ describe('WhatsAppInbox', () => {
     expect(apiFetchMock).toHaveBeenCalledWith('GET', '/api/whatsapp/conversations/1/media/9');
     // Caption renders under the image.
     expect(screen.getByText('My skin concern')).toBeInTheDocument();
+  });
+
+  it('opens an image in the preview dialog when clicked', async () => {
+    apiFetchMock.mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(['imgbytes'], { type: 'image/jpeg' })),
+    } as unknown as Response);
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 9, type: 'image', body: 'My skin concern', media_url: '/api/whatsapp/conversations/1/media/9' })],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(await screen.findByRole('button', { name: 'Open photo' }));
+    expect(await screen.findByText('Attachment preview')).toBeInTheDocument();
+  });
+
+  it('renders a document as a file card that opens a preview', async () => {
+    apiFetchMock.mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(['pdfbytes'], { type: 'application/pdf' })),
+    } as unknown as Response);
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 12, type: 'document', body: null, media_url: '/api/whatsapp/conversations/1/media/12' })],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    // A file card labelled from the mime type — not a bare "Download" link.
+    const card = await screen.findByRole('button', { name: /PDF document/ });
+    await user.click(card);
+    expect(await screen.findByText('Attachment preview')).toBeInTheDocument();
   });
 
   it('marks a conversation resolved and shows a Resolved badge when resolved', async () => {
