@@ -118,7 +118,12 @@ export function WhatsAppInbox() {
         title="WhatsApp"
         total={total}
         subtitle="Customer conversations — replies allowed within 24h of their last message"
-        actions={<NumberQualityBadge rating={quality.data?.quality_rating ?? null} />}
+        actions={
+          <>
+            <NumberQualityBadge rating={quality.data?.quality_rating ?? null} />
+            <NotificationOptIn />
+          </>
+        }
       />
 
       {webhookDown && (
@@ -166,7 +171,6 @@ export function WhatsAppInbox() {
                 {f.label}
               </button>
             ))}
-            <NotificationOptIn />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -867,7 +871,7 @@ function NotificationOptIn() {
       type="button"
       onClick={() => void Notification.requestPermission().then(setPermission)}
       title="Get a desktop alert and sound when a customer messages"
-      className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-11 font-medium text-brand-blue transition-colors hover:bg-surface"
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-11 font-medium text-brand-blue ring-1 ring-inset ring-brand-blue/20 transition-colors hover:bg-surface"
     >
       <Bell className="size-3.5" aria-hidden /> Enable alerts
     </button>
