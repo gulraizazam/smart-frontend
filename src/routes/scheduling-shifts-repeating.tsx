@@ -86,7 +86,7 @@ function buildDefaults(): Record<DayKey, DayState> {
     wednesday: { ...DEFAULT_DAY, shifts: [{ ...DEFAULT_DAY.shifts[0] }] },
     thursday:  { ...DEFAULT_DAY, shifts: [{ ...DEFAULT_DAY.shifts[0] }] },
     friday:    { ...DEFAULT_DAY, shifts: [{ ...DEFAULT_DAY.shifts[0] }] },
-    saturday:  { enabled: false, shifts: [{ start_time: '10:00', end_time: '19:00' }] },
+    saturday:  { enabled: true,  shifts: [{ start_time: '10:00', end_time: '19:00' }] },
     sunday:    { enabled: false, shifts: [{ start_time: '10:00', end_time: '19:00' }] },
   };
 }
