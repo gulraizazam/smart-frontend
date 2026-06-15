@@ -18,6 +18,16 @@ const {
   cannedListMock,
   cannedCreateMock,
   cannedDeleteMock,
+  tagsListMock,
+  tagConvMock,
+  untagConvMock,
+  createTagMock,
+  deleteTagMock,
+  notesListMock,
+  addNoteMock,
+  deleteNoteMock,
+  fetchNextPageMock,
+  healthMock,
   permissionsMock,
   apiFetchMock,
 } = vi.hoisted(() => ({
@@ -32,6 +42,16 @@ const {
   cannedListMock: vi.fn(() => ({ data: [] as unknown[] })),
   cannedCreateMock: vi.fn(),
   cannedDeleteMock: vi.fn(),
+  tagsListMock: vi.fn(() => ({ data: [] as unknown[] })),
+  tagConvMock: vi.fn(),
+  untagConvMock: vi.fn(),
+  createTagMock: vi.fn(),
+  deleteTagMock: vi.fn(),
+  notesListMock: vi.fn(() => ({ data: [] as unknown[], isPending: false })),
+  addNoteMock: vi.fn(),
+  deleteNoteMock: vi.fn(),
+  fetchNextPageMock: vi.fn(),
+  healthMock: vi.fn(() => ({ data: { healthy: true } })),
   permissionsMock: vi.fn<(slug: string) => boolean>(() => true),
   apiFetchMock: vi.fn(),
 }));
@@ -67,6 +87,15 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useCannedReplies: () => cannedListMock(),
     useCreateCannedReply: () => ({ mutate: cannedCreateMock, isPending: false }),
     useDeleteCannedReply: () => ({ mutate: cannedDeleteMock, isPending: false }),
+    useTags: () => tagsListMock(),
+    useTagConversation: () => ({ mutate: tagConvMock }),
+    useUntagConversation: () => ({ mutate: untagConvMock }),
+    useCreateTag: () => ({ mutate: createTagMock, isPending: false }),
+    useDeleteTag: () => ({ mutate: deleteTagMock }),
+    useNotes: () => notesListMock(),
+    useAddNote: () => ({ mutate: addNoteMock, isPending: false }),
+    useDeleteNote: () => ({ mutate: deleteNoteMock }),
+    useWhatsappHealth: () => healthMock(),
   };
 });
 
@@ -109,19 +138,31 @@ function conversation(overrides: Partial<WhatsappConversation> = {}): WhatsappCo
     window_expires_at: '2026-06-11 11:00:00',
     opted_out: false,
     resolved: false,
+    tags: [],
+    muted: false,
     patient: null,
     assigned_to: null,
     unread_count: 2,
+    notes_count: 0,
     last_message: message(),
     ...overrides,
   };
 }
 
-function renderInbox(conversations: WhatsappConversation[], messages: WhatsappMessage[] = []) {
-  conversationsMock.mockReturnValue({
-    data: { data: conversations, meta: { current_page: 1, last_page: 1, total: conversations.length } },
+function infinite(conversations: WhatsappConversation[], lastPage = 1) {
+  return {
+    data: {
+      pages: [{ data: conversations, meta: { current_page: 1, last_page: lastPage, total: conversations.length } }],
+    },
     isPending: false,
-  });
+    hasNextPage: lastPage > 1,
+    isFetchingNextPage: false,
+    fetchNextPage: fetchNextPageMock,
+  };
+}
+
+function renderInbox(conversations: WhatsappConversation[], messages: WhatsappMessage[] = []) {
+  conversationsMock.mockReturnValue(infinite(conversations));
   threadMock.mockReturnValue({
     data: conversations.length
       ? { conversation: conversations[0], messages }
@@ -155,6 +196,9 @@ afterEach(() => {
   vi.clearAllMocks();
   permissionsMock.mockImplementation(() => true);
   cannedListMock.mockReturnValue({ data: [] }); // clearAllMocks keeps return overrides
+  tagsListMock.mockReturnValue({ data: [] });
+  notesListMock.mockReturnValue({ data: [], isPending: false });
+  healthMock.mockReturnValue({ data: { healthy: true } });
 });
 
 describe('WhatsAppInbox', () => {
@@ -222,6 +266,19 @@ describe('WhatsAppInbox', () => {
     expect(screen.getByText('No conversations yet.')).toBeInTheDocument();
   });
 
+  it('shows a webhook-down alert when health reports unhealthy', () => {
+    healthMock.mockReturnValue({ data: { healthy: false } });
+    renderInbox([conversation()]);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Incoming messages may not be arriving/i);
+  });
+
+  it('shows no alert when webhooks are healthy', () => {
+    renderInbox([conversation()]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('renders an inbound image attachment fetched through the authenticated api', async () => {
     apiFetchMock.mockResolvedValue({
       ok: true,
@@ -258,10 +315,7 @@ describe('WhatsAppInbox', () => {
     expect(resolveMutateMock).toHaveBeenCalledWith(true);
 
     // A resolved conversation shows the badge + a Reopen action.
-    conversationsMock.mockReturnValue({
-      data: { data: [conversation({ resolved: true, unread_count: 0 })], meta: { current_page: 1, last_page: 1, total: 1 } },
-      isPending: false,
-    });
+    conversationsMock.mockReturnValue(infinite([conversation({ resolved: true, unread_count: 0 })]));
     threadMock.mockReturnValue({ data: { conversation: conversation({ resolved: true }), messages: [message()] }, isPending: false });
     rerender(<WhatsAppInbox />);
     expect(screen.getAllByText('Resolved').length).toBeGreaterThan(0);
@@ -278,6 +332,26 @@ describe('WhatsAppInbox', () => {
 
     await user.click(screen.getByRole('button', { name: /Retry/ }));
     expect(retryMutateMock.mock.calls[0][0]).toBe(5);
+  });
+
+  it('shows a Load more button when more pages exist and fetches the next page', async () => {
+    conversationsMock.mockReturnValue(infinite([conversation({ unread_count: 0 })], 3)); // last_page 3
+    const user = userEvent.setup();
+    render(<WhatsAppInbox />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter>{children}</MemoryRouter>
+        </QueryClientProvider>
+      ),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(fetchNextPageMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides Load more on the last page', () => {
+    renderInbox([conversation()]); // single page
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
   it('renders a search box for the conversation list', () => {
@@ -344,6 +418,42 @@ describe('WhatsAppInbox', () => {
     const arg = replyMediaMutateMock.mock.calls[0][0];
     expect(arg.file).toBeInstanceOf(Blob);
     expect(arg.filename).toBe('voice-note.ogg');
+  });
+
+  it('shows applied tag chips and applies a tag from the picker', async () => {
+    tagsListMock.mockReturnValue({ data: [{ id: 5, name: 'Hot lead', color: 'warning', is_muting: false }] });
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0, tags: [{ id: 9, name: 'Interested', color: 'accent', is_muting: false }] })],
+      [message()],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getAllByText('Interested').length).toBeGreaterThan(0); // applied chip
+
+    await user.click(screen.getByRole('button', { name: 'Tags' }));
+    await user.click(await screen.findByText('Hot lead'));
+    expect(tagConvMock).toHaveBeenCalledWith(5);
+  });
+
+  it('lists internal notes and adds a private note', async () => {
+    notesListMock.mockReturnValue({
+      data: [{ id: 3, body: 'Called, asked to follow up Monday', author: 'Sara', created_at: '2026-06-10 10:00:00' }],
+      isPending: false,
+    });
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0, notes_count: 1 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    // The trigger reflects the note count from the conversation.
+    const notesBtn = screen.getByRole('button', { name: 'Notes' });
+    expect(notesBtn).toHaveTextContent('Notes (1)');
+    await user.click(notesBtn);
+    expect(await screen.findByText('Called, asked to follow up Monday')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'New note' }), 'VIP — handle personally');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(addNoteMock.mock.calls[0][0]).toBe('VIP — handle personally');
   });
 
   it('inserts a canned reply into the draft', async () => {

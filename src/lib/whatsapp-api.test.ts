@@ -13,7 +13,12 @@ import {
   useMarkConversationRead,
   useResolveConversation,
   useRetryMessage,
+  useCreateTag,
+  useDeleteTag,
+  useTagConversation,
+  useUntagConversation,
   useWhatsappConversations,
+  useWhatsappHealth,
   useWhatsappReply,
   useWhatsappReplyMedia,
   useWhatsappUnreadCount,
@@ -110,6 +115,31 @@ describe('wire contracts', () => {
       '/api/whatsapp/conversations?resolved=1&search=zara',
       expect.objectContaining({ raw: true }),
     );
+  });
+
+  it('useWhatsappConversations fetches the next page when more pages exist', async () => {
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      data: [], meta: { current_page: 1, last_page: 2, total: 60 },
+    });
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappConversations('all'), { wrapper });
+
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+    result.current.fetchNextPage();
+
+    // Page 2 carries the ?page=2 param (page 1 omits it).
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/api/whatsapp/conversations?page=2', expect.objectContaining({ raw: true })),
+    );
+  });
+
+  it('useWhatsappHealth GETs the health endpoint', async () => {
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ healthy: true, last_webhook_at: null, last_outbound_at: null });
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappHealth(true), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith('/api/whatsapp/health', expect.objectContaining({}));
   });
 
   it('useResolveConversation POSTs the flag and refreshes list + thread', async () => {
@@ -222,6 +252,29 @@ describe('wire contracts', () => {
     await del.result.current.mutateAsync(5);
     expect(api.delete).toHaveBeenCalledWith('/api/whatsapp/canned-replies/5');
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'canned-replies'] }));
+  });
+
+  it('tag conversation POSTs and untag DELETEs, refreshing the list', async () => {
+    const { wrapper, spy } = makeWrapper();
+    const tagConv = renderHook(() => useTagConversation(7), { wrapper });
+    await tagConv.result.current.mutateAsync(5);
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/tags', { tag_id: 5 });
+
+    const untag = renderHook(() => useUntagConversation(7), { wrapper });
+    await untag.result.current.mutateAsync(5);
+    expect(api.delete).toHaveBeenCalledWith('/api/whatsapp/conversations/7/tags/5');
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] }));
+  });
+
+  it('useCreateTag POSTs and useDeleteTag DELETEs a tag definition', async () => {
+    const { wrapper } = makeWrapper();
+    const create = renderHook(() => useCreateTag(), { wrapper });
+    await create.result.current.mutateAsync({ name: 'Hot lead', color: 'warning', is_muting: false });
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/tags', { name: 'Hot lead', color: 'warning', is_muting: false });
+
+    const del = renderHook(() => useDeleteTag(), { wrapper });
+    await del.result.current.mutateAsync(3);
+    expect(api.delete).toHaveBeenCalledWith('/api/whatsapp/tags/3');
   });
 
   it('useMarkConversationRead POSTs read and refreshes list + badge count', async () => {

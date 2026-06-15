@@ -5,7 +5,7 @@
  * list and open thread refetch on short intervals; the sidebar badge on a
  * longer one. All requests go through `api.ts` (envelope unwrap + ApiError).
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 export interface WhatsappMessage {
@@ -28,6 +28,16 @@ export interface LatestInbound {
   preview: string | null;
 }
 
+/** A tag's colour — one of the shared Badge design-token variants. */
+export type TagColor = 'brand' | 'accent' | 'success' | 'warning' | 'danger' | 'neutral' | 'outline';
+
+export interface WhatsappTag {
+  id: number;
+  name: string;
+  color: TagColor;
+  is_muting: boolean;
+}
+
 export interface WhatsappConversation {
   id: number;
   wa_id: string;
@@ -43,8 +53,19 @@ export interface WhatsappConversation {
   window_expires_at: string | null;
   opted_out: boolean;
   resolved: boolean;
+  tags: WhatsappTag[];
+  /** True when a muting tag (e.g. Spam) is applied — hidden + silenced. */
+  muted: boolean;
+  notes_count: number;
   unread_count: number;
   last_message: WhatsappMessage | null;
+}
+
+export interface WhatsappNote {
+  id: number;
+  body: string;
+  author: string | null;
+  created_at: string;
 }
 
 interface ConversationListResponse {
@@ -97,22 +118,26 @@ export function messageTimeLabel(createdAt: string): string {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
-export type ConversationFilter = 'all' | 'unread' | 'resolved';
+export type ConversationFilter = 'all' | 'unread' | 'mine' | 'unassigned' | 'resolved' | 'muted';
 
 export function useWhatsappConversations(filter: ConversationFilter, search = '') {
-  const params = new URLSearchParams();
-  if (filter === 'unread') params.set('unread', '1');
-  if (filter === 'resolved') params.set('resolved', '1');
-  if (search.trim()) params.set('search', search.trim());
-  const qs = params.toString();
-
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['whatsapp', 'conversations', filter, search.trim()] as const,
-    queryFn: ({ signal }) =>
-      api.get<ConversationListResponse>(
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams();
+      // 'all' carries no flag (and the backend hides muted by default).
+      if (filter !== 'all') params.set(filter, '1');
+      if (search.trim()) params.set('search', search.trim());
+      if (pageParam > 1) params.set('page', String(pageParam));
+      const qs = params.toString();
+      return api.get<ConversationListResponse>(
         `/api/whatsapp/conversations${qs ? `?${qs}` : ''}`,
         { raw: true, signal },
-      ),
+      );
+    },
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined,
     refetchInterval: 15_000,
     // Keep polling when the tab is backgrounded — the team often works in
     // another tab/app and still needs the list to stay current.
@@ -147,6 +172,24 @@ export function useWhatsappUnreadCount(enabled: boolean) {
     // AND the new-message notification, so it runs app-wide and in the
     // background. 20s keeps alerts timely without hammering the server.
     refetchInterval: 20_000,
+    refetchIntervalInBackground: true,
+  });
+}
+
+export interface WhatsappHealth {
+  /** False when replies are flowing but Meta has sent no webhook back — the
+   *  subscription is likely down (incoming customer messages won't arrive). */
+  healthy: boolean;
+  last_webhook_at: string | null;
+  last_outbound_at: string | null;
+}
+
+export function useWhatsappHealth(enabled: boolean) {
+  return useQuery({
+    queryKey: ['whatsapp', 'health'] as const,
+    queryFn: ({ signal }) => api.get<WhatsappHealth>('/api/whatsapp/health', { signal }),
+    enabled,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: true,
   });
 }
@@ -250,6 +293,93 @@ export function useDeleteCannedReply() {
   return useMutation({
     mutationFn: (id: number) => api.delete(`/api/whatsapp/canned-replies/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['whatsapp', 'canned-replies'] }),
+  });
+}
+
+export function useTags(enabled: boolean) {
+  return useQuery({
+    queryKey: ['whatsapp', 'tags'] as const,
+    queryFn: ({ signal }) => api.get<WhatsappTag[]>('/api/whatsapp/tags', { signal }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateTag() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; color: TagColor; is_muting?: boolean }) =>
+      api.post<WhatsappTag>('/api/whatsapp/tags', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['whatsapp', 'tags'] }),
+  });
+}
+
+export function useDeleteTag() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete(`/api/whatsapp/tags/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'tags'] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+    },
+  });
+}
+
+/** Apply a tag to a conversation. */
+export function useTagConversation(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (tagId: number) =>
+      api.post<WhatsappConversation>(`/api/whatsapp/conversations/${conversationId}/tags`, { tag_id: tagId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+    },
+  });
+}
+
+/** Remove a tag from a conversation. */
+export function useUntagConversation(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (tagId: number) =>
+      api.delete(`/api/whatsapp/conversations/${conversationId}/tags/${tagId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+    },
+  });
+}
+
+export function useNotes(conversationId: number | null) {
+  return useQuery({
+    queryKey: ['whatsapp', 'notes', conversationId] as const,
+    queryFn: ({ signal }) => api.get<WhatsappNote[]>(`/api/whatsapp/conversations/${conversationId}/notes`, { signal }),
+    enabled: conversationId != null,
+  });
+}
+
+export function useAddNote(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      api.post<WhatsappNote>(`/api/whatsapp/conversations/${conversationId}/notes`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'notes', conversationId] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] }); // notes_count
+    },
+  });
+}
+
+export function useDeleteNote(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (noteId: number) =>
+      api.delete(`/api/whatsapp/conversations/${conversationId}/notes/${noteId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'notes', conversationId] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+    },
   });
 }
 
