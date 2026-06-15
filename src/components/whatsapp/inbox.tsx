@@ -10,7 +10,7 @@
  * 24h service window is closed (no template path exists in v1 — free-tier +
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
@@ -102,15 +102,22 @@ export function WhatsAppInbox() {
   const health = useWhatsappHealth(true);
   const quality = useWhatsappNumberQuality(true);
 
-  const conversations = list.data?.pages.flatMap((p) => p.data) ?? [];
+  // Derive once per data change, not on every poll-driven re-render.
+  const conversations = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data]);
   const total = list.data?.pages[0]?.meta.total;
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
   const webhookDown = health.data?.healthy === false;
 
-  const openConversation = (c: WhatsappConversation) => {
-    setSelectedId(c.id);
-    if (c.unread_count > 0) markRead.mutate(c.id);
-  };
+  // Stable across renders so the memoized ConversationRow isn't invalidated by
+  // a fresh closure each poll. `mutate` is referentially stable in React Query.
+  const markReadMutate = markRead.mutate;
+  const openConversation = useCallback(
+    (c: WhatsappConversation) => {
+      setSelectedId(c.id);
+      if (c.unread_count > 0) markReadMutate(c.id);
+    },
+    [markReadMutate],
+  );
 
   return (
     <div className="mx-auto flex h-[calc(100vh-3.5rem)] max-w-[1500px] flex-col space-y-3 overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
@@ -193,7 +200,7 @@ export function WhatsAppInbox() {
                     key={c.id}
                     conversation={c}
                     active={c.id === selectedId}
-                    onOpen={() => openConversation(c)}
+                    onOpen={openConversation}
                   />
                 ))}
                 {list.hasNextPage && (
@@ -230,14 +237,14 @@ export function WhatsAppInbox() {
   );
 }
 
-function ConversationRow({
+const ConversationRow = memo(function ConversationRow({
   conversation: c,
   active,
   onOpen,
 }: {
   conversation: WhatsappConversation;
   active: boolean;
-  onOpen: () => void;
+  onOpen: (c: WhatsappConversation) => void;
 }) {
   const title = conversationTitle(c);
   const windowLabel = windowRemainingLabel(c.window_expires_at);
@@ -247,7 +254,7 @@ function ConversationRow({
     <li>
       <button
         type="button"
-        onClick={onOpen}
+        onClick={() => onOpen(c)}
         className={cn(
           'flex w-full items-center gap-3 border-b border-hairline px-3 py-3 text-left transition-colors hover:bg-surface',
           active && 'bg-surface',
@@ -299,7 +306,7 @@ function ConversationRow({
       </button>
     </li>
   );
-}
+});
 
 function ConversationThread({
   conversation,
@@ -309,7 +316,7 @@ function ConversationThread({
   canReply: boolean;
 }) {
   const thread = useWhatsappThread(conversation.id);
-  const messages = thread.data?.messages ?? [];
+  const messages = useMemo(() => thread.data?.messages ?? [], [thread.data]);
 
   return (
     <>
@@ -513,7 +520,7 @@ function TagPicker({ conversation }: { conversation: WhatsappConversation }) {
   const tagConv = useTagConversation(conversation.id);
   const untagConv = useUntagConversation(conversation.id);
 
-  const applied = new Set(conversation.tags.map((t) => t.id));
+  const applied = useMemo(() => new Set(conversation.tags.map((t) => t.id)), [conversation.tags]);
   const allTags = tags.data ?? [];
 
   return (
@@ -627,45 +634,65 @@ function NotesPicker({ conversation }: { conversation: WhatsappConversation }) {
 }
 
 function MessageList({ messages, loading, conversationId }: { messages: WhatsappMessage[]; loading: boolean; conversationId: number }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  // Whether the user is pinned to the bottom — so a polled history/status
+  // update doesn't yank them away while they're scrolled up reading.
+  const atBottomRef = useRef(true);
 
-  // Pin the view to the newest message when the thread loads or grows —
-  // imperative DOM sync, the legitimate use of an effect.
+  const onScroll = () => {
+    const el = containerRef.current;
+    if (el) atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+
+  const last = messages.length ? messages[messages.length - 1] : null;
+  const lastId = last?.id ?? null;
+
+  // Scroll to the newest message only when the user was already at the bottom,
+  // or when that newest message is their own send. Trigger on the last id (not
+  // the count) so a same-length status update (sent→delivered→read) is ignored.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
+    if (atBottomRef.current || last?.direction === 'outbound') {
+      bottomRef.current?.scrollIntoView({ block: 'end' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId]);
+
+  // Precompute day separators once per message-set change, not every render.
+  const rows = useMemo(() => {
+    let lastDay = '';
+    return messages.map((m) => {
+      const day = messageDayLabel(m.created_at);
+      const showDay = day !== lastDay;
+      lastDay = day;
+      return { m, day, showDay };
+    });
+  }, [messages]);
 
   if (loading) {
     return <div className="flex flex-1 items-center justify-center"><Spinner /></div>;
   }
 
-  let lastDay = '';
-
   return (
-    <div className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-surface px-4 py-3">
-      {messages.map((m) => {
-        const day = messageDayLabel(m.created_at);
-        const showDay = day !== lastDay;
-        lastDay = day;
-        return (
-          <div key={m.id}>
-            {showDay && (
-              <div className="my-2 flex justify-center">
-                <span className="rounded-full bg-elevated px-2.5 py-0.5 text-11 font-medium text-fg-subtle shadow-sm">
-                  {day}
-                </span>
-              </div>
-            )}
-            <MessageBubble message={m} conversationId={conversationId} />
-          </div>
-        );
-      })}
+    <div ref={containerRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-surface px-4 py-3">
+      {rows.map(({ m, day, showDay }) => (
+        <div key={m.id}>
+          {showDay && (
+            <div className="my-2 flex justify-center">
+              <span className="rounded-full bg-elevated px-2.5 py-0.5 text-11 font-medium text-fg-subtle shadow-sm">
+                {day}
+              </span>
+            </div>
+          )}
+          <MessageBubble message={m} conversationId={conversationId} />
+        </div>
+      ))}
       <div ref={bottomRef} />
     </div>
   );
 }
 
-function MessageBubble({ message: m, conversationId }: { message: WhatsappMessage; conversationId: number }) {
+const MessageBubble = memo(function MessageBubble({ message: m, conversationId }: { message: WhatsappMessage; conversationId: number }) {
   const outbound = m.direction === 'outbound';
   const canRetry = outbound && m.status === 'failed' && m.type === 'text';
   return (
@@ -697,7 +724,7 @@ function MessageBubble({ message: m, conversationId }: { message: WhatsappMessag
       </div>
     </div>
   );
-}
+});
 
 /** Resend a failed outbound text message. */
 function RetryButton({ conversationId, messageId }: { conversationId: number; messageId: number }) {

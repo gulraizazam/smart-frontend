@@ -381,6 +381,34 @@ describe('WhatsAppInbox', () => {
     expect(await screen.findByText('Attachment preview')).toBeInTheDocument();
   });
 
+  it('auto-scrolls when a new message arrives but not on a status-only update', async () => {
+    const scrollSpy = HTMLElement.prototype.scrollIntoView as ReturnType<typeof vi.fn>;
+    const user = userEvent.setup();
+    const { rerender } = renderInbox([conversation({ unread_count: 0 })], [message({ id: 1 })]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+    scrollSpy.mockClear();
+
+    // A status-only update (same last message id) must NOT re-scroll and yank
+    // a user who scrolled up to read history.
+    threadMock.mockReturnValue({
+      data: { conversation: conversation({ unread_count: 0 }), messages: [message({ id: 1, status: 'read' })] },
+      isPending: false,
+    });
+    rerender(<WhatsAppInbox />);
+    expect(scrollSpy).not.toHaveBeenCalled();
+
+    // A genuinely new message (new last id) does scroll.
+    threadMock.mockReturnValue({
+      data: {
+        conversation: conversation({ unread_count: 0 }),
+        messages: [message({ id: 1 }), message({ id: 2, direction: 'outbound', body: 'On our way!' })],
+      },
+      isPending: false,
+    });
+    rerender(<WhatsAppInbox />);
+    expect(scrollSpy).toHaveBeenCalled();
+  });
+
   it('marks a conversation resolved and shows a Resolved badge when resolved', async () => {
     const user = userEvent.setup();
     const { rerender } = renderInbox([conversation({ unread_count: 0 })], [message()]);
