@@ -19,6 +19,7 @@ import {
   useUntagConversation,
   useWhatsappConversations,
   useWhatsappHealth,
+  useWhatsappNumberQuality,
   useWhatsappReply,
   useWhatsappReplyMedia,
   useWhatsappUnreadCount,
@@ -45,7 +46,7 @@ function makeWrapper() {
   const spy = vi.spyOn(qc, 'invalidateQueries');
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: qc }, children);
-  return { wrapper, spy };
+  return { wrapper, spy, qc };
 }
 
 describe('conversationTitle', () => {
@@ -142,6 +143,15 @@ describe('wire contracts', () => {
     expect(api.get).toHaveBeenCalledWith('/api/whatsapp/health', expect.objectContaining({}));
   });
 
+  it('useWhatsappNumberQuality GETs the number-quality endpoint', async () => {
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ quality_rating: 'GREEN', display_phone_number: '+92 311 1113366' });
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappNumberQuality(true), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith('/api/whatsapp/number-quality', expect.objectContaining({}));
+  });
+
   it('useResolveConversation POSTs the flag and refreshes list + thread', async () => {
     const { wrapper, spy } = makeWrapper();
     const { result } = renderHook(() => useResolveConversation(7), { wrapper });
@@ -162,19 +172,37 @@ describe('wire contracts', () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] }));
   });
 
-  it('useWhatsappReply POSTs the message and refreshes thread + list', async () => {
-    const { wrapper, spy } = makeWrapper();
-    const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
+  it('useWhatsappReply optimistically inserts the bubble, swaps in the response, and refreshes the list (no thread refetch)', async () => {
+    const { wrapper, spy, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
+    vi.mocked(api.post).mockResolvedValueOnce({
+      id: 55, direction: 'outbound', type: 'text', body: 'On our way!', status: 'accepted', media_url: null, created_at: '2026-06-15 12:00:00',
+    });
 
+    const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
     await result.current.mutateAsync('On our way!');
 
-    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/reply', {
-      message: 'On our way!',
-    });
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/reply', { message: 'On our way!' });
+    // The real message from the response lands in the thread cache directly.
     await waitFor(() => {
-      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] });
-      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
+      const thread = qc.getQueryData(['whatsapp', 'thread', 7]) as { messages: Array<{ id: number }> };
+      expect(thread.messages.some((m) => m.id === 55)).toBe(true);
     });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
+    // Thread is updated in-place, NOT invalidated (no extra GET).
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] });
+  });
+
+  it('useWhatsappReply rolls the optimistic bubble back when the send fails', async () => {
+    const { wrapper, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
+    vi.mocked(api.post).mockRejectedValueOnce(new Error('boom'));
+
+    const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
+    await result.current.mutateAsync('On our way!').catch(() => {});
+
+    const thread = qc.getQueryData(['whatsapp', 'thread', 7]) as { messages: unknown[] };
+    expect(thread.messages).toHaveLength(0); // optimistic insert rolled back
   });
 
   it('useWhatsappUnreadCount GETs the count endpoint and exposes the latest inbound summary', async () => {
@@ -197,27 +225,31 @@ describe('wire contracts', () => {
     });
   });
 
-  it('useWhatsappReplyMedia POSTs the recording as multipart and refreshes thread + list', async () => {
-    const { wrapper, spy } = makeWrapper();
-    const { result } = renderHook(() => useWhatsappReplyMedia(7), { wrapper });
+  it('useWhatsappReplyMedia POSTs multipart and appends the sent media from the response', async () => {
+    const { wrapper, spy, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
+    vi.mocked(api.post).mockResolvedValueOnce({
+      id: 77, direction: 'outbound', type: 'image', body: 'June offers', status: 'accepted',
+      media_url: '/api/whatsapp/conversations/7/media/77', created_at: '2026-06-15 12:00:00',
+    });
 
+    const { result } = renderHook(() => useWhatsappReplyMedia(7), { wrapper });
     await result.current.mutateAsync({
       file: new Blob(['imgbytes'], { type: 'image/jpeg' }),
       filename: 'offer.jpg',
       caption: 'June offers',
     });
 
-    expect(api.post).toHaveBeenCalledWith(
-      '/api/whatsapp/conversations/7/reply-media',
-      expect.any(FormData),
-    );
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/reply-media', expect.any(FormData));
     const form = vi.mocked(api.post).mock.calls.at(-1)?.[1] as FormData;
     expect(form.get('file')).toBeInstanceOf(File); // Blob + filename → File part
     expect(form.get('caption')).toBe('June offers');
+    // The sent media (with media_url) is appended straight from the response.
     await waitFor(() => {
-      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'thread', 7] });
-      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
+      const thread = qc.getQueryData(['whatsapp', 'thread', 7]) as { messages: Array<{ id: number }> };
+      expect(thread.messages.some((m) => m.id === 77)).toBe(true);
     });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] });
   });
 
   it('useAssignConversation POSTs the assignee and refreshes list + thread', async () => {
@@ -277,15 +309,23 @@ describe('wire contracts', () => {
     expect(api.delete).toHaveBeenCalledWith('/api/whatsapp/tags/3');
   });
 
-  it('useMarkConversationRead POSTs read and refreshes list + badge count', async () => {
-    const { wrapper, spy } = makeWrapper();
-    const { result } = renderHook(() => useMarkConversationRead(), { wrapper });
+  it('useMarkConversationRead optimistically clears the row badge + drops the count, then reconciles', async () => {
+    const { wrapper, spy, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'conversations', 'all', ''], {
+      pages: [{ data: [{ id: 7, unread_count: 3 }], meta: { current_page: 1, last_page: 1, total: 1 } }],
+      pageParams: [1],
+    });
+    qc.setQueryData(['whatsapp', 'unread-count'], { count: 5, latest: null });
 
+    const { result } = renderHook(() => useMarkConversationRead(), { wrapper });
     await result.current.mutateAsync(7);
 
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/read');
-    await waitFor(() => {
-      expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'unread-count'] });
-    });
+    // Optimistic: the row's badge is zeroed and the app-wide count dropped by 1.
+    const list = qc.getQueryData(['whatsapp', 'conversations', 'all', '']) as { pages: Array<{ data: Array<{ unread_count: number }> }> };
+    expect(list.pages[0].data[0].unread_count).toBe(0);
+    expect((qc.getQueryData(['whatsapp', 'unread-count']) as { count: number }).count).toBe(4);
+    // onSettled reconciles with the server.
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'unread-count'] }));
   });
 });

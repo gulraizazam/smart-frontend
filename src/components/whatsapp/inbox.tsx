@@ -10,10 +10,10 @@
  * 24h service window is closed (no template path exists in v1 — free-tier +
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, Download, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
-import { Link } from 'react-router';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,6 @@ import {
   useAssignConversation,
   useCannedReplies,
   useCreateCannedReply,
-  useCreateTag,
   useDeleteCannedReply,
   useDeleteNote,
   useDeleteTag,
@@ -47,12 +46,13 @@ import {
   useUntagConversation,
   useWhatsappConversations,
   useWhatsappHealth,
+  useWhatsappNumberQuality,
   useWhatsappReply,
   useWhatsappReplyMedia,
   useWhatsappThread,
   windowRemainingLabel,
   type ConversationFilter,
-  type TagColor,
+  type QualityRating,
   type WhatsappConversation,
   type WhatsappMessage,
 } from '@/lib/whatsapp-api';
@@ -71,6 +71,23 @@ const FILTERS: { value: ConversationFilter; label: string }[] = [
   { value: 'muted', label: 'Spam' },
 ];
 
+const QUALITY: Record<QualityRating, { label: string; variant: 'success' | 'warning' | 'danger' }> = {
+  GREEN: { label: 'High', variant: 'success' },
+  YELLOW: { label: 'Medium', variant: 'warning' },
+  RED: { label: 'Low', variant: 'danger' },
+};
+
+/** Meta's quality rating for the WhatsApp number, shown in the page header. */
+function NumberQualityBadge({ rating }: { rating: QualityRating | null }) {
+  if (rating == null || !(rating in QUALITY)) return null;
+  const q = QUALITY[rating];
+  return (
+    <Badge variant={q.variant} dot className="gap-1.5" title="Meta's quality rating for your WhatsApp number">
+      Number health: {q.label}
+    </Badge>
+  );
+}
+
 export function WhatsAppInbox() {
   const { has } = usePermissions();
   const canReply = has('whatsapp.inbox.reply');
@@ -83,16 +100,24 @@ export function WhatsAppInbox() {
   const list = useWhatsappConversations(filter, search);
   const markRead = useMarkConversationRead();
   const health = useWhatsappHealth(true);
+  const quality = useWhatsappNumberQuality(true);
 
-  const conversations = list.data?.pages.flatMap((p) => p.data) ?? [];
+  // Derive once per data change, not on every poll-driven re-render.
+  const conversations = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data]);
   const total = list.data?.pages[0]?.meta.total;
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
   const webhookDown = health.data?.healthy === false;
 
-  const openConversation = (c: WhatsappConversation) => {
-    setSelectedId(c.id);
-    if (c.unread_count > 0) markRead.mutate(c.id);
-  };
+  // Stable across renders so the memoized ConversationRow isn't invalidated by
+  // a fresh closure each poll. `mutate` is referentially stable in React Query.
+  const markReadMutate = markRead.mutate;
+  const openConversation = useCallback(
+    (c: WhatsappConversation) => {
+      setSelectedId(c.id);
+      if (c.unread_count > 0) markReadMutate(c.id);
+    },
+    [markReadMutate],
+  );
 
   return (
     <div className="mx-auto flex h-[calc(100vh-3.5rem)] max-w-[1500px] flex-col space-y-3 overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
@@ -100,6 +125,12 @@ export function WhatsAppInbox() {
         title="WhatsApp"
         total={total}
         subtitle="Customer conversations — replies allowed within 24h of their last message"
+        actions={
+          <>
+            <NumberQualityBadge rating={quality.data?.quality_rating ?? null} />
+            <NotificationOptIn />
+          </>
+        }
       />
 
       {webhookDown && (
@@ -147,7 +178,6 @@ export function WhatsAppInbox() {
                 {f.label}
               </button>
             ))}
-            <NotificationOptIn />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -170,7 +200,7 @@ export function WhatsAppInbox() {
                     key={c.id}
                     conversation={c}
                     active={c.id === selectedId}
-                    onOpen={() => openConversation(c)}
+                    onOpen={openConversation}
                   />
                 ))}
                 {list.hasNextPage && (
@@ -207,14 +237,14 @@ export function WhatsAppInbox() {
   );
 }
 
-function ConversationRow({
+const ConversationRow = memo(function ConversationRow({
   conversation: c,
   active,
   onOpen,
 }: {
   conversation: WhatsappConversation;
   active: boolean;
-  onOpen: () => void;
+  onOpen: (c: WhatsappConversation) => void;
 }) {
   const title = conversationTitle(c);
   const windowLabel = windowRemainingLabel(c.window_expires_at);
@@ -224,7 +254,7 @@ function ConversationRow({
     <li>
       <button
         type="button"
-        onClick={onOpen}
+        onClick={() => onOpen(c)}
         className={cn(
           'flex w-full items-center gap-3 border-b border-hairline px-3 py-3 text-left transition-colors hover:bg-surface',
           active && 'bg-surface',
@@ -276,7 +306,7 @@ function ConversationRow({
       </button>
     </li>
   );
-}
+});
 
 function ConversationThread({
   conversation,
@@ -286,7 +316,7 @@ function ConversationThread({
   canReply: boolean;
 }) {
   const thread = useWhatsappThread(conversation.id);
-  const messages = thread.data?.messages ?? [];
+  const messages = useMemo(() => thread.data?.messages ?? [], [thread.data]);
 
   return (
     <>
@@ -301,14 +331,6 @@ function ConversationThread({
           <div className="truncate text-13 font-semibold text-fg">{conversationTitle(conversation)}</div>
           <div className="flex items-center gap-2 text-11 text-fg-subtle">
             <span>+{conversation.wa_id}</span>
-            {conversation.patient && (
-              <Link
-                to={`/patients/${conversation.patient.id}`}
-                className="inline-flex items-center gap-0.5 font-medium text-brand-blue hover:underline"
-              >
-                <UserRound className="size-3" aria-hidden /> View patient
-              </Link>
-            )}
           </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
@@ -490,21 +512,15 @@ function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
   );
 }
 
-const TAG_COLORS: TagColor[] = ['brand', 'accent', 'success', 'warning', 'danger', 'neutral', 'outline'];
 
 /** Apply/remove tags on a conversation; create/delete tag definitions inline. */
 function TagPicker({ conversation }: { conversation: WhatsappConversation }) {
   const tags = useTags(true);
-  const createTag = useCreateTag();
   const deleteTag = useDeleteTag();
   const tagConv = useTagConversation(conversation.id);
   const untagConv = useUntagConversation(conversation.id);
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const [color, setColor] = useState<TagColor>('brand');
-  const [isMuting, setIsMuting] = useState(false);
 
-  const applied = new Set(conversation.tags.map((t) => t.id));
+  const applied = useMemo(() => new Set(conversation.tags.map((t) => t.id)), [conversation.tags]);
   const allTags = tags.data ?? [];
 
   return (
@@ -545,66 +561,6 @@ function TagPicker({ conversation }: { conversation: WhatsappConversation }) {
             })
           )}
         </div>
-        {adding ? (
-          <form
-            className="space-y-2 border-t border-hairline p-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!name.trim()) return;
-              createTag.mutate(
-                { name: name.trim(), color, is_muting: isMuting },
-                {
-                  onSuccess: () => {
-                    setName('');
-                    setIsMuting(false);
-                    setAdding(false);
-                  },
-                  onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not add tag'),
-                },
-              );
-            }}
-          >
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Tag name"
-              aria-label="New tag name"
-              className="w-full rounded-lg border border-hairline bg-surface px-2 py-1 text-12 text-fg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
-            />
-            <div className="flex items-center gap-2">
-              <Badge variant={color}>{name.trim() || 'Preview'}</Badge>
-              <select
-                value={color}
-                onChange={(e) => setColor(e.target.value as TagColor)}
-                aria-label="Tag colour"
-                className="flex-1 rounded-lg border border-hairline bg-surface px-2 py-1 text-12 capitalize text-fg focus:outline-none"
-              >
-                {TAG_COLORS.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-            <label className="flex items-center gap-1.5 text-12 text-fg-muted">
-              <input type="checkbox" checked={isMuting} onChange={(e) => setIsMuting(e.target.checked)} /> Hide &amp; mute chats with this tag
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={createTag.isPending || !name.trim()}>
-                Save
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="flex w-full items-center gap-1.5 border-t border-hairline px-3 py-2 text-12 font-medium text-brand-blue hover:bg-surface"
-          >
-            <Plus className="size-3.5" aria-hidden /> New tag
-          </button>
-        )}
       </PopoverContent>
     </Popover>
   );
@@ -678,45 +634,65 @@ function NotesPicker({ conversation }: { conversation: WhatsappConversation }) {
 }
 
 function MessageList({ messages, loading, conversationId }: { messages: WhatsappMessage[]; loading: boolean; conversationId: number }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  // Whether the user is pinned to the bottom — so a polled history/status
+  // update doesn't yank them away while they're scrolled up reading.
+  const atBottomRef = useRef(true);
 
-  // Pin the view to the newest message when the thread loads or grows —
-  // imperative DOM sync, the legitimate use of an effect.
+  const onScroll = () => {
+    const el = containerRef.current;
+    if (el) atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+
+  const last = messages.length ? messages[messages.length - 1] : null;
+  const lastId = last?.id ?? null;
+
+  // Scroll to the newest message only when the user was already at the bottom,
+  // or when that newest message is their own send. Trigger on the last id (not
+  // the count) so a same-length status update (sent→delivered→read) is ignored.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
+    if (atBottomRef.current || last?.direction === 'outbound') {
+      bottomRef.current?.scrollIntoView({ block: 'end' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId]);
+
+  // Precompute day separators once per message-set change, not every render.
+  const rows = useMemo(() => {
+    let lastDay = '';
+    return messages.map((m) => {
+      const day = messageDayLabel(m.created_at);
+      const showDay = day !== lastDay;
+      lastDay = day;
+      return { m, day, showDay };
+    });
+  }, [messages]);
 
   if (loading) {
     return <div className="flex flex-1 items-center justify-center"><Spinner /></div>;
   }
 
-  let lastDay = '';
-
   return (
-    <div className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-surface px-4 py-3">
-      {messages.map((m) => {
-        const day = messageDayLabel(m.created_at);
-        const showDay = day !== lastDay;
-        lastDay = day;
-        return (
-          <div key={m.id}>
-            {showDay && (
-              <div className="my-2 flex justify-center">
-                <span className="rounded-full bg-elevated px-2.5 py-0.5 text-11 font-medium text-fg-subtle shadow-sm">
-                  {day}
-                </span>
-              </div>
-            )}
-            <MessageBubble message={m} conversationId={conversationId} />
-          </div>
-        );
-      })}
+    <div ref={containerRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-surface px-4 py-3">
+      {rows.map(({ m, day, showDay }) => (
+        <div key={m.id}>
+          {showDay && (
+            <div className="my-2 flex justify-center">
+              <span className="rounded-full bg-elevated px-2.5 py-0.5 text-11 font-medium text-fg-subtle shadow-sm">
+                {day}
+              </span>
+            </div>
+          )}
+          <MessageBubble message={m} conversationId={conversationId} />
+        </div>
+      ))}
       <div ref={bottomRef} />
     </div>
   );
 }
 
-function MessageBubble({ message: m, conversationId }: { message: WhatsappMessage; conversationId: number }) {
+const MessageBubble = memo(function MessageBubble({ message: m, conversationId }: { message: WhatsappMessage; conversationId: number }) {
   const outbound = m.direction === 'outbound';
   const canRetry = outbound && m.status === 'failed' && m.type === 'text';
   return (
@@ -748,7 +724,7 @@ function MessageBubble({ message: m, conversationId }: { message: WhatsappMessag
       </div>
     </div>
   );
-}
+});
 
 /** Resend a failed outbound text message. */
 function RetryButton({ conversationId, messageId }: { conversationId: number; messageId: number }) {
@@ -792,9 +768,23 @@ function DeliveryTicks({ status }: { status: string | null }) {
  * and the API is a different origin in prod, so a bare <img src> won't work)
  * and shown via an object URL that's revoked on unmount.
  */
+/** Friendly label for a document/file bubble: the caption if any, else a
+ *  human label derived from the mime type. */
+function mediaLabel(message: WhatsappMessage, mime: string): string {
+  const caption = message.body?.trim();
+  if (caption) return caption;
+  if (mime === 'application/pdf') return 'PDF document';
+  if (mime.startsWith('image/')) return 'Photo';
+  if (mime.startsWith('video/')) return 'Video';
+  return 'Document';
+}
+
 function WhatsAppMedia({ message }: { message: WhatsappMessage }) {
   const [src, setSrc] = useState<string | null>(null);
+  const [mime, setMime] = useState('');
+  const [size, setSize] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     const url = message.media_url;
@@ -811,6 +801,8 @@ function WhatsAppMedia({ message }: { message: WhatsappMessage }) {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
         setSrc(objectUrl);
+        setMime(blob.type);
+        setSize(blob.size);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -838,20 +830,54 @@ function WhatsAppMedia({ message }: { message: WhatsappMessage }) {
       </span>
     );
   }
+  const url = src;
 
-  if (message.type === 'image' || message.type === 'sticker') {
-    return <img src={src} alt={message.body ?? 'Photo'} className="max-h-72 max-w-full rounded-md" />;
+  // Audio/voice and video play inline. Images and documents open the shared
+  // preview dialog (the same one Cash Movements uses) — reuse, don't reinvent.
+  if (message.type === 'audio' || message.type === 'voice' || mime.startsWith('audio/')) {
+    return <audio src={url} controls className="max-w-full" />;
   }
-  if (message.type === 'video') {
-    return <video src={src} controls className="max-h-72 max-w-full rounded-md" />;
+  if (message.type === 'video' || mime.startsWith('video/')) {
+    return <video src={url} controls className="max-h-72 max-w-full rounded-md" />;
   }
-  if (message.type === 'audio' || message.type === 'voice') {
-    return <audio src={src} controls className="max-w-full" />;
+
+  const gallery = (
+    <AttachmentGalleryDialog
+      open={preview}
+      onClose={() => setPreview(false)}
+      attachments={[{ id: message.id, file_name: mediaLabel(message, mime), file_size: size, mime_type: mime }]}
+      fetchSignedUrl={() => Promise.resolve({ url })}
+      queryKeyScope={`whatsapp-${message.id}`}
+    />
+  );
+
+  if (message.type === 'image' || message.type === 'sticker' || mime.startsWith('image/')) {
+    return (
+      <>
+        <button type="button" onClick={() => setPreview(true)} aria-label="Open photo" className="block">
+          <img src={url} alt={message.body ?? 'Photo'} className="max-h-72 max-w-full cursor-zoom-in rounded-md" />
+        </button>
+        {gallery}
+      </>
+    );
   }
+
+  // Document / any other file → a card showing the file, click to preview.
   return (
-    <a href={src} download className="flex items-center gap-1.5 text-13 underline">
-      <Download className="size-3.5 shrink-0" aria-hidden /> Download {message.type}
-    </a>
+    <>
+      <button
+        type="button"
+        onClick={() => setPreview(true)}
+        className="flex max-w-full items-center gap-2.5 rounded-lg bg-black/5 px-3 py-2 text-left ring-1 ring-inset ring-current/10 transition-colors hover:bg-black/10"
+      >
+        <FileText className="size-6 shrink-0 opacity-80" aria-hidden />
+        <span className="min-w-0">
+          <span className="block truncate text-13 font-medium">{mediaLabel(message, mime)}</span>
+          <span className="block text-11 underline opacity-80">Open</span>
+        </span>
+      </button>
+      {gallery}
+    </>
   );
 }
 
@@ -872,7 +898,7 @@ function NotificationOptIn() {
       type="button"
       onClick={() => void Notification.requestPermission().then(setPermission)}
       title="Get a desktop alert and sound when a customer messages"
-      className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-11 font-medium text-brand-blue transition-colors hover:bg-surface"
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-11 font-medium text-brand-blue ring-1 ring-inset ring-brand-blue/20 transition-colors hover:bg-surface"
     >
       <Bell className="size-3.5" aria-hidden /> Enable alerts
     </button>

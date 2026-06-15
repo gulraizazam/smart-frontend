@@ -28,6 +28,7 @@ const {
   deleteNoteMock,
   fetchNextPageMock,
   healthMock,
+  qualityMock,
   permissionsMock,
   apiFetchMock,
 } = vi.hoisted(() => ({
@@ -52,6 +53,12 @@ const {
   deleteNoteMock: vi.fn(),
   fetchNextPageMock: vi.fn(),
   healthMock: vi.fn(() => ({ data: { healthy: true } })),
+  qualityMock: vi.fn(() => ({
+    data: {
+      quality_rating: 'GREEN' as 'GREEN' | 'YELLOW' | 'RED' | null,
+      display_phone_number: '+92 311 1113366' as string | null,
+    },
+  })),
   permissionsMock: vi.fn<(slug: string) => boolean>(() => true),
   apiFetchMock: vi.fn(),
 }));
@@ -96,6 +103,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useAddNote: () => ({ mutate: addNoteMock, isPending: false }),
     useDeleteNote: () => ({ mutate: deleteNoteMock }),
     useWhatsappHealth: () => healthMock(),
+    useWhatsappNumberQuality: () => qualityMock(),
   };
 });
 
@@ -199,6 +207,7 @@ afterEach(() => {
   tagsListMock.mockReturnValue({ data: [] });
   notesListMock.mockReturnValue({ data: [], isPending: false });
   healthMock.mockReturnValue({ data: { healthy: true } });
+  qualityMock.mockReturnValue({ data: { quality_rating: 'GREEN', display_phone_number: '+92 311 1113366' } });
 });
 
 describe('WhatsAppInbox', () => {
@@ -266,6 +275,38 @@ describe('WhatsAppInbox', () => {
     expect(screen.getByText('No conversations yet.')).toBeInTheDocument();
   });
 
+  it('shows the number quality rating in the header', () => {
+    renderInbox([conversation()]);
+    expect(screen.getByText('Number health: High')).toBeInTheDocument();
+  });
+
+  it('maps a poor rating to "Low"', () => {
+    qualityMock.mockReturnValue({ data: { quality_rating: 'RED', display_phone_number: '+92 311 1113366' } });
+    renderInbox([conversation()]);
+    expect(screen.getByText('Number health: Low')).toBeInTheDocument();
+  });
+
+  it('hides the quality badge when the rating is unknown', () => {
+    qualityMock.mockReturnValue({ data: { quality_rating: null, display_phone_number: null } });
+    renderInbox([conversation()]);
+    expect(screen.queryByText(/Number health/)).not.toBeInTheDocument();
+  });
+
+  it('puts the app-wide "Enable alerts" opt-in in the page header, not the conversation list', () => {
+    // Stub the Notification API so the (otherwise jsdom-hidden) opt-in renders.
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission: vi.fn() });
+    try {
+      renderInbox([conversation()]);
+      const alerts = screen.getByRole('button', { name: /Enable alerts/i });
+      const badge = screen.getByText('Number health: High');
+      // It lives in the header actions next to the quality badge — an app-wide
+      // control, not something tied to the selected conversation/filters.
+      expect(alerts.parentElement).toContainElement(badge);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows a webhook-down alert when health reports unhealthy', () => {
     healthMock.mockReturnValue({ data: { healthy: false } });
     renderInbox([conversation()]);
@@ -304,6 +345,68 @@ describe('WhatsAppInbox', () => {
     expect(apiFetchMock).toHaveBeenCalledWith('GET', '/api/whatsapp/conversations/1/media/9');
     // Caption renders under the image.
     expect(screen.getByText('My skin concern')).toBeInTheDocument();
+  });
+
+  it('opens an image in the preview dialog when clicked', async () => {
+    apiFetchMock.mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(['imgbytes'], { type: 'image/jpeg' })),
+    } as unknown as Response);
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 9, type: 'image', body: 'My skin concern', media_url: '/api/whatsapp/conversations/1/media/9' })],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(await screen.findByRole('button', { name: 'Open photo' }));
+    expect(await screen.findByText('Attachment preview')).toBeInTheDocument();
+  });
+
+  it('renders a document as a file card that opens a preview', async () => {
+    apiFetchMock.mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(['pdfbytes'], { type: 'application/pdf' })),
+    } as unknown as Response);
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 12, type: 'document', body: null, media_url: '/api/whatsapp/conversations/1/media/12' })],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    // A file card labelled from the mime type — not a bare "Download" link.
+    const card = await screen.findByRole('button', { name: /PDF document/ });
+    await user.click(card);
+    expect(await screen.findByText('Attachment preview')).toBeInTheDocument();
+  });
+
+  it('auto-scrolls when a new message arrives but not on a status-only update', async () => {
+    const scrollSpy = HTMLElement.prototype.scrollIntoView as ReturnType<typeof vi.fn>;
+    const user = userEvent.setup();
+    const { rerender } = renderInbox([conversation({ unread_count: 0 })], [message({ id: 1 })]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+    scrollSpy.mockClear();
+
+    // A status-only update (same last message id) must NOT re-scroll and yank
+    // a user who scrolled up to read history.
+    threadMock.mockReturnValue({
+      data: { conversation: conversation({ unread_count: 0 }), messages: [message({ id: 1, status: 'read' })] },
+      isPending: false,
+    });
+    rerender(<WhatsAppInbox />);
+    expect(scrollSpy).not.toHaveBeenCalled();
+
+    // A genuinely new message (new last id) does scroll.
+    threadMock.mockReturnValue({
+      data: {
+        conversation: conversation({ unread_count: 0 }),
+        messages: [message({ id: 1 }), message({ id: 2, direction: 'outbound', body: 'On our way!' })],
+      },
+      isPending: false,
+    });
+    rerender(<WhatsAppInbox />);
+    expect(scrollSpy).toHaveBeenCalled();
   });
 
   it('marks a conversation resolved and shows a Resolved badge when resolved', async () => {
@@ -378,7 +481,7 @@ describe('WhatsAppInbox', () => {
     expect(assignMutateMock).toHaveBeenCalledWith(null);
   });
 
-  it('shows the matched patient name as the title and a profile link', async () => {
+  it('shows the matched patient name as the title (CRM name wins) and no View-patient link', async () => {
     const user = userEvent.setup();
     renderInbox(
       [conversation({ patient: { id: 42, name: 'Bilal Ahmed' }, profile_name: 'whatsappname', unread_count: 0 })],
@@ -386,8 +489,10 @@ describe('WhatsAppInbox', () => {
     );
     // The CRM patient name wins over the WhatsApp profile name.
     await user.click(screen.getByRole('button', { name: /Bilal Ahmed/ }));
+    expect(screen.getAllByText('Bilal Ahmed').length).toBeGreaterThan(0);
 
-    expect(screen.getByRole('link', { name: /View patient/i })).toHaveAttribute('href', '/patients/42');
+    // The "View patient" link was removed.
+    expect(screen.queryByRole('link', { name: /View patient/i })).not.toBeInTheDocument();
   });
 
   it('blocks the composer and shows a badge when the customer opted out', async () => {
