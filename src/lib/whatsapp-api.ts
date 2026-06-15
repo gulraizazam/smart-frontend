@@ -484,3 +484,36 @@ export function useMarkConversationRead() {
     },
   });
 }
+
+/** Re-flag a conversation as unread (a manual "come back to this" marker). */
+export function useMarkConversationUnread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: number) =>
+      api.post(`/api/whatsapp/conversations/${conversationId}/unread`),
+    // Optimistic: show the row's unread badge + bump the app-wide count instantly.
+    onMutate: async (conversationId) => {
+      await qc.cancelQueries({ queryKey: ['whatsapp', 'conversations'] });
+      qc.setQueriesData<InfiniteData<ConversationListResponse>>(
+        { queryKey: ['whatsapp', 'conversations'] },
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((p) => ({
+              ...p,
+              data: p.data.map((c) =>
+                c.id === conversationId ? { ...c, unread_count: Math.max(1, c.unread_count) } : c,
+              ),
+            })),
+          },
+      );
+      qc.setQueryData<UnreadCountResponse>(['whatsapp', 'unread-count'], (u) =>
+        u ? { ...u, count: u.count + 1 } : u,
+      );
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
+      qc.invalidateQueries({ queryKey: ['whatsapp', 'unread-count'] });
+    },
+  });
+}
