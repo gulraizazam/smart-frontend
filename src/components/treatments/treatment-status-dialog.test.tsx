@@ -30,11 +30,17 @@ import { TreatmentStatusDialog } from './treatment-status-dialog';
 import {
   useAppointmentStatusTree,
   useAllAppointmentStatuses,
+  useCancellationReasons,
   loadChildStatuses,
 } from '@/lib/lookups';
 
 const OPEN = { id: 1, name: 'Open' };
 const ARRIVED = { id: 2, name: 'Arrived', is_arrived: true };
+const CANCELLED = { id: 5, name: 'Cancelled', is_cancelled: true };
+const REASONS = [
+  { id: 7, name: 'Patient request' },
+  { id: 8, name: 'Doctor unavailable' },
+];
 
 function wrap(children: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -113,6 +119,45 @@ describe('TreatmentStatusDialog — Option A lock', () => {
       screen.getByText(/Locked — the treatment is at Arrived/i),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Update$/ })).not.toBeInTheDocument();
+  });
+
+  it('pre-fills the saved cancellation reason and comment when reopened on a cancelled treatment', async () => {
+    const cancelledWithComment = { ...CANCELLED, is_comment: true };
+    (useAppointmentStatusTree as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        appointment: {
+          appointment_status: cancelledWithComment,
+          cancellation_reason_id: 7,
+          reason: 'Patient moved abroad',
+        },
+        appointment_statuses: [],
+        base_appointment_statuses: [OPEN, CANCELLED],
+        base_appointments: { '5': { id: 5, parent_id: null } },
+        appointment_status_not_show: [],
+      },
+      isLoading: false,
+    });
+    (useAllAppointmentStatuses as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [OPEN, ARRIVED, CANCELLED],
+    });
+    (useCancellationReasons as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: REASONS,
+      isLoading: false,
+    });
+
+    const target = {
+      id: 100,
+      has_paid_invoice: false,
+      appointment_status: { id: 5, name: 'Cancelled', is_cancelled: true, is_comment: true },
+      patient: { id: 1, name: 'Foo Bar' },
+    } as never;
+
+    render(wrap(<TreatmentStatusDialog target={target} onOpenChange={() => {}} />));
+
+    const select = (await screen.findByLabelText(/Cancellation reason/i)) as HTMLSelectElement;
+    expect(select.value).toBe('7');
+    const comment = (await screen.findByLabelText(/Comment/i)) as HTMLTextAreaElement;
+    expect(comment.value).toBe('Patient moved abroad');
   });
 
   it('renders the editable dropdown when status is manual and no paid invoice', () => {
