@@ -703,7 +703,17 @@ const MessageBubble = memo(function MessageBubble({ message: m, conversationId }
           outbound ? 'bg-brand-blue text-white' : 'bg-elevated text-fg',
         )}
       >
-        {m.media_url ? (
+        {m.type === 'reaction' ? (
+          <p className="text-13 italic text-fg-subtle">
+            {m.body ? (
+              <>
+                Reacted <span className="not-italic text-15">{m.body}</span>
+              </>
+            ) : (
+              'Removed a reaction'
+            )}
+          </p>
+        ) : m.media_url ? (
           <>
             <WhatsAppMedia message={m} />
             {m.body && <p className="mt-1 whitespace-pre-wrap break-words text-13">{m.body}</p>}
