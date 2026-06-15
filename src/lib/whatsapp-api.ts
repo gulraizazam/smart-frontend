@@ -194,6 +194,26 @@ export function useWhatsappHealth(enabled: boolean) {
   });
 }
 
+export type QualityRating = 'GREEN' | 'YELLOW' | 'RED';
+
+export interface WhatsappNumberQuality {
+  /** Meta's quality rating for the sending number, or null when unknown. */
+  quality_rating: QualityRating | null;
+  display_phone_number: string | null;
+}
+
+export function useWhatsappNumberQuality(enabled: boolean) {
+  return useQuery({
+    queryKey: ['whatsapp', 'number-quality'] as const,
+    queryFn: ({ signal }) => api.get<WhatsappNumberQuality>('/api/whatsapp/number-quality', { signal }),
+    enabled,
+    // Meta moves this on a rolling multi-day window; the backend caches it an
+    // hour, so a slow client poll is plenty.
+    refetchInterval: 30 * 60_000,
+    staleTime: 30 * 60_000,
+  });
+}
+
 export function useWhatsappReply(conversationId: number) {
   const qc = useQueryClient();
   return useMutation({

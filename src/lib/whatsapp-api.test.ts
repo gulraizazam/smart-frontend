@@ -19,6 +19,7 @@ import {
   useUntagConversation,
   useWhatsappConversations,
   useWhatsappHealth,
+  useWhatsappNumberQuality,
   useWhatsappReply,
   useWhatsappReplyMedia,
   useWhatsappUnreadCount,
@@ -140,6 +141,15 @@ describe('wire contracts', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.get).toHaveBeenCalledWith('/api/whatsapp/health', expect.objectContaining({}));
+  });
+
+  it('useWhatsappNumberQuality GETs the number-quality endpoint', async () => {
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ quality_rating: 'GREEN', display_phone_number: '+92 311 1113366' });
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappNumberQuality(true), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith('/api/whatsapp/number-quality', expect.objectContaining({}));
   });
 
   it('useResolveConversation POSTs the flag and refreshes list + thread', async () => {
