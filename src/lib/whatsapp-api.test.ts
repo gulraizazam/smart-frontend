@@ -12,6 +12,7 @@ import {
   useUpdateCannedReply,
   useDeleteCannedReply,
   useMarkConversationRead,
+  useMarkConversationUnread,
   useResolveConversation,
   useRetryMessage,
   useCreateTag,
@@ -332,6 +333,25 @@ describe('wire contracts', () => {
     expect(list.pages[0].data[0].unread_count).toBe(0);
     expect((qc.getQueryData(['whatsapp', 'unread-count']) as { count: number }).count).toBe(4);
     // onSettled reconciles with the server.
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'unread-count'] }));
+  });
+
+  it('useMarkConversationUnread optimistically re-flags the row + bumps the count', async () => {
+    const { wrapper, spy, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'conversations', 'all', ''], {
+      pages: [{ data: [{ id: 7, unread_count: 0 }], meta: { current_page: 1, last_page: 1, total: 1 } }],
+      pageParams: [1],
+    });
+    qc.setQueryData(['whatsapp', 'unread-count'], { count: 2, latest: null });
+
+    const { result } = renderHook(() => useMarkConversationUnread(), { wrapper });
+    await result.current.mutateAsync(7);
+
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/unread');
+    // Optimistic: the row shows unread again and the app-wide count goes up by 1.
+    const list = qc.getQueryData(['whatsapp', 'conversations', 'all', '']) as { pages: Array<{ data: Array<{ unread_count: number }> }> };
+    expect(list.pages[0].data[0].unread_count).toBe(1);
+    expect((qc.getQueryData(['whatsapp', 'unread-count']) as { count: number }).count).toBe(3);
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'unread-count'] }));
   });
 });

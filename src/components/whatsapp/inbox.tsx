@@ -11,7 +11,7 @@
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -39,6 +39,7 @@ import {
   useDeleteNote,
   useDeleteTag,
   useMarkConversationRead,
+  useMarkConversationUnread,
   useNotes,
   useResolveConversation,
   useRetryMessage,
@@ -342,6 +343,7 @@ function ConversationThread({
           <TagPicker conversation={conversation} />
           <NotesPicker conversation={conversation} />
           <AssignControl conversation={conversation} />
+          <MarkUnreadControl conversation={conversation} />
           <ResolveControl conversation={conversation} />
           {conversation.resolved && <Badge variant="success">Resolved</Badge>}
           {conversation.opted_out ? (
@@ -400,6 +402,22 @@ function AssignControl({ conversation }: { conversation: WhatsappConversation })
 }
 
 /** Mark a chat resolved/done or reopen it (triage). */
+/** Re-flag a conversation as unread so the team can come back to it later. */
+function MarkUnreadControl({ conversation }: { conversation: WhatsappConversation }) {
+  const markUnread = useMarkConversationUnread();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={() => markUnread.mutate(conversation.id)}
+      disabled={markUnread.isPending}
+    >
+      <Mail className="size-3.5" aria-hidden /> Mark unread
+    </Button>
+  );
+}
+
 function ResolveControl({ conversation }: { conversation: WhatsappConversation }) {
   const resolve = useResolveConversation(conversation.id);
   return conversation.resolved ? (

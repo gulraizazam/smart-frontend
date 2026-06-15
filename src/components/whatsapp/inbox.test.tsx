@@ -12,6 +12,7 @@ const {
   replyMutateMock,
   replyMediaMutateMock,
   markReadMutateMock,
+  markUnreadMutateMock,
   assignMutateMock,
   resolveMutateMock,
   retryMutateMock,
@@ -38,6 +39,7 @@ const {
   replyMutateMock: vi.fn(),
   replyMediaMutateMock: vi.fn(),
   markReadMutateMock: vi.fn(),
+  markUnreadMutateMock: vi.fn(),
   assignMutateMock: vi.fn(),
   resolveMutateMock: vi.fn(),
   retryMutateMock: vi.fn(),
@@ -90,6 +92,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useWhatsappReply: () => ({ mutate: replyMutateMock, isPending: false }),
     useWhatsappReplyMedia: () => ({ mutate: replyMediaMutateMock, isPending: false }),
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
+    useMarkConversationUnread: () => ({ mutate: markUnreadMutateMock, isPending: false }),
     useAssignConversation: () => ({ mutate: assignMutateMock, isPending: false }),
     useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
     useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
@@ -496,6 +499,15 @@ describe('WhatsAppInbox', () => {
 
     await user.click(screen.getByRole('button', { name: 'Assign to me' }));
     expect(assignMutateMock).toHaveBeenCalledWith(7); // current user id
+  });
+
+  it('marks the open conversation as unread', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: 'Mark unread' }));
+    expect(markUnreadMutateMock).toHaveBeenCalledWith(1); // conversation id
   });
 
   it('shows "you" and allows unassigning a chat assigned to me', async () => {
