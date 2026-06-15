@@ -12,6 +12,7 @@ const {
   replyMutateMock,
   replyMediaMutateMock,
   typingMutateMock,
+  reactMutateMock,
   markReadMutateMock,
   markUnreadMutateMock,
   assignMutateMock,
@@ -40,6 +41,7 @@ const {
   replyMutateMock: vi.fn(),
   replyMediaMutateMock: vi.fn(),
   typingMutateMock: vi.fn(),
+  reactMutateMock: vi.fn(),
   markReadMutateMock: vi.fn(),
   markUnreadMutateMock: vi.fn(),
   assignMutateMock: vi.fn(),
@@ -93,6 +95,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useWhatsappThread: threadMock,
     useWhatsappReply: () => ({ mutate: replyMutateMock, isPending: false }),
     useWhatsappTyping: () => ({ mutate: typingMutateMock }),
+    useWhatsappReact: () => ({ mutate: reactMutateMock, isPending: false }),
     useWhatsappReplyMedia: () => ({ mutate: replyMediaMutateMock, isPending: false }),
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
     useMarkConversationUnread: () => ({ mutate: markUnreadMutateMock, isPending: false }),
@@ -133,11 +136,13 @@ import { WhatsAppInbox } from './inbox';
 function message(overrides: Partial<WhatsappMessage> = {}): WhatsappMessage {
   return {
     id: 1,
+    wamid: `wamid.${overrides.id ?? 1}`,
     direction: 'inbound',
     type: 'text',
     body: 'Hello, I want to book a consultation',
     status: 'received',
     media_url: null,
+    reaction_to: null,
     created_at: '2026-06-10 11:00:00',
     ...overrides,
   };
@@ -338,28 +343,50 @@ describe('WhatsAppInbox', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('renders a customer reaction as the emoji, not a literal "[reaction]"', async () => {
+  it('pins a customer reaction onto its target bubble, not as a separate line', async () => {
     const user = userEvent.setup();
     renderInbox(
       [conversation({ unread_count: 0 })],
-      [message({ id: 7, type: 'reaction', body: '👍🏻' })],
+      [
+        message({ id: 1, body: 'Hello there' }),
+        message({ id: 7, type: 'reaction', body: '👍🏻', reaction_to: 'wamid.1' }),
+      ],
     );
     await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
 
-    expect(screen.getByText(/Reacted/)).toBeInTheDocument();
+    // The emoji shows pinned on the bubble; the old "Reacted …" line is gone and
+    // the reaction never renders as its own "[reaction]" bubble.
     expect(screen.getByText('👍🏻')).toBeInTheDocument();
+    expect(screen.queryByText(/Reacted/)).not.toBeInTheDocument();
     expect(screen.queryByText('[reaction]')).not.toBeInTheDocument();
+    expect(screen.getByText('Hello there')).toBeInTheDocument();
   });
 
-  it('renders a removed reaction as "Removed a reaction"', async () => {
+  it('shows nothing pinned when the customer removed their reaction', async () => {
     const user = userEvent.setup();
     renderInbox(
       [conversation({ unread_count: 0 })],
-      [message({ id: 8, type: 'reaction', body: null })],
+      [
+        message({ id: 1, body: 'Hello there' }),
+        message({ id: 8, type: 'reaction', body: null, reaction_to: 'wamid.1' }),
+      ],
     );
     await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
 
-    expect(screen.getByText('Removed a reaction')).toBeInTheDocument();
+    expect(screen.queryByText('Removed a reaction')).not.toBeInTheDocument();
+    expect(screen.getByText('Hello there')).toBeInTheDocument();
+  });
+
+  it('reacting to a customer message sends the emoji with its target wamid', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message({ id: 1, body: 'Hello there' })]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: /React to this message/ }));
+    await user.click(screen.getByRole('button', { name: '👍' }));
+
+    expect(reactMutateMock).toHaveBeenCalledTimes(1);
+    expect(reactMutateMock.mock.calls[0][0]).toEqual({ wamid: 'wamid.1', emoji: '👍' });
   });
 
   it('renders an inbound image attachment fetched through the authenticated api', async () => {

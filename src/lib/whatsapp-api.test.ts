@@ -14,6 +14,7 @@ import {
   useMarkConversationRead,
   useMarkConversationUnread,
   useWhatsappTyping,
+  useWhatsappReact,
   useResolveConversation,
   useRetryMessage,
   useCreateTag,
@@ -180,7 +181,7 @@ describe('wire contracts', () => {
     const { wrapper, spy, qc } = makeWrapper();
     qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
     vi.mocked(api.post).mockResolvedValueOnce({
-      id: 55, direction: 'outbound', type: 'text', body: 'On our way!', status: 'accepted', media_url: null, created_at: '2026-06-15 12:00:00',
+      id: 55, wamid: 'wamid.55', direction: 'outbound', type: 'text', body: 'On our way!', status: 'accepted', media_url: null, reaction_to: null, created_at: '2026-06-15 12:00:00',
     });
 
     const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
@@ -233,8 +234,8 @@ describe('wire contracts', () => {
     const { wrapper, spy, qc } = makeWrapper();
     qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
     vi.mocked(api.post).mockResolvedValueOnce({
-      id: 77, direction: 'outbound', type: 'image', body: 'June offers', status: 'accepted',
-      media_url: '/api/whatsapp/conversations/7/media/77', created_at: '2026-06-15 12:00:00',
+      id: 77, wamid: 'wamid.77', direction: 'outbound', type: 'image', body: 'June offers', status: 'accepted',
+      media_url: '/api/whatsapp/conversations/7/media/77', reaction_to: null, created_at: '2026-06-15 12:00:00',
     });
 
     const { result } = renderHook(() => useWhatsappReplyMedia(7), { wrapper });
@@ -342,6 +343,27 @@ describe('wire contracts', () => {
     const { result } = renderHook(() => useWhatsappTyping(7), { wrapper });
     await result.current.mutateAsync();
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/typing');
+  });
+
+  it('useWhatsappReact POSTs the emoji + target wamid and appends the reaction to the thread', async () => {
+    const { wrapper, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
+    vi.mocked(api.post).mockResolvedValueOnce({
+      id: 99, wamid: 'wamid.R1', direction: 'outbound', type: 'reaction', body: '👍',
+      status: 'accepted', media_url: null, reaction_to: 'wamid.IN1', created_at: '2026-06-15 12:00:00',
+    });
+
+    const { result } = renderHook(() => useWhatsappReact(7), { wrapper });
+    await result.current.mutateAsync({ wamid: 'wamid.IN1', emoji: '👍' });
+
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/react', {
+      wamid: 'wamid.IN1',
+      emoji: '👍',
+    });
+    await waitFor(() => {
+      const thread = qc.getQueryData(['whatsapp', 'thread', 7]) as { messages: { id: number }[] };
+      expect(thread.messages.map((m) => m.id)).toContain(99);
+    });
   });
 
   it('useMarkConversationUnread optimistically re-flags the row + bumps the count', async () => {

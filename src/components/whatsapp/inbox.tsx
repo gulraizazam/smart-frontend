@@ -11,7 +11,7 @@
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, SmilePlus, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -53,6 +53,7 @@ import {
   useWhatsappReplyMedia,
   useWhatsappThread,
   useWhatsappTyping,
+  useWhatsappReact,
   windowRemainingLabel,
   type CannedReply,
   type ConversationFilter,
@@ -705,16 +706,9 @@ function MessageList({ messages, loading, conversationId }: { messages: Whatsapp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastId]);
 
-  // Precompute day separators once per message-set change, not every render.
-  const rows = useMemo(() => {
-    let lastDay = '';
-    return messages.map((m) => {
-      const day = messageDayLabel(m.created_at);
-      const showDay = day !== lastDay;
-      lastDay = day;
-      return { m, day, showDay };
-    });
-  }, [messages]);
+  // Precompute day separators + collect reactions (which render ON their target
+  // bubble, not as their own line). Recomputed only when the message-set changes.
+  const { rows, reactionsByWamid } = useMemo(() => buildRows(messages), [messages]);
 
   if (loading) {
     return <div className="flex flex-1 items-center justify-center"><Spinner /></div>;
@@ -731,7 +725,11 @@ function MessageList({ messages, loading, conversationId }: { messages: Whatsapp
               </span>
             </div>
           )}
-          <MessageBubble message={m} conversationId={conversationId} />
+          <MessageBubble
+            message={m}
+            conversationId={conversationId}
+            reactions={m.wamid ? reactionsByWamid.get(m.wamid) : undefined}
+          />
         </div>
       ))}
       <div ref={bottomRef} />
@@ -739,49 +737,166 @@ function MessageList({ messages, loading, conversationId }: { messages: Whatsapp
   );
 }
 
-const MessageBubble = memo(function MessageBubble({ message: m, conversationId }: { message: WhatsappMessage; conversationId: number }) {
+interface PinnedReaction {
+  emoji: string;
+  /** True when WE reacted (outbound); false when the customer reacted. */
+  outbound: boolean;
+}
+
+/**
+ * Split the thread into renderable rows + a map of reactions keyed by the wamid
+ * of the message they target. Reactions aren't shown as their own bubble — the
+ * latest one per (target, reactor) is pinned onto the target message; an empty
+ * emoji means it was removed.
+ */
+function buildRows(messages: WhatsappMessage[]) {
+  const latest = new Map<string, PinnedReaction | null>();
+  for (const m of messages) {
+    if (m.type !== 'reaction' || !m.reaction_to) continue;
+    const key = `${m.reaction_to} ${m.direction}`;
+    latest.set(key, m.body ? { emoji: m.body, outbound: m.direction === 'outbound' } : null);
+  }
+
+  const reactionsByWamid = new Map<string, PinnedReaction[]>();
+  for (const [key, val] of latest) {
+    if (!val) continue;
+    const wamid = key.slice(0, key.indexOf(' '));
+    const arr = reactionsByWamid.get(wamid) ?? [];
+    arr.push(val);
+    reactionsByWamid.set(wamid, arr);
+  }
+
+  let lastDay = '';
+  const rows: { m: WhatsappMessage; day: string; showDay: boolean }[] = [];
+  for (const m of messages) {
+    if (m.type === 'reaction') continue; // pinned onto its target instead
+    const day = messageDayLabel(m.created_at);
+    const showDay = day !== lastDay;
+    lastDay = day;
+    rows.push({ m, day, showDay });
+  }
+  return { rows, reactionsByWamid };
+}
+
+const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+const MessageBubble = memo(function MessageBubble({
+  message: m,
+  conversationId,
+  reactions,
+}: {
+  message: WhatsappMessage;
+  conversationId: number;
+  reactions?: PinnedReaction[];
+}) {
   const outbound = m.direction === 'outbound';
   const canRetry = outbound && m.status === 'failed' && m.type === 'text';
+  // We can only react to the customer's messages (Meta requires an inbound
+  // target), and only while we have its wamid.
+  const canReact = !outbound && !!m.wamid;
+  const currentAgentEmoji = reactions?.find((r) => r.outbound)?.emoji;
+
   return (
-    <div className={cn('flex', outbound ? 'justify-end' : 'justify-start')}>
-      <div
-        className={cn(
-          'max-w-[75%] rounded-lg px-3 py-1.5 shadow-sm',
-          outbound ? 'bg-brand-blue text-white' : 'bg-elevated text-fg',
-        )}
-      >
-        {m.type === 'reaction' ? (
-          <p className="text-13 italic text-fg-subtle">
-            {m.body ? (
-              <>
-                Reacted <span className="not-italic text-15">{m.body}</span>
-              </>
-            ) : (
-              'Removed a reaction'
-            )}
-          </p>
-        ) : m.media_url ? (
-          <>
-            <WhatsAppMedia message={m} />
-            {m.body && <p className="mt-1 whitespace-pre-wrap break-words text-13">{m.body}</p>}
-          </>
-        ) : (
-          <p className="whitespace-pre-wrap break-words text-13">{m.body ?? `[${m.type}]`}</p>
-        )}
-        <span
+    <div className={cn('group flex flex-col', outbound ? 'items-end' : 'items-start')}>
+      <div className={cn('flex max-w-[85%] items-center gap-1', outbound ? 'flex-row-reverse' : 'flex-row')}>
+        <div
           className={cn(
-            'mt-0.5 flex items-center justify-end gap-1 text-11',
-            outbound ? 'text-white/70' : 'text-fg-subtle',
+            'min-w-0 rounded-lg px-3 py-1.5 shadow-sm',
+            outbound ? 'bg-brand-blue text-white' : 'bg-elevated text-fg',
           )}
         >
-          {messageTimeLabel(m.created_at)}
-          {outbound && <DeliveryTicks status={m.status} />}
-          {canRetry && <RetryButton conversationId={conversationId} messageId={m.id} />}
-        </span>
+          {m.media_url ? (
+            <>
+              <WhatsAppMedia message={m} />
+              {m.body && <p className="mt-1 whitespace-pre-wrap break-words text-13">{m.body}</p>}
+            </>
+          ) : (
+            <p className="whitespace-pre-wrap break-words text-13">{m.body ?? `[${m.type}]`}</p>
+          )}
+          <span
+            className={cn(
+              'mt-0.5 flex items-center justify-end gap-1 text-11',
+              outbound ? 'text-white/70' : 'text-fg-subtle',
+            )}
+          >
+            {messageTimeLabel(m.created_at)}
+            {outbound && <DeliveryTicks status={m.status} />}
+            {canRetry && <RetryButton conversationId={conversationId} messageId={m.id} />}
+          </span>
+        </div>
+        {canReact && (
+          <ReactionPicker conversationId={conversationId} wamid={m.wamid!} currentEmoji={currentAgentEmoji} />
+        )}
       </div>
+      {reactions && reactions.length > 0 && (
+        <div className={cn('-mt-1.5 flex gap-0.5', outbound ? 'pr-1.5' : 'pl-1.5')}>
+          {reactions.map((r, i) => (
+            <span
+              key={i}
+              className="rounded-full border border-border bg-surface px-1.5 py-0.5 text-13 shadow-sm"
+              title={r.outbound ? 'Your reaction' : "Customer's reaction"}
+            >
+              {r.emoji}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 });
+
+/** Pick an emoji to react to one of the customer's messages (toggles off if you
+ *  pick the one you already sent). */
+function ReactionPicker({
+  conversationId,
+  wamid,
+  currentEmoji,
+}: {
+  conversationId: number;
+  wamid: string;
+  currentEmoji?: string;
+}) {
+  const react = useWhatsappReact(conversationId);
+  const [open, setOpen] = useState(false);
+
+  const choose = (emoji: string) => {
+    setOpen(false);
+    react.mutate(
+      { wamid, emoji: emoji === currentEmoji ? '' : emoji },
+      { onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not react') },
+    );
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="React to this message"
+          className="rounded-full p-1 text-fg-subtle opacity-0 transition hover:bg-elevated hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+        >
+          <SmilePlus className="size-4" aria-hidden />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="flex w-auto gap-0.5 p-1" sideOffset={4}>
+        {REACTION_EMOJIS.map((e) => (
+          <button
+            key={e}
+            type="button"
+            onClick={() => choose(e)}
+            disabled={react.isPending}
+            className={cn(
+              'rounded-md px-1.5 py-1 text-18 leading-none transition hover:bg-elevated disabled:opacity-50',
+              e === currentEmoji && 'bg-elevated ring-1 ring-brand-blue',
+            )}
+          >
+            {e}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /** Resend a failed outbound text message. */
 function RetryButton({ conversationId, messageId }: { conversationId: number; messageId: number }) {

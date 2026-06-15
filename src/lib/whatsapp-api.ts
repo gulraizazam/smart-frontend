@@ -10,12 +10,16 @@ import { api } from '@/lib/api';
 
 export interface WhatsappMessage {
   id: number;
+  /** WhatsApp's message id — used to pin reactions onto their target bubble. */
+  wamid: string | null;
   direction: 'inbound' | 'outbound';
   type: string;
   body: string | null;
   status: string | null;
   /** Proxy URL for inbound media (image/voice/video/document); null for text. */
   media_url: string | null;
+  /** For a 'reaction' message, the wamid of the message it reacts to. */
+  reaction_to: string | null;
   created_at: string;
 }
 
@@ -243,11 +247,13 @@ export function useWhatsappReply(conversationId: number) {
       const tempId = -Date.now();
       const temp: WhatsappMessage = {
         id: tempId,
+        wamid: null,
         direction: 'outbound',
         type: 'text',
         body: message,
         status: 'sending',
         media_url: null,
+        reaction_to: null,
         created_at: new Date().toISOString(),
       };
       const previous = patchThread(qc, conversationId, (m) => [...m, temp]);
@@ -490,6 +496,22 @@ export function useMarkConversationRead() {
 export function useWhatsappTyping(conversationId: number) {
   return useMutation({
     mutationFn: () => api.post(`/api/whatsapp/conversations/${conversationId}/typing`),
+  });
+}
+
+/** React to one of the customer's messages with an emoji (an agent 👍). */
+export function useWhatsappReact(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ wamid, emoji }: { wamid: string; emoji: string }) =>
+      api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/react`, {
+        wamid,
+        emoji,
+      }),
+    // Append the stored reaction so it pins onto the target bubble immediately.
+    onSuccess: (data) => {
+      patchThread(qc, conversationId, (m) => [...m, data]);
+    },
   });
 }
 
