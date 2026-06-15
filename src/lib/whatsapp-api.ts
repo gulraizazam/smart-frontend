@@ -5,7 +5,7 @@
  * list and open thread refetch on short intervals; the sidebar badge on a
  * longer one. All requests go through `api.ts` (envelope unwrap + ApiError).
  */
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 export interface WhatsappMessage {
@@ -154,6 +154,9 @@ export function useWhatsappThread(conversationId: number | null) {
     enabled: conversationId != null,
     refetchInterval: 10_000,
     refetchIntervalInBackground: true,
+    // Reopening a chat viewed seconds ago serves cached messages instantly
+    // instead of flashing a spinner while the 10s poll refetches.
+    staleTime: 5_000,
   });
 }
 
@@ -214,13 +217,49 @@ export function useWhatsappNumberQuality(enabled: boolean) {
   });
 }
 
+/** Append a message to the cached thread, or replace one by id. */
+function patchThread(
+  qc: QueryClient,
+  conversationId: number,
+  fn: (messages: WhatsappMessage[]) => WhatsappMessage[],
+): ThreadResponse | undefined {
+  const key = ['whatsapp', 'thread', conversationId] as const;
+  const previous = qc.getQueryData<ThreadResponse>(key);
+  if (previous) {
+    qc.setQueryData<ThreadResponse>(key, { ...previous, messages: fn(previous.messages) });
+  }
+  return previous;
+}
+
 export function useWhatsappReply(conversationId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (message: string) =>
       api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply`, { message }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+    // Optimistic: show the bubble instantly instead of waiting for the POST +
+    // a thread refetch (two round-trips on a slow link).
+    onMutate: async (message) => {
+      await qc.cancelQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+      const tempId = -Date.now();
+      const temp: WhatsappMessage = {
+        id: tempId,
+        direction: 'outbound',
+        type: 'text',
+        body: message,
+        status: 'sending',
+        media_url: null,
+        created_at: new Date().toISOString(),
+      };
+      const previous = patchThread(qc, conversationId, (m) => [...m, temp]);
+      return { previous, tempId };
+    },
+    onError: (_e, _vars, ctx) => {
+      if (ctx?.previous) qc.setQueryData(['whatsapp', 'thread', conversationId], ctx.previous);
+    },
+    // Swap the temp bubble for the real message from the response — no extra
+    // thread GET. The conversations list still refreshes for ordering.
+    onSuccess: (data, _vars, ctx) => {
+      patchThread(qc, conversationId, (m) => m.map((x) => (x.id === ctx?.tempId ? data : x)));
       qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
     },
   });
@@ -236,8 +275,11 @@ export function useWhatsappReplyMedia(conversationId: number) {
       if (caption) form.append('caption', caption);
       return api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply-media`, form);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
+    // Append the sent media straight from the response (it carries media_url)
+    // instead of refetching the whole thread; the upload spinner covers the
+    // wait. List refreshes for ordering/last-message.
+    onSuccess: (data) => {
+      patchThread(qc, conversationId, (m) => [...m, data]);
       qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
     },
   });
@@ -408,7 +450,26 @@ export function useMarkConversationRead() {
   return useMutation({
     mutationFn: (conversationId: number) =>
       api.post(`/api/whatsapp/conversations/${conversationId}/read`),
-    onSuccess: () => {
+    // Optimistic: clear the row's unread badge and drop it from the app-wide
+    // count instantly, instead of waiting a round-trip. onSettled reconciles.
+    onMutate: async (conversationId) => {
+      await qc.cancelQueries({ queryKey: ['whatsapp', 'conversations'] });
+      qc.setQueriesData<InfiniteData<ConversationListResponse>>(
+        { queryKey: ['whatsapp', 'conversations'] },
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((p) => ({
+              ...p,
+              data: p.data.map((c) => (c.id === conversationId ? { ...c, unread_count: 0 } : c)),
+            })),
+          },
+      );
+      qc.setQueryData<UnreadCountResponse>(['whatsapp', 'unread-count'], (u) =>
+        u ? { ...u, count: Math.max(0, u.count - 1) } : u,
+      );
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
       qc.invalidateQueries({ queryKey: ['whatsapp', 'unread-count'] });
     },

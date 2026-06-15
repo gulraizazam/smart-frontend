@@ -16,7 +16,7 @@ class MockRecorder {
 
 vi.mock('opus-recorder', () => ({ default: MockRecorder }));
 
-import { formatDuration, useVoiceRecorder } from './whatsapp-voice';
+import { formatDuration, MAX_VOICE_SECONDS, useVoiceRecorder } from './whatsapp-voice';
 
 afterEach(() => {
   recorderInstances.length = 0;
@@ -59,5 +59,39 @@ describe('useVoiceRecorder', () => {
 
     await waitFor(() => expect(result.current.state).toBe('idle'));
     expect(result.current.blob).toBeNull();
+  });
+
+  it('releases the mic when the component unmounts mid-recording', async () => {
+    const { result, unmount } = renderHook(() => useVoiceRecorder());
+    await act(async () => {
+      await result.current.start();
+    });
+    const recorder = recorderInstances[0];
+
+    unmount();
+
+    // The recorder is stopped on unmount so its MediaStream/mic is released.
+    expect(recorder.stop).toHaveBeenCalled();
+  });
+
+  it('auto-stops at the max-duration cap', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+    try {
+      const { result } = renderHook(() => useVoiceRecorder());
+      await act(async () => {
+        await result.current.start();
+      });
+      const recorder = recorderInstances[0];
+
+      // Run the clock past the cap — the interval computes elapsed from
+      // performance.now() and calls stop() once it crosses MAX_VOICE_SECONDS.
+      act(() => {
+        vi.advanceTimersByTime((MAX_VOICE_SECONDS + 1) * 1000);
+      });
+
+      expect(recorder.stop).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
