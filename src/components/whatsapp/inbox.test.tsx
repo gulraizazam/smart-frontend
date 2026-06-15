@@ -438,7 +438,7 @@ describe('WhatsAppInbox', () => {
     expect(assignMutateMock).toHaveBeenCalledWith(null);
   });
 
-  it('shows the matched patient name as the title and a profile link', async () => {
+  it('shows the matched patient name as the title (CRM name wins) and no View-patient link', async () => {
     const user = userEvent.setup();
     renderInbox(
       [conversation({ patient: { id: 42, name: 'Bilal Ahmed' }, profile_name: 'whatsappname', unread_count: 0 })],
@@ -446,8 +446,10 @@ describe('WhatsAppInbox', () => {
     );
     // The CRM patient name wins over the WhatsApp profile name.
     await user.click(screen.getByRole('button', { name: /Bilal Ahmed/ }));
+    expect(screen.getAllByText('Bilal Ahmed').length).toBeGreaterThan(0);
 
-    expect(screen.getByRole('link', { name: /View patient/i })).toHaveAttribute('href', '/patients/42');
+    // The "View patient" link was removed.
+    expect(screen.queryByRole('link', { name: /View patient/i })).not.toBeInTheDocument();
   });
 
   it('blocks the composer and shows a badge when the customer opted out', async () => {
