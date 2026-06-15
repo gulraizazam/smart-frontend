@@ -292,6 +292,21 @@ describe('WhatsAppInbox', () => {
     expect(screen.queryByText(/Number health/)).not.toBeInTheDocument();
   });
 
+  it('puts the app-wide "Enable alerts" opt-in in the page header, not the conversation list', () => {
+    // Stub the Notification API so the (otherwise jsdom-hidden) opt-in renders.
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission: vi.fn() });
+    try {
+      renderInbox([conversation()]);
+      const alerts = screen.getByRole('button', { name: /Enable alerts/i });
+      const badge = screen.getByText('Number health: High');
+      // It lives in the header actions next to the quality badge — an app-wide
+      // control, not something tied to the selected conversation/filters.
+      expect(alerts.parentElement).toContainElement(badge);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows a webhook-down alert when health reports unhealthy', () => {
     healthMock.mockReturnValue({ data: { healthy: false } });
     renderInbox([conversation()]);
