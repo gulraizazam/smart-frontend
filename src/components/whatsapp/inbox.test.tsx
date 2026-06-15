@@ -320,6 +320,30 @@ describe('WhatsAppInbox', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('renders a customer reaction as the emoji, not a literal "[reaction]"', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 7, type: 'reaction', body: '👍🏻' })],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByText(/Reacted/)).toBeInTheDocument();
+    expect(screen.getByText('👍🏻')).toBeInTheDocument();
+    expect(screen.queryByText('[reaction]')).not.toBeInTheDocument();
+  });
+
+  it('renders a removed reaction as "Removed a reaction"', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 8, type: 'reaction', body: null })],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByText('Removed a reaction')).toBeInTheDocument();
+  });
+
   it('renders an inbound image attachment fetched through the authenticated api', async () => {
     apiFetchMock.mockResolvedValue({
       ok: true,
