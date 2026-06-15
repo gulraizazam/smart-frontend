@@ -11,7 +11,7 @@
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, Download, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, Trash2, UserRound, X } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, Download, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -30,19 +30,29 @@ import {
   conversationTitle,
   messageDayLabel,
   messageTimeLabel,
+  useAddNote,
   useAssignConversation,
   useCannedReplies,
   useCreateCannedReply,
+  useCreateTag,
   useDeleteCannedReply,
+  useDeleteNote,
+  useDeleteTag,
   useMarkConversationRead,
+  useNotes,
   useResolveConversation,
   useRetryMessage,
+  useTagConversation,
+  useTags,
+  useUntagConversation,
   useWhatsappConversations,
+  useWhatsappHealth,
   useWhatsappReply,
   useWhatsappReplyMedia,
   useWhatsappThread,
   windowRemainingLabel,
   type ConversationFilter,
+  type TagColor,
   type WhatsappConversation,
   type WhatsappMessage,
 } from '@/lib/whatsapp-api';
@@ -51,6 +61,15 @@ import { useAuth } from '@/lib/auth';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 const MAX_MESSAGE_LENGTH = 4096;
+
+const FILTERS: { value: ConversationFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'unread', label: 'Unread' },
+  { value: 'mine', label: 'Mine' },
+  { value: 'unassigned', label: 'Unassigned' },
+  { value: 'resolved', label: 'Resolved' },
+  { value: 'muted', label: 'Spam' },
+];
 
 export function WhatsAppInbox() {
   const { has } = usePermissions();
@@ -63,9 +82,12 @@ export function WhatsAppInbox() {
 
   const list = useWhatsappConversations(filter, search);
   const markRead = useMarkConversationRead();
+  const health = useWhatsappHealth(true);
 
-  const conversations = list.data?.data ?? [];
+  const conversations = list.data?.pages.flatMap((p) => p.data) ?? [];
+  const total = list.data?.pages[0]?.meta.total;
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
+  const webhookDown = health.data?.healthy === false;
 
   const openConversation = (c: WhatsappConversation) => {
     setSelectedId(c.id);
@@ -76,9 +98,22 @@ export function WhatsAppInbox() {
     <div className="mx-auto flex h-[calc(100vh-3.5rem)] max-w-[1500px] flex-col space-y-3 overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
       <ListPageHeader
         title="WhatsApp"
-        total={list.data?.meta.total}
+        total={total}
         subtitle="Customer conversations — replies allowed within 24h of their last message"
       />
+
+      {webhookDown && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-none border border-danger/30 bg-danger/10 px-3 py-2 text-13 text-danger"
+        >
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Incoming messages may not be arriving — recent replies got no delivery update from WhatsApp.
+            Check the Meta webhook subscription is still active.
+          </span>
+        </div>
+      )}
 
       <Card className="flex min-h-0 flex-1 rounded-none">
         {/* Left rail — conversation list */}
@@ -96,20 +131,20 @@ export function WhatsAppInbox() {
               />
             </label>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 border-b border-hairline px-3 py-2.5">
-            {(['all', 'unread', 'resolved'] as const).map((f) => (
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline px-3 py-2.5">
+            {FILTERS.map((f) => (
               <button
-                key={f}
+                key={f.value}
                 type="button"
-                onClick={() => setFilter(f)}
+                onClick={() => setFilter(f.value)}
                 className={cn(
-                  'rounded-full px-3 py-1 text-12 font-medium capitalize transition-colors',
-                  filter === f
+                  'rounded-full px-3 py-1 text-12 font-medium transition-colors',
+                  filter === f.value
                     ? 'bg-brand-blue text-white'
                     : 'bg-surface text-fg-muted hover:text-fg',
                 )}
               >
-                {f}
+                {f.label}
               </button>
             ))}
             <NotificationOptIn />
@@ -138,6 +173,20 @@ export function WhatsAppInbox() {
                     onOpen={() => openConversation(c)}
                   />
                 ))}
+                {list.hasNextPage && (
+                  <li className="p-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => list.fetchNextPage()}
+                      disabled={list.isFetchingNextPage}
+                    >
+                      {list.isFetchingNextPage ? 'Loading…' : 'Load more'}
+                    </Button>
+                  </li>
+                )}
               </ul>
             )}
           </div>
@@ -204,7 +253,7 @@ function ConversationRow({
               <Badge variant="brand" className="shrink-0 nums-tabular">{c.unread_count}</Badge>
             )}
           </span>
-          <span className="mt-1 flex items-center gap-1.5">
+          <span className="mt-1 flex flex-wrap items-center gap-1">
             {c.resolved && <Badge variant="success">Resolved</Badge>}
             {c.opted_out ? (
               <Badge variant="danger">Opted out</Badge>
@@ -213,6 +262,9 @@ function ConversationRow({
             ) : (
               <Badge variant="neutral">Expired</Badge>
             )}
+            {c.tags.map((t) => (
+              <Badge key={t.id} variant={t.color}>{t.name}</Badge>
+            ))}
             {c.assigned_to && (
               <span className="inline-flex items-center gap-0.5 text-11 text-fg-subtle">
                 <UserRound className="size-3" aria-hidden />
@@ -259,7 +311,12 @@ function ConversationThread({
             )}
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
+          {conversation.tags.map((t) => (
+            <Badge key={t.id} variant={t.color}>{t.name}</Badge>
+          ))}
+          <TagPicker conversation={conversation} />
+          <NotesPicker conversation={conversation} />
           <AssignControl conversation={conversation} />
           <ResolveControl conversation={conversation} />
           {conversation.resolved && <Badge variant="success">Resolved</Badge>}
@@ -428,6 +485,193 @@ function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
             <Plus className="size-3.5" aria-hidden /> Add canned reply
           </button>
         )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const TAG_COLORS: TagColor[] = ['brand', 'accent', 'success', 'warning', 'danger', 'neutral', 'outline'];
+
+/** Apply/remove tags on a conversation; create/delete tag definitions inline. */
+function TagPicker({ conversation }: { conversation: WhatsappConversation }) {
+  const tags = useTags(true);
+  const createTag = useCreateTag();
+  const deleteTag = useDeleteTag();
+  const tagConv = useTagConversation(conversation.id);
+  const untagConv = useUntagConversation(conversation.id);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [color, setColor] = useState<TagColor>('brand');
+  const [isMuting, setIsMuting] = useState(false);
+
+  const applied = new Set(conversation.tags.map((t) => t.id));
+  const allTags = tags.data ?? [];
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" aria-label="Tags">
+          <TagIcon className="size-3.5" aria-hidden /> Tag
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 p-0">
+        <div className="max-h-64 overflow-y-auto p-1">
+          {allTags.length === 0 ? (
+            <p className="px-2 py-2 text-12 text-fg-subtle">No tags yet.</p>
+          ) : (
+            allTags.map((t) => {
+              const on = applied.has(t.id);
+              return (
+                <div key={t.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-surface">
+                  <button
+                    type="button"
+                    onClick={() => (on ? untagConv.mutate(t.id) : tagConv.mutate(t.id))}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    <Check className={cn('size-3.5 shrink-0 text-brand-blue', on ? 'opacity-100' : 'opacity-0')} aria-hidden />
+                    <Badge variant={t.color}>{t.name}</Badge>
+                    {t.is_muting && <span className="text-11 text-fg-subtle">mutes</span>}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete tag ${t.name}`}
+                    onClick={() => deleteTag.mutate(t.id)}
+                    className="shrink-0 text-fg-subtle hover:text-danger"
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+        {adding ? (
+          <form
+            className="space-y-2 border-t border-hairline p-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!name.trim()) return;
+              createTag.mutate(
+                { name: name.trim(), color, is_muting: isMuting },
+                {
+                  onSuccess: () => {
+                    setName('');
+                    setIsMuting(false);
+                    setAdding(false);
+                  },
+                  onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not add tag'),
+                },
+              );
+            }}
+          >
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Tag name"
+              aria-label="New tag name"
+              className="w-full rounded-lg border border-hairline bg-surface px-2 py-1 text-12 text-fg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            />
+            <div className="flex items-center gap-2">
+              <Badge variant={color}>{name.trim() || 'Preview'}</Badge>
+              <select
+                value={color}
+                onChange={(e) => setColor(e.target.value as TagColor)}
+                aria-label="Tag colour"
+                className="flex-1 rounded-lg border border-hairline bg-surface px-2 py-1 text-12 capitalize text-fg focus:outline-none"
+              >
+                {TAG_COLORS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <label className="flex items-center gap-1.5 text-12 text-fg-muted">
+              <input type="checkbox" checked={isMuting} onChange={(e) => setIsMuting(e.target.checked)} /> Hide &amp; mute chats with this tag
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={createTag.isPending || !name.trim()}>
+                Save
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="flex w-full items-center gap-1.5 border-t border-hairline px-3 py-2 text-12 font-medium text-brand-blue hover:bg-surface"
+          >
+            <Plus className="size-3.5" aria-hidden /> New tag
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Internal notes (private team annotations) for a conversation. */
+function NotesPicker({ conversation }: { conversation: WhatsappConversation }) {
+  const [open, setOpen] = useState(false);
+  const notes = useNotes(open ? conversation.id : null); // load only when opened
+  const addNote = useAddNote(conversation.id);
+  const deleteNote = useDeleteNote(conversation.id);
+  const [draft, setDraft] = useState('');
+  const list = notes.data ?? [];
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" aria-label="Notes">
+          <StickyNote className="size-3.5" aria-hidden /> Notes{conversation.notes_count > 0 ? ` (${conversation.notes_count})` : ''}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-0">
+        <div className="max-h-56 overflow-y-auto p-2">
+          {notes.isPending ? (
+            <div className="flex justify-center py-4"><Spinner className="size-4" /></div>
+          ) : list.length === 0 ? (
+            <p className="px-1 py-2 text-12 text-fg-subtle">No notes yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {list.map((n) => (
+                <li key={n.id} className="rounded-lg bg-surface p-2">
+                  <p className="whitespace-pre-wrap break-words text-12 text-fg">{n.body}</p>
+                  <div className="mt-1 flex items-center justify-between text-11 text-fg-subtle">
+                    <span>{n.author ?? 'Unknown'} · {messageTimeLabel(n.created_at)}</span>
+                    <button type="button" aria-label="Delete note" onClick={() => deleteNote.mutate(n.id)} className="hover:text-danger">
+                      <Trash2 className="size-3" aria-hidden />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <form
+          className="flex items-end gap-2 border-t border-hairline p-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const body = draft.trim();
+            if (!body) return;
+            addNote.mutate(body, {
+              onSuccess: () => setDraft(''),
+              onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not add note'),
+            });
+          }}
+        >
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Add a private note…"
+            aria-label="New note"
+            rows={2}
+            className="min-h-9 flex-1 resize-none rounded-lg border border-hairline bg-surface px-2 py-1 text-12 text-fg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+          />
+          <Button type="submit" size="sm" disabled={!draft.trim() || addNote.isPending}>
+            Add
+          </Button>
+        </form>
       </PopoverContent>
     </Popover>
   );
