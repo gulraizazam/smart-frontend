@@ -20,6 +20,8 @@ export interface WhatsappMessage {
   media_url: string | null;
   /** For a 'reaction' message, the wamid of the message it reacts to. */
   reaction_to: string | null;
+  /** When this message quotes another (a reply), the quoted message's wamid. */
+  reply_to: string | null;
   created_at: string;
 }
 
@@ -238,11 +240,14 @@ function patchThread(
 export function useWhatsappReply(conversationId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (message: string) =>
-      api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply`, { message }),
+    mutationFn: ({ message, replyToWamid }: { message: string; replyToWamid?: string }) =>
+      api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply`, {
+        message,
+        ...(replyToWamid ? { reply_to_wamid: replyToWamid } : {}),
+      }),
     // Optimistic: show the bubble instantly instead of waiting for the POST +
     // a thread refetch (two round-trips on a slow link).
-    onMutate: async (message) => {
+    onMutate: async ({ message, replyToWamid }) => {
       await qc.cancelQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
       const tempId = -Date.now();
       const temp: WhatsappMessage = {
@@ -254,6 +259,7 @@ export function useWhatsappReply(conversationId: number) {
         status: 'sending',
         media_url: null,
         reaction_to: null,
+        reply_to: replyToWamid ?? null,
         created_at: new Date().toISOString(),
       };
       const previous = patchThread(qc, conversationId, (m) => [...m, temp]);

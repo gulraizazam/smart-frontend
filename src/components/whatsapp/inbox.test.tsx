@@ -143,6 +143,7 @@ function message(overrides: Partial<WhatsappMessage> = {}): WhatsappMessage {
     status: 'received',
     media_url: null,
     reaction_to: null,
+    reply_to: null,
     created_at: '2026-06-10 11:00:00',
     ...overrides,
   };
@@ -258,7 +259,7 @@ describe('WhatsAppInbox', () => {
     await user.type(box, '  See you at 5pm  {Enter}');
 
     expect(replyMutateMock).toHaveBeenCalledTimes(1);
-    expect(replyMutateMock.mock.calls[0][0]).toBe('See you at 5pm');
+    expect(replyMutateMock.mock.calls[0][0]).toEqual({ message: 'See you at 5pm', replyToWamid: undefined });
   });
 
   it('pings the typing indicator when the agent starts composing', async () => {
@@ -387,6 +388,38 @@ describe('WhatsAppInbox', () => {
 
     expect(reactMutateMock).toHaveBeenCalledTimes(1);
     expect(reactMutateMock.mock.calls[0][0]).toEqual({ wamid: 'wamid.1', emoji: '👍' });
+  });
+
+  it('renders a reply with the quoted message snippet', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [
+        message({ id: 1, body: 'Do you have weekend slots?' }),
+        message({ id: 2, direction: 'outbound', body: 'Yes, Saturday 3pm', reply_to: 'wamid.1' }),
+      ],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByText('Yes, Saturday 3pm')).toBeInTheDocument();
+    // The quoted original appears twice: its own bubble + the reply's snippet.
+    expect(screen.getAllByText('Do you have weekend slots?').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('replying to a bubble quotes it and sends reply_to_wamid', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message({ id: 1, body: 'Original' })]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: /Reply to this message/ }));
+    // The composer shows the quoted chip.
+    expect(screen.getByText(/Replying to customer/)).toBeInTheDocument();
+
+    const box = screen.getByRole('textbox', { name: 'Reply message' });
+    await user.type(box, 'Sure!{Enter}');
+
+    expect(replyMutateMock).toHaveBeenCalledTimes(1);
+    expect(replyMutateMock.mock.calls[0][0]).toEqual({ message: 'Sure!', replyToWamid: 'wamid.1' });
   });
 
   it('renders an inbound image attachment fetched through the authenticated api', async () => {

@@ -11,7 +11,7 @@
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, SmilePlus, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, Reply, RotateCcw, Search, SendHorizonal, SmilePlus, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -322,6 +322,9 @@ function ConversationThread({
 }) {
   const thread = useWhatsappThread(conversation.id);
   const messages = useMemo(() => thread.data?.messages ?? [], [thread.data]);
+  // The message being quoted (a reply). Lives here so a bubble can set it and
+  // the composer can consume it; resets per conversation (this view is keyed).
+  const [replyTo, setReplyTo] = useState<WhatsappMessage | null>(null);
 
   return (
     <>
@@ -361,11 +364,16 @@ function ConversationThread({
       </div>
 
       {/* Messages */}
-      <MessageList messages={messages} loading={thread.isPending} conversationId={conversation.id} />
+      <MessageList
+        messages={messages}
+        loading={thread.isPending}
+        conversationId={conversation.id}
+        onQuote={canReply ? setReplyTo : undefined}
+      />
 
       {/* Composer */}
       {canReply && (
-        <ReplyComposer conversation={conversation} />
+        <ReplyComposer conversation={conversation} replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
       )}
     </>
   );
@@ -681,7 +689,17 @@ function NotesPicker({ conversation }: { conversation: WhatsappConversation }) {
   );
 }
 
-function MessageList({ messages, loading, conversationId }: { messages: WhatsappMessage[]; loading: boolean; conversationId: number }) {
+function MessageList({
+  messages,
+  loading,
+  conversationId,
+  onQuote,
+}: {
+  messages: WhatsappMessage[];
+  loading: boolean;
+  conversationId: number;
+  onQuote?: (m: WhatsappMessage) => void;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   // Whether the user is pinned to the bottom — so a polled history/status
@@ -707,8 +725,9 @@ function MessageList({ messages, loading, conversationId }: { messages: Whatsapp
   }, [lastId]);
 
   // Precompute day separators + collect reactions (which render ON their target
-  // bubble, not as their own line). Recomputed only when the message-set changes.
-  const { rows, reactionsByWamid } = useMemo(() => buildRows(messages), [messages]);
+  // bubble, not as their own line) + index messages by wamid (to resolve quoted
+  // replies). Recomputed only when the message-set changes.
+  const { rows, reactionsByWamid, byWamid } = useMemo(() => buildRows(messages), [messages]);
 
   if (loading) {
     return <div className="flex flex-1 items-center justify-center"><Spinner /></div>;
@@ -729,6 +748,8 @@ function MessageList({ messages, loading, conversationId }: { messages: Whatsapp
             message={m}
             conversationId={conversationId}
             reactions={m.wamid ? reactionsByWamid.get(m.wamid) : undefined}
+            quoted={m.reply_to ? byWamid.get(m.reply_to) : undefined}
+            onQuote={onQuote}
           />
         </div>
       ))}
@@ -766,16 +787,25 @@ function buildRows(messages: WhatsappMessage[]) {
     reactionsByWamid.set(wamid, arr);
   }
 
+  const byWamid = new Map<string, WhatsappMessage>();
   let lastDay = '';
   const rows: { m: WhatsappMessage; day: string; showDay: boolean }[] = [];
   for (const m of messages) {
+    if (m.wamid) byWamid.set(m.wamid, m);
     if (m.type === 'reaction') continue; // pinned onto its target instead
     const day = messageDayLabel(m.created_at);
     const showDay = day !== lastDay;
     lastDay = day;
     rows.push({ m, day, showDay });
   }
-  return { rows, reactionsByWamid };
+  return { rows, reactionsByWamid, byWamid };
+}
+
+/** One-line preview of a quoted message for the reply snippet. */
+function quotedSnippet(m: WhatsappMessage): string {
+  if (m.body) return m.body;
+  if (m.media_url) return '📎 Attachment';
+  return `[${m.type}]`;
 }
 
 const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -784,16 +814,22 @@ const MessageBubble = memo(function MessageBubble({
   message: m,
   conversationId,
   reactions,
+  quoted,
+  onQuote,
 }: {
   message: WhatsappMessage;
   conversationId: number;
   reactions?: PinnedReaction[];
+  /** The message this one quotes (a reply), resolved from the thread. */
+  quoted?: WhatsappMessage;
+  onQuote?: (m: WhatsappMessage) => void;
 }) {
   const outbound = m.direction === 'outbound';
   const canRetry = outbound && m.status === 'failed' && m.type === 'text';
   // We can only react to the customer's messages (Meta requires an inbound
   // target), and only while we have its wamid.
   const canReact = !outbound && !!m.wamid;
+  const canQuote = !!onQuote && !!m.wamid;
   const currentAgentEmoji = reactions?.find((r) => r.outbound)?.emoji;
 
   return (
@@ -805,6 +841,19 @@ const MessageBubble = memo(function MessageBubble({
             outbound ? 'bg-brand-blue text-white' : 'bg-elevated text-fg',
           )}
         >
+          {m.reply_to && (
+            <div
+              className={cn(
+                'mb-1 border-l-2 pl-2 text-12',
+                outbound ? 'border-white/50 text-white/80' : 'border-brand-blue text-fg-muted',
+              )}
+            >
+              <span className="block font-medium">
+                {quoted ? (quoted.direction === 'outbound' ? 'You' : 'Customer') : 'Message'}
+              </span>
+              <span className="line-clamp-2">{quoted ? quotedSnippet(quoted) : '…'}</span>
+            </div>
+          )}
           {m.media_url ? (
             <>
               <WhatsAppMedia message={m} />
@@ -824,8 +873,22 @@ const MessageBubble = memo(function MessageBubble({
             {canRetry && <RetryButton conversationId={conversationId} messageId={m.id} />}
           </span>
         </div>
-        {canReact && (
-          <ReactionPicker conversationId={conversationId} wamid={m.wamid!} currentEmoji={currentAgentEmoji} />
+        {(canQuote || canReact) && (
+          <div className="flex items-center gap-0.5">
+            {canQuote && (
+              <button
+                type="button"
+                aria-label="Reply to this message"
+                onClick={() => onQuote!(m)}
+                className="rounded-full p-1 text-fg-subtle opacity-0 transition hover:bg-elevated hover:text-fg focus-visible:opacity-100 group-hover:opacity-100"
+              >
+                <Reply className="size-4" aria-hidden />
+              </button>
+            )}
+            {canReact && (
+              <ReactionPicker conversationId={conversationId} wamid={m.wamid!} currentEmoji={currentAgentEmoji} />
+            )}
+          </div>
         )}
       </div>
       {reactions && reactions.length > 0 && (
@@ -1077,7 +1140,15 @@ function NotificationOptIn() {
   );
 }
 
-function ReplyComposer({ conversation }: { conversation: WhatsappConversation }) {
+function ReplyComposer({
+  conversation,
+  replyTo,
+  onClearReply,
+}: {
+  conversation: WhatsappConversation;
+  replyTo: WhatsappMessage | null;
+  onClearReply: () => void;
+}) {
   const [draft, setDraft] = useState('');
   const reply = useWhatsappReply(conversation.id);
   const replyMedia = useWhatsappReplyMedia(conversation.id);
@@ -1207,20 +1278,46 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
   const send = () => {
     const message = draft.trim();
     if (!message || reply.isPending) return;
-    reply.mutate(message, {
-      onSuccess: () => setDraft(''),
-      onError: (e) => toast.error(e instanceof Error ? e.message : 'Reply failed'),
-    });
+    reply.mutate(
+      { message, replyToWamid: replyTo?.wamid ?? undefined },
+      {
+        onSuccess: () => {
+          setDraft('');
+          onClearReply();
+        },
+        onError: (e) => toast.error(e instanceof Error ? e.message : 'Reply failed'),
+      },
+    );
   };
 
   return (
-    <form
-      className="flex shrink-0 items-end gap-2 border-t border-hairline px-3 py-2.5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        send();
-      }}
-    >
+    <div className="shrink-0 border-t border-hairline">
+      {replyTo && (
+        <div className="flex items-start gap-2 border-b border-hairline bg-surface px-3 py-2">
+          <Reply className="mt-0.5 size-3.5 shrink-0 text-brand-blue" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <span className="block text-12 font-medium text-fg">
+              Replying to {replyTo.direction === 'outbound' ? 'yourself' : 'customer'}
+            </span>
+            <span className="block truncate text-12 text-fg-muted">{quotedSnippet(replyTo)}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClearReply}
+            aria-label="Cancel reply"
+            className="rounded-full p-1 text-fg-subtle transition hover:bg-elevated hover:text-fg"
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      )}
+      <form
+        className="flex items-end gap-2 px-3 py-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
       <textarea
         value={draft}
         onChange={(e) => onDraftChange(e.target.value)}
@@ -1267,7 +1364,8 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
         {reply.isPending ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : <SendHorizonal className="size-3.5" aria-hidden />}
         Send
       </Button>
-    </form>
+      </form>
+    </div>
   );
 }
 
