@@ -167,9 +167,11 @@ expected_test() {
 FINDINGS=""
 while IFS= read -r tok; do
   [ -z "$tok" ] && continue
-  is_acked "$tok" && continue
-  test_satisfied "$tok" && continue
   crit=0; is_critical "$tok" && crit=1
+  # No-waiver rule (TESTING.md sec.8): acks/Test-exempt trailers NEVER satisfy a
+  # critical/invariant module -- only a real test does.
+  [ "$crit" -eq 0 ] && is_acked "$tok" && continue
+  test_satisfied "$tok" && continue
   FINDINGS+="MISSING"$'\t'"${tok}"$'\t'"$(expected_test "$tok")"$'\t'"${crit}"$'\n'
 done < <(printf '%s' "$SOURCE_TOKENS" | awk 'NF' | sort -u)
 
@@ -221,12 +223,13 @@ report() {
       ONLY)    only+="  - ${tok} has .only( -> remove it"$'\n' ;;
     esac
   done <<< "$FINDINGS"
-  [ -n "$crit" ] && { echo "CRITICAL / invariant modules (MUST ship with a test -- see TESTING.md):"; printf '%s\n' "$crit"; }
+  [ -n "$crit" ] && { echo "CRITICAL / invariant modules (MUST ship with a test -- waivers do NOT apply; see TESTING.md):"; printf '%s\n' "$crit"; }
   [ -n "$norm" ] && { echo "Changed source without an updated test:"; printf '%s\n' "$norm"; }
   [ -n "$orph" ] && { echo "Orphaned tests (delete or repoint -- tests die with their code):"; printf '%s\n' "$orph"; }
   [ -n "$only" ] && { echo "Focused tests left behind (skip the rest of the suite in CI):"; printf '%s\n' "$only"; }
   echo "Resolve by EITHER: (a) writing/updating the test (red first for bug fixes), OR"
   echo "(b) a logged waiver in .claude/test-sync-ack:  <TOKEN> -- <why no test is needed>"
+  echo "    (critical/invariant modules accept (a) ONLY -- waivers are ignored for them)"
   echo "Full change->test map: TESTING.md"
 }
 REPORT="$(report)"

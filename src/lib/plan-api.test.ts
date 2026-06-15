@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addBundleRow, addServiceRow, cascadeDeleteGroup, downloadPlanPdf, fetchDiscountInfo, fetchPlanEditData, savePlan, updatePlan } from './plan-api';
+import { addBundleRow, addServiceRow, cascadeDeleteGroup, downloadPlanPdf, fetchCustomDiscountInfo, fetchDiscountInfo, fetchPlanEditData, fetchServiceInfo, savePlan, updatePlan } from './plan-api';
 
 /**
  * Regression suite for the "Regular column shows the SOLD price on
@@ -97,6 +97,8 @@ describe('addBundleRow — catalog regular passthrough', () => {
     // service_bundle stays null on a `bundle` source — they're
     // mutually exclusive shapes, never both populated.
     expect(row.service_bundle).toBeNull();
+    // The operator who sold the row rides along verbatim.
+    expect(row.sold_by).toBe(7);
   });
 
   it('synthesises service_bundle.service.price = regular ÷ sessions for source_type=service_bundle', async () => {
@@ -146,6 +148,57 @@ describe('addBundleRow — catalog regular passthrough', () => {
     expect(row.bundle).toBeNull();
     expect(row.service_bundle).toBeNull();
     expect(Number(row.service_price)).toBe(19995);
+    // No sold_by supplied → a clean null, not undefined (consumers
+    // compare with `=== null`).
+    expect(row.sold_by).toBeNull();
+  });
+
+  it('synthesises NO relation when the catalog price or source type is missing (partial data never fakes a Regular)', async () => {
+    // A half-supplied catalog selection must not fabricate a Regular
+    // value (a bundle relation with services_price: undefined would
+    // render "Rs NaN" in the Regular column). All three partial
+    // combinations fall back to the legacy nulls.
+    mockSaveBundleResponse();
+    let row = await addBundleRow({
+      bundle_id: 400, location_id: 46, net_amount: 19995, random_id: 'p-1',
+      catalog_source_type: 'bundle',
+    });
+    expect(row.bundle).toBeNull();
+    expect(row.service_bundle).toBeNull();
+
+    mockSaveBundleResponse();
+    row = await addBundleRow({
+      bundle_id: 186, location_id: 46, net_amount: 20990, random_id: 'p-2',
+      catalog_source_type: 'service_bundle',
+    });
+    expect(row.bundle).toBeNull();
+    expect(row.service_bundle).toBeNull();
+
+    mockSaveBundleResponse();
+    row = await addBundleRow({
+      bundle_id: 400, location_id: 46, net_amount: 19995, random_id: 'p-3',
+      catalog_regular_price: 23990,
+    });
+    expect(row.bundle).toBeNull();
+    expect(row.service_bundle).toBeNull();
+  });
+
+  it('normalises numeric is_consumed flags on children to real booleans', async () => {
+    // The backend ships is_consumed as 0/1; the table's consumed
+    // styling compares with `=== true`, so the mapper must coerce.
+    mockSaveBundleResponse({
+      packageServicesData: [
+        { name: 'S', service_id: 56, tax_exclusive_price: 8545, tax_price: 1453, tax_including_price: 9997.5, is_consumed: 1 },
+        { name: 'S', service_id: 56, tax_exclusive_price: 8545, tax_price: 1453, tax_including_price: 9997.5, is_consumed: 0 },
+      ],
+    });
+
+    const row = await addBundleRow({
+      bundle_id: 400, location_id: 46, net_amount: 19995, random_id: 'c-1',
+    });
+
+    expect(row.children?.[0].is_consumed).toBe(true);
+    expect(row.children?.[1].is_consumed).toBe(false);
   });
 
   it('preserves the children breakdown so the table can render indented session rows', async () => {
@@ -186,6 +239,10 @@ describe('addBundleRow — catalog regular passthrough', () => {
       (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as string,
     );
     expect(body.source_type).toBe('service_bundle');
+    // …and to the staging endpoint, not one of its siblings.
+    expect(String((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0])).toBe(
+      '/api/packages/savebundle_service',
+    );
   });
 
   it('defaults source_type to "bundle" when the caller omits it (legacy fallback)', async () => {
@@ -256,7 +313,40 @@ describe('addServiceRow — configurable Buy/Get grouping', () => {
       expect(rows[0].config_group_id).toBeNull();
       expect(rows[0].configurable_group_id).toBeNull();
       expect(rows[0].discount_name).toBe('Spring Sale');
+      // Real discount_type passes through untouched (only the legacy
+      // "-" sentinel maps to null — pinned separately below).
+      expect(rows[0].discount_type).toBe('Fixed');
+      expect(rows[0].service_id).toBe(100);
+      // No sold_by supplied → a clean null, not undefined.
+      expect(rows[0].sold_by).toBeNull();
     });
+  });
+
+  it('returns [] when a configurable response carries no rows array (malformed)', () => {
+    // A degraded backend response (is_configurable flag set but the
+    // rows array missing) must produce an empty stage, not a crash in
+    // the dialog's add handler.
+    mockResponse({ is_configurable: true });
+    return addServiceRow({
+      bundle_id: 100, discount_id: 5, discount_price: 0, net_amount: 5000,
+      random_id: 'r-m1', location_id: 46, user_id: 7,
+    }).then((rows) => expect(rows).toEqual([]));
+  });
+
+  it('returns [] for a configurable response with zero rows', () => {
+    mockResponse({ is_configurable: true, rows: [] });
+    return addServiceRow({
+      bundle_id: 100, discount_id: 5, discount_price: 0, net_amount: 5000,
+      random_id: 'r-m2', location_id: 46, user_id: 7,
+    }).then((rows) => expect(rows).toEqual([]));
+  });
+
+  it('returns [] when the response has neither configurable rows nor a myarray row', () => {
+    mockResponse({ is_configurable: false });
+    return addServiceRow({
+      bundle_id: 100, discount_id: 5, discount_price: 0, net_amount: 5000,
+      random_id: 'r-m3', location_id: 46, user_id: 7,
+    }).then((rows) => expect(rows).toEqual([]));
   });
 
   it('returns N rows sharing the BUY anchor id as group_id for a configurable Buy/Get discount', () => {
@@ -299,6 +389,7 @@ describe('addServiceRow — configurable Buy/Get grouping', () => {
       random_id: 'r-2',
       location_id: 46,
       user_id: 7,
+      sold_by: 9,
     }).then((rows) => {
       expect(rows).toHaveLength(2);
       expect(rows[0].config_group_id).toBe(8001);
@@ -306,6 +397,11 @@ describe('addServiceRow — configurable Buy/Get grouping', () => {
       // configurable_group_id mirrors the same id — both fields are
       // populated so consumers reading either name still grouping.
       expect(rows[1].configurable_group_id).toBe(8001);
+      // Each row keeps ITS OWN service id (the GET row is a different
+      // service than the BUY anchor / the picked bundle_id).
+      expect(rows[1].service_id).toBe(201);
+      // The seller rides along on every row of the group.
+      expect(rows[0].sold_by).toBe(9);
     });
   });
 
@@ -422,15 +518,21 @@ describe('fetchPlanEditData — children reshape and sold-by extraction', () => 
         tax_including_price: 9997.5,
         tax_price: 1453,
         tax_exclusive_price: 8545,
-        is_consumed: false,
+        // Numeric flag straight off the DB column — the reshape must
+        // coerce it to a real boolean for the `=== true` consumers.
+        is_consumed: 1,
         sold_by: { id: 7, name: 'Dr. Huma Akram Baig' },
       },
     ]);
 
     return fetchPlanEditData(47439).then((data) => {
+      expect(
+        String((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]),
+      ).toBe('/api/plans/edit/47439');
       expect(data.packagebundles).toHaveLength(1);
       expect(data.packagebundles[0].children).toHaveLength(1);
       expect(data.packagebundles[0].children?.[0].name).toBe('Aqualyx - Double chin 2ml');
+      expect(data.packagebundles[0].children?.[0].is_consumed).toBe(true);
       // The User-shaped sold_by must surface as the operator's name.
       // The earlier `soldBy` (camelCase) lookup always read undefined
       // and every Sold-by cell rendered "—" even when the DB had a
@@ -548,9 +650,9 @@ describe('fetchPlanEditData — children reshape and sold-by extraction', () => 
 
   it('does NOT bubble consumption_order when the bundle has no config_group_id (non-configurable rows stay clean)', () => {
     // Non-configurable rows must NOT show the queue-position chip —
-    // the order field on a regular plan-subtype service row is
-    // always 0 in the DB and surfacing it would be misleading
-    // ("1st" on a row that has no order requirement).
+    // even when dirty legacy data left a non-zero order on the child
+    // row, a bundle outside a configurable group has no queue and
+    // surfacing "2nd" on it would be misleading.
     mockEditData([
       {
         service_id: 56,
@@ -559,7 +661,7 @@ describe('fetchPlanEditData — children reshape and sold-by extraction', () => 
         tax_price: 146,
         tax_exclusive_price: 854,
         is_consumed: false,
-        consumption_order: 0,
+        consumption_order: 2,
         sold_by: null,
       },
     ]);
@@ -567,6 +669,73 @@ describe('fetchPlanEditData — children reshape and sold-by extraction', () => 
     return fetchPlanEditData(47439).then((data) => {
       expect(data.packagebundles[0].consumption_order).toBe(0);
     });
+  });
+
+  it('keeps consumption_order 0 when a configurable bundle has no children to bubble from', () => {
+    // Defensive: a configurable group whose packageservice rows are
+    // missing (draft/legacy data) must not crash the reshape — it
+    // just has no queue position to show.
+    mockEditData([], { config_group_id: 8001 });
+
+    return fetchPlanEditData(47439).then((data) => {
+      expect(data.packagebundles[0].consumption_order).toBe(0);
+    });
+  });
+});
+
+/**
+ * Endpoint-family routing: the bundle subtype talks to the legacy
+ * `getserviceinfo`/`getdiscountinfo` family, the plan subtype to the
+ * `*_for_plan` twins. Hitting the wrong family doesn't error — it
+ * silently returns `net_amount: 0` and the staged row shows
+ * Net=0/Tax=0/Total=0 (the exact bug that motivated the split).
+ * The full query string is pinned too: the backend reads these
+ * params positionally-by-name off the query, and a dropped
+ * patient_id silently kills membership-discount filtering.
+ */
+describe('info-path routing — bundle vs plan endpoint families', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+    sessionStorage.clear();
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ success: true, status: true, message: 'ok', data: {}, errors: [] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const calledUrl = (n: number) =>
+    String((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[n][0]);
+
+  it('fetchServiceInfo routes by subtype and carries the full query string', async () => {
+    await fetchServiceInfo({ service_id: 56, location_id: 46, patient_id: 34, subtype: 'bundle' });
+    await fetchServiceInfo({ service_id: 56, location_id: 46, patient_id: 34 });
+
+    expect(calledUrl(0)).toBe('/api/packages/getserviceinfo?service_id=56&location_id=46&patient_id=34');
+    expect(calledUrl(1)).toBe('/api/packages/getserviceinfo_for_plan?service_id=56&location_id=46&patient_id=34');
+  });
+
+  it('fetchDiscountInfo routes by subtype and carries the full query string', async () => {
+    await fetchDiscountInfo({ service_id: 10, discount_id: 99, patient_id: 1, location_id: 3, subtype: 'bundle' });
+    await fetchDiscountInfo({ service_id: 10, discount_id: 99, patient_id: 1, location_id: 3 });
+
+    expect(calledUrl(0)).toBe('/api/packages/getdiscountinfo?service_id=10&discount_id=99&patient_id=1&location_id=3');
+    expect(calledUrl(1)).toBe('/api/packages/getdiscountinfo_for_plan?service_id=10&discount_id=99&patient_id=1&location_id=3');
+  });
+
+  it('fetchCustomDiscountInfo routes by subtype and carries the operator-entered value', async () => {
+    await fetchCustomDiscountInfo({ service_id: 10, discount_id: 99, discount_value: 20, discount_type: 'Percentage', patient_id: 1, location_id: 3, subtype: 'bundle' });
+    await fetchCustomDiscountInfo({ service_id: 10, discount_id: 99, discount_value: 20, discount_type: 'Percentage', patient_id: 1, location_id: 3 });
+
+    expect(calledUrl(0)).toBe('/api/packages/getdiscountinfo_custom?service_id=10&discount_id=99&discount_value=20&discount_type=Percentage&patient_id=1&location_id=3');
+    expect(calledUrl(1)).toBe('/api/packages/getdiscountinfocustom_for_plan?service_id=10&discount_id=99&discount_value=20&discount_type=Percentage&patient_id=1&location_id=3');
   });
 });
 
@@ -695,13 +864,23 @@ describe('GET-mutate cleanup — staging + update use POST, not GET', () => {
     const [url, init] = lastCall();
     expect(init.method).toBe('POST');
     expect(url).toBe('/api/packages/savepackages_service_for_plan'); // no `?...`
-    expect(JSON.parse(init.body)).toMatchObject({ service_id: 100, net_amount: 5000, random_id: 'r-1' });
+    // The controller reads via $request->all() with the LEGACY field
+    // names/sentinels — '' for "no discount", string-typed flags. A
+    // renamed/retyped field silently stages a wrong row.
+    expect(JSON.parse(init.body)).toMatchObject({
+      service_id: 100,
+      net_amount: 5000,
+      random_id: 'r-1',
+      discount_id: '',
+      is_exclusive: '0',
+      package_total: '0',
+    });
   });
 
   it('updatePlan POSTs (no GET-mutate) with package_bundles in the body', async () => {
     mockOk({ status: true });
 
-    await updatePlan({
+    const res = await updatePlan({
       random_id: 'r-2', patient_id: 1, location_id: 46, appointment_id: '5.A',
       total: '5000', package_bundles: [11, 12],
     });
@@ -710,6 +889,9 @@ describe('GET-mutate cleanup — staging + update use POST, not GET', () => {
     expect(init.method).toBe('POST');
     expect(url).toBe('/api/packages/updatepackages'); // no `?...`
     expect(JSON.parse(init.body)).toMatchObject({ package_bundles: [11, 12], random_id: 'r-2' });
+    // raw mode: the caller reads top-level status/message off the legacy
+    // body verbatim — an envelope unwrap here would lose them.
+    expect(res.message).toBe('ok');
   });
 });
 
@@ -730,7 +912,7 @@ describe('savePlan — stable idempotency key', () => {
       }),
     );
 
-    await savePlan({
+    const res = await savePlan({
       random_id: 'ABC123',
       patient_id: 1,
       location_id: 3,
@@ -739,6 +921,14 @@ describe('savePlan — stable idempotency key', () => {
       total: '1000',
       package_bundles: [10],
     });
+
+    // Wire shape: the legacy savepackages endpoint, read RAW — the body
+    // carries status/package_id at the top level (no data envelope), so
+    // an unwrap here would lose the new plan's id.
+    expect(
+      String((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]),
+    ).toBe('/api/packages/savepackages');
+    expect(res).toEqual({ status: true, package_id: 1 });
 
     const headers = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1]
       .headers as Record<string, string>;

@@ -1,3 +1,4 @@
+// test-sync: no-subject — behaviour-scoped test (covers a feature flow, not one source file)
 import { describe, expect, it } from 'vitest';
 import { membershipBadge } from './patients';
 

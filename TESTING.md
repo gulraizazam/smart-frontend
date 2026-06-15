@@ -51,6 +51,10 @@ through it). Layer 5 is what turns "tests exist" into "tests are *good*".
 
 Deterministic. Find your change on the left; write what's on the right.
 
+<!-- TESTING-SYNC:BEGIN -- shared cross-repo test contract: byte-identical in ../backend/TESTING.md, enforced by scripts/check-guidelines-sync.sh. Edit BOTH. -->
+**Extend before create — the anti-bloat rule.** If a test file for the subject already exists, new or changed behaviour goes into **that file** — *update* the existing case when behaviour changed (the old expectation is now wrong), *add* a focused new case when behaviour is new (never overload one test with two behaviours). A brand-new test file needs a reason: a genuinely new subject or behaviour area with no existing home — so before creating one, search for the tests already covering that subject and extend them. **Never two test files pinning the same behaviour** — duplicate pins double the maintenance and rot in parallel.
+<!-- TESTING-SYNC:END -->
+
 ### Frontend (SPA)
 
 | You changed… | You owe… | Lives in |

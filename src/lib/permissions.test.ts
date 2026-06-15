@@ -110,7 +110,20 @@ describe('usePermissions', () => {
     expect(result.current.isSuperAdmin).toBe(false);
     expect(result.current.has('cashflow.manage')).toBe(true);
     expect(result.current.has('cashflow.expense.view')).toBe(false);
+    expect(result.current.hasAny(['cashflow.manage', 'nope'])).toBe(true);
+    expect(result.current.hasAny(['nope', 'also.nope'])).toBe(false);
     expect(result.current.list).toEqual(['cashflow.manage']);
+  });
+
+  it('denies every gate (without crashing) when no user is signed in at all', () => {
+    // Logged-out / session-expired render: `user` is null, so the hook
+    // must survive the optional chains and land on deny-by-default.
+    useAuthMock.mockReturnValue({ user: null });
+    const { result } = renderHook(() => usePermissions());
+    expect(result.current.isSuperAdmin).toBe(false);
+    expect(result.current.has('any_gate')).toBe(false);
+    expect(result.current.hasAny(['a', 'b'])).toBe(false);
+    expect(result.current.list).toBeUndefined();
   });
 
   it('denies every gate when permissions list is missing (deny-by-default)', () => {

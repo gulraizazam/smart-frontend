@@ -1,3 +1,4 @@
+// test-sync: no-subject — behaviour-scoped test (covers a feature flow, not one source file)
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

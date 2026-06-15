@@ -1,3 +1,4 @@
+// test-sync: no-subject — behaviour-scoped test (covers a feature flow, not one source file)
 import { describe, it, expect } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 
