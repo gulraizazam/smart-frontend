@@ -485,6 +485,14 @@ export function useMarkConversationRead() {
   });
 }
 
+/** Show the customer a "typing…" indicator while an agent composes. Fire-and-
+ *  forget — it auto-clears after ~25s or when we send. */
+export function useWhatsappTyping(conversationId: number) {
+  return useMutation({
+    mutationFn: () => api.post(`/api/whatsapp/conversations/${conversationId}/typing`),
+  });
+}
+
 /** Re-flag a conversation as unread (a manual "come back to this" marker). */
 export function useMarkConversationUnread() {
   const qc = useQueryClient();

@@ -52,6 +52,7 @@ import {
   useWhatsappReply,
   useWhatsappReplyMedia,
   useWhatsappThread,
+  useWhatsappTyping,
   windowRemainingLabel,
   type CannedReply,
   type ConversationFilter,
@@ -970,6 +971,20 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
   const [caption, setCaption] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Ping the customer-facing "typing…" indicator while composing — throttled to
+  // once per 10s (the indicator lasts ~25s, so this keeps it alive without
+  // hammering the API).
+  const typing = useWhatsappTyping(conversation.id);
+  const lastTypingRef = useRef(0);
+  const onDraftChange = (value: string) => {
+    setDraft(value.slice(0, MAX_MESSAGE_LENGTH));
+    const now = Date.now();
+    if (value.trim() && now - lastTypingRef.current > 10_000) {
+      lastTypingRef.current = now;
+      typing.mutate();
+    }
+  };
+
   if (conversation.opted_out) {
     return (
       <div className="flex shrink-0 items-center gap-2 border-t border-hairline bg-surface px-4 py-3 text-12p5 text-danger">
@@ -1093,7 +1108,7 @@ function ReplyComposer({ conversation }: { conversation: WhatsappConversation })
     >
       <textarea
         value={draft}
-        onChange={(e) => setDraft(e.target.value.slice(0, MAX_MESSAGE_LENGTH))}
+        onChange={(e) => onDraftChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
