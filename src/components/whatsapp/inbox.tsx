@@ -11,7 +11,7 @@
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, SendHorizonal, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -33,6 +33,7 @@ import {
   useAddNote,
   useAssignConversation,
   useCannedReplies,
+  useUpdateCannedReply,
   useCreateCannedReply,
   useDeleteCannedReply,
   useDeleteNote,
@@ -51,6 +52,7 @@ import {
   useWhatsappReplyMedia,
   useWhatsappThread,
   windowRemainingLabel,
+  type CannedReply,
   type ConversationFilter,
   type QualityRating,
   type WhatsappConversation,
@@ -415,14 +417,49 @@ function ResolveControl({ conversation }: { conversation: WhatsappConversation }
 function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
   const list = useCannedReplies(true);
   const create = useCreateCannedReply();
+  const update = useUpdateCannedReply();
   const remove = useDeleteCannedReply();
-  const [adding, setAdding] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const replies = list.data ?? [];
+  const saving = create.isPending || update.isPending;
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditingId(null);
+    setTitle('');
+    setBody('');
+  };
+  const openAdd = () => {
+    setEditingId(null);
+    setTitle('');
+    setBody('');
+    setFormOpen(true);
+  };
+  const openEdit = (r: CannedReply) => {
+    setEditingId(r.id);
+    setTitle(r.title);
+    setBody(r.body);
+    setFormOpen(true);
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const t = title.trim();
+    const b = body.trim();
+    if (!t || !b) return;
+    const opts = {
+      onSuccess: () => closeForm(),
+      onError: (err: unknown) => toast.error(err instanceof Error ? err.message : 'Could not save'),
+    };
+    if (editingId != null) update.mutate({ id: editingId, title: t, body: b }, opts);
+    else create.mutate({ title: t, body: b }, opts);
+  };
 
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => !open && closeForm()}>
       <PopoverTrigger asChild>
         <Button type="button" variant="ghost" size="icon" aria-label="Canned replies">
           <MessageSquareText className="size-4" aria-hidden />
@@ -444,6 +481,14 @@ function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
                   </PopoverClose>
                   <button
                     type="button"
+                    onClick={() => openEdit(r)}
+                    aria-label={`Edit ${r.title}`}
+                    className="mt-0.5 shrink-0 text-fg-subtle hover:text-brand-blue"
+                  >
+                    <Pencil className="size-3.5" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => remove.mutate(r.id)}
                     aria-label={`Delete ${r.title}`}
                     className="mt-0.5 shrink-0 text-fg-subtle hover:text-danger"
@@ -455,25 +500,8 @@ function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
             </ul>
           )}
         </div>
-        {adding ? (
-          <form
-            className="space-y-2 border-t border-hairline p-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!title.trim() || !body.trim()) return;
-              create.mutate(
-                { title: title.trim(), body: body.trim() },
-                {
-                  onSuccess: () => {
-                    setTitle('');
-                    setBody('');
-                    setAdding(false);
-                  },
-                  onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not save'),
-                },
-              );
-            }}
-          >
+        {formOpen ? (
+          <form className="space-y-2 border-t border-hairline p-3" onSubmit={submit}>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -490,18 +518,18 @@ function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
               className="w-full resize-none rounded-lg border border-hairline bg-surface px-2 py-1 text-12 text-fg focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
             />
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
+              <Button type="button" variant="ghost" size="sm" onClick={closeForm}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm" disabled={create.isPending || !title.trim() || !body.trim()}>
-                Save
+              <Button type="submit" size="sm" disabled={saving || !title.trim() || !body.trim()}>
+                {editingId != null ? 'Update' : 'Save'}
               </Button>
             </div>
           </form>
         ) : (
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            onClick={openAdd}
             className="flex w-full items-center gap-1.5 border-t border-hairline px-3 py-2 text-12 font-medium text-brand-blue hover:bg-surface"
           >
             <Plus className="size-3.5" aria-hidden /> Add canned reply

@@ -17,6 +17,7 @@ const {
   retryMutateMock,
   cannedListMock,
   cannedCreateMock,
+  cannedUpdateMock,
   cannedDeleteMock,
   tagsListMock,
   tagConvMock,
@@ -42,6 +43,7 @@ const {
   retryMutateMock: vi.fn(),
   cannedListMock: vi.fn(() => ({ data: [] as unknown[] })),
   cannedCreateMock: vi.fn(),
+  cannedUpdateMock: vi.fn(),
   cannedDeleteMock: vi.fn(),
   tagsListMock: vi.fn(() => ({ data: [] as unknown[] })),
   tagConvMock: vi.fn(),
@@ -93,6 +95,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
     useCannedReplies: () => cannedListMock(),
     useCreateCannedReply: () => ({ mutate: cannedCreateMock, isPending: false }),
+    useUpdateCannedReply: () => ({ mutate: cannedUpdateMock, isPending: false }),
     useDeleteCannedReply: () => ({ mutate: cannedDeleteMock, isPending: false }),
     useTags: () => tagsListMock(),
     useTagConversation: () => ({ mutate: tagConvMock }),
@@ -595,6 +598,29 @@ describe('WhatsAppInbox', () => {
     await user.click(await screen.findByText('Prices'));
 
     expect(screen.getByRole('textbox', { name: 'Reply message' })).toHaveValue('Our prices are great');
+  });
+
+  it('edits a canned reply — opens a pre-filled form and saves the update', async () => {
+    cannedListMock.mockReturnValue({ data: [{ id: 1, title: 'Prices', body: 'Our prices are great' }] });
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message()]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: 'Canned replies' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Prices' }));
+
+    // The form is pre-filled with the existing reply.
+    const titleInput = screen.getByRole('textbox', { name: 'Canned reply title' });
+    expect(titleInput).toHaveValue('Prices');
+    const bodyInput = screen.getByRole('textbox', { name: 'Canned reply text' });
+    await user.clear(bodyInput);
+    await user.type(bodyInput, 'Our prices are very competitive');
+    await user.click(screen.getByRole('button', { name: 'Update' }));
+
+    expect(cannedUpdateMock).toHaveBeenCalledWith(
+      { id: 1, title: 'Prices', body: 'Our prices are very competitive' },
+      expect.anything(),
+    );
   });
 
   it('attaches a photo and sends it with a caption', async () => {
