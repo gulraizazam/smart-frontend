@@ -350,6 +350,15 @@ export function useCreateCannedReply() {
   });
 }
 
+export function useUpdateCannedReply() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title, body }: { id: number; title: string; body: string }) =>
+      api.put<CannedReply>(`/api/whatsapp/canned-replies/${id}`, { title, body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['whatsapp', 'canned-replies'] }),
+  });
+}
+
 export function useDeleteCannedReply() {
   const qc = useQueryClient();
   return useMutation({

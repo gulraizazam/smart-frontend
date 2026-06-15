@@ -9,6 +9,7 @@ import {
   useAssignConversation,
   useCannedReplies,
   useCreateCannedReply,
+  useUpdateCannedReply,
   useDeleteCannedReply,
   useMarkConversationRead,
   useResolveConversation,
@@ -34,6 +35,7 @@ vi.mock('@/lib/api', async (importActual) => {
     api: {
       get: vi.fn().mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, total: 0 } }),
       post: vi.fn().mockResolvedValue({}),
+      put: vi.fn().mockResolvedValue({}),
       delete: vi.fn().mockResolvedValue({}),
     },
   };
@@ -279,6 +281,10 @@ describe('wire contracts', () => {
     const create = renderHook(() => useCreateCannedReply(), { wrapper });
     await create.result.current.mutateAsync({ title: 'Hours', body: '10–10' });
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/canned-replies', { title: 'Hours', body: '10–10' });
+
+    const edit = renderHook(() => useUpdateCannedReply(), { wrapper });
+    await edit.result.current.mutateAsync({ id: 5, title: 'Open hours', body: '10am–10pm' });
+    expect(api.put).toHaveBeenCalledWith('/api/whatsapp/canned-replies/5', { title: 'Open hours', body: '10am–10pm' });
 
     const del = renderHook(() => useDeleteCannedReply(), { wrapper });
     await del.result.current.mutateAsync(5);
