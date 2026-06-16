@@ -9,6 +9,7 @@ import { AuthProvider } from '@/lib/auth';
 import { RequireAuth } from '@/lib/require-auth';
 import { Shell } from '@/components/shell/shell';
 import { AppErrorBoundary } from '@/components/shell/app-error-boundary';
+import { RouteErrorBoundary } from '@/components/shell/route-error-boundary';
 import { initMonitoring, wrapCreateBrowserRouter } from '@/lib/monitoring';
 import LoginPage from '@/routes/login';
 import './styles/globals.css';
@@ -124,6 +125,13 @@ const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 // the tree renders so the global error/rejection handlers catch first-paint errors.
 initMonitoring();
 
+// NOTE: stale-chunk recovery (a deploy replacing hashed route chunks under an
+// open tab) is handled by a single path — the RouteErrorBoundary errorElement
+// below, with AppErrorBoundary as the outer net. We deliberately do NOT add a
+// `vite:preloadError` listener: Vite's default re-throw already surfaces the
+// failed import to those boundaries, and a second listener-driven reload only
+// races them (showing a "reload" prompt while a reload is already in flight).
+
 const router = wrapCreateBrowserRouter(createBrowserRouter)([
   { path: '/login', element: <LoginPage /> },
   // Forgot/reset are public so an unauthenticated user from a reset
@@ -174,6 +182,10 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
         <Shell />
       </RequireAuth>
     ),
+    // Catch lazy-route chunk-load failures (stale chunk after a deploy) across
+    // every app page and reload to the new build, instead of React Router's
+    // raw error screen. See RouteErrorBoundary / chunk-error.ts.
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'leads', element: <LeadsPage /> },

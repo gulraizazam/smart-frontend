@@ -6,11 +6,25 @@ import { AppErrorBoundary } from './app-error-boundary';
 const captureError = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/monitoring', () => ({ captureError }));
 
+// Spy on the reload helper but keep the real isChunkLoadError detection.
+const reloadForStaleChunk = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/chunk-error', async (orig) => ({
+  ...(await orig<typeof import('@/lib/chunk-error')>()),
+  reloadForStaleChunk,
+}));
+
 const Boom = (): ReactNode => {
   throw new Error('kaboom');
 };
 
-beforeEach(() => captureError.mockClear());
+const ChunkBoom = (): ReactNode => {
+  throw new Error('Failed to fetch dynamically imported module: /assets/plans-Dm74PFMZ.js');
+};
+
+beforeEach(() => {
+  captureError.mockClear();
+  reloadForStaleChunk.mockClear();
+});
 
 describe('AppErrorBoundary', () => {
   it('reports a caught render error to monitoring and shows the fallback', () => {
@@ -27,6 +41,19 @@ describe('AppErrorBoundary', () => {
       expect.any(Error),
       expect.objectContaining({ componentStack: expect.anything() }),
     );
+    spy.mockRestore();
+  });
+
+  it('auto-reloads (not the generic error path) when a child throws a stale-chunk error', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <AppErrorBoundary>
+        <ChunkBoom />
+      </AppErrorBoundary>,
+    );
+    expect(reloadForStaleChunk).toHaveBeenCalledTimes(1);
+    expect(captureError).not.toHaveBeenCalled(); // chunk path skips error reporting
+    expect(screen.getByText('Update available')).toBeInTheDocument();
     spy.mockRestore();
   });
 
