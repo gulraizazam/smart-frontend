@@ -164,7 +164,7 @@ export function WhatsAppInbox() {
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search name or number…"
+                placeholder="Search name, number, or message…"
                 aria-label="Search conversations"
                 className="min-w-0 flex-1 bg-transparent text-13 text-fg placeholder:text-fg-subtle focus:outline-none"
               />
