@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { captureError } from '@/lib/monitoring';
+import { isChunkLoadError, reloadForStaleChunk } from '@/lib/chunk-error';
 
 /**
  * Top-level error boundary. Two failure modes worth catching here:
@@ -29,6 +30,12 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
+    // A stale-chunk error that escaped the router (e.g. a lazy import outside a
+    // route) — auto-reload to the new build, same as RouteErrorBoundary.
+    if (isChunkLoadError(error)) {
+      reloadForStaleChunk();
+      return;
+    }
     // Report to Sentry (no-op until initMonitoring runs with a DSN).
     captureError(error, { componentStack: info.componentStack });
     // Local dev: the dev overlay already shows the stack, so we don't double-log.
@@ -50,11 +57,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
     const { error } = this.state;
     if (!error) return this.props.children;
 
-    const isChunkLoad =
-      error.name === 'ChunkLoadError' ||
-      /Loading chunk \d+ failed|Failed to fetch dynamically imported module/i.test(
-        error.message,
-      );
+    const isChunkLoad = isChunkLoadError(error);
 
     return (
       <div

@@ -9,6 +9,8 @@ import { AuthProvider } from '@/lib/auth';
 import { RequireAuth } from '@/lib/require-auth';
 import { Shell } from '@/components/shell/shell';
 import { AppErrorBoundary } from '@/components/shell/app-error-boundary';
+import { RouteErrorBoundary } from '@/components/shell/route-error-boundary';
+import { reloadForStaleChunk } from '@/lib/chunk-error';
 import { initMonitoring, wrapCreateBrowserRouter } from '@/lib/monitoring';
 import LoginPage from '@/routes/login';
 import './styles/globals.css';
@@ -124,6 +126,15 @@ const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 // the tree renders so the global error/rejection handlers catch first-paint errors.
 initMonitoring();
 
+// A lazily-imported route chunk failed to load — almost always a stale chunk
+// after a deploy (its hashed filename was replaced). Reload once to pick up the
+// new build. Fires before the import rejection becomes a route error, so it
+// recovers even on routes/preloads the RouteErrorBoundary wouldn't catch.
+window.addEventListener('vite:preloadError', (event: Event) => {
+  event.preventDefault();
+  reloadForStaleChunk();
+});
+
 const router = wrapCreateBrowserRouter(createBrowserRouter)([
   { path: '/login', element: <LoginPage /> },
   // Forgot/reset are public so an unauthenticated user from a reset
@@ -174,6 +185,10 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
         <Shell />
       </RequireAuth>
     ),
+    // Catch lazy-route chunk-load failures (stale chunk after a deploy) across
+    // every app page and reload to the new build, instead of React Router's
+    // raw error screen. See RouteErrorBoundary / chunk-error.ts.
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'leads', element: <LeadsPage /> },
