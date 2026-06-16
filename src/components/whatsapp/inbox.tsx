@@ -37,7 +37,6 @@ import {
   useCreateCannedReply,
   useDeleteCannedReply,
   useDeleteNote,
-  useDeleteTag,
   useMarkConversationRead,
   useMarkConversationUnread,
   useNotes,
@@ -606,7 +605,6 @@ function CannedReplies({ onInsert }: { onInsert: (body: string) => void }) {
 /** Apply/remove tags on a conversation; create/delete tag definitions inline. */
 function TagPicker({ conversation }: { conversation: WhatsappConversation }) {
   const tags = useTags(true);
-  const deleteTag = useDeleteTag();
   const tagConv = useTagConversation(conversation.id);
   const untagConv = useUntagConversation(conversation.id);
 
@@ -628,25 +626,16 @@ function TagPicker({ conversation }: { conversation: WhatsappConversation }) {
             allTags.map((t) => {
               const on = applied.has(t.id);
               return (
-                <div key={t.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-surface">
-                  <button
-                    type="button"
-                    onClick={() => (on ? untagConv.mutate(t.id) : tagConv.mutate(t.id))}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  >
-                    <Check className={cn('size-3.5 shrink-0 text-brand-blue', on ? 'opacity-100' : 'opacity-0')} aria-hidden />
-                    <Badge variant={t.color}>{t.name}</Badge>
-                    {t.is_muting && <span className="text-11 text-fg-subtle">mutes</span>}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete tag ${t.name}`}
-                    onClick={() => deleteTag.mutate(t.id)}
-                    className="shrink-0 text-fg-subtle hover:text-danger"
-                  >
-                    <X className="size-3" aria-hidden />
-                  </button>
-                </div>
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => (on ? untagConv.mutate(t.id) : tagConv.mutate(t.id))}
+                  className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface"
+                >
+                  <Check className={cn('size-3.5 shrink-0 text-brand-blue', on ? 'opacity-100' : 'opacity-0')} aria-hidden />
+                  <Badge variant={t.color}>{t.name}</Badge>
+                  {t.is_muting && <span className="text-11 text-fg-subtle">mutes</span>}
+                </button>
               );
             })
           )}

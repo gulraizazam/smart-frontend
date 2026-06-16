@@ -427,17 +427,6 @@ export function useCreateTag() {
   });
 }
 
-export function useDeleteTag() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => api.delete(`/api/whatsapp/tags/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['whatsapp', 'tags'] });
-      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
-    },
-  });
-}
-
 /** Apply a tag to a conversation. */
 export function useTagConversation(conversationId: number) {
   const qc = useQueryClient();
