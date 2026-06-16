@@ -160,8 +160,11 @@ rm -f /tmp/crm3-dist.tgz
 # ---- Post-deploy verification ----------------------------------------------
 say "Verify"
 gate="$(http "$CRM3_URL/")"
-echo "   $CRM3_URL/ -> $gate (want 401 = Basic-Auth gate preserved)"
-[ "$gate" = 401 ] || warn "gate not 401 - the server .htaccess may have been lost. Check immediately."
+# crm3 is public/live now (the old Basic-Auth "under construction" gate is gone),
+# so 200 is expected; a 401 just means a gate is back. Either is "up" — only an
+# unreachable site (000/5xx) signals the .htaccess (SPA rewrite) may be lost.
+echo "   $CRM3_URL/ -> $gate (200 public / 401 gated = SPA serving)"
+case "$gate" in 200|401) ;; *) warn "crm3 / -> $gate - the server .htaccess (SPA rewrite) may be lost. Check immediately." ;; esac
 if [ -n "${CRM3_GATE_AUTH:-}" ]; then
   now="$(live_commit)"
   [ "$now" = "$HEAD_SHORT" ] && echo "   live version.json commit = $now (matches deploy)" \

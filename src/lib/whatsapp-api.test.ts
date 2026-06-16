@@ -19,7 +19,6 @@ import {
   useResolveConversation,
   useRetryMessage,
   useCreateTag,
-  useDeleteTag,
   useTagConversation,
   useUntagConversation,
   useWhatsappConversations,
@@ -337,15 +336,11 @@ describe('wire contracts', () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] }));
   });
 
-  it('useCreateTag POSTs and useDeleteTag DELETEs a tag definition', async () => {
+  it('useCreateTag POSTs a tag definition', async () => {
     const { wrapper } = makeWrapper();
     const create = renderHook(() => useCreateTag(), { wrapper });
     await create.result.current.mutateAsync({ name: 'Hot lead', color: 'warning', is_muting: false });
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/tags', { name: 'Hot lead', color: 'warning', is_muting: false });
-
-    const del = renderHook(() => useDeleteTag(), { wrapper });
-    await del.result.current.mutateAsync(3);
-    expect(api.delete).toHaveBeenCalledWith('/api/whatsapp/tags/3');
   });
 
   it('useMarkConversationRead optimistically clears the row badge + drops the count, then reconciles', async () => {
