@@ -10,12 +10,18 @@ import { api } from '@/lib/api';
 
 export interface WhatsappMessage {
   id: number;
+  /** WhatsApp's message id — used to pin reactions onto their target bubble. */
+  wamid: string | null;
   direction: 'inbound' | 'outbound';
   type: string;
   body: string | null;
   status: string | null;
   /** Proxy URL for inbound media (image/voice/video/document); null for text. */
   media_url: string | null;
+  /** For a 'reaction' message, the wamid of the message it reacts to. */
+  reaction_to: string | null;
+  /** When this message quotes another (a reply), the quoted message's wamid. */
+  reply_to: string | null;
   created_at: string;
 }
 
@@ -76,6 +82,15 @@ interface ConversationListResponse {
 interface ThreadResponse {
   conversation: WhatsappConversation;
   messages: WhatsappMessage[];
+  /** True when older messages exist before this first page (latest 200). */
+  has_more: boolean;
+  /** Full message count in the conversation — drives the "X of Y" progress. */
+  total: number;
+}
+
+interface OlderMessagesResponse {
+  messages: WhatsappMessage[];
+  has_more: boolean;
 }
 
 /** Display name: matched patient's CRM name, else WhatsApp profile name, else the phone number. */
@@ -118,7 +133,14 @@ export function messageTimeLabel(createdAt: string): string {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
-export type ConversationFilter = 'all' | 'unread' | 'mine' | 'unassigned' | 'resolved' | 'muted';
+export type ConversationFilter =
+  | 'all'
+  | 'unread'
+  | 'mine'
+  | 'unassigned'
+  | 'resolved'
+  | 'muted'
+  | 'window_closed';
 
 export function useWhatsappConversations(filter: ConversationFilter, search = '') {
   return useInfiniteQuery({
@@ -157,6 +179,20 @@ export function useWhatsappThread(conversationId: number | null) {
     // Reopening a chat viewed seconds ago serves cached messages instantly
     // instead of flashing a spinner while the 10s poll refetches.
     staleTime: 5_000,
+  });
+}
+
+/**
+ * Fetch one page of OLDER messages (the 50 before `before`, the oldest message
+ * currently shown). The thread query keeps polling the latest 200; the caller
+ * accumulates these older pages alongside it.
+ */
+export function useLoadOlderMessages(conversationId: number) {
+  return useMutation({
+    mutationFn: (before: number) =>
+      api.get<OlderMessagesResponse>(
+        `/api/whatsapp/conversations/${conversationId}/older?before=${before}`,
+      ),
   });
 }
 
@@ -234,20 +270,26 @@ function patchThread(
 export function useWhatsappReply(conversationId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (message: string) =>
-      api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply`, { message }),
+    mutationFn: ({ message, replyToWamid }: { message: string; replyToWamid?: string }) =>
+      api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/reply`, {
+        message,
+        ...(replyToWamid ? { reply_to_wamid: replyToWamid } : {}),
+      }),
     // Optimistic: show the bubble instantly instead of waiting for the POST +
     // a thread refetch (two round-trips on a slow link).
-    onMutate: async (message) => {
+    onMutate: async ({ message, replyToWamid }) => {
       await qc.cancelQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
       const tempId = -Date.now();
       const temp: WhatsappMessage = {
         id: tempId,
+        wamid: null,
         direction: 'outbound',
         type: 'text',
         body: message,
         status: 'sending',
         media_url: null,
+        reaction_to: null,
+        reply_to: replyToWamid ?? null,
         created_at: new Date().toISOString(),
       };
       const previous = patchThread(qc, conversationId, (m) => [...m, temp]);
@@ -490,6 +532,22 @@ export function useMarkConversationRead() {
 export function useWhatsappTyping(conversationId: number) {
   return useMutation({
     mutationFn: () => api.post(`/api/whatsapp/conversations/${conversationId}/typing`),
+  });
+}
+
+/** React to one of the customer's messages with an emoji (an agent 👍). */
+export function useWhatsappReact(conversationId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ wamid, emoji }: { wamid: string; emoji: string }) =>
+      api.post<WhatsappMessage>(`/api/whatsapp/conversations/${conversationId}/react`, {
+        wamid,
+        emoji,
+      }),
+    // Append the stored reaction so it pins onto the target bubble immediately.
+    onSuccess: (data) => {
+      patchThread(qc, conversationId, (m) => [...m, data]);
+    },
   });
 }
 

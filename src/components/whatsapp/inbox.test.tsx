@@ -12,6 +12,8 @@ const {
   replyMutateMock,
   replyMediaMutateMock,
   typingMutateMock,
+  reactMutateMock,
+  loadOlderMutateMock,
   markReadMutateMock,
   markUnreadMutateMock,
   assignMutateMock,
@@ -40,6 +42,8 @@ const {
   replyMutateMock: vi.fn(),
   replyMediaMutateMock: vi.fn(),
   typingMutateMock: vi.fn(),
+  reactMutateMock: vi.fn(),
+  loadOlderMutateMock: vi.fn(),
   markReadMutateMock: vi.fn(),
   markUnreadMutateMock: vi.fn(),
   assignMutateMock: vi.fn(),
@@ -93,6 +97,8 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useWhatsappThread: threadMock,
     useWhatsappReply: () => ({ mutate: replyMutateMock, isPending: false }),
     useWhatsappTyping: () => ({ mutate: typingMutateMock }),
+    useWhatsappReact: () => ({ mutate: reactMutateMock, isPending: false }),
+    useLoadOlderMessages: () => ({ mutate: loadOlderMutateMock, isPending: false }),
     useWhatsappReplyMedia: () => ({ mutate: replyMediaMutateMock, isPending: false }),
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
     useMarkConversationUnread: () => ({ mutate: markUnreadMutateMock, isPending: false }),
@@ -133,11 +139,14 @@ import { WhatsAppInbox } from './inbox';
 function message(overrides: Partial<WhatsappMessage> = {}): WhatsappMessage {
   return {
     id: 1,
+    wamid: `wamid.${overrides.id ?? 1}`,
     direction: 'inbound',
     type: 'text',
     body: 'Hello, I want to book a consultation',
     status: 'received',
     media_url: null,
+    reaction_to: null,
+    reply_to: null,
     created_at: '2026-06-10 11:00:00',
     ...overrides,
   };
@@ -178,11 +187,15 @@ function infinite(conversations: WhatsappConversation[], lastPage = 1) {
   };
 }
 
-function renderInbox(conversations: WhatsappConversation[], messages: WhatsappMessage[] = []) {
+function renderInbox(
+  conversations: WhatsappConversation[],
+  messages: WhatsappMessage[] = [],
+  threadExtra: { has_more?: boolean; total?: number } = {},
+) {
   conversationsMock.mockReturnValue(infinite(conversations));
   threadMock.mockReturnValue({
     data: conversations.length
-      ? { conversation: conversations[0], messages }
+      ? { conversation: conversations[0], messages, has_more: false, total: messages.length, ...threadExtra }
       : undefined,
     isPending: false,
   });
@@ -253,7 +266,7 @@ describe('WhatsAppInbox', () => {
     await user.type(box, '  See you at 5pm  {Enter}');
 
     expect(replyMutateMock).toHaveBeenCalledTimes(1);
-    expect(replyMutateMock.mock.calls[0][0]).toBe('See you at 5pm');
+    expect(replyMutateMock.mock.calls[0][0]).toEqual({ message: 'See you at 5pm', replyToWamid: undefined });
   });
 
   it('pings the typing indicator when the agent starts composing', async () => {
@@ -338,28 +351,127 @@ describe('WhatsAppInbox', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('renders a customer reaction as the emoji, not a literal "[reaction]"', async () => {
+  it('pins a customer reaction onto its target bubble, not as a separate line', async () => {
     const user = userEvent.setup();
     renderInbox(
       [conversation({ unread_count: 0 })],
-      [message({ id: 7, type: 'reaction', body: '👍🏻' })],
+      [
+        message({ id: 1, body: 'Hello there' }),
+        message({ id: 7, type: 'reaction', body: '👍🏻', reaction_to: 'wamid.1' }),
+      ],
     );
     await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
 
-    expect(screen.getByText(/Reacted/)).toBeInTheDocument();
+    // The emoji shows pinned on the bubble; the old "Reacted …" line is gone and
+    // the reaction never renders as its own "[reaction]" bubble.
     expect(screen.getByText('👍🏻')).toBeInTheDocument();
+    expect(screen.queryByText(/Reacted/)).not.toBeInTheDocument();
     expect(screen.queryByText('[reaction]')).not.toBeInTheDocument();
+    expect(screen.getByText('Hello there')).toBeInTheDocument();
   });
 
-  it('renders a removed reaction as "Removed a reaction"', async () => {
+  it('shows nothing pinned when the customer removed their reaction', async () => {
     const user = userEvent.setup();
     renderInbox(
       [conversation({ unread_count: 0 })],
-      [message({ id: 8, type: 'reaction', body: null })],
+      [
+        message({ id: 1, body: 'Hello there' }),
+        message({ id: 8, type: 'reaction', body: null, reaction_to: 'wamid.1' }),
+      ],
     );
     await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
 
-    expect(screen.getByText('Removed a reaction')).toBeInTheDocument();
+    expect(screen.queryByText('Removed a reaction')).not.toBeInTheDocument();
+    expect(screen.getByText('Hello there')).toBeInTheDocument();
+  });
+
+  it('reacting to a customer message sends the emoji with its target wamid', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message({ id: 1, body: 'Hello there' })]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: /React to this message/ }));
+    await user.click(screen.getByRole('button', { name: '👍' }));
+
+    expect(reactMutateMock).toHaveBeenCalledTimes(1);
+    expect(reactMutateMock.mock.calls[0][0]).toEqual({ wamid: 'wamid.1', emoji: '👍' });
+  });
+
+  it('renders a reply with the quoted message snippet', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [
+        message({ id: 1, body: 'Do you have weekend slots?' }),
+        message({ id: 2, direction: 'outbound', body: 'Yes, Saturday 3pm', reply_to: 'wamid.1' }),
+      ],
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByText('Yes, Saturday 3pm')).toBeInTheDocument();
+    // The quoted original appears twice: its own bubble + the reply's snippet.
+    expect(screen.getAllByText('Do you have weekend slots?').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('replying to a bubble quotes it and sends reply_to_wamid', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message({ id: 1, body: 'Original' })]);
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: /Reply to this message/ }));
+    // The composer shows the quoted chip.
+    expect(screen.getByText(/Replying to customer/)).toBeInTheDocument();
+
+    const box = screen.getByRole('textbox', { name: 'Reply message' });
+    await user.type(box, 'Sure!{Enter}');
+
+    expect(replyMutateMock).toHaveBeenCalledTimes(1);
+    expect(replyMutateMock.mock.calls[0][0]).toEqual({ message: 'Sure!', replyToWamid: 'wamid.1' });
+  });
+
+  it('shows the load-older control with "showing X of Y" when more messages exist', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 200, body: 'Latest message' })],
+      { has_more: true, total: 240 },
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByRole('button', { name: /Load older messages/ })).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 of 240')).toBeInTheDocument();
+  });
+
+  it('loading older messages requests the page before the oldest shown', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 200, body: 'Latest message' })],
+      { has_more: true, total: 240 },
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: /Load older messages/ }));
+
+    expect(loadOlderMutateMock).toHaveBeenCalledTimes(1);
+    expect(loadOlderMutateMock.mock.calls[0][0]).toBe(200); // the oldest message's id
+  });
+
+  it('hides the load-older control when there are no older messages', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message({ id: 1 })], { has_more: false, total: 1 });
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.queryByRole('button', { name: /Load older messages/ })).not.toBeInTheDocument();
+  });
+
+  it('the "Window closed" filter queries window-closed chats', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation()]);
+
+    await user.click(screen.getByRole('button', { name: 'Window closed' }));
+
+    expect(conversationsMock).toHaveBeenLastCalledWith('window_closed', '');
   });
 
   it('renders an inbound image attachment fetched through the authenticated api', async () => {

@@ -14,6 +14,8 @@ import {
   useMarkConversationRead,
   useMarkConversationUnread,
   useWhatsappTyping,
+  useWhatsappReact,
+  useLoadOlderMessages,
   useResolveConversation,
   useRetryMessage,
   useCreateTag,
@@ -122,6 +124,17 @@ describe('wire contracts', () => {
     );
   });
 
+  it('useWhatsappConversations sends the window_closed filter', async () => {
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappConversations('window_closed'), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith(
+      '/api/whatsapp/conversations?window_closed=1',
+      expect.objectContaining({ raw: true }),
+    );
+  });
+
   it('useWhatsappConversations fetches the next page when more pages exist', async () => {
     (api.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       data: [], meta: { current_page: 1, last_page: 2, total: 60 },
@@ -180,13 +193,14 @@ describe('wire contracts', () => {
     const { wrapper, spy, qc } = makeWrapper();
     qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
     vi.mocked(api.post).mockResolvedValueOnce({
-      id: 55, direction: 'outbound', type: 'text', body: 'On our way!', status: 'accepted', media_url: null, created_at: '2026-06-15 12:00:00',
+      id: 55, wamid: 'wamid.55', direction: 'outbound', type: 'text', body: 'On our way!', status: 'accepted', media_url: null, reaction_to: null, reply_to: null, created_at: '2026-06-15 12:00:00',
     });
 
     const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
-    await result.current.mutateAsync('On our way!');
+    await result.current.mutateAsync({ message: 'On our way!' });
 
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/reply', { message: 'On our way!' });
+    // (no reply_to_wamid key when it's a plain reply)
     // The real message from the response lands in the thread cache directly.
     await waitFor(() => {
       const thread = qc.getQueryData(['whatsapp', 'thread', 7]) as { messages: Array<{ id: number }> };
@@ -203,10 +217,27 @@ describe('wire contracts', () => {
     vi.mocked(api.post).mockRejectedValueOnce(new Error('boom'));
 
     const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
-    await result.current.mutateAsync('On our way!').catch(() => {});
+    await result.current.mutateAsync({ message: 'On our way!' }).catch(() => {});
 
     const thread = qc.getQueryData(['whatsapp', 'thread', 7]) as { messages: unknown[] };
     expect(thread.messages).toHaveLength(0); // optimistic insert rolled back
+  });
+
+  it('useWhatsappReply passes reply_to_wamid when quoting a message', async () => {
+    const { wrapper, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
+    vi.mocked(api.post).mockResolvedValueOnce({
+      id: 56, wamid: 'wamid.56', direction: 'outbound', type: 'text', body: 'Yes, 5pm', status: 'accepted',
+      media_url: null, reaction_to: null, reply_to: 'wamid.IN9', created_at: '2026-06-15 12:00:00',
+    });
+
+    const { result } = renderHook(() => useWhatsappReply(7), { wrapper });
+    await result.current.mutateAsync({ message: 'Yes, 5pm', replyToWamid: 'wamid.IN9' });
+
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/reply', {
+      message: 'Yes, 5pm',
+      reply_to_wamid: 'wamid.IN9',
+    });
   });
 
   it('useWhatsappUnreadCount GETs the count endpoint and exposes the latest inbound summary', async () => {
@@ -233,8 +264,8 @@ describe('wire contracts', () => {
     const { wrapper, spy, qc } = makeWrapper();
     qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
     vi.mocked(api.post).mockResolvedValueOnce({
-      id: 77, direction: 'outbound', type: 'image', body: 'June offers', status: 'accepted',
-      media_url: '/api/whatsapp/conversations/7/media/77', created_at: '2026-06-15 12:00:00',
+      id: 77, wamid: 'wamid.77', direction: 'outbound', type: 'image', body: 'June offers', status: 'accepted',
+      media_url: '/api/whatsapp/conversations/7/media/77', reaction_to: null, reply_to: null, created_at: '2026-06-15 12:00:00',
     });
 
     const { result } = renderHook(() => useWhatsappReplyMedia(7), { wrapper });
@@ -342,6 +373,35 @@ describe('wire contracts', () => {
     const { result } = renderHook(() => useWhatsappTyping(7), { wrapper });
     await result.current.mutateAsync();
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/typing');
+  });
+
+  it('useLoadOlderMessages GETs the older page before a cursor', async () => {
+    const { wrapper } = makeWrapper();
+    vi.mocked(api.get).mockResolvedValueOnce({ messages: [], has_more: false });
+    const { result } = renderHook(() => useLoadOlderMessages(7), { wrapper });
+    await result.current.mutateAsync(200);
+    expect(api.get).toHaveBeenCalledWith('/api/whatsapp/conversations/7/older?before=200');
+  });
+
+  it('useWhatsappReact POSTs the emoji + target wamid and appends the reaction to the thread', async () => {
+    const { wrapper, qc } = makeWrapper();
+    qc.setQueryData(['whatsapp', 'thread', 7], { conversation: { id: 7 }, messages: [] });
+    vi.mocked(api.post).mockResolvedValueOnce({
+      id: 99, wamid: 'wamid.R1', direction: 'outbound', type: 'reaction', body: '👍',
+      status: 'accepted', media_url: null, reaction_to: 'wamid.IN1', created_at: '2026-06-15 12:00:00',
+    });
+
+    const { result } = renderHook(() => useWhatsappReact(7), { wrapper });
+    await result.current.mutateAsync({ wamid: 'wamid.IN1', emoji: '👍' });
+
+    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/react', {
+      wamid: 'wamid.IN1',
+      emoji: '👍',
+    });
+    await waitFor(() => {
+      const thread = qc.getQueryData(['whatsapp', 'thread', 7]) as { messages: { id: number }[] };
+      expect(thread.messages.map((m) => m.id)).toContain(99);
+    });
   });
 
   it('useMarkConversationUnread optimistically re-flags the row + bumps the count', async () => {
