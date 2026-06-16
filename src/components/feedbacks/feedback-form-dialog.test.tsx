@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 
 /**
  * Pins the edit flow of the Doctor Ratings feedback dialog: editing a row
- * PUTs BOTH the rating and the comment (the backend update was extended to
- * persist the comment too), and confirms with a success toast.
+ * PUTs the rating only — the comment box was removed (it went unused across
+ * every recorded feedback) — and confirms with a success toast.
  */
 
 const { getMock, postMock, putMock, toastSuccess, toastError } = vi.hoisted(() => ({
@@ -72,18 +72,19 @@ afterEach(() => {
 });
 
 describe('FeedbackFormDialog (edit)', () => {
-  it('PUTs the new rating and comment, then toasts success', async () => {
+  it('PUTs the new rating only (no comment field), then toasts success', async () => {
     putMock.mockResolvedValue({});
 
     renderWithClient(<FeedbackFormDialog mode="edit" open feedback={row} onOpenChange={() => {}} />);
 
-    // Prefilled comment is editable; change it and bump the rating to 9.
+    // The comment box was removed — only the rating is editable.
+    expect(screen.queryByLabelText('Comment')).toBeNull();
+
     fireEvent.click(screen.getByRole('radio', { name: '9 of 10' }));
-    fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'new comment' } });
     fireEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     await waitFor(() =>
-      expect(putMock).toHaveBeenCalledWith('/api/feedbacks/42', { rating: 9, comment: 'new comment' }),
+      expect(putMock).toHaveBeenCalledWith('/api/feedbacks/42', { rating: 9 }),
     );
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Feedback updated.'));
   });
