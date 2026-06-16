@@ -79,6 +79,10 @@ export default function TaxCalculationReportPage() {
   // hundreds), so it takes a while. Track in-flight state to show a spinner
   // + "please wait" toast so the operator knows it kicked off.
   const [zipPending, setZipPending] = useState(false);
+  // The Excel export packs the whole month (summary + every invoice + patient
+  // distribution) into one workbook, so it's heavy too — same in-flight
+  // treatment as the ZIP, otherwise the button just looks frozen.
+  const [excelPending, setExcelPending] = useState(false);
   const filters = useQuery({
     queryKey: ['reports', 'general-sales', 'filters'] as const,
     queryFn: ({ signal }) => fetchGeneralSalesFilters(signal),
@@ -126,10 +130,24 @@ export default function TaxCalculationReportPage() {
     maxInvoicesPerDay >= 1 &&
     maxInvoicesPerDay <= 10;
   const downloadExcel = () => {
-    if (!canSubmit) return;
-    downloadBlob('POST', '/api/invoices/export-exempt', toBody(params)).catch((e) =>
-      toast.error((e as ApiError).message || 'Could not export Excel'),
+    if (!canSubmit || excelPending) return;
+    setExcelPending(true);
+    // Persistent "please wait" toast while the server builds the workbook;
+    // dismissed once the download starts or fails.
+    const pendingToastId = toast.info(
+      'Preparing your Excel export — this can take a moment for large date ranges. Please wait, the download will start automatically.',
+      120000,
     );
+    downloadBlob('POST', '/api/invoices/export-exempt', toBody(params))
+      .then(() => {
+        toast.dismiss(pendingToastId);
+        toast.success('Excel exported.');
+      })
+      .catch((e) => {
+        toast.dismiss(pendingToastId);
+        toast.error((e as ApiError).message || 'Could not export Excel');
+      })
+      .finally(() => setExcelPending(false));
   };
   const downloadZip = () => {
     if (!canSubmit || zipPending) return;
@@ -259,11 +277,12 @@ export default function TaxCalculationReportPage() {
               type="button"
               size="sm"
               variant="secondary"
-              disabled={!canSubmit || !calc.data}
+              disabled={!canSubmit || !calc.data || excelPending}
               onClick={downloadExcel}
               title={calc.data ? 'Download Excel summary + invoices' : 'Run calculation first'}
             >
-              <FileSpreadsheet className="size-3.5" /> Excel
+              {excelPending ? <Spinner /> : <FileSpreadsheet className="size-3.5" />}
+              {excelPending ? 'Preparing…' : 'Excel'}
             </Button>
             <Button
               type="button"

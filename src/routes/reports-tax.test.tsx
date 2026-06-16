@@ -211,3 +211,24 @@ describe('Tax Calculation Report — invoice ZIP feedback', () => {
     );
   });
 });
+
+describe('Tax Calculation Report — Excel export feedback', () => {
+  it('shows a "please wait" toast and starts the download when Excel is clicked', async () => {
+    await renderAndCalculate();
+
+    await userEvent.click(screen.getByRole('button', { name: /excel/i }));
+
+    // The Excel export is heavy for big months, so the operator gets the same
+    // immediate "please wait" feedback as the ZIP rather than a frozen button…
+    expect(toast.info).toHaveBeenCalledWith(
+      expect.stringMatching(/please wait/i),
+      expect.any(Number),
+    );
+    // …and the export request is actually fired.
+    expect(downloadBlob).toHaveBeenCalledWith(
+      'POST',
+      '/api/invoices/export-exempt',
+      expect.anything(),
+    );
+  });
+});
