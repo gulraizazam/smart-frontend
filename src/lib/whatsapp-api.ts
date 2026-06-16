@@ -58,7 +58,6 @@ export interface WhatsappConversation {
   window_open: boolean;
   window_expires_at: string | null;
   opted_out: boolean;
-  resolved: boolean;
   tags: WhatsappTag[];
   /** True when a muting tag (e.g. Spam) is applied — hidden + silenced. */
   muted: boolean;
@@ -76,7 +75,13 @@ export interface WhatsappNote {
 
 interface ConversationListResponse {
   data: WhatsappConversation[];
-  meta: { current_page: number; last_page: number; total: number };
+  meta: {
+    current_page: number;
+    last_page: number;
+    total: number;
+    /** Count of closed-window chats (excl. Spam) — the "Window closed (N)" badge. */
+    window_closed_count?: number;
+  };
 }
 
 interface ThreadResponse {
@@ -138,7 +143,6 @@ export type ConversationFilter =
   | 'unread'
   | 'mine'
   | 'unassigned'
-  | 'resolved'
   | 'muted'
   | 'window_closed';
 
@@ -335,19 +339,6 @@ export function useAssignConversation(conversationId: number) {
       api.post<WhatsappConversation>(`/api/whatsapp/conversations/${conversationId}/assign`, {
         assigned_to_id: assignedToId,
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
-      qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });
-    },
-  });
-}
-
-/** Mark a conversation resolved/done (true) or reopen it (false). */
-export function useResolveConversation(conversationId: number) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (resolved: boolean) =>
-      api.post<WhatsappConversation>(`/api/whatsapp/conversations/${conversationId}/resolve`, { resolved }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['whatsapp', 'conversations'] });
       qc.invalidateQueries({ queryKey: ['whatsapp', 'thread', conversationId] });

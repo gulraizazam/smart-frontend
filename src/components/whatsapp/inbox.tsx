@@ -11,7 +11,7 @@
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, Reply, RotateCcw, Search, SendHorizonal, SmilePlus, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, CircleAlert, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, Reply, Search, SendHorizonal, SmilePlus, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -40,7 +40,6 @@ import {
   useMarkConversationRead,
   useMarkConversationUnread,
   useNotes,
-  useResolveConversation,
   useRetryMessage,
   useTagConversation,
   useTags,
@@ -67,14 +66,20 @@ import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 const MAX_MESSAGE_LENGTH = 4096;
 
-const FILTERS: { value: ConversationFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
+// "View" = the reply-window state (which inbox). "Active" is the default and
+// shows only chats we can still message; "Window closed" is everything past the
+// 24h window. These are a different axis from the triage lenses below, so they
+// render as their own group.
+const VIEW_FILTERS: { value: ConversationFilter; label: string }[] = [
+  { value: 'all', label: 'Active' },
+  { value: 'window_closed', label: 'Window closed' },
+];
+
+// "Filter" = triage lenses, applied across both window states.
+const LENS_FILTERS: { value: ConversationFilter; label: string }[] = [
   { value: 'unread', label: 'Unread' },
   { value: 'mine', label: 'Mine' },
   { value: 'unassigned', label: 'Unassigned' },
-  // Chats past the 24h reply window — can't message until the customer returns.
-  { value: 'window_closed', label: 'Window closed' },
-  { value: 'resolved', label: 'Resolved' },
   { value: 'muted', label: 'Spam' },
 ];
 
@@ -95,6 +100,42 @@ function NumberQualityBadge({ rating }: { rating: QualityRating | null }) {
   );
 }
 
+/** A single conversation-list filter pill, with an optional count chip. */
+function FilterPill({
+  label,
+  active,
+  onClick,
+  count,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  count?: number;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-12 font-medium transition-colors',
+        active ? 'bg-brand-blue text-white' : 'bg-surface text-fg-muted hover:text-fg',
+      )}
+    >
+      {label}
+      {count != null && count > 0 && (
+        <span
+          className={cn(
+            'nums-tabular rounded-full px-1.5 text-11',
+            active ? 'bg-white/20 text-white' : 'bg-elevated text-fg-subtle',
+          )}
+        >
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function WhatsAppInbox() {
   const { has } = usePermissions();
   const canReply = has('whatsapp.inbox.reply');
@@ -112,6 +153,7 @@ export function WhatsAppInbox() {
   // Derive once per data change, not on every poll-driven re-render.
   const conversations = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data]);
   const total = list.data?.pages[0]?.meta.total;
+  const windowClosedCount = list.data?.pages[0]?.meta.window_closed_count ?? 0;
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
   const webhookDown = health.data?.healthy === false;
 
@@ -169,22 +211,30 @@ export function WhatsAppInbox() {
               />
             </label>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline px-3 py-2.5">
-            {FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                onClick={() => setFilter(f.value)}
-                className={cn(
-                  'rounded-full px-3 py-1 text-12 font-medium transition-colors',
-                  filter === f.value
-                    ? 'bg-brand-blue text-white'
-                    : 'bg-surface text-fg-muted hover:text-fg',
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="flex shrink-0 flex-col gap-2 border-b border-hairline px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-0.5 w-11 shrink-0 text-11 font-medium uppercase tracking-wide text-fg-subtle">View</span>
+              {VIEW_FILTERS.map((f) => (
+                <FilterPill
+                  key={f.value}
+                  label={f.label}
+                  active={filter === f.value}
+                  onClick={() => setFilter(f.value)}
+                  count={f.value === 'window_closed' ? windowClosedCount : undefined}
+                />
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-0.5 w-11 shrink-0 text-11 font-medium uppercase tracking-wide text-fg-subtle">Filter</span>
+              {LENS_FILTERS.map((f) => (
+                <FilterPill
+                  key={f.value}
+                  label={f.label}
+                  active={filter === f.value}
+                  onClick={() => setFilter(f.value)}
+                />
+              ))}
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -196,9 +246,9 @@ export function WhatsAppInbox() {
                   ? 'No matches.'
                   : filter === 'unread'
                     ? 'No unread conversations.'
-                    : filter === 'resolved'
-                      ? 'No resolved conversations.'
-                      : 'No conversations yet.'}
+                    : filter === 'window_closed'
+                      ? 'No closed-window chats.'
+                      : 'No active conversations.'}
               </EmptyState>
             ) : (
               <ul>
@@ -291,7 +341,6 @@ const ConversationRow = memo(function ConversationRow({
             )}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-1">
-            {c.resolved && <Badge variant="success">Resolved</Badge>}
             {c.opted_out ? (
               <Badge variant="danger">Opted out</Badge>
             ) : c.window_open && windowLabel ? (
@@ -379,8 +428,6 @@ function ConversationThread({
           <NotesPicker conversation={conversation} />
           <AssignControl conversation={conversation} />
           <MarkUnreadControl conversation={conversation} />
-          <ResolveControl conversation={conversation} />
-          {conversation.resolved && <Badge variant="success">Resolved</Badge>}
           {conversation.opted_out ? (
             <Badge variant="danger">Opted out</Badge>
           ) : conversation.window_open ? (
@@ -444,7 +491,6 @@ function AssignControl({ conversation }: { conversation: WhatsappConversation })
   );
 }
 
-/** Mark a chat resolved/done or reopen it (triage). */
 /** Re-flag a conversation as unread so the team can come back to it later. */
 function MarkUnreadControl({ conversation }: { conversation: WhatsappConversation }) {
   const markUnread = useMarkConversationUnread();
@@ -457,19 +503,6 @@ function MarkUnreadControl({ conversation }: { conversation: WhatsappConversatio
       disabled={markUnread.isPending}
     >
       <Mail className="size-3.5" aria-hidden /> Mark unread
-    </Button>
-  );
-}
-
-function ResolveControl({ conversation }: { conversation: WhatsappConversation }) {
-  const resolve = useResolveConversation(conversation.id);
-  return conversation.resolved ? (
-    <Button type="button" variant="ghost" size="sm" onClick={() => resolve.mutate(false)} disabled={resolve.isPending}>
-      <RotateCcw className="size-3.5" aria-hidden /> Reopen
-    </Button>
-  ) : (
-    <Button type="button" variant="ghost" size="sm" onClick={() => resolve.mutate(true)} disabled={resolve.isPending}>
-      <CircleCheck className="size-3.5" aria-hidden /> Resolve
     </Button>
   );
 }
