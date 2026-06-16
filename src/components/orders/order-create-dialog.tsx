@@ -212,7 +212,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
 
   // Discount auto-fill — patient with active membership: 10%, employee: 20%,
   // otherwise hide the field entirely.
-  const hasActiveMembership = !!membership.data?.has_membership;
+  const hasActiveMembership = !!membership.data?.has_active_membership;
   const discountPct =
     soldTo === 'employee'
       ? EMPLOYEE_DISCOUNT_PCT
@@ -516,7 +516,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               {patient && hasActiveMembership && (
                 <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-cyan/10 px-2 py-0.5 text-11p5 text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/20">
                   <Crown className="size-3" />
-                  Active {membership.data?.membership?.type ?? 'member'} — {membership.data?.membership?.code}
+                  Active {membership.data?.membership_type ?? 'member'} — {membership.data?.membership_code}
                 </div>
               )}
             </div>

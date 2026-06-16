@@ -50,6 +50,15 @@ vi.mock('@/lib/plan-api', () => ({
 }));
 
 const storeOrderMock = vi.fn();
+// Membership-check result the dialog reads (OrderService::checkMembership shape).
+// Mutable so a test can flip the patient into an active member; reset in
+// beforeEach. Field names are the server's — `has_active_membership`, not
+// `has_membership`.
+let membershipData: {
+  has_active_membership: boolean;
+  membership_code?: string | null;
+  membership_type?: string | null;
+} = { has_active_membership: false };
 vi.mock('@/lib/orders-api', () => ({
   useStoreOrder: () => ({ mutateAsync: storeOrderMock, isPending: false }),
   useDoctorsWithFDM: () => ({ data: { users: [{ id: 10, name: 'Dr Test' }] }, isLoading: false }),
@@ -62,7 +71,7 @@ vi.mock('@/lib/orders-api', () => ({
     },
     isLoading: false,
   }),
-  useCheckMembership: () => ({ data: { has_membership: false } }),
+  useCheckMembership: () => ({ data: membershipData }),
 }));
 
 import { OrderCreateDialog } from './order-create-dialog';
@@ -91,6 +100,7 @@ beforeEach(() => {
   apiGetMock.mockReset();
   storeOrderMock.mockReset();
   storeOrderMock.mockResolvedValue(123);
+  membershipData = { has_active_membership: false };
   searchPatientsMock.mockResolvedValue([]);
   // Payment-mode lookup the dialog fires on open. The order form now reads the
   // login-gated GET /api/orders/getpaymentmodes (shape { payment_modes: [...] }),
@@ -198,5 +208,51 @@ describe('OrderCreateDialog — order-only patient creation', () => {
     expect(payload.patient_id).toBe(777);
     expect('name' in payload).toBe(false);
     expect('phone' in payload).toBe(false);
+  });
+});
+
+describe('OrderCreateDialog — active-membership discount', () => {
+  // Pins the membership-discount UX: a patient with an active membership gets
+  // the 10% auto-discount surfaced (badge + discount row) and sent in the
+  // payload. Reverting the field-name fix (reading `has_membership` instead of
+  // `has_active_membership`) drops the discount to 0 and fails this test.
+  it('surfaces the 10% membership discount and sends it for an active member', async () => {
+    membershipData = {
+      has_active_membership: true,
+      membership_code: 'GOLD-001',
+      membership_type: 'Gold Membership',
+    };
+    searchPatientsMock.mockResolvedValue([
+      { id: 777, name: 'Gold Pat', phone: '03009998888' },
+    ]);
+
+    const user = userEvent.setup();
+    render(wrap(<OrderCreateDialog open onOpenChange={() => {}} />));
+
+    await fillCommonOrderFields();
+
+    const search = screen.getByPlaceholderText(/Search by name or phone/i);
+    await act(async () => {
+      await user.type(search, 'Gold');
+    });
+    await waitFor(() => expect(screen.getByText('Gold Pat')).toBeInTheDocument());
+    await user.click(screen.getByText('Gold Pat'));
+
+    // Active-member badge names the tier from the server's membership_type.
+    expect(
+      screen.getByText(
+        (_, el) => el?.textContent === 'Active Gold Membership — GOLD-001',
+      ),
+    ).toBeInTheDocument();
+
+    // The auto-applied membership discount row shows 10%.
+    expect(screen.getByText(/Membership discount/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Create order/i }));
+
+    await waitFor(() => expect(storeOrderMock).toHaveBeenCalledTimes(1));
+    const payload = storeOrderMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.discount).toBe(10);
+    expect(payload.patient_id).toBe(777);
   });
 });

@@ -461,9 +461,18 @@ export const useCentreDoctors = makeLookup('/api/get-centre-doctors', 'orders-ce
 
 /* ────── Membership check ────── */
 
+// Shape mirrors OrderService::checkMembership (backend). Field names are the
+// server's — read `has_active_membership` (NOT `has_membership`) and the flat
+// `membership_*` fields, or the active-member badge + 10% discount preview
+// never render.
 export interface OrderMembershipCheck {
-  has_membership?: boolean;
-  membership?: { code: string; type?: string; end_date?: string } | null;
+  has_active_membership?: boolean;
+  membership_code?: string | null;
+  membership_status?: string | null;
+  membership_start_date?: string | null;
+  membership_end_date?: string | null;
+  membership_type_id?: number | null;
+  membership_type?: string | null;
   [key: string]: unknown;
 }
 
