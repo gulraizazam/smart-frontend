@@ -13,6 +13,7 @@ const {
   replyMediaMutateMock,
   typingMutateMock,
   reactMutateMock,
+  loadOlderMutateMock,
   markReadMutateMock,
   markUnreadMutateMock,
   assignMutateMock,
@@ -42,6 +43,7 @@ const {
   replyMediaMutateMock: vi.fn(),
   typingMutateMock: vi.fn(),
   reactMutateMock: vi.fn(),
+  loadOlderMutateMock: vi.fn(),
   markReadMutateMock: vi.fn(),
   markUnreadMutateMock: vi.fn(),
   assignMutateMock: vi.fn(),
@@ -96,6 +98,7 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useWhatsappReply: () => ({ mutate: replyMutateMock, isPending: false }),
     useWhatsappTyping: () => ({ mutate: typingMutateMock }),
     useWhatsappReact: () => ({ mutate: reactMutateMock, isPending: false }),
+    useLoadOlderMessages: () => ({ mutate: loadOlderMutateMock, isPending: false }),
     useWhatsappReplyMedia: () => ({ mutate: replyMediaMutateMock, isPending: false }),
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
     useMarkConversationUnread: () => ({ mutate: markUnreadMutateMock, isPending: false }),
@@ -184,11 +187,15 @@ function infinite(conversations: WhatsappConversation[], lastPage = 1) {
   };
 }
 
-function renderInbox(conversations: WhatsappConversation[], messages: WhatsappMessage[] = []) {
+function renderInbox(
+  conversations: WhatsappConversation[],
+  messages: WhatsappMessage[] = [],
+  threadExtra: { has_more?: boolean; total?: number } = {},
+) {
   conversationsMock.mockReturnValue(infinite(conversations));
   threadMock.mockReturnValue({
     data: conversations.length
-      ? { conversation: conversations[0], messages }
+      ? { conversation: conversations[0], messages, has_more: false, total: messages.length, ...threadExtra }
       : undefined,
     isPending: false,
   });
@@ -420,6 +427,42 @@ describe('WhatsAppInbox', () => {
 
     expect(replyMutateMock).toHaveBeenCalledTimes(1);
     expect(replyMutateMock.mock.calls[0][0]).toEqual({ message: 'Sure!', replyToWamid: 'wamid.1' });
+  });
+
+  it('shows the load-older control with "showing X of Y" when more messages exist', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 200, body: 'Latest message' })],
+      { has_more: true, total: 240 },
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.getByRole('button', { name: /Load older messages/ })).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 of 240')).toBeInTheDocument();
+  });
+
+  it('loading older messages requests the page before the oldest shown', async () => {
+    const user = userEvent.setup();
+    renderInbox(
+      [conversation({ unread_count: 0 })],
+      [message({ id: 200, body: 'Latest message' })],
+      { has_more: true, total: 240 },
+    );
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    await user.click(screen.getByRole('button', { name: /Load older messages/ }));
+
+    expect(loadOlderMutateMock).toHaveBeenCalledTimes(1);
+    expect(loadOlderMutateMock.mock.calls[0][0]).toBe(200); // the oldest message's id
+  });
+
+  it('hides the load-older control when there are no older messages', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation({ unread_count: 0 })], [message({ id: 1 })], { has_more: false, total: 1 });
+    await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
+
+    expect(screen.queryByRole('button', { name: /Load older messages/ })).not.toBeInTheDocument();
   });
 
   it('renders an inbound image attachment fetched through the authenticated api', async () => {

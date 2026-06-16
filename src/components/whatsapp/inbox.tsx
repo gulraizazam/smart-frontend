@@ -10,7 +10,7 @@
  * 24h service window is closed (no template path exists in v1 — free-tier +
  * reply-only by design), and replying is gated by `whatsapp.inbox.reply`.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ban, Bell, Check, CheckCheck, CircleAlert, CircleCheck, FileText, Lock, Mail, MessageCircle, MessageSquareText, Mic, Paperclip, Pencil, Plus, RefreshCw, Reply, RotateCcw, Search, SendHorizonal, SmilePlus, Square, StickyNote, Tag as TagIcon, Trash2, UserRound, X } from 'lucide-react';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AttachmentGalleryDialog } from '@/components/cashflow/attachment-gallery-dialog';
@@ -54,6 +54,7 @@ import {
   useWhatsappThread,
   useWhatsappTyping,
   useWhatsappReact,
+  useLoadOlderMessages,
   windowRemainingLabel,
   type CannedReply,
   type ConversationFilter,
@@ -321,10 +322,38 @@ function ConversationThread({
   canReply: boolean;
 }) {
   const thread = useWhatsappThread(conversation.id);
-  const messages = useMemo(() => thread.data?.messages ?? [], [thread.data]);
   // The message being quoted (a reply). Lives here so a bubble can set it and
   // the composer can consume it; resets per conversation (this view is keyed).
   const [replyTo, setReplyTo] = useState<WhatsappMessage | null>(null);
+
+  // Older pages loaded on demand. The thread query keeps polling the latest 200;
+  // these accumulate before them. olderHasMore tracks the last page's flag (null
+  // = not yet loaded, fall back to the thread's has_more).
+  const [older, setOlder] = useState<WhatsappMessage[]>([]);
+  const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
+  const loadOlder = useLoadOlderMessages(conversation.id);
+
+  const messages = useMemo(() => {
+    const latest = thread.data?.messages ?? [];
+    if (older.length === 0) return latest;
+    // Older are strictly before the latest page; dedupe defensively by id.
+    const latestIds = new Set(latest.map((m) => m.id));
+    return [...older.filter((m) => !latestIds.has(m.id)), ...latest];
+  }, [thread.data, older]);
+
+  const hasMoreOlder = olderHasMore ?? thread.data?.has_more ?? false;
+
+  const onLoadOlder = () => {
+    const oldestId = messages[0]?.id;
+    if (oldestId == null || oldestId < 0 || loadOlder.isPending) return;
+    loadOlder.mutate(oldestId, {
+      onSuccess: (res) => {
+        setOlder((prev) => [...res.messages, ...prev]);
+        setOlderHasMore(res.has_more);
+      },
+      onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not load older messages'),
+    });
+  };
 
   return (
     <>
@@ -335,7 +364,7 @@ function ConversationThread({
             {conversationTitle(conversation).replace('+', '').charAt(0).toUpperCase()}
           </AvatarFallback>
         </Avatar>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="truncate text-13 font-semibold text-fg">{conversationTitle(conversation)}</div>
           <div className="flex items-center gap-2 text-11 text-fg-subtle">
             <span>+{conversation.wa_id}</span>
@@ -369,6 +398,9 @@ function ConversationThread({
         loading={thread.isPending}
         conversationId={conversation.id}
         onQuote={canReply ? setReplyTo : undefined}
+        onLoadOlder={hasMoreOlder ? onLoadOlder : undefined}
+        loadingOlder={loadOlder.isPending}
+        total={thread.data?.total ?? messages.length}
       />
 
       {/* Composer */}
@@ -694,11 +726,19 @@ function MessageList({
   loading,
   conversationId,
   onQuote,
+  onLoadOlder,
+  loadingOlder,
+  total,
 }: {
   messages: WhatsappMessage[];
   loading: boolean;
   conversationId: number;
   onQuote?: (m: WhatsappMessage) => void;
+  /** Load the previous page of older messages; undefined when none remain. */
+  onLoadOlder?: () => void;
+  loadingOlder?: boolean;
+  /** Full conversation message count, for the "showing X of Y" progress. */
+  total?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -713,6 +753,21 @@ function MessageList({
 
   const last = messages.length ? messages[messages.length - 1] : null;
   const lastId = last?.id ?? null;
+  const firstId = messages.length ? messages[0].id : null;
+
+  // Keep the viewport anchored when OLDER messages are prepended (load-older),
+  // instead of jerking to the top: offset scrollTop by the height just added.
+  const prevFirstIdRef = useRef(firstId);
+  const prevScrollHeightRef = useRef(0);
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (prevFirstIdRef.current != null && firstId != null && firstId < prevFirstIdRef.current) {
+      el.scrollTop += el.scrollHeight - prevScrollHeightRef.current;
+    }
+    prevFirstIdRef.current = firstId;
+    prevScrollHeightRef.current = el.scrollHeight;
+  }, [firstId, messages.length]);
 
   // Scroll to the newest message only when the user was already at the bottom,
   // or when that newest message is their own send. Trigger on the last id (not
@@ -735,6 +790,23 @@ function MessageList({
 
   return (
     <div ref={containerRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto bg-surface px-4 py-3">
+      {onLoadOlder && (
+        <div className="flex flex-col items-center gap-1 pb-2">
+          <button
+            type="button"
+            onClick={onLoadOlder}
+            disabled={loadingOlder}
+            className="rounded-full border border-hairline bg-elevated px-3 py-1 text-12 font-medium text-fg-muted transition hover:text-fg disabled:opacity-50"
+          >
+            {loadingOlder ? 'Loading…' : 'Load older messages'}
+          </button>
+          {total != null && (
+            <span className="text-11 text-fg-subtle">
+              Showing {messages.length.toLocaleString()} of {total.toLocaleString()}
+            </span>
+          )}
+        </div>
+      )}
       {rows.map(({ m, day, showDay }) => (
         <div key={m.id}>
           {showDay && (

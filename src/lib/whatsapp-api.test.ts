@@ -15,6 +15,7 @@ import {
   useMarkConversationUnread,
   useWhatsappTyping,
   useWhatsappReact,
+  useLoadOlderMessages,
   useResolveConversation,
   useRetryMessage,
   useCreateTag,
@@ -361,6 +362,14 @@ describe('wire contracts', () => {
     const { result } = renderHook(() => useWhatsappTyping(7), { wrapper });
     await result.current.mutateAsync();
     expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/typing');
+  });
+
+  it('useLoadOlderMessages GETs the older page before a cursor', async () => {
+    const { wrapper } = makeWrapper();
+    vi.mocked(api.get).mockResolvedValueOnce({ messages: [], has_more: false });
+    const { result } = renderHook(() => useLoadOlderMessages(7), { wrapper });
+    await result.current.mutateAsync(200);
+    expect(api.get).toHaveBeenCalledWith('/api/whatsapp/conversations/7/older?before=200');
   });
 
   it('useWhatsappReact POSTs the emoji + target wamid and appends the reaction to the thread', async () => {

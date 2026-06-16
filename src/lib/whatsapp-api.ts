@@ -82,6 +82,15 @@ interface ConversationListResponse {
 interface ThreadResponse {
   conversation: WhatsappConversation;
   messages: WhatsappMessage[];
+  /** True when older messages exist before this first page (latest 200). */
+  has_more: boolean;
+  /** Full message count in the conversation — drives the "X of Y" progress. */
+  total: number;
+}
+
+interface OlderMessagesResponse {
+  messages: WhatsappMessage[];
+  has_more: boolean;
 }
 
 /** Display name: matched patient's CRM name, else WhatsApp profile name, else the phone number. */
@@ -163,6 +172,20 @@ export function useWhatsappThread(conversationId: number | null) {
     // Reopening a chat viewed seconds ago serves cached messages instantly
     // instead of flashing a spinner while the 10s poll refetches.
     staleTime: 5_000,
+  });
+}
+
+/**
+ * Fetch one page of OLDER messages (the 50 before `before`, the oldest message
+ * currently shown). The thread query keeps polling the latest 200; the caller
+ * accumulates these older pages alongside it.
+ */
+export function useLoadOlderMessages(conversationId: number) {
+  return useMutation({
+    mutationFn: (before: number) =>
+      api.get<OlderMessagesResponse>(
+        `/api/whatsapp/conversations/${conversationId}/older?before=${before}`,
+      ),
   });
 }
 
