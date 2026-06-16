@@ -35,6 +35,7 @@ export type SalesRow = {
   location_name: string;
   order_date: string | null;
   patient_id: number | null;
+  patient_phone: string | null;
   purchased_by: string;
   product_name: string;
   quantity: string;

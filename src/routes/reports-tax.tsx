@@ -40,8 +40,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
-import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
-const PERMISSION_GATE = 'operations_reports_operations_tax_calculation_report';
+import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+const PERMISSION_GATE = 'operations_reports_operations_tax_calculation_report';
 // Defaults mirror the legacy Blade form so an operator who is used to the
 // old report sees identical seed values.
 const DEFAULTS = {
@@ -50,7 +50,7 @@ const DEFAULTS = {
   consultationAmount: 1500 as const,
   taxPercent: 13,
   maxInvoicesPerDay: 2,
-};
+};
 function defaultDateRange(): { from: string; to: string } {
   const to = new Date();
   to.setDate(1);
@@ -62,10 +62,10 @@ function defaultDateRange(): { from: string; to: string } {
     from: from.toISOString().slice(0, 10),
     to: to.toISOString().slice(0, 10),
   };
-}
+}
 export default function TaxCalculationReportPage() {
   const { has } = usePermissions();
-  const canView = has(PERMISSION_GATE);
+  const canView = has(PERMISSION_GATE);
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
@@ -74,12 +74,16 @@ export default function TaxCalculationReportPage() {
   const [cashPercent, setCashPercent] = useState(DEFAULTS.cashPercent);
   const [consultationAmount, setConsultationAmount] = useState<1500 | 2000>(DEFAULTS.consultationAmount);
   const [taxPercent, setTaxPercent] = useState(DEFAULTS.taxPercent);
-  const [maxInvoicesPerDay, setMaxInvoicesPerDay] = useState(DEFAULTS.maxInvoicesPerDay);
+  const [maxInvoicesPerDay, setMaxInvoicesPerDay] = useState(DEFAULTS.maxInvoicesPerDay);
+  // The invoice ZIP is built server-side (one PDF per invoice — can be
+  // hundreds), so it takes a while. Track in-flight state to show a spinner
+  // + "please wait" toast so the operator knows it kicked off.
+  const [zipPending, setZipPending] = useState(false);
   const filters = useQuery({
     queryKey: ['reports', 'general-sales', 'filters'] as const,
     queryFn: ({ signal }) => fetchGeneralSalesFilters(signal),
     enabled: canView,
-  });
+  });
   const params: TaxCalculationParams = useMemo(
     () => ({
       date_range: buildLegacyDateRange(dateFrom, dateTo),
@@ -91,17 +95,17 @@ export default function TaxCalculationReportPage() {
       max_invoices_per_day: maxInvoicesPerDay,
     }),
     [dateFrom, dateTo, centreIds, bankTaxable, cashPercent, consultationAmount, taxPercent, maxInvoicesPerDay],
-  );
+  );
   const calc = useMutation({
     mutationFn: () => calculateTaxAmounts(params),
     onError: (err) => toast.error((err as ApiError).message || 'Could not calculate amounts'),
-  });
+  });
   // Reset previous results whenever inputs change so the operator never sees
   // stale numbers next to fresh filter values.
   useEffect(() => {
     calc.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateFrom, dateTo, centreIds, bankTaxable, cashPercent, consultationAmount, taxPercent, maxInvoicesPerDay]);
+  }, [dateFrom, dateTo, centreIds, bankTaxable, cashPercent, consultationAmount, taxPercent, maxInvoicesPerDay]);
   if (!canView) {
     return (
       <div className="mx-auto max-w-[800px] px-4 py-10 text-center">
@@ -111,7 +115,7 @@ export default function TaxCalculationReportPage() {
         </Card>
       </div>
     );
-  }
+  }
   const canSubmit =
     centreIds.length > 0 &&
     !!dateFrom &&
@@ -120,19 +124,33 @@ export default function TaxCalculationReportPage() {
     Number.isFinite(cashPercent) &&
     Number.isFinite(taxPercent) &&
     maxInvoicesPerDay >= 1 &&
-    maxInvoicesPerDay <= 10;
+    maxInvoicesPerDay <= 10;
   const downloadExcel = () => {
     if (!canSubmit) return;
     downloadBlob('POST', '/api/invoices/export-exempt', toBody(params)).catch((e) =>
       toast.error((e as ApiError).message || 'Could not export Excel'),
     );
-  };
+  };
   const downloadZip = () => {
-    if (!canSubmit) return;
-    downloadBlob('POST', '/api/invoices/download-invoices-zip', toBody(params)).catch((e) =>
-      toast.error((e as ApiError).message || 'Could not generate invoice ZIP'),
+    if (!canSubmit || zipPending) return;
+    setZipPending(true);
+    // Persistent "please wait" toast (long duration) while the server builds
+    // the PDFs; dismissed once the download starts or fails.
+    const pendingToastId = toast.info(
+      'Preparing your invoices ZIP — this can take a minute for large date ranges. Please wait, the download will start automatically.',
+      120000,
     );
-  };
+    downloadBlob('POST', '/api/invoices/download-invoices-zip', toBody(params))
+      .then(() => {
+        toast.dismiss(pendingToastId);
+        toast.success('Invoices ZIP downloaded.');
+      })
+      .catch((e) => {
+        toast.dismiss(pendingToastId);
+        toast.error((e as ApiError).message || 'Could not generate invoice ZIP');
+      })
+      .finally(() => setZipPending(false));
+  };
   const resetFilters = () => {
     const def = defaultDateRange();
     setDateFrom(def.from);
@@ -143,7 +161,7 @@ export default function TaxCalculationReportPage() {
     setConsultationAmount(DEFAULTS.consultationAmount);
     setTaxPercent(DEFAULTS.taxPercent);
     setMaxInvoicesPerDay(DEFAULTS.maxInvoicesPerDay);
-  };
+  };
   return (
     <div className="mx-auto max-w-[1500px] space-y-3 px-4 py-4 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -151,7 +169,7 @@ export default function TaxCalculationReportPage() {
         <p className="text-12p5 text-fg-subtle">
           Project exempt vs taxable invoice splits across the selected centres and date range.
         </p>
-      </div>
+      </div>
       {/* Filters */}
       <Card className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-2">
@@ -251,11 +269,12 @@ export default function TaxCalculationReportPage() {
               type="button"
               size="sm"
               variant="secondary"
-              disabled={!canSubmit || !calc.data}
+              disabled={!canSubmit || !calc.data || zipPending}
               onClick={downloadZip}
               title={calc.data ? 'Download all invoices as ZIP of PDFs' : 'Run calculation first'}
             >
-              <Download className="size-3.5" /> Invoice ZIP
+              {zipPending ? <Spinner /> : <Download className="size-3.5" />}
+              {zipPending ? 'Preparing…' : 'Invoice ZIP'}
             </Button>
             <Button
               size="sm"
@@ -271,18 +290,18 @@ export default function TaxCalculationReportPage() {
             Pick at least one centre to enable calculation.
           </p>
         )}
-      </Card>
+      </Card>
       {filters.error && (
         <ErrorBox>Couldn't load centre list: {(filters.error as Error).message}</ErrorBox>
-      )}
+      )}
       {/* Result */}
       <ResultPanel result={calc.data} isPending={calc.isPending} />
     </div>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Result panel — orchestrates all sub-cards from the calculation response.
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function ResultPanel({
   result,
   isPending,
@@ -310,16 +329,16 @@ function ResultPanel({
       <SummaryHero result={result} />
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <PaymentTotalsCard totals={result.totals} />
-        <PoolCard pool={result.pool} feasibility={result.feasibility} />
+        <PoolCard pool={result.pool} summary={result.summary} parameters={result.parameters} />
       </div>
       <CapacityCard capacity={result.capacity} parameters={result.parameters} />
       <PatientDistributionTable distribution={result.patient_distribution} />
     </div>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Hero — headline numbers from the final summary, plus achievability badge.
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function SummaryHero({ result }: { result: TaxCalculationResult }) {
   const { summary, feasibility, parameters, pool } = result;
   return (
@@ -340,24 +359,14 @@ function SummaryHero({ result }: { result: TaxCalculationResult }) {
           <HeroTile
             label="Exempt invoiced"
             value={formatCurrency(summary.total_exempt_invoiced)}
-            sub={`${summary.total_exempt_invoices.toLocaleString()} invoices · ${summary.exempt_percent}%`}
+            sub={`${summary.exempt_percent}% of pool`}
           />
-          <HeroTile
-            label="Taxable invoiced"
-            value={formatCurrency(summary.total_taxable_invoiced)}
-            sub={`${summary.total_taxable_invoices.toLocaleString()} invoices · ${summary.taxable_percent}%`}
-          />
+          <HeroTile label="Invoices" value={summary.total_invoices.toLocaleString()} />
         </div>
-        {!summary.verification.match && (
-          <div className="mt-3 flex items-center gap-2 rounded-md bg-warning/20 px-3 py-2 text-12 ring-1 ring-inset ring-warning/40">
-            <AlertTriangle className="size-3.5" />
-            Verification mismatch — pool {formatCurrency(summary.verification.pool_total)} vs sum {formatCurrency(summary.verification.sum)}.
-          </div>
-        )}
       </div>
     </div>
   );
-}
+}
 function HeroTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg bg-white/10 px-4 py-3 ring-1 ring-inset ring-white/10">
@@ -366,26 +375,26 @@ function HeroTile({ label, value, sub }: { label: string; value: string; sub?: s
       {sub && <div className="mt-0.5 text-11 text-white/75">{sub}</div>}
     </div>
   );
-}
+}
 function FeasibilityBadge({ feasibility }: { feasibility: TaxCalculationResult['feasibility'] }) {
   if (feasibility.is_achievable) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-11p5 font-semibold ring-1 ring-inset ring-white/20">
         <CheckCircle2 className="size-3.5" />
-        Target achievable · max {feasibility.max_possible_percent}%
+        Target achievable
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-danger/30 px-3 py-1 text-11p5 font-semibold ring-1 ring-inset ring-danger/50">
       <AlertTriangle className="size-3.5" />
-      Short by {formatCurrency(feasibility.shortfall)} · max {feasibility.max_possible_percent}%
+      Short by {formatCurrency(feasibility.shortfall)}
     </span>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Payment totals — Bank / Card / Cash with refunds and grand total.
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function PaymentTotalsCard({ totals }: { totals: TaxCalculationResult['totals'] }) {
   return (
     <Card className="overflow-hidden">
@@ -407,13 +416,12 @@ function PaymentTotalsCard({ totals }: { totals: TaxCalculationResult['totals'] 
           amount={-totals.refunds.total}
           count={totals.refunds.count}
           tone="negative"
-          sub={`Bank ${formatCurrency(totals.refunds.bank)} · Card ${formatCurrency(totals.refunds.card)} · Cash ${formatCurrency(totals.refunds.cash)}`}
         />
         <PaymentRow label="Grand total" amount={totals.grand_total} bold />
       </dl>
     </Card>
   );
-}
+}
 function PaymentRow({
   label,
   amount,
@@ -452,17 +460,22 @@ function PaymentRow({
       </div>
     </div>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Pool calculation + feasibility detail.
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function PoolCard({
   pool,
-  feasibility,
+  summary,
+  parameters,
 }: {
   pool: TaxCalculationResult['pool'];
-  feasibility: TaxCalculationResult['feasibility'];
+  summary: TaxCalculationResult['summary'];
+  parameters: TaxCalculationResult['parameters'];
 }) {
+  // "Tax to be paid" is derived the same way crm2's Blade does it:
+  // the actual taxable invoiced amount times the tax rate.
+  const taxToBePaid = (pool.actual_taxable_invoiced * parameters.tax_percent) / 100;
   return (
     <Card className="overflow-hidden">
       <header className="flex items-center gap-2 border-b border-hairline px-4 py-3">
@@ -476,27 +489,27 @@ function PoolCard({
           value={formatCurrency(pool.target_exempt)}
         />
         <KvRow
-          label={`Target taxable (${pool.taxable_percent}%)`}
-          value={formatCurrency(pool.target_taxable)}
+          label={`Achieved exempt (${summary.exempt_percent}%)`}
+          value={formatCurrency(summary.total_exempt_invoiced)}
         />
         <KvRow
-          label="Exempt range"
+          label={`Actual taxable invoiced (${summary.taxable_percent}%)`}
+          value={formatCurrency(pool.actual_taxable_invoiced)}
+        />
+        <KvRow
+          label={`Tax to be paid (${parameters.tax_percent}%)`}
+          value={formatCurrency(taxToBePaid)}
+        />
+        <KvRow
+          label="Target range"
           value={`${formatCurrency(pool.target_range.min)} – ${formatCurrency(pool.target_range.max)}`}
           sub={`${pool.target_range.min_percent}% – ${pool.target_range.max_percent}%`}
-        />
-        <KvRow
-          label="Max possible exempt"
-          value={formatCurrency(feasibility.max_possible_exempt)}
-          sub={`${feasibility.max_possible_percent}% of pool`}
-        />
-        <KvRow
-          label="Actual taxable invoiced"
-          value={formatCurrency(pool.actual_taxable_invoiced)}
+          bold
         />
       </dl>
     </Card>
   );
-}
+}
 function KvRow({
   label,
   value,
@@ -519,10 +532,10 @@ function KvRow({
       </div>
     </div>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Capacity card — working days + per-patient caps.
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function CapacityCard({
   capacity,
   parameters,
@@ -559,7 +572,7 @@ function CapacityCard({
       </div>
     </Card>
   );
-}
+}
 function CapacityCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md bg-surface/50 px-3 py-2 ring-1 ring-inset ring-hairline">
@@ -569,32 +582,21 @@ function CapacityCell({ label, value }: { label: string; value: string }) {
       <div className="mt-0.5 text-13 font-semibold tabular-nums text-fg">{value}</div>
     </div>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Patient distribution — sortable-ish table with category badges.
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function PatientDistributionTable({
   distribution,
 }: {
   distribution: TaxCalculationResult['patient_distribution'];
 }) {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState('');
   const filtered = useMemo(() => {
     const q = search.trim();
     if (!q) return distribution;
     return distribution.filter((p) => String(p.patient_id).includes(q));
-  }, [distribution, search]);
-  const totals = useMemo(() => {
-    let pool = 0;
-    let exempt = 0;
-    let taxable = 0;
-    for (const p of filtered) {
-      pool += p.pool_share;
-      exempt += p.exempt_amount;
-      taxable += p.taxable_amount;
-    }
-    return { pool, exempt, taxable };
-  }, [filtered]);
+  }, [distribution, search]);
   return (
     <Card className="overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
@@ -656,29 +658,10 @@ function PatientDistributionTable({
             </TableRow>
           ))}
         </TableBody>
-        {filtered.length > 0 && (
-          <tfoot>
-            <TableRow className="border-t border-hairline bg-surface/30">
-              <TableCell colSpan={2} className="py-2 pl-4 text-12 font-semibold uppercase tracking-wide text-fg-subtle">
-                Totals
-              </TableCell>
-              <TableCell className="text-end text-12p5 font-semibold tabular-nums text-fg">
-                {formatCurrency(totals.pool)}
-              </TableCell>
-              <TableCell />
-              <TableCell className="text-end text-12p5 font-semibold tabular-nums text-fg">
-                {formatCurrency(totals.exempt)}
-              </TableCell>
-              <TableCell className="pr-4 text-end text-12p5 font-semibold tabular-nums text-fg">
-                {formatCurrency(totals.taxable)}
-              </TableCell>
-            </TableRow>
-          </tfoot>
-        )}
       </Table>
     </Card>
   );
-}
+}
 function CategoryBadge({ category }: { category: 'capped' | 'medium' | 'small' }) {
   const tone =
     category === 'capped'
@@ -694,11 +677,11 @@ function CategoryBadge({ category }: { category: 'capped' | 'medium' | 'small' }
       {category}
     </Badge>
   );
-}
+}
 // ---------------------------------------------------------------------------
 // Filter primitives — local because the parameter style (small numeric
 // inputs and a selector) is unique to this report.
-// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 function NumberField({
   label,
   value,
@@ -736,7 +719,7 @@ function NumberField({
       />
     </label>
   );
-}
+}
 function SelectField({
   label,
   value,
@@ -764,4 +747,4 @@ function SelectField({
       </select>
     </label>
   );
-}
+}

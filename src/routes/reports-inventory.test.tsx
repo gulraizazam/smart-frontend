@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import type { ReactElement } from 'react';
 import { formatCurrency } from '@/lib/format';
 import type { DoctorSalesResponse, SalesResponse } from '@/lib/reports/inventory-api';
 import { DoctorSalesResult, SalesResult } from './reports-inventory';
@@ -23,6 +25,7 @@ function salesResponse(): SalesResponse {
         location_name: 'Lahore',
         order_date: '2026-06-01T10:00:00',
         patient_id: 1,
+        patient_phone: '03001234567',
         purchased_by: 'Ayesha',
         product_name: 'Serum',
         quantity: '1',
@@ -36,6 +39,9 @@ function salesResponse(): SalesResponse {
 }
 
 const noop = () => {};
+// SalesResult's patient cell renders a react-router <Link>, so renders need
+// a router context.
+const renderSales = (ui: ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
 const norm = (s: string | null | undefined) => (s ?? '').replace(/ /g, ' ').trim();
 const money = (n: number) => norm(formatCurrency(n));
 
@@ -53,7 +59,7 @@ function amountFor(dl: HTMLElement, label: string): string {
 
 describe('Inventory Sales report — payment breakdown', () => {
   it('renders Cash / Card / Bank transfer / Total from the server totals', () => {
-    const { container } = render(
+    const { container } = renderSales(
       <SalesResult data={salesResponse()} isPending={false} search="" setSearch={noop} />,
     );
     const dl = breakdown(container);
@@ -68,10 +74,19 @@ describe('Inventory Sales report — payment breakdown', () => {
     const resp = salesResponse();
     delete (resp.totals as { overall?: number }).overall;
 
-    const { container } = render(
+    const { container } = renderSales(
       <SalesResult data={resp} isPending={false} search="" setSearch={noop} />,
     );
     expect(amountFor(breakdown(container), 'Total')).toBe(money(6000));
+  });
+
+  it('shows the patient name, copyable C-id and phone in the patient column', () => {
+    renderSales(<SalesResult data={salesResponse()} isPending={false} search="" setSearch={noop} />);
+    // Name (links to the patient), the copyable C-id, and the phone (rendered
+    // by PatientCell → CopyableId + PhoneLink, both click-to-copy).
+    expect(screen.getByText('Ayesha')).toBeInTheDocument();
+    expect(screen.getByText(/C-1\b/)).toBeInTheDocument();
+    expect(screen.getAllByText(/03001234567/).length).toBeGreaterThan(0);
   });
 
   it('omits the breakdown when there are no rows', () => {
@@ -80,7 +95,7 @@ describe('Inventory Sales report — payment breakdown', () => {
       totals: { cash: 0, card: 0, bank_transfer: 0, overall: 0 },
       meta: { count: 0 },
     };
-    const { container } = render(
+    const { container } = renderSales(
       <SalesResult data={empty} isPending={false} search="" setSearch={noop} />,
     );
     expect(container.querySelector('dl')).toBeNull();
