@@ -474,7 +474,9 @@ export async function downloadBlob(
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') ?? '';
   const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
-  const resolved = filename ?? (match ? decodeURIComponent(match[1]) : 'download.bin');
+  const resolved =
+    filename ??
+    (match ? decodeURIComponent(match[1]) : `download${extensionForMime(blob.type)}`);
 
   const objectUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -485,6 +487,31 @@ export async function downloadBlob(
   a.remove();
   // Revoke after a tick so Safari has time to start the download.
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
+/**
+ * Pick a file extension from a response's MIME type for the download-name
+ * fallback. Only used when neither an explicit filename nor a readable
+ * `Content-Disposition` is available (e.g. a cross-origin export whose
+ * header the server didn't expose) — without it the browser saves an
+ * unopenable `download.bin` even though the bytes are a valid xlsx/pdf.
+ */
+function extensionForMime(mime: string): string {
+  const type = mime.split(';')[0].trim().toLowerCase();
+  switch (type) {
+    case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+      return '.xlsx';
+    case 'application/vnd.ms-excel':
+      return '.xls';
+    case 'application/pdf':
+      return '.pdf';
+    case 'text/csv':
+      return '.csv';
+    case 'application/zip':
+      return '.zip';
+    default:
+      return '.bin';
+  }
 }
 
 /**

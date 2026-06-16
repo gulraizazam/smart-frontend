@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { api, ApiError, tokenStore } from './api';
+import { api, ApiError, downloadBlob, tokenStore } from './api';
 
 describe('tokenStore', () => {
   beforeEach(() => {
@@ -194,6 +194,73 @@ describe('api client — cookie-mode CSRF recovery (419)', () => {
     fetchMock.mockResolvedValueOnce(json419());
     await expect(api.get('/api/treatments')).rejects.toBeInstanceOf(ApiError);
     expect(fetchMock).toHaveBeenCalledTimes(1); // no re-seed, no replay
+  });
+});
+
+describe('downloadBlob — filename resolution', () => {
+  let downloadName: string | undefined;
+  let clickSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    downloadName = undefined;
+    vi.stubGlobal('fetch', vi.fn());
+    // jsdom implements neither object URLs nor anchor-driven downloads.
+    URL.createObjectURL = vi.fn(() => 'blob:mock');
+    URL.revokeObjectURL = vi.fn();
+    clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadName = this.download;
+      });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clickSpy.mockRestore();
+  });
+
+  const mockFile = (mime: string, contentDisposition?: string) => {
+    const headers: Record<string, string> = { 'Content-Type': mime };
+    if (contentDisposition) headers['Content-Disposition'] = contentDisposition;
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new Response('file-bytes', { status: 200, headers }),
+    );
+  };
+
+  it('prefers an explicit filename argument over everything else', async () => {
+    mockFile('application/pdf', 'attachment; filename="server-name.pdf"');
+    await downloadBlob('GET', '/api/x/export', undefined, 'explicit.xlsx');
+    expect(downloadName).toBe('explicit.xlsx');
+  });
+
+  it('uses the Content-Disposition filename when no explicit name is given', async () => {
+    mockFile(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'attachment; filename="non-converted-report-2026-01-01-to-2026-02-01.xlsx"',
+    );
+    await downloadBlob('GET', '/api/reports/arrived-not-converted/export');
+    expect(downloadName).toBe('non-converted-report-2026-01-01-to-2026-02-01.xlsx');
+  });
+
+  it('derives .xlsx from the MIME type when Content-Disposition is unreadable (cross-origin)', async () => {
+    // No Content-Disposition header — mirrors a cross-origin export whose
+    // header the server never exposed. Must NOT become an unopenable .bin.
+    mockFile('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    await downloadBlob('GET', '/api/reports/arrived-not-converted/export');
+    expect(downloadName).toBe('download.xlsx');
+  });
+
+  it('derives .pdf from the MIME type when no filename is available', async () => {
+    mockFile('application/pdf');
+    await downloadBlob('GET', '/api/reports/arrived-not-converted/export');
+    expect(downloadName).toBe('download.pdf');
+  });
+
+  it('falls back to .bin only for an unknown content type', async () => {
+    mockFile('application/octet-stream');
+    await downloadBlob('GET', '/api/x/export');
+    expect(downloadName).toBe('download.bin');
   });
 });
 
