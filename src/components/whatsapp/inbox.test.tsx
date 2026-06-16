@@ -17,7 +17,6 @@ const {
   markReadMutateMock,
   markUnreadMutateMock,
   assignMutateMock,
-  resolveMutateMock,
   retryMutateMock,
   cannedListMock,
   cannedCreateMock,
@@ -46,7 +45,6 @@ const {
   markReadMutateMock: vi.fn(),
   markUnreadMutateMock: vi.fn(),
   assignMutateMock: vi.fn(),
-  resolveMutateMock: vi.fn(),
   retryMutateMock: vi.fn(),
   cannedListMock: vi.fn(() => ({ data: [] as unknown[] })),
   cannedCreateMock: vi.fn(),
@@ -101,7 +99,6 @@ vi.mock('@/lib/whatsapp-api', async (importActual) => {
     useMarkConversationRead: () => ({ mutate: markReadMutateMock }),
     useMarkConversationUnread: () => ({ mutate: markUnreadMutateMock, isPending: false }),
     useAssignConversation: () => ({ mutate: assignMutateMock, isPending: false }),
-    useResolveConversation: () => ({ mutate: resolveMutateMock, isPending: false }),
     useRetryMessage: () => ({ mutate: retryMutateMock, isPending: false }),
     useCannedReplies: () => cannedListMock(),
     useCreateCannedReply: () => ({ mutate: cannedCreateMock, isPending: false }),
@@ -160,7 +157,6 @@ function conversation(overrides: Partial<WhatsappConversation> = {}): WhatsappCo
     window_open: true,
     window_expires_at: '2026-06-11 11:00:00',
     opted_out: false,
-    resolved: false,
     tags: [],
     muted: false,
     patient: null,
@@ -172,10 +168,13 @@ function conversation(overrides: Partial<WhatsappConversation> = {}): WhatsappCo
   };
 }
 
-function infinite(conversations: WhatsappConversation[], lastPage = 1) {
+function infinite(conversations: WhatsappConversation[], lastPage = 1, windowClosedCount = 0) {
   return {
     data: {
-      pages: [{ data: conversations, meta: { current_page: 1, last_page: lastPage, total: conversations.length } }],
+      pages: [{
+        data: conversations,
+        meta: { current_page: 1, last_page: lastPage, total: conversations.length, window_closed_count: windowClosedCount },
+      }],
     },
     isPending: false,
     hasNextPage: lastPage > 1,
@@ -300,7 +299,7 @@ describe('WhatsAppInbox', () => {
   it('shows an empty state when there are no conversations', () => {
     renderInbox([]);
 
-    expect(screen.getByText('No conversations yet.')).toBeInTheDocument();
+    expect(screen.getByText('No active conversations.')).toBeInTheDocument();
   });
 
   it('shows the number quality rating in the header', () => {
@@ -560,20 +559,44 @@ describe('WhatsAppInbox', () => {
     expect(scrollSpy).toHaveBeenCalled();
   });
 
-  it('marks a conversation resolved and shows a Resolved badge when resolved', async () => {
+  it('separates window-state "View" pills from the triage "Filter" lenses', () => {
+    renderInbox([conversation()]);
+
+    // Two distinct labelled groups, not one flat row mixing the two concepts.
+    expect(screen.getByText('View')).toBeInTheDocument();
+    expect(screen.getByText('Filter')).toBeInTheDocument();
+
+    // View = reply-window state.
+    expect(screen.getByRole('button', { name: /^Active/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Window closed/ })).toBeInTheDocument();
+
+    // Filter = triage lenses.
+    expect(screen.getByRole('button', { name: 'Unread' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mine' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unassigned' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Spam' })).toBeInTheDocument();
+  });
+
+  it('shows the closed-window count on the "Window closed" pill', () => {
+    conversationsMock.mockReturnValue(infinite([conversation()], 1, 3));
+    render(<WhatsAppInbox />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter>{children}</MemoryRouter>
+        </QueryClientProvider>
+      ),
+    });
+
+    expect(screen.getByRole('button', { name: /Window closed/ })).toHaveTextContent('3');
+  });
+
+  it('no longer offers a Resolve / Resolved control', async () => {
     const user = userEvent.setup();
-    const { rerender } = renderInbox([conversation({ unread_count: 0 })], [message()]);
+    renderInbox([conversation({ unread_count: 0 })], [message()]);
     await user.click(screen.getByRole('button', { name: /Ayesha Khan/ }));
 
-    await user.click(screen.getByRole('button', { name: 'Resolve' }));
-    expect(resolveMutateMock).toHaveBeenCalledWith(true);
-
-    // A resolved conversation shows the badge + a Reopen action.
-    conversationsMock.mockReturnValue(infinite([conversation({ resolved: true, unread_count: 0 })]));
-    threadMock.mockReturnValue({ data: { conversation: conversation({ resolved: true }), messages: [message()] }, isPending: false });
-    rerender(<WhatsAppInbox />);
-    expect(screen.getAllByText('Resolved').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resolve/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/resolved/i)).not.toBeInTheDocument();
   });
 
   it('shows a Retry action on a failed outbound message', async () => {

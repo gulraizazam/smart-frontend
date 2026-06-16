@@ -16,7 +16,6 @@ import {
   useWhatsappTyping,
   useWhatsappReact,
   useLoadOlderMessages,
-  useResolveConversation,
   useRetryMessage,
   useCreateTag,
   useTagConversation,
@@ -112,13 +111,13 @@ describe('wire contracts', () => {
     );
   });
 
-  it('useWhatsappConversations builds the resolved + search query params', async () => {
+  it('useWhatsappConversations builds the filter + search query params', async () => {
     const { wrapper } = makeWrapper();
-    const { result } = renderHook(() => useWhatsappConversations('resolved', 'zara'), { wrapper });
+    const { result } = renderHook(() => useWhatsappConversations('mine', 'zara'), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.get).toHaveBeenCalledWith(
-      '/api/whatsapp/conversations?resolved=1&search=zara',
+      '/api/whatsapp/conversations?mine=1&search=zara',
       expect.objectContaining({ raw: true }),
     );
   });
@@ -166,16 +165,6 @@ describe('wire contracts', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.get).toHaveBeenCalledWith('/api/whatsapp/number-quality', expect.objectContaining({}));
-  });
-
-  it('useResolveConversation POSTs the flag and refreshes list + thread', async () => {
-    const { wrapper, spy } = makeWrapper();
-    const { result } = renderHook(() => useResolveConversation(7), { wrapper });
-
-    await result.current.mutateAsync(true);
-
-    expect(api.post).toHaveBeenCalledWith('/api/whatsapp/conversations/7/resolve', { resolved: true });
-    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['whatsapp', 'conversations'] }));
   });
 
   it('useRetryMessage POSTs to the message retry endpoint', async () => {
