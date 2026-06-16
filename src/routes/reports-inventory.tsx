@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/table';
 import { FilterPill } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
+import { PatientCell } from '@/components/ui/patient-cell';
 const REPORT_TABS: Array<{ key: InventoryReportType; label: string }> = [
   { key: 'stock', label: 'Stock' },
   { key: 'sales', label: 'Sales' },
@@ -382,6 +383,8 @@ export function SalesResult({
       (r) =>
         r.product_name.toLowerCase().includes(q) ||
         r.purchased_by.toLowerCase().includes(q) ||
+        (r.patient_phone ?? '').toLowerCase().includes(q) ||
+        String(r.patient_id ?? '').includes(q) ||
         r.location_name.toLowerCase().includes(q) ||
         String(r.order_id).includes(q),
     );
@@ -421,7 +424,14 @@ export function SalesResult({
                   {r.order_date ? r.order_date.slice(0, 10) : '—'}
                 </TableCell>
                 <TableCell className="text-12p5 text-fg-muted">{r.location_name}</TableCell>
-                <TableCell className="text-13 font-medium text-fg">{r.purchased_by}</TableCell>
+                <TableCell>
+                  <PatientCell
+                    name={r.purchased_by}
+                    patientId={r.patient_id}
+                    phone={r.patient_phone}
+                    search={search}
+                  />
+                </TableCell>
                 <TableCell className="text-12p5 text-fg-muted">{r.product_name}</TableCell>
                 <TableCell className="text-end text-12p5 tabular-nums text-fg-muted">{r.quantity}</TableCell>
                 <TableCell className="text-12p5 text-fg-muted">{paymentModeLabel(r.payment_mode)}</TableCell>
