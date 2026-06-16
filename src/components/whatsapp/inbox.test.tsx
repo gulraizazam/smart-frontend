@@ -465,6 +465,15 @@ describe('WhatsAppInbox', () => {
     expect(screen.queryByRole('button', { name: /Load older messages/ })).not.toBeInTheDocument();
   });
 
+  it('the "Window closed" filter queries window-closed chats', async () => {
+    const user = userEvent.setup();
+    renderInbox([conversation()]);
+
+    await user.click(screen.getByRole('button', { name: 'Window closed' }));
+
+    expect(conversationsMock).toHaveBeenLastCalledWith('window_closed', '');
+  });
+
   it('renders an inbound image attachment fetched through the authenticated api', async () => {
     apiFetchMock.mockResolvedValue({
       ok: true,

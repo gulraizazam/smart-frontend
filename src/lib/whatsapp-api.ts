@@ -133,7 +133,14 @@ export function messageTimeLabel(createdAt: string): string {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
-export type ConversationFilter = 'all' | 'unread' | 'mine' | 'unassigned' | 'resolved' | 'muted';
+export type ConversationFilter =
+  | 'all'
+  | 'unread'
+  | 'mine'
+  | 'unassigned'
+  | 'resolved'
+  | 'muted'
+  | 'window_closed';
 
 export function useWhatsappConversations(filter: ConversationFilter, search = '') {
   return useInfiniteQuery({

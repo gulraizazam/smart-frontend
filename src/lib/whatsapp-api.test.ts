@@ -124,6 +124,17 @@ describe('wire contracts', () => {
     );
   });
 
+  it('useWhatsappConversations sends the window_closed filter', async () => {
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWhatsappConversations('window_closed'), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.get).toHaveBeenCalledWith(
+      '/api/whatsapp/conversations?window_closed=1',
+      expect.objectContaining({ raw: true }),
+    );
+  });
+
   it('useWhatsappConversations fetches the next page when more pages exist', async () => {
     (api.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       data: [], meta: { current_page: 1, last_page: 2, total: 60 },

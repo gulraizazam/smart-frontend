@@ -73,6 +73,8 @@ const FILTERS: { value: ConversationFilter; label: string }[] = [
   { value: 'unread', label: 'Unread' },
   { value: 'mine', label: 'Mine' },
   { value: 'unassigned', label: 'Unassigned' },
+  // Chats past the 24h reply window — can't message until the customer returns.
+  { value: 'window_closed', label: 'Window closed' },
   { value: 'resolved', label: 'Resolved' },
   { value: 'muted', label: 'Spam' },
 ];
