@@ -1,8 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DetailTable, TABS } from './reports-general-sales';
-import type { GeneralSalesResponse, SalesDetailRow } from '@/lib/reports/general-sales-api';
+import { DetailTable, DoctorWiseTable, TABS } from './reports-general-sales';
+import type {
+  DoctorWiseSummaryRow,
+  GeneralSalesResponse,
+  SalesDetailRow,
+} from '@/lib/reports/general-sales-api';
 
 /**
  * The Gender-wise and Services Sold tabs are visible to anyone who can open
@@ -108,5 +112,39 @@ describe('Sales Detail table — patient identity columns', () => {
     // Phone → copies the number.
     await userEvent.click(screen.getByRole('button', { name: /Copy phone number/i }));
     expect(writeText).toHaveBeenLastCalledWith('03001234567');
+  });
+});
+
+describe('Doctor-wise table — total row when a doctor is filtered', () => {
+  function doctorResponse(): GeneralSalesResponse<DoctorWiseSummaryRow> {
+    return {
+      rows: [
+        {
+          id: 7,
+          name: 'Dr. Ahmed',
+          records: [
+            { id: 1, name: 'Laser', amount: 1500 },
+            { id: 2, name: 'Facial', amount: 2500 },
+          ],
+        },
+      ],
+      totals: {},
+      meta: { report_type: 'daily_employee_stats', start_date: '2026-06-01', end_date: '2026-06-09' },
+    };
+  }
+
+  it('shows a Total row summing every service amount when a doctor filter is applied', () => {
+    render(<DoctorWiseTable response={doctorResponse()} showTotal />);
+
+    expect(screen.getByText(/^Total$/i)).toBeInTheDocument();
+    // 1500 + 2500 = 4000 (formatted by <Money>).
+    expect(screen.getByText(/4,000/)).toBeInTheDocument();
+  });
+
+  it('hides the Total row when no doctor filter is applied', () => {
+    render(<DoctorWiseTable response={doctorResponse()} showTotal={false} />);
+
+    expect(screen.queryByText(/^Total$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/4,000/)).not.toBeInTheDocument();
   });
 });

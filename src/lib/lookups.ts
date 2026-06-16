@@ -145,6 +145,10 @@ export type AppointmentWithStatus = {
     is_comment?: number | boolean;
   } | null;
   appointment_status_id?: number;
+  // Saved cancellation reason + free-text comment, so the status dialog can
+  // pre-fill them when reopened on an already-cancelled appointment.
+  cancellation_reason_id?: number | null;
+  reason?: string | null;
 };
 
 export type StatusTreeResponse = {

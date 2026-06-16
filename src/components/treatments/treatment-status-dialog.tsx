@@ -79,8 +79,12 @@ export function TreatmentStatusDialog({ target, onOpenChange }: Props) {
       setChildId('');
       setChildren(initialChildren);
     }
-    setReason('');
-    setCancellationReasonId('');
+    // Pre-fill the saved comment + cancellation reason so reopening the dialog
+    // on an already-cancelled treatment shows what was entered, instead of
+    // blank fields.
+    setReason(tree.data.appointment?.reason ?? '');
+    const savedReasonId = tree.data.appointment?.cancellation_reason_id;
+    setCancellationReasonId(savedReasonId ? String(savedReasonId) : '');
   }, [tree.data]);
 
   useEffect(() => {

@@ -379,7 +379,12 @@ export default function GeneralSalesReportPage() {
         <ErrorBox>Couldn't load filters: {(filters.error as Error).message}</ErrorBox>
       )}
       {/* Result */}
-      <ReportResult tab={activeTab} response={report.data} isPending={report.isPending} />
+      <ReportResult
+        tab={activeTab}
+        response={report.data}
+        isPending={report.isPending}
+        doctorFiltered={doctorId !== ''}
+      />
     </div>
   );
 }
@@ -390,10 +395,12 @@ function ReportResult({
   tab,
   response,
   isPending,
+  doctorFiltered,
 }: {
   tab: TabKey;
   response: GeneralSalesResponse<unknown> | undefined;
   isPending: boolean;
+  doctorFiltered: boolean;
 }) {
   if (!response && isPending) {
     return (
@@ -416,7 +423,12 @@ function ReportResult({
     case 'general_revenue_report_detail':
       return <DetailTable response={response as GeneralSalesResponse<SalesDetailRow>} />;
     case 'daily_employee_stats':
-      return <DoctorWiseTable response={response as GeneralSalesResponse<DoctorWiseSummaryRow>} />;
+      return (
+        <DoctorWiseTable
+          response={response as GeneralSalesResponse<DoctorWiseSummaryRow>}
+          showTotal={doctorFiltered}
+        />
+      );
     case 'gender_wise_revenue':
       return <GenderWiseTable response={response as GeneralSalesResponse<GenderWiseRevenueRow>} />;
     case 'services_sold':
@@ -675,8 +687,21 @@ export function DetailTable({ response }: { response: GeneralSalesResponse<Sales
 // ---------------------------------------------------------------------------
 // Doctor-wise — grouped by doctor; each row expands to show service-wise breakdown.
 // ---------------------------------------------------------------------------
-function DoctorWiseTable({ response }: { response: GeneralSalesResponse<DoctorWiseSummaryRow> }) {
+export function DoctorWiseTable({
+  response,
+  showTotal,
+}: {
+  response: GeneralSalesResponse<DoctorWiseSummaryRow>;
+  showTotal: boolean;
+}) {
   const rows = response.rows;
+  // Sum every service amount across the displayed doctor(s). Surfaced as a
+  // footer row only when a single doctor is filtered, so the operator sees
+  // that doctor's overall total instead of eyeballing the service lines.
+  const total = rows.reduce(
+    (sum, doc) => sum + (doc.records ?? []).reduce((s, r) => s + Number(r.amount ?? 0), 0),
+    0,
+  );
   return (
     <Card className="overflow-hidden">
       <ResultHeader response={response} title="Doctor-wise summary" />
@@ -725,6 +750,16 @@ function DoctorWiseTable({ response }: { response: GeneralSalesResponse<DoctorWi
             ));
           })}
         </TableBody>
+        {showTotal && rows.length > 0 && (
+          <tfoot>
+            <TableRow className="border-t border-hairline bg-surface/30">
+              <TableCell colSpan={2} className="py-2 pl-4 text-12p5 font-semibold uppercase tracking-wide text-fg-subtle">
+                Total
+              </TableCell>
+              <Money value={total} bold className="pr-4" />
+            </TableRow>
+          </tfoot>
+        )}
       </Table>
     </Card>
   );
