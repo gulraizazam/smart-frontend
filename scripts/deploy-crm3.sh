@@ -49,6 +49,17 @@ die()  { printf '\nREFUSING: %s\n' "$*" >&2; exit 1; }
 ssh_prod() { ssh -i "$SSH_KEY" -p "$SSH_PORT" "$SSH_HOST" "$@"; }
 scp_prod() { scp -i "$SSH_KEY" -P "$SSH_PORT" "$@"; }
 http()     { curl -skS -o /dev/null -w '%{http_code}' "$1" 2>/dev/null || echo 000; }
+# crm2 is intentionally Basic-Auth locked for maintenance (same creds as the crm3
+# gate); 200 (authed) or 401 (gate up) both mean crm2 is alive. Authenticate when
+# the gate creds are present for the stronger 200 check.
+crm2_code() {
+  local auth="${CRM2_GATE_AUTH:-${CRM3_GATE_AUTH:-}}"
+  if [ -n "$auth" ]; then
+    curl -skS -u "$auth" -o /dev/null -w '%{http_code}' "$CRM2_URL/login" 2>/dev/null || echo 000
+  else
+    http "$CRM2_URL/login"
+  fi
+}
 live_commit() { curl -skS -u "$CRM3_GATE_AUTH" "$CRM3_URL/version.json" 2>/dev/null \
                  | sed -n 's/.*"commit"[^"]*"\([^"]*\)".*/\1/p'; }
 
@@ -73,9 +84,11 @@ ORIGIN_SHA="$(git rev-parse "origin/$DEPLOY_BRANCH")"
 
 # ---- Gate 3: prod reachable + local >= live (no regression) -----------------
 say "Gate 3/5: prod reachability + local >= live"
-c2="$(http "$CRM2_URL/login")"
-[ "$c2" = 200 ] || die "$CRM2_URL/login -> $c2 (want 200). Won't deploy while crm2 (shared box) looks down."
-echo "   crm2 $CRM2_URL/login -> $c2"
+c2="$(crm2_code)"
+case "$c2" in
+  200|401) echo "   crm2 $CRM2_URL/login -> $c2 (up; 401 = Basic-Auth maintenance lock)" ;;
+  *) die "$CRM2_URL/login -> $c2 (want 200/401). Won't deploy while crm2 (shared box) looks down." ;;
+esac
 api="$(http "$API_URL/api/user")"
 [ "$api" = 401 ] || warn "$API_URL/api/user -> $api (expected 401) - check the API the SPA targets."
 echo "   api  $API_URL/api/user -> $api"
@@ -154,8 +167,8 @@ if [ -n "${CRM3_GATE_AUTH:-}" ]; then
   [ "$now" = "$HEAD_SHORT" ] && echo "   live version.json commit = $now (matches deploy)" \
                              || warn "live version.json=$now != deployed $HEAD_SHORT"
 fi
-c2="$(http "$CRM2_URL/login")"
-echo "   $CRM2_URL/login -> $c2 (want 200 = crm2 unbroken)"
-[ "$c2" = 200 ] || warn "crm2 not 200 after deploy - investigate."
+c2="$(crm2_code)"
+echo "   $CRM2_URL/login -> $c2 (200 authed / 401 maintenance lock = crm2 OK)"
+case "$c2" in 200|401) ;; *) warn "crm2 $c2 after deploy - investigate." ;; esac
 
 say "DONE. Deployed $HEAD_SHORT to crm3. Rollback note printed above (spa.bak-$TS)."
