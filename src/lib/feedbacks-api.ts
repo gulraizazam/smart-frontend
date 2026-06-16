@@ -4,12 +4,16 @@
  * Backend (FeedbackController, verified):
  *   POST   /api/feedbacks/datatable              — paginated list
  *   GET    /api/feedbacks/available-treatments    — { patient_id } → completed treatments w/o feedback
- *   POST   /api/feedbacks                         — create { treatment, rating, comment? }
- *   PUT    /api/feedbacks/{id}                     — update { rating, comment? }
+ *   POST   /api/feedbacks                         — create { treatment, rating }
+ *   PUT    /api/feedbacks/{id}                     — update { rating }
  *   DELETE /api/feedbacks/{id}                     — delete
  *
  * Feedback is tied to a completed treatment (one per appointment — DB unique
  * on appointment_id), so "add" picks a patient's eligible treatment.
+ *
+ * Note: the backend still accepts an optional `comment` (kept for crm2 on the
+ * shared DB), but crm3 no longer collects it — it went unused across every
+ * recorded feedback, so the UI captures the rating only.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -110,7 +114,7 @@ export function useAvailableTreatments(patientId: number | null, enabled = true)
 export function useStoreFeedback() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { treatment: number; rating: number; comment?: string }) =>
+    mutationFn: (body: { treatment: number; rating: number }) =>
       api.post('/api/feedbacks', body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['feedbacks', 'datatable'] });
@@ -122,7 +126,7 @@ export function useStoreFeedback() {
 export function useUpdateFeedback() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: number; rating: number; comment?: string }) =>
+    mutationFn: ({ id, ...body }: { id: number; rating: number }) =>
       api.put(`/api/feedbacks/${id}`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['feedbacks', 'datatable'] }),
   });

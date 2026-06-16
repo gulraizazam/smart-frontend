@@ -57,7 +57,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 /**
  * Doctor Ratings — feedback management.
  *
- * Lists every feedback (rating + comment per completed treatment) with add /
+ * Lists every feedback (a rating per completed treatment) with add /
  * edit / delete. Replaces the old read-only "Doctor Ratings" report; the
  * separate "Doctor Ratings Report" keeps the doctor-level analytics.
  */
@@ -228,7 +228,6 @@ export default function FeedbacksManagePage() {
               <TableHead className="hidden h-10 md:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Doctor</TableHead>
               <TableHead className="hidden h-10 lg:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Treatment</TableHead>
               <TableHead className="h-10 w-[120px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">Rating</TableHead>
-              <TableHead className="hidden h-10 xl:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Comment</TableHead>
               <TableHead className="hidden h-10 w-[160px] md:table-cell text-11 font-semibold uppercase tracking-wide text-fg-subtle">Date</TableHead>
               <TableHead className="h-10 w-[90px] pr-3 text-end" />
             </TableRow>
@@ -240,7 +239,6 @@ export default function FeedbacksManagePage() {
                 <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-28" /></TableCell>
                 <TableCell className="hidden py-2.5 lg:table-cell"><Skeleton className="h-4 w-28" /></TableCell>
                 <TableCell className="py-2.5"><Skeleton className="h-4 w-16" /></TableCell>
-                <TableCell className="hidden py-2.5 xl:table-cell"><Skeleton className="h-4 w-40" /></TableCell>
                 <TableCell className="hidden py-2.5 md:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
                 <TableCell />
               </TableRow>
@@ -264,11 +262,6 @@ export default function FeedbacksManagePage() {
                   <span className="inline-flex items-center gap-1 text-13 font-medium text-fg nums-tabular">
                     <Star className="size-3.5 fill-current text-accent-cyan-hover" />
                     {row.rating || '—'}<span className="text-fg-subtle">/10</span>
-                  </span>
-                </TableCell>
-                <TableCell className="hidden py-2.5 xl:table-cell">
-                  <span className="line-clamp-1 max-w-[280px] text-12p5 text-fg-muted" title={row.comment || undefined}>
-                    {row.comment || '—'}
                   </span>
                 </TableCell>
                 <TableCell className="hidden py-2.5 text-12 text-fg-muted md:table-cell">{row.created_at || '—'}</TableCell>

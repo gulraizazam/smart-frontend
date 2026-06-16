@@ -25,8 +25,8 @@ import { Select } from '@/components/ui/select';
  * Add / edit a doctor-rating feedback.
  *
  * Add: pick a patient → pick one of their completed treatments that doesn't
- * already have feedback → rate + comment. (The backend ties a feedback to a
- * treatment, one per appointment.) Edit: change the rating + comment only.
+ * already have feedback → rate it. (The backend ties a feedback to a
+ * treatment, one per appointment.) Edit: change the rating only.
  */
 
 const RATING_MIN = 1;
@@ -43,7 +43,6 @@ interface Props {
 export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props) {
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
-  const [comment, setComment] = useState('');
 
   // Add-mode state
   const [patient, setPatient] = useState<PatientSearchResult | null>(null);
@@ -60,10 +59,8 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
     setHoverRating(0);
     if (mode === 'edit' && feedback) {
       setRating(Number(feedback.rating) || 0);
-      setComment(feedback.comment ?? '');
     } else {
       setRating(0);
-      setComment('');
       setPatient(null);
       setPatientQuery('');
       setDebouncedQuery('');
@@ -99,7 +96,7 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
     if (mode === 'edit') {
       if (!feedback) return;
       updateMut.mutate(
-        { id: feedback.id, rating, comment: comment.trim() || undefined },
+        { id: feedback.id, rating },
         {
           onSuccess: () => {
             toast.success('Feedback updated.');
@@ -116,7 +113,7 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
     if (!patient) return toast.error('Pick a patient first.');
     if (!treatmentId) return toast.error('Pick a treatment to rate.');
     storeMut.mutate(
-      { treatment: Number(treatmentId), rating, comment: comment.trim() || undefined },
+      { treatment: Number(treatmentId), rating },
       {
         onSuccess: () => {
           toast.success('Feedback recorded.');
@@ -278,21 +275,6 @@ export function FeedbackFormDialog({ mode, open, onOpenChange, feedback }: Props
                 {rating > 0 ? `${rating} / ${RATING_MAX}` : '—'}
               </span>
             </div>
-          </div>
-
-          {/* Comment */}
-          <div>
-            <Label htmlFor="fb-comment">Comment</Label>
-            <textarea
-              id="fb-comment"
-              rows={3}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              maxLength={1000}
-              placeholder="Anything to capture about the visit…"
-              className="mt-1 w-full rounded-lg bg-elevated px-3 py-2 text-13 text-fg shadow-xs ring-1 ring-inset ring-hairline placeholder:text-fg-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50"
-            />
-            <p className="mt-1 text-right text-11 text-fg-subtle nums-tabular">{comment.length} / 1000</p>
           </div>
         </div>
 
