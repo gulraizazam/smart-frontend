@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -15,16 +15,14 @@ import {
   DialogHero,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import type { DoctorPasswordLookup } from './types';
 
 /**
- * Change a doctor's password. Simpler than the users flow because the
- * backend expects a **plain** integer id in the PATCH body — no
- * encrypt/decrypt dance. The GET only exists to confirm the record is
- * reachable and to show the doctor's name in the dialog.
+ * Change a doctor's password — single-call JSON flow, mirroring the user
+ * password dialog. The doctor id is pinned in the path; tenant scoping and
+ * existence (404) are enforced server-side, so no GET lookup is needed (the
+ * dialog already receives the doctor's name as a prop).
  *
- *   GET   /api/doctors/password/{id}   → { id, name, email }
- *   PATCH /api/doctors/password        { id, password, password_confirmation }
+ *   PATCH /api/doctors/{id}/password   { password, password_confirmation }
  */
 
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
@@ -57,13 +55,6 @@ export function DoctorPasswordDialog({
   open,
   onOpenChange,
 }: DoctorPasswordDialogProps) {
-  const lookup = useQuery({
-    queryKey: ['doctors', 'password-lookup', doctorId],
-    queryFn: () => api.get<DoctorPasswordLookup>(`/api/doctors/password/${doctorId}`),
-    enabled: open,
-    staleTime: 30_000,
-  });
-
   const {
     register,
     handleSubmit,
@@ -81,8 +72,7 @@ export function DoctorPasswordDialog({
 
   const submit = useMutation({
     mutationFn: (values: Values) =>
-      api.patch('/api/doctors/password', {
-        id: doctorId,
+      api.patch(`/api/doctors/${doctorId}/password`, {
         password: values.password,
         password_confirmation: values.password_confirmation,
       }),
@@ -118,16 +108,7 @@ export function DoctorPasswordDialog({
           description={<>Set a new password for <span className="font-medium text-fg">{doctorName}</span>.</>}
         />
 
-        {lookup.isLoading ? (
-          <div className="flex items-center justify-center px-5 py-6 text-fg-muted text-13">
-            <Loader2 className="size-4 animate-spin mr-2" /> Preparing…
-          </div>
-        ) : lookup.error ? (
-          <div role="alert" className="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-12p5 text-danger ring-1 ring-inset ring-danger/20">
-            {(lookup.error as Error).message}
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-4 space-y-3" noValidate>
             <div className="space-y-1">
               <Label className="text-11p5">New password</Label>
               <PasswordInput {...register('password')} autoComplete="new-password" className="h-9" />
@@ -159,8 +140,7 @@ export function DoctorPasswordDialog({
                 Save password
               </Button>
             </DialogFooter>
-          </form>
-        )}
+        </form>
       </DialogContent>
     </Dialog>
   );

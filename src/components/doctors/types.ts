@@ -7,8 +7,7 @@
  *   PUT    /api/doctors/{id}              { name, email, phone, gender, roles?, user_type_id?, can_perform_consultation? }
  *   DELETE /api/doctors/{id}
  *   POST   /api/doctors/status            { id, status }
- *   GET    /api/doctors/password/{id}
- *   PATCH  /api/doctors/password          { id, password, password_confirmation }   (id is a plain int — unlike users)
+ *   PATCH  /api/doctors/{id}/password     { password, password_confirmation }   (path-bound, tenant-scoped)
  */
 
 export type DoctorRow = {
@@ -76,12 +75,6 @@ export type DoctorEditLookup = DoctorCreateLookup & {
   };
   user_has_locations?: number[];
   user_roles?: number[];
-};
-
-export type DoctorPasswordLookup = {
-  id: number;
-  name: string;
-  email: string;
 };
 
 export type DoctorFormPayload = {
