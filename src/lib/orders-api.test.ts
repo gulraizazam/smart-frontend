@@ -184,6 +184,30 @@ describe('order mutation wire contracts', () => {
     );
   });
 
+  it('useStoreOrder forwards a patient sale by patient_id and never name/phone', async () => {
+    // Post-carve-out wire contract (2026-06-17): a patient order references an
+    // ALREADY-REGISTERED patient_id. The order-time name+phone registration
+    // carve-out was retired (those fields were removed from OrderStorePayload),
+    // so the body must carry patient_id and no name/phone — the server 422s a
+    // patient sale without patient_id. See project_patient_creation_rule.
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useStoreOrder(), { wrapper });
+    const body = {
+      payment_mode: '1',
+      sold_to: 'patient' as const,
+      patient_id: 777,
+      details: [],
+    };
+
+    await result.current.mutateAsync(body);
+
+    expect(api.post).toHaveBeenCalledWith('/api/orders', body);
+    const sent = vi.mocked(api.post).mock.calls[0][1] as Record<string, unknown>;
+    expect(sent.patient_id).toBe(777);
+    expect('name' in sent).toBe(false);
+    expect('phone' in sent).toBe(false);
+  });
+
   it("useUpdateOrder POSTs /api/orders/update/{id} and refreshes the list plus that order's edit cache", async () => {
     const { wrapper, spy } = makeWrapper();
     const { result } = renderHook(() => useUpdateOrder(7), { wrapper });
