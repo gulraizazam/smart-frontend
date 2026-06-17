@@ -18,13 +18,13 @@ A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **fro
 
 The SPA (**crm3**) went live on prod (~2026-05-30) and now **coexists with the legacy Blade UI (crm2)** — both apps run on **one shared production DB**, and will keep doing so **until crm2 is deliberately disconnected**. There is no fixed retirement date; **do NOT assume Blade/crm2 is retired.** crm2 has no permission bridge — it reads the shared DB (legacy snake_case perms, columns, response shapes) directly. Implications, in priority order:
 
-- **crm3 must NEVER break crm2.** Every crm3 change stays additive + backward-compatible vs what crm2 reads from the shared DB: never delete/rename a legacy permission, strip a legacy role grant, drop/rename a shared column, or change a shared response shape. A local mirror exists to prove it — after any DB/permission/shared-endpoint change, run `bash ../backend/scripts/coexistence-check.sh` (must PASS); setup in `../backend/docs/LOCAL-COEXISTENCE.md`. Breaking a crm2 contract is a deliberate "disconnect crm2" decision — surface it, never do it silently. Memory: `feedback_crm3_must_not_break_crm2`, `project_local_coexistence_mirror`.
+- **crm2 coexistence (retired).** crm2 was delinked from the shared prod DB on 2026-06-16; the coexistence constraint is retired. Schema changes still prefer additive + reversible migrations as good practice. Memory: `feedback_crm3_must_not_break_crm2`, `project_local_coexistence_mirror`.
 - **Production-safety-first.** Backend edits must be additive and backward-compatible. Don't break a shared contract (route, column, response shape) that crm2 still depends on. Memory: `feedback_production_safety_first`.
 - **No NEW legacy dependencies — but don't rip out LIVE legacy either.** Build crm3 features on the API, not legacy controllers; add no compat shims. But crm2's legacy/Blade code is *live* — do **not** sweep or remove `@deprecated`/legacy code while crm2 depends on it. Memory: `feedback_no_new_legacy_dependencies`.
 - **Local DB ≠ prod DB.** Schema/permission changes hit the LOCAL dev DB only; prod is separate + live. Memory: `project_local_vs_production_db`.
 - **The `@deprecated` / Blade-removal sweep is gated on crm2 being disconnected** — not now, while crm2 is live. Flag it, don't do it.
 
-> Local coexistence mirror (mirrors prod): crm2 = `../crm2` (git worktree on branch `production`) at `crm2.test`; crm3 = this SPA + `../backend` (`shahid`) at `backend.test`; both on the local `crm` DB (:3307). See `../backend/docs/LOCAL-COEXISTENCE.md`.
+> Local coexistence mirror (retired with the 2026-06-16 crm2 delink): crm3 = this SPA + `../backend` (`shahid`) at `backend.test`, on the local `crm` DB (:3307).
 
 ## Repo separation and cross-repo work
 
@@ -152,7 +152,7 @@ improvements/refactors on `shahid`** ("nothing obviously breaks" is not an exemp
   Stop hook catches you (the hook + deploy gates are backstops, not your trigger); bug
   fixes wrote the failing test *first* (red→green); `npm test` + `npm run typecheck` +
   `npm run build` pass; critical/invariant modules carry their test in the same change
-  (no waiver); DB/permission/shared-endpoint changes pass `coexistence-check.sh`; no
+  (no waiver); no
   `.only`, no orphaned tests. Backend runs the full suite via
   `php -d memory_limit=-1 vendor/bin/pest` (`php artisan test` OOMs at 128M).
 - **The change→test map** (what test you owe for what change) lives in `TESTING.md` §3.
@@ -185,7 +185,7 @@ improvements/refactors on `shahid`** ("nothing obviously breaks" is not an exemp
 - **Sync/integrate runs AUTONOMOUSLY (user directive 2026-06-04):** run the full sync → `frontend` integration end-to-end, NOTIFYING progress, NOT asking per step; STOP only for go-live/deploy and genuine risk (conflict, failing `npm test`/`build`, network failure, ambiguous/destructive). Test at EVERY merge. See `project_team_branch_workflow`.
 - **Frontend deploy** = `local shahid` → `origin shahid` → integrate-forward to `frontend` (run `npm test` + `npm run build` after the merge — must pass) → deploy from a clean `local frontend` via the gated `bash scripts/deploy-crm3.sh`. The script does all gating/tar/scp/`.htaccess`-preserve/verify — don't reproduce its steps here. Detail: the script + `project_deploy_pipelines`.
 - **Golden rule:** never build or deploy from `shahid` — prod runs only code that went `shahid` → `frontend` (CI-verified) and was deployed from a clean `local frontend` == `origin frontend`. `scripts/deploy-crm3.sh` enforces this and stamps the build commit into `dist/version.json` (so "what's live on crm3?" is a one-second check). Memory: `project_deploy_pipelines`.
-- **DB migrations** = always Laravel migration files in the backend repo (never ad-hoc `ALTER`/prod row edits). Author + run locally, `../backend/scripts/coexistence-check.sh` must PASS (additive only), commit so it travels to prod (deploy runs the same files via `migrate --force`). **Invariant: the local `crm` DB is always ≥ prod, never behind.** Full flow: `project_local_vs_production_db`, `feedback_crm3_must_not_break_crm2`, `project_deploy_pipelines`.
+- **DB migrations** = always Laravel migration files in the backend repo (never ad-hoc `ALTER`/prod row edits). Author + run locally (additive only), commit so it travels to prod (deploy runs the same files via `migrate --force`). **Invariant: the local `crm` DB is always ≥ prod, never behind.** Full flow: `project_local_vs_production_db`, `feedback_crm3_must_not_break_crm2`, `project_deploy_pipelines`.
 - Never run git history/remote actions (commit, push, pull, force-push, reset --hard) without explicit per-action approval. Memory: `feedback_no_git_without_permission`.
 - Always refer to branches as `local shahid` / `origin shahid` in prose — never bare names. Memory: `feedback_branch_naming_local_vs_origin`.
 
@@ -211,7 +211,7 @@ Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Use
 
 Cross-cutting rules that apply to **every** task — not feature-specific:
 - `feedback_prod_ssh_access_step_by_step` — read-only SSH is pre-authorized (default yes); WRITE/mutating SSH actions need EXPLICIT per-action approval each time; if unsure, treat as write. Deploy via the pipeline (git push), never SSH. See `project_deploy_pipelines`.
-- `feedback_crm3_must_not_break_crm2` — crm3 changes stay additive vs the shared DB; never break crm2's legacy perms/columns/response shapes. Run `../backend/scripts/coexistence-check.sh` before shipping DB/perm-touching changes.
+- `feedback_crm3_must_not_break_crm2` — crm2 was delinked from the shared prod DB on 2026-06-16; the coexistence constraint is retired. Schema changes still prefer additive + reversible migrations as good practice.
 - `feedback_tests_in_sync_always` — every fix ships with the matching test in the same turn
 - `feedback_modern_secure_coding`, `feedback_reusable_over_duplication`, `feedback_no_git_without_permission`
 - `feedback_my_recurring_mistakes` — areas where I've regressed before; check before editing similar code

@@ -238,7 +238,7 @@ pick wrong types, miss an FK, write N+1, and assert performance I never measured
 - **Transactions & integrity:** wrap multi-row money/state invariants in a transaction; lock where a race matters; financial ops idempotent (Part B).
 - **Laravel hygiene:** FormRequest validation + mass-assignment guard + parameter binding (the security angle is Part B); slow work → queues; shape responses with API Resources; no deprecated Eloquent/helper APIs (A1).
 - **Computed values are display overlays**, not baked into stored/cached columns — unless deliberately cached with an invalidation path (`project_cashflow_inventory_overlay_coexistence`).
-- **Additive-only vs the shared DB (crm2) — canonical rule:** never rename/drop a shared column, route, or response shape; `../backend/scripts/coexistence-check.sh` must PASS. Migrations own all schema (reversible, additive, backfill separate from DDL; never ad-hoc prod SQL). Destructive ops (`dropColumn`/`renameColumn`/`Schema::drop`) are **machine-flagged** by the guidelines gate — waive only if confirmed crm2-safe. PII-at-rest per `project_cnic_bank_account_no_encryption_decision`.
+- **Additive + reversible schema — canonical rule:** crm2 was delinked from the shared prod DB on 2026-06-16; the coexistence constraint is retired. Migrations own all schema (reversible, additive, backfill separate from DDL; never ad-hoc prod SQL). Destructive ops (`dropColumn`/`renameColumn`/`Schema::drop`) are **machine-flagged** by the guidelines gate — waive only when confirmed safe. PII-at-rest per `project_cnic_bank_account_no_encryption_decision`.
 
 ## C5. Permissions
 `src/lib/permissions.ts` gates UI (hide/disable). **UX, not security** — the backend enforces (Part B).
