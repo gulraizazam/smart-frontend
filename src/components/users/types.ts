@@ -11,8 +11,7 @@
  *   PUT    /api/users/{user}       → {}
  *   DELETE /api/users/{user}       → {}
  *   POST   /api/users/status       → {}       body: { id, status }
- *   GET    /api/users/password/{id}            (HTML modal in legacy; we derive the encrypted id client-side via the edit endpoint)
- *   PATCH  /api/users/password     → {}       body: { id (encrypted), password, password_confirmation }
+ *   PATCH  /api/users/{id}/password → {}       body: { password, password_confirmation }
  */
 
 export type UserRow = {
