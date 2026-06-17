@@ -75,6 +75,7 @@ const STATUSES = [
   { value: 2, text: 'Contacted' },
   { value: 3, text: 'Converted', is_converted: 1 },
   { value: 4, text: 'Arrived', is_arrived: 1 },
+  { value: 5, text: 'Booked', is_booked: 1 },
 ];
 
 function datatable(
@@ -127,6 +128,26 @@ describe('LeadsPage — row status action lock', () => {
     // Open lead → enabled "Update status" button.
     const editable = screen.getByRole('button', { name: 'Update status' });
     expect(editable).toBeEnabled();
+  });
+
+  it('locks the row action for a booked lead', async () => {
+    // The original CSR report: a booked lead was locked in the detail
+    // drawer but still editable from the table row action. The lock keys
+    // off the is_booked flag the `/api/leads/lead_statuses` payload now
+    // carries.
+    apiPostMock.mockResolvedValue(
+      datatable([
+        { id: 100, name: 'Alice Open', lead_status_id: 'Open' },
+        { id: 300, name: 'Carol Booked', lead_status_id: 'Booked' },
+      ]),
+    );
+
+    render(wrap(<LeadsPage />));
+
+    await waitFor(() => expect(screen.getAllByText('Carol Booked').length).toBeGreaterThan(0));
+
+    expect(screen.getByRole('button', { name: 'Status locked' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Update status' })).toBeEnabled();
   });
 });
 
