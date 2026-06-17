@@ -21,13 +21,13 @@ A change is **not** done — not mergeable, not deployable — until *all* of th
 2. **Red-first for bug fixes.** The reproducing test is written first and *observed to fail*, then the fix makes it pass.
 3. **Suite green.** The repo's full test suite passes (commands listed under Commands below).
 4. **Critical modules carry their test in the same change.** Touching the invariant map (pricing, permissions, money, lifecycle) has **no waiver**.
-5. **Coexistence holds.** Any DB / permission / shared-endpoint change → the coexistence check **PASSES** (never break crm2).
+5. **Coexistence retired.** crm2 was delinked from the shared prod DB on 2026-06-16; the coexistence constraint is retired.
 6. **Changed lines are covered.** The diff-coverage gate passes; critical modules clear the mutation bar.
 7. **No focus/rot left behind.** No focused (`.only` / `->only()`) tests committed; every skip has a reason + tracking; deleted code took its tests with it.
 <!-- TESTING-SYNC:END -->
 
 This repo's specifics: §3 (change→test map), §5 (suite shape), §9 (exact commands —
-`npm test` / `npm run typecheck` / `npm run build` / `coexistence-check.sh`).
+`npm test` / `npm run typecheck` / `npm run build`).
 "Approve it" = these are true. The gates below make that mechanical.
 
 ---
@@ -79,8 +79,8 @@ Deterministic. Find your change on the left; write what's on the right.
 | Model scope / accessor / cast with logic | Unit test | `tests/Unit/Models` |
 | Observer / cron / lifecycle | Feature test of the full cascade | `tests/Feature` |
 | **Pricing math** (`Bundles::calculatePrices`, `PlanDiscountService`, tax) | **Mandatory** regression test with the exact numbers — **never weaken** | `tests/Feature` — **no waiver** |
-| Permission / role / grant | Feature test **and** `coexistence-check.sh` PASS | `tests/Feature/Permissions` + script |
-| Migration on a shared column/perm | `coexistence-check.sh` PASS; additive only | script |
+| Permission / role / grant | Feature test | `tests/Feature/Permissions` |
+| Migration on a shared column/perm | Additive only (prefer reversible) | migration + nearest suite |
 | FormRequest validation | Rule test | `tests/Unit/Requests` or Feature |
 | Bug fix | Failing test first (§6) | nearest suite |
 
@@ -132,8 +132,8 @@ Invest where confidence-per-second is highest:
   boundary.
 - **E2E** (few, precious) — Playwright against a real backend for the journeys
   that *must* work: login, plan purchase, cashflow movement.
-- **Contract** (first-class) — `coexistence-check.sh` + `parity-check.sh` guard
-  the crm2/crm3 shared-DB contract. A broken contract test = a prod incident.
+- **Contract** (first-class) — `parity-check.sh` guards prod↔local schema parity.
+  A broken contract test = a prod incident.
 
 ---
 
@@ -208,7 +208,6 @@ npm run build            # typecheck + production build
 
 npx playwright test      # E2E against a real backend (see playwright.config.ts)
 bash .claude/hooks/test-sync-guard.sh --check   # what the gate sees, right now
-bash ../backend/scripts/coexistence-check.sh    # crm2/crm3 contract (must PASS)
 ```
 
 ---
