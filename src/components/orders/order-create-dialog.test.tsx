@@ -6,18 +6,16 @@ import { MemoryRouter } from 'react-router';
 import type { ReactNode } from 'react';
 
 /**
- * ORDER-ONLY patient-creation carve-out (2026-06-01). An order may be
- * placed for a brand-new buyer who isn't yet on file: the form lets the
- * operator register them inline from name + phone, and the payload sent
- * to POST /api/orders carries `name` + `phone` (NO `patient_id`) so the
- * backend (OrderService::createOrder) registers — or resolves by phone —
- * the patient. This mirrors legacy crm2 so the two apps stay consistent
- * on the shared DB during coexistence. See project_patient_creation_rule.
+ * Order patient rule — the 2026-06-01 inline-registration carve-out is REVERTED
+ * (2026-06-17, crm2 delinked): a product order must be for an ALREADY-REGISTERED
+ * patient. The form no longer offers "Add new"; the operator picks an existing
+ * patient, and the payload to POST /api/orders always carries `patient_id`
+ * (never name/phone). See project_patient_creation_rule.
  *
- * These tests pin: (a) the inline new-patient affordance exists and
- * submits name+phone without a patient_id, and (b) the existing-patient
- * path still submits patient_id. A regression that drops the carve-out
- * (or leaks a patient_id for a new buyer) fails CI.
+ * These tests pin: (a) there is NO inline new-patient affordance, (b) submit is
+ * blocked until a registered patient is selected, and (c) the existing-patient
+ * path submits patient_id (not name/phone). A regression that reintroduces the
+ * carve-out (or leaks name/phone) fails CI.
  */
 
 const apiPostMock = vi.fn();
@@ -130,61 +128,32 @@ async function fillCommonOrderFields() {
   await selectByLabel(/Payment mode/, '1');
 }
 
-describe('OrderCreateDialog — order-only patient creation', () => {
-  it('registers a new patient from name + phone (no patient_id in the payload)', async () => {
+describe('OrderCreateDialog — orders require a registered patient', () => {
+  it('offers no inline "Add new" affordance (carve-out retired)', async () => {
+    render(wrap(<OrderCreateDialog open onOpenChange={() => {}} />));
+
+    await fillCommonOrderFields();
+
+    // The retired carve-out's entry point must be gone.
+    expect(screen.queryByRole('button', { name: /Add new/i })).not.toBeInTheDocument();
+    // The patient search is still the only way to attach a buyer.
+    expect(screen.getByPlaceholderText(/Search by name or phone/i)).toBeInTheDocument();
+  });
+
+  it('blocks submit until a registered patient is selected', async () => {
     const user = userEvent.setup();
     render(wrap(<OrderCreateDialog open onOpenChange={() => {}} />));
 
     await fillCommonOrderFields();
 
-    // Open the inline "new patient" form, prefilled from the (empty) query.
-    await user.click(screen.getByRole('button', { name: /Add new/i }));
-
-    await act(async () => {
-      await user.type(screen.getByLabelText(/Name/), 'Walk-in Jane');
-      await user.type(screen.getByLabelText(/Phone/), '03001234567');
-    });
-    await user.click(screen.getByRole('button', { name: /Use this patient/i }));
-
-    // The chip now shows the new patient with a "New" badge.
-    expect(screen.getByText('Walk-in Jane')).toBeInTheDocument();
-    expect(screen.getByText('New')).toBeInTheDocument();
-
+    // No patient picked → submit is rejected client-side; nothing is posted.
     await user.click(screen.getByRole('button', { name: /Create order/i }));
 
-    await waitFor(() => expect(storeOrderMock).toHaveBeenCalledTimes(1));
-    const payload = storeOrderMock.mock.calls[0][0] as Record<string, unknown>;
-    expect(payload.sold_to).toBe('patient');
-    expect(payload.name).toBe('Walk-in Jane');
-    expect(payload.phone).toBe('03001234567');
-    expect('patient_id' in payload).toBe(false);
-    expect(payload.product_id).toEqual([100]);
-
-    // Success auto-opens the printable invoice tab — and a successful open
-    // must NOT toast "Popup blocked" (the noopener null-return regression).
-    await waitFor(() =>
-      expect(window.open).toHaveBeenCalledWith(
-        expect.stringMatching(/orders\/123\/invoice\/print\?auto=1$/),
-        '_blank',
-      ),
-    );
-    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/registered patient/i);
+    expect(storeOrderMock).not.toHaveBeenCalled();
   });
 
-  it('requires a name and phone before the new patient can be used', async () => {
-    const user = userEvent.setup();
-    render(wrap(<OrderCreateDialog open onOpenChange={() => {}} />));
-
-    await user.click(screen.getByRole('button', { name: /Add new/i }));
-    // Click "Use this patient" with both fields empty.
-    await user.click(screen.getByRole('button', { name: /Use this patient/i }));
-
-    expect(screen.getByRole('alert')).toHaveTextContent(/name/i);
-    // Still in the add form — no chip, no "New" badge.
-    expect(screen.queryByText('New')).not.toBeInTheDocument();
-  });
-
-  it('still submits patient_id (not name/phone) when an existing patient is picked', async () => {
+  it('submits patient_id (not name/phone) when an existing patient is picked', async () => {
     searchPatientsMock.mockResolvedValue([
       { id: 777, name: 'Existing Pat', phone: '03009998888' },
     ]);
@@ -208,6 +177,16 @@ describe('OrderCreateDialog — order-only patient creation', () => {
     expect(payload.patient_id).toBe(777);
     expect('name' in payload).toBe(false);
     expect('phone' in payload).toBe(false);
+
+    // Success auto-opens the printable invoice tab without a false "popup
+    // blocked" toast (the noopener null-return regression).
+    await waitFor(() =>
+      expect(window.open).toHaveBeenCalledWith(
+        expect.stringMatching(/orders\/123\/invoice\/print\?auto=1$/),
+        '_blank',
+      ),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 

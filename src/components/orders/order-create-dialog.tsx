@@ -102,15 +102,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
   const [patientQuery, setPatientQuery] = useState('');
   const debouncedPatientQuery = useDebouncedValue(patientQuery.trim(), 250);
 
-  // New-patient entry (ORDER-ONLY carve-out) — when the buyer isn't yet in
-  // the system, the operator can register them inline from name + phone.
-  // The backend resolves an existing patient by phone or creates a proper,
-  // account-scoped one (mirrors legacy crm2). See OrderService::createOrder.
-  const [newPatient, setNewPatient] = useState<{ name: string; phone: string } | null>(null);
-  const [addingNew, setAddingNew] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-
   // Employee mode
   const [employeeId, setEmployeeId] = useState<string>('');
 
@@ -154,7 +145,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     queryKey: ['order-patient-search', debouncedPatientQuery],
     queryFn: () => searchPatients(debouncedPatientQuery),
     enabled:
-      open && soldTo === 'patient' && !patient && !newPatient && debouncedPatientQuery.length >= 2,
+      open && soldTo === 'patient' && !patient && debouncedPatientQuery.length >= 2,
     staleTime: 30_000,
   });
 
@@ -167,10 +158,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     setDoctorId('');
     setPatient(null);
     setPatientQuery('');
-    setNewPatient(null);
-    setAddingNew(false);
-    setNewName('');
-    setNewPhone('');
     setEmployeeId('');
     setLines([emptyLine()]);
     setError(null);
@@ -242,7 +229,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     if (!paymentMode) return setError('Pick a payment mode.');
 
     if (soldTo === 'patient') {
-      if (!patient && !newPatient) return setError('Pick a patient, or add a new one.');
+      if (!patient) return setError('Select a registered patient.');
       if (!doctorId) return setError('Pick the prescribing doctor.');
     } else {
       if (!employeeId) return setError('Pick an employee.');
@@ -286,14 +273,9 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     };
 
     if (soldTo === 'patient') {
-      if (patient) {
-        payload.patient_id = patient.id;
-      } else if (newPatient) {
-        // No patient_id — the backend registers (or resolves by phone) the
-        // patient from these fields. ORDER-ONLY carve-out; see OrderService.
-        payload.name = newPatient.name;
-        payload.phone = newPatient.phone;
-      }
+      // Orders require an already-registered patient (validated above) — the
+      // order-only inline-registration carve-out was retired 2026-06-17.
+      payload.patient_id = patient!.id;
     } else {
       payload.employee_id = Number(employeeId);
     }
@@ -367,92 +349,22 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               <Label>
                 Patient <span className="text-danger">*</span>
               </Label>
-              {patient || newPatient ? (
+              {patient ? (
                 <div className="flex items-center justify-between gap-2 rounded-lg bg-surface/50 px-3 py-2 text-13">
                   <div className="flex items-center gap-2">
                     <UserIcon className="size-3.5 text-fg-subtle" />
-                    <span className="text-fg">{patient ? patient.name : newPatient!.name || 'New patient'}</span>
-                    {(patient ? patient.phone : newPatient!.phone) && (
-                      <span className="text-fg-subtle nums-tabular">· {patient ? patient.phone : newPatient!.phone}</span>
-                    )}
-                    {newPatient && (
-                      <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-11 font-medium text-warning ring-1 ring-inset ring-warning/30">
-                        New
-                      </span>
+                    <span className="text-fg">{patient.name}</span>
+                    {patient.phone && (
+                      <span className="text-fg-subtle nums-tabular">· {patient.phone}</span>
                     )}
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPatient(null);
-                      setNewPatient(null);
-                    }}
+                    onClick={() => setPatient(null)}
                     className="text-11p5 text-fg-subtle hover:text-fg"
                   >
                     Change
                   </button>
-                </div>
-              ) : addingNew ? (
-                <div className="space-y-2 rounded-lg p-3 ring-1 ring-inset ring-hairline">
-                  <div className="flex items-center justify-between">
-                    <span className="text-11 font-semibold uppercase tracking-wide text-fg-subtle">
-                      New patient
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setAddingNew(false)}
-                      className="text-11p5 text-fg-subtle hover:text-fg"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div>
-                      <Label className="text-11" htmlFor="np-name">
-                        Name <span className="text-danger">*</span>
-                      </Label>
-                      <Input
-                        id="np-name"
-                        value={newName}
-                        onChange={(e) => setNewName(e.target.value)}
-                        placeholder="Full name"
-                        className="h-9"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-11" htmlFor="np-phone">
-                        Phone <span className="text-danger">*</span>
-                      </Label>
-                      <Input
-                        id="np-phone"
-                        value={newPhone}
-                        onChange={(e) => setNewPhone(e.target.value)}
-                        placeholder="03xx-xxxxxxx"
-                        className="h-9 nums-tabular"
-                      />
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      const nm = newName.trim();
-                      const ph = newPhone.trim();
-                      if (!nm) return setError('Enter a name for the new patient.');
-                      if (!ph) return setError('Enter a phone number for the new patient.');
-                      setNewPatient({ name: nm, phone: ph });
-                      setAddingNew(false);
-                      setPatientQuery('');
-                      setError(null);
-                    }}
-                  >
-                    <Plus className="size-3.5" /> Use this patient
-                  </Button>
-                  <p className="text-11 text-fg-subtle">
-                    Registers a new patient if this phone isn&apos;t already on file (resolves the
-                    existing record if it is).
-                  </p>
                 </div>
               ) : (
                 <div className="space-y-1">
@@ -495,21 +407,9 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       )}
                     </div>
                   )}
-                  {/* Not in the system? Register inline (order-only carve-out). */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const q = patientQuery.trim();
-                      // If they typed digits, treat it as the phone; otherwise the name.
-                      const looksLikePhone = /\d/.test(q) && /^[\d+\-\s()]+$/.test(q);
-                      setNewName(looksLikePhone ? '' : q);
-                      setNewPhone(looksLikePhone ? q : '');
-                      setAddingNew(true);
-                    }}
-                    className="inline-flex items-center gap-1 pt-1 text-11p5 text-accent-cyan-hover hover:text-fg"
-                  >
-                    <Plus className="size-3" /> Patient not in the system? Add new
-                  </button>
+                  <p className="pt-1 text-11 text-fg-subtle">
+                    Not in the system yet? Register the patient via a consultation first.
+                  </p>
                 </div>
               )}
 
