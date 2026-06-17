@@ -48,8 +48,11 @@ vi.mock('@/lib/lookups', () => ({
 vi.mock('@/lib/orders-api', () => ({
   useDoctorsWithFDM: () => ({ data: { users: [] } }),
 }));
+// Mutable permission gate so individual tests can model a CSR (edit but
+// no invoice.create) vs. a fully-privileged user.
+const perm = vi.hoisted(() => ({ has: (_gate: string): boolean => true }));
 vi.mock('@/lib/permissions', () => ({
-  usePermissions: () => ({ has: () => true, hasAny: () => true, list: [] }),
+  usePermissions: () => ({ has: perm.has, hasAny: () => true, list: [] }),
 }));
 vi.mock('@/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -59,7 +62,15 @@ vi.mock('@/components/ui/patient-cell', () => ({ PatientCell: () => null }));
 vi.mock('@/components/ui/date-time-cell', () => ({ DateTimeCell: () => null }));
 vi.mock('@/components/consultations/consultation-schedule-dialog', () => ({ ConsultationScheduleDialog: () => null }));
 vi.mock('@/components/consultations/consultation-status-dialog', () => ({ ConsultationStatusDialog: () => null }));
-vi.mock('@/components/consultations/consultation-detail-dialog', () => ({ ConsultationDetailDialog: () => null }));
+// Capture the props the route wires into the detail dialog (shared by the
+// list AND the calendar view) so we can pin its permission gating.
+const detail = vi.hoisted(() => ({ props: undefined as undefined | { onPrintInvoice?: unknown; onEdit?: unknown } }));
+vi.mock('@/components/consultations/consultation-detail-dialog', () => ({
+  ConsultationDetailDialog: (props: { onPrintInvoice?: unknown; onEdit?: unknown }) => {
+    detail.props = props;
+    return null;
+  },
+}));
 vi.mock('@/components/consultations/consultation-form-dialog', () => ({ ConsultationFormDialog: () => null }));
 vi.mock('@/components/consultations/consultation-sms-logs-dialog', () => ({ ConsultationSmsLogsDialog: () => null }));
 vi.mock('@/components/consultations/consultation-activity-dialog', () => ({ ConsultationActivityDialog: () => null }));
@@ -81,6 +92,8 @@ function renderPage() {
 
 beforeEach(() => {
   capturedPageSizeOptions = undefined;
+  detail.props = undefined;
+  perm.has = () => true;
 });
 
 describe('Consultations list — page sizes', () => {
@@ -88,5 +101,29 @@ describe('Consultations list — page sizes', () => {
     renderPage();
     await waitFor(() => expect(capturedPageSizeOptions).toBeDefined());
     expect(capturedPageSizeOptions).toContain(200);
+  });
+});
+
+describe('Consultations — detail dialog invoice gating', () => {
+  // The detail dialog opens from both the list row and the calendar
+  // record. "Print invoice" must follow the same gate as the list-row
+  // invoice icon (consultations.invoice.create), NOT the edit gate —
+  // a CSR with edit but no invoice permission could otherwise print an
+  // invoice from the calendar modal.
+  it('withholds onPrintInvoice when the user lacks invoice.create (CSR case)', async () => {
+    // CSR: can edit, cannot create invoices.
+    perm.has = (gate: string) => gate !== 'consultations.invoice.create';
+    renderPage();
+    await waitFor(() => expect(detail.props).toBeDefined());
+    expect(detail.props?.onPrintInvoice).toBeUndefined();
+    // Edit affordance still wired — confirms the gate is invoice-specific.
+    expect(typeof detail.props?.onEdit).toBe('function');
+  });
+
+  it('wires onPrintInvoice when the user has invoice.create', async () => {
+    perm.has = () => true;
+    renderPage();
+    await waitFor(() => expect(detail.props).toBeDefined());
+    expect(typeof detail.props?.onPrintInvoice).toBe('function');
   });
 });

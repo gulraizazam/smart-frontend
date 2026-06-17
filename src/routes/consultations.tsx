@@ -1183,7 +1183,7 @@ export default function ConsultationsPage() {
             : undefined
         }
         onPrintInvoice={
-          canManage
+          canInvoiceCreate
             ? (rid) => {
                 // Route through ConsultationInvoiceDialog (the same flow
                 // the list-page row action uses) so a Pending consultation
