@@ -1816,14 +1816,23 @@ export type FdmCashData = {
 export type FdmBranch = { id: number; name: string };
 
 /**
- * Fetch the FDM's assigned branches (for the dropdown). Backend reads
- * `CashflowHelper::getUserBranches()` and returns just the id+name list.
- * Returns an empty array when the user is assigned no branches (the
- * endpoint 403s in that case; we surface it as empty for the UI).
+ * Fetch the FDM's assigned branches (for the dashboard branch picker).
+ *
+ * Reads the management-dashboard `filter-branches` endpoint, which returns
+ * the caller's OWN assigned centres (scoped server-side by
+ * `user_has_locations`) and is gated only by dashboard access
+ * (`dashboard_fdm`, held by every FDM) — NOT by the cash-view permission.
+ *
+ * Deliberately decoupled from `cashflow.fdm.view`: the branch list is
+ * self-scoped user data (it only ever returns your own centres), so it must
+ * not vanish — turning the whole dashboard into "No branches assigned" — when
+ * an admin turns the FDM cash panel off for the role.
+ *
+ * Returns an empty array when the user is assigned no branches.
  */
 export async function fetchFdmBranches(signal?: AbortSignal): Promise<FdmBranch[]> {
   const data = await api.get<{ branches: FdmBranch[] }>(
-    '/api/cashflow/fdm/data?branches_only=1',
+    '/api/management-dashboard/filter-branches',
     { signal },
   );
   return data.branches ?? [];
