@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchCashFlowSnapshot } from './cashflow-api';
+import { fetchCashFlowSnapshot, fetchFdmBranches } from './cashflow-api';
 import { api } from './api';
 
 // cashflow-api.ts does `import { api } from './api'`. Mock only the network
@@ -71,5 +71,30 @@ describe('fetchCashFlowSnapshot', () => {
     expect(mockGet).toHaveBeenCalledWith('/api/cashflow/dashboard/snapshot', {
       signal: controller.signal,
     });
+  });
+});
+
+describe('fetchFdmBranches', () => {
+  it('reads the dashboard filter-branches endpoint, NOT the cash-gated one', async () => {
+    // The branch list is self-scoped user data (your own assigned centres).
+    // It must be gated by dashboard access, not `cashflow.fdm.view` — else
+    // turning the FDM cash panel off blanks the whole dashboard as
+    // "No branches assigned". Pin the endpoint: reverting to
+    // `/api/cashflow/fdm/data?branches_only=1` fails this test.
+    mockGet.mockResolvedValueOnce({ branches: [{ id: 3, name: 'Bahadurabad' }] } as never);
+    const controller = new AbortController();
+
+    const branches = await fetchFdmBranches(controller.signal);
+
+    expect(mockGet).toHaveBeenCalledWith('/api/management-dashboard/filter-branches', {
+      signal: controller.signal,
+    });
+    expect(branches).toEqual([{ id: 3, name: 'Bahadurabad' }]);
+  });
+
+  it('degrades a missing branches array to an empty list', async () => {
+    mockGet.mockResolvedValueOnce({} as never);
+
+    await expect(fetchFdmBranches()).resolves.toEqual([]);
   });
 });
