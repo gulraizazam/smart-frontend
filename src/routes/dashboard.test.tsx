@@ -20,6 +20,8 @@ vi.mock('@/components/management-dashboard/sections/practitioners', () => ({ Pra
 vi.mock('@/components/management-dashboard/sections/marketing', () => ({ MarketingSection: () => <div /> }));
 vi.mock('@/components/management-dashboard/sections/fdm', () => ({
   FdmSection: () => <div data-testid="fdm-content" />,
+}));
+vi.mock('@/components/management-dashboard/sections/fdm-branch-picker', () => ({
   FdmBranchPicker: () => <div />,
 }));
 vi.mock('@/components/management-dashboard/top-bar', () => ({ ManagementTopBar: () => <div /> }));
