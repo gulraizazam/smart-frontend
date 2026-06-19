@@ -93,7 +93,7 @@ const DEFAULT_PRESET: Preset = 'last7';
 
 export default function ActivityLogsReportPage() {
   const { has } = usePermissions();
-  const canView = has('activity_logs_manage');
+  const canView = has('activity_logs_report');
 
   const initial = useMemo(() => rangeForPreset(DEFAULT_PRESET), []);
   const [dateFrom, setDateFrom] = useState(initial.from);
