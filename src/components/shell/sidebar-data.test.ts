@@ -438,3 +438,35 @@ describe('filterNavByPermissions', () => {
     }
   });
 });
+
+describe('report menu entries gate on the real catalog slug (2026-06-19 QA #16)', () => {
+  // Flatten nav leaves (top links + group items + one level of subsection items)
+  // so a report entry's permission is assertable regardless of nesting.
+  function allLeaves(): Array<{ to?: string; permission?: string | string[] }> {
+    const leaves: Array<{ to?: string; permission?: string | string[] }> = [];
+    for (const n of NAV) {
+      if (n.type === 'link') {
+        leaves.push(n);
+        continue;
+      }
+      for (const item of n.group.items) {
+        if (isSubsection(item)) {
+          for (const sub of item.items) leaves.push(sub);
+        } else {
+          leaves.push(item);
+        }
+      }
+    }
+    return leaves;
+  }
+
+  const permissionFor = (to: string) => allLeaves().find((l) => l.to === to)?.permission;
+
+  it('Appointments gates on appointment_reports_manage (was the catalog-absent plural typo)', () => {
+    expect(permissionFor('/reports/appointments')).toBe('appointment_reports_manage');
+  });
+
+  it('Activity Logs gates on activity_logs_report (was the catalog-absent activity_logs_manage)', () => {
+    expect(permissionFor('/reports/activity-logs')).toBe('activity_logs_report');
+  });
+});

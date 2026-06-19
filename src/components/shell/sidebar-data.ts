@@ -218,11 +218,11 @@ export const NAV: NavItem[] = [
         // the Catalog → Memberships item in the menu + filter search.
         { label: 'Membership Reports', to: '/reports/memberships', implemented: true, permission: 'operations_reports_manage' },
         { label: 'Doctor Incentive', to: '/reports/doctor-incentive', implemented: true, permission: 'doctor_incentive_report' },
-        { label: 'Appointments', to: '/reports/appointments', implemented: true, permission: ['appointments_reports_manage', 'reports_appointments_manage'] },
+        { label: 'Appointments', to: '/reports/appointments', implemented: true, permission: 'appointment_reports_manage' },
         { label: 'CSR Dashboard', to: '/reports/csr', implemented: true, permission: 'csr_dashboard_report' },
         { label: 'Non-Converted Customers', to: '/reports/non-converted', implemented: true, permission: 'non_converted_customers_manage' },
         { label: 'Conversion', to: '/reports/conversion', implemented: true, permission: 'conversion_report_manage' },
-        { label: 'Activity Logs', to: '/reports/activity-logs', implemented: true, permission: 'activity_logs_manage' },
+        { label: 'Activity Logs', to: '/reports/activity-logs', implemented: true, permission: 'activity_logs_report' },
         { label: 'Staff Wise Arrival', to: '/reports/staff-arrival', implemented: true, permission: ['staff_wise_arrival_manage', 'reports_staff_arrival_manage'] },
         { label: 'Follow Up', to: '/reports/follow-up', implemented: true, permission: 'follow_up_manage' },
         { label: 'Inventory', to: '/reports/inventory', implemented: true, permission: 'inventory_report_manage' },

@@ -42,7 +42,7 @@ function defaultDateRange(): { from: string; to: string } {
 }
 export default function AppointmentsReportPage() {
   const { has } = usePermissions();
-  const canView = has('appointments_reports_manage') || has('reports_appointments_manage');
+  const canView = has('appointment_reports_manage');
   const initial = useMemo(defaultDateRange, []);
   const [dateFrom, setDateFrom] = useState(initial.from);
   const [dateTo, setDateTo] = useState(initial.to);
