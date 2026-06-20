@@ -338,7 +338,7 @@ function Branding({ invoice }: { invoice: ConsultancyInvoice }) {
     <div className="flex items-start justify-between gap-4 rounded-lg bg-surface/40 px-4 py-3 ring-1 ring-inset ring-hairline">
       <div className="min-w-0 flex-1">
         <div className="text-14 font-bold tracking-wider text-fg uppercase">
-          {acct?.name ?? 'Smart Aesthetics'}
+          Smart Aesthetics
         </div>
         {loc?.address && (
           <div className="mt-1 text-12 text-fg-muted">{loc.address}.</div>

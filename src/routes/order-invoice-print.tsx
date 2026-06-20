@@ -125,7 +125,7 @@ export default function OrderInvoicePrintPage() {
 }
 
 function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
-  const { invoice, buyer, lines, location: loc, account, branding } = payload;
+  const { invoice, buyer, lines, location: loc, branding } = payload;
 
   const issuedAt = invoice.created_at ? new Date(invoice.created_at) : new Date();
   const dateLine = issuedAt.toLocaleDateString(undefined, {
@@ -165,19 +165,9 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
       <div className="mx-auto max-w-[820px] px-8 py-6 print:px-0 print:py-0">
         {/* Brand strip — same as the sibling receipts. */}
         <header>
-          {/* Dark band so the wordmark's white letters stay legible on
-              white paper; print-color-adjust forces the band to print. */}
-          <span
-            className="mb-4 inline-flex rounded-md bg-[#0F1629] px-3 py-2"
-            style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
-          >
-            <img
-              data-invoice-logo
-              src={`${import.meta.env.BASE_URL}invoice-logo.png`}
-              alt={account?.name ?? 'Smart Aesthetics'}
-              className="h-[22px] w-auto object-contain"
-            />
-          </span>
+          <div className="mb-4 text-2xl font-bold tracking-tight text-black">
+            Smart Aesthetics
+          </div>
           <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
           <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             {loc?.phone && <><span>Phone. {loc.phone}</span><span className="px-2">|</span></>}

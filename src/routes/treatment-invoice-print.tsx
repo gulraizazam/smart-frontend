@@ -9,7 +9,7 @@ import { useDocumentTitle } from '@/lib/use-document-title';
  * Printable treatment-invoice page. Mirrors `consultation-invoice-print.tsx`
  * and `plan-print.tsx` so the treatment receipt, consultation receipt,
  * and plan receipt share the same single Tailwind layout + the same
- * `invoice-logo.png` from `public/`.
+ * "Smart Aesthetics" text wordmark in the header.
  *
  * URL: `/treatments/:id/invoice/print` (registered outside Shell + outside
  * RequireAuth in main.tsx so the printable fills the page and a new tab
@@ -166,19 +166,9 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
         {/* Brand strip — kept identical to other receipts so the company
             identity is consistent across consultation / treatment / plan. */}
         <header>
-          {/* Dark band so the wordmark's white letters stay legible on
-              white paper; print-color-adjust forces the band to print. */}
-          <span
-            className="mb-4 inline-flex rounded-md bg-[#0F1629] px-3 py-2"
-            style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
-          >
-            <img
-              data-invoice-logo
-              src={`${import.meta.env.BASE_URL}invoice-logo.png`}
-              alt={acc?.name ?? 'Smart Aesthetics'}
-              className="h-[22px] w-auto object-contain"
-            />
-          </span>
+          <div className="mb-4 text-2xl font-bold tracking-tight text-black">
+            Smart Aesthetics
+          </div>
           <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
           <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
@@ -431,7 +421,7 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
         >
           <div className="flex items-center justify-between gap-4">
             <span className="font-semibold text-black">
-              Thank you for choosing {acc?.name ?? 'Smart Aesthetics'}.
+              Thank you for choosing Smart Aesthetics.
             </span>
             <span className="text-neutral-500 tabular-nums">
               {invoiceRef} · {dateLine}

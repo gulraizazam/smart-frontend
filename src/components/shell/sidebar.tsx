@@ -80,12 +80,8 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
           'flex h-14 shrink-0 items-center border-b border-white/5',
           collapsed ? 'justify-center px-2' : 'justify-between px-4',
         )}>
-          {/* Collapsed state shows a compact mark; expanded renders the
-              SPA's own `public/logo.png` resolved via Vite's BASE_URL so
-              the asset path follows the SPA's mount (/ in prod,
-              / in dev) and never falls back to the Laravel-served logo
-              that the Blade frontend used. Height-capped so the wordmark
-              doesn't outgrow the h-14 header. */}
+          {/* Collapsed state shows a compact "S" mark; expanded shows the
+              "Smart Aesthetics" wordmark as white text on the dark rail. */}
           {collapsed ? (
             <div
               aria-label="Smart"
@@ -94,21 +90,10 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
               S
             </div>
           ) : (
-            <NavLink to="/" className="inline-flex items-center" aria-label="Smart home">
-              {/* Explicit 120×auto to match legacy `.cs-brand-logo img`
-                  (resources/views/admin/partials/sidebar-v2.blade.php:182).
-                  Inline style beats any resets that may target the <img>
-                  from a global CSS layer — Tailwind classes were being
-                  overridden to natural size in practice. */}
-              <img
-                src={`${import.meta.env.BASE_URL}logo.png`}
-                alt="Smart"
-                width={120}
-                height={15}
-                style={{ width: 120, height: 'auto' }}
-                className="block select-none"
-                draggable={false}
-              />
+            <NavLink to="/" className="inline-flex items-center" aria-label="Smart Aesthetics home">
+              <span className="select-none text-base font-semibold tracking-tight text-white">
+                Smart Aesthetics
+              </span>
             </NavLink>
           )}
           <button

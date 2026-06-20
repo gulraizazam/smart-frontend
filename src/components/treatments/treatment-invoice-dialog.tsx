@@ -306,8 +306,8 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
     // Skip the save flow entirely and open the SPA print page for this
     // appointment — operators routinely need a second copy (lost print,
     // patient asks for a duplicate, audit, etc.). The SPA route renders
-    // with the same `invoice-logo.png` the plans and consultancy prints
-    // use; the legacy `/api/invoices/{id}/pdf/print/1` PDF didn't.
+    // with the same "Smart Aesthetics" header the plans and consultancy
+    // prints use; the legacy `/api/invoices/{id}/pdf/print/1` PDF didn't.
     if (alreadyPaid) {
       openPrintWindow(`${import.meta.env.BASE_URL}treatments/${treatmentId}/invoice/print?auto=1`);
       return;
@@ -657,7 +657,7 @@ function Branding({ invoice }: { invoice: TreatmentInvoice }) {
     <div className="flex items-start justify-between gap-4 rounded-lg bg-surface/40 px-4 py-3 ring-1 ring-inset ring-hairline">
       <div className="min-w-0 flex-1">
         <div className="text-14 font-bold tracking-wider text-fg uppercase">
-          {acct?.name ?? 'Smart Aesthetics'}
+          Smart Aesthetics
         </div>
         {loc?.address && (
           <div className="mt-1 text-12 text-fg-muted">{loc.address}.</div>

@@ -182,19 +182,9 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
         {/* Brand strip — identical to the treatment / consultation / plan
             receipts so the company identity is consistent across all four. */}
         <header>
-          {/* Dark band so the wordmark's white letters stay legible on
-              white paper; print-color-adjust forces the band to print. */}
-          <span
-            className="mb-4 inline-flex rounded-md bg-[#0F1629] px-3 py-2"
-            style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
-          >
-            <img
-              data-invoice-logo
-              src={`${import.meta.env.BASE_URL}invoice-logo.png`}
-              alt={acc?.name ?? 'Smart Aesthetics'}
-              className="h-[22px] w-auto object-contain"
-            />
-          </span>
+          <div className="mb-4 text-2xl font-bold tracking-tight text-black">
+            Smart Aesthetics
+          </div>
           <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
           <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
@@ -435,7 +425,7 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
         >
           <div className="flex items-center justify-between gap-4">
             <span className="font-semibold text-black">
-              Thank you for choosing {acc?.name ?? 'Smart Aesthetics'}.
+              Thank you for choosing Smart Aesthetics.
             </span>
             <span className="text-neutral-500 tabular-nums">
               {invoiceRef} · {dateLine}
