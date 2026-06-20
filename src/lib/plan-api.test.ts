@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addBundleRow, addServiceRow, cascadeDeleteGroup, downloadPlanPdf, fetchCustomDiscountInfo, fetchDiscountInfo, fetchPlanEditData, fetchServiceInfo, savePlan, updatePlan } from './plan-api';
+import { addBundleRow, addServiceRow, cascadeDeleteGroup, downloadPlanPdf, fetchCustomDiscountInfo, fetchDiscountInfo, fetchPlanEditData, fetchServiceInfo, savePlan, searchPatients, updatePlan } from './plan-api';
 
 /**
  * Regression suite for the "Regular column shows the SOLD price on
@@ -1042,5 +1042,46 @@ describe('downloadPlanPdf', () => {
     );
 
     await expect(downloadPlanPdf(50408)).rejects.toThrow('You are not authorized.');
+  });
+});
+
+describe('searchPatients — network-wide opt-in', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function envelope(patients: unknown[]) {
+    return new Response(JSON.stringify({ success: true, data: { patients } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  it('adds network=1 to the lookup URL only when opts.network is set', async () => {
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+
+    // Default call — centre-scoped, no network flag on the wire.
+    fetchMock.mockResolvedValueOnce(envelope([]));
+    await searchPatients('03001234567');
+    const scopedUrl = String(fetchMock.mock.calls[0][0]);
+    expect(scopedUrl).toContain('search=03001234567');
+    expect(scopedUrl).not.toContain('network=1');
+
+    // Network call — order flow opts into the account-wide search.
+    fetchMock.mockResolvedValueOnce(envelope([{ id: 7, name: 'Crossbranch' }]));
+    const rows = await searchPatients('03001234567', { network: true });
+    const networkUrl = String(fetchMock.mock.calls[1][0]);
+    expect(networkUrl).toContain('network=1');
+    expect(rows).toEqual([{ id: 7, name: 'Crossbranch' }]);
+  });
+
+  it('short-circuits queries under 2 chars without hitting the network', async () => {
+    await searchPatients('0', { network: true });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

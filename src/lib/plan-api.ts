@@ -101,9 +101,17 @@ export type PatientSearchResult = {
   phone?: string | null;
 };
 
-export async function searchPatients(query: string): Promise<PatientSearchResult[]> {
+export async function searchPatients(
+  query: string,
+  opts: { network?: boolean } = {},
+): Promise<PatientSearchResult[]> {
   if (!query || query.length < 2) return [];
-  const qs = new URLSearchParams({ search: query }).toString();
+  const params: Record<string, string> = { search: query };
+  // `network=1` asks the API to search the whole account instead of just the
+  // caller's centre. Honoured server-side only for order-creating roles; other
+  // callers stay centre-scoped regardless. Used by the New order flow.
+  if (opts.network) params.network = '1';
+  const qs = new URLSearchParams(params).toString();
   const resp = await api.get<{ patients: PatientSearchResult[] }>(
     `/api/users/getpatient-optimized?${qs}`,
   );
