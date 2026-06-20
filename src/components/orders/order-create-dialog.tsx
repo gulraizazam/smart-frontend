@@ -146,8 +146,10 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
 
 
   const patientSearch = useQuery({
+    // Orders search the whole network — a sale isn't tied to where the patient
+    // was first seen — so pass network:true (server gates it to order roles).
     queryKey: ['order-patient-search', debouncedPatientQuery],
-    queryFn: () => searchPatients(debouncedPatientQuery),
+    queryFn: () => searchPatients(debouncedPatientQuery, { network: true }),
     enabled:
       open && soldTo === 'patient' && !patient && debouncedPatientQuery.length >= 2,
     staleTime: 30_000,
@@ -315,14 +317,31 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
 
   const busy = storeMut.isPending;
 
+  // Gate the Create button on the required fields being present so it only
+  // lights up once the order can actually be submitted. Finer checks (stock
+  // exceeded, price) stay in onSubmit so the operator still gets a specific
+  // message on click rather than a silently-disabled button.
+  const hasProductLine = lines.some(
+    (l) => l.product_id !== '' && Number(l.quantity) > 0,
+  );
+  const canSubmit =
+    !!locationId &&
+    !!paymentMode &&
+    (soldTo === 'patient' ? !!patient && !!doctorId : !!employeeId) &&
+    hasProductLine;
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !busy && onOpenChange(false)}>
       <DialogContent className="max-w-4xl p-0 overflow-hidden">
         <DialogHero icon={ShoppingBag} title="New order" />
 
         <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-          {/* Centre — hidden + auto-selected for single-centre staff; only
-              multi-centre / company-wide users see the picker. */}
+          {/* Buyer + transaction fields in an auto-flow 2-col grid. With no
+              Centre cell (single-centre staff) the fields pair as
+              (Sold-to, Buyer) (Prescribed, Payment); multi-centre users get a
+              leading Centre cell so it flows (Centre, Sold-to) (Buyer, …). */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
+          {/* Centre — hidden + auto-selected for single-centre staff. */}
           {!isSingleCentre && (
             <div>
               <Label htmlFor="ord-centre">
@@ -468,6 +487,38 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
             </Select>
           </div>
 
+          {/* Payment mode */}
+          <div>
+            <Label htmlFor="ord-pay">
+              Payment mode <span className="text-danger">*</span>
+            </Label>
+            <Select
+              id="ord-pay"
+              value={paymentMode}
+              onChange={(e) => setPaymentMode(e.target.value)}
+              searchable={paymentOptions.length > 8}
+            >
+              <option value="">Pick…</option>
+              {paymentOptions.map((m) => (
+                <option key={m.id} value={String(m.id)}>{m.name}</option>
+              ))}
+            </Select>
+          </div>
+
+          {/* Discount — auto-applied, read-only; only shown when one applies. */}
+          {showDiscount && (
+            <div>
+              <Label>Discount</Label>
+              <div className="mt-1 flex h-9 items-center justify-between rounded-lg bg-surface/50 px-3 ring-1 ring-inset ring-hairline">
+                <span className="text-12p5 text-fg-muted">
+                  {soldTo === 'employee' ? 'Employee' : 'Membership'} discount
+                </span>
+                <span className="text-13 font-medium text-fg nums-tabular">{discountPct}%</span>
+              </div>
+            </div>
+          )}
+          </div>
+
           {/* Line items */}
           <div className="rounded-lg ring-1 ring-inset ring-hairline">
             <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
@@ -561,37 +612,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
             </div>
           </div>
 
-          {/* Payment + (conditional) discount */}
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="ord-pay">
-                Payment mode <span className="text-danger">*</span>
-              </Label>
-              <Select
-                id="ord-pay"
-                value={paymentMode}
-                onChange={(e) => setPaymentMode(e.target.value)}
-                searchable={paymentOptions.length > 8}
-              >
-                <option value="">Pick…</option>
-                {paymentOptions.map((m) => (
-                  <option key={m.id} value={String(m.id)}>{m.name}</option>
-                ))}
-              </Select>
-            </div>
-            {showDiscount && (
-              <div>
-                <Label>Discount</Label>
-                <div className="mt-1 flex h-9 items-center justify-between rounded-lg bg-surface/50 px-3 ring-1 ring-inset ring-hairline">
-                  <span className="text-12p5 text-fg-muted">
-                    {soldTo === 'employee' ? 'Employee' : 'Membership'} discount
-                  </span>
-                  <span className="text-13 font-medium text-fg nums-tabular">{discountPct}%</span>
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Totals strip — estimate only. Server re-derives the
               authoritative total from the centre's sale prices and any
               auto-applied discount, then returns the final invoice. */}
@@ -623,7 +643,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
           <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </Button>
-          <Button size="sm" onClick={onSubmit} disabled={busy}>
+          <Button size="sm" onClick={onSubmit} disabled={busy || !canSubmit}>
             {busy && <Loader2 className="size-3.5 animate-spin" />}
             Create order
           </Button>

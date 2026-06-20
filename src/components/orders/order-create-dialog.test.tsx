@@ -56,7 +56,7 @@ vi.mock('@/lib/use-assigned-centres', () => ({
 
 const searchPatientsMock = vi.fn();
 vi.mock('@/lib/plan-api', () => ({
-  searchPatients: (q: string) => searchPatientsMock(q),
+  searchPatients: (q: string, opts?: unknown) => searchPatientsMock(q, opts),
 }));
 
 const storeOrderMock = vi.fn();
@@ -153,17 +153,31 @@ describe('OrderCreateDialog — orders require a registered patient', () => {
     expect(screen.getByPlaceholderText(/Search by name or phone/i)).toBeInTheDocument();
   });
 
-  it('blocks submit until a registered patient is selected', async () => {
+  it('keeps Create order disabled until every requirement is met', async () => {
+    searchPatientsMock.mockResolvedValue([
+      { id: 777, name: 'Existing Pat', phone: '03009998888' },
+    ]);
+
     const user = userEvent.setup();
     render(wrap(<OrderCreateDialog open onOpenChange={() => {}} />));
 
+    // Centre, product, prescriber and payment filled — but no patient yet, so
+    // the button stays disabled and nothing can be posted.
     await fillCommonOrderFields();
-
-    // No patient picked → submit is rejected client-side; nothing is posted.
-    await user.click(screen.getByRole('button', { name: /Create order/i }));
-
-    expect(screen.getByRole('alert')).toHaveTextContent(/registered patient/i);
+    const btn = screen.getByRole('button', { name: /Create order/i });
+    expect(btn).toBeDisabled();
     expect(storeOrderMock).not.toHaveBeenCalled();
+
+    // Selecting the registered patient satisfies the final requirement and the
+    // button activates.
+    const search = screen.getByPlaceholderText(/Search by name or phone/i);
+    await act(async () => {
+      await user.type(search, 'Existing');
+    });
+    await waitFor(() => expect(screen.getByText('Existing Pat')).toBeInTheDocument());
+    await user.click(screen.getByText('Existing Pat'));
+
+    expect(btn).toBeEnabled();
   });
 
   it('submits patient_id (not name/phone) when an existing patient is picked', async () => {
@@ -181,6 +195,12 @@ describe('OrderCreateDialog — orders require a registered patient', () => {
       await user.type(search, 'Existing');
     });
     await waitFor(() => expect(screen.getByText('Existing Pat')).toBeInTheDocument());
+
+    // Orders search the whole network (a sale isn't tied to where the patient
+    // was first seen), so the lookup must pass network:true — the API gates it
+    // to order roles. Dropping the flag re-scopes the search to the centre.
+    expect(searchPatientsMock).toHaveBeenCalledWith(expect.any(String), { network: true });
+
     await user.click(screen.getByText('Existing Pat'));
 
     await user.click(screen.getByRole('button', { name: /Create order/i }));
