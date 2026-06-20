@@ -42,6 +42,18 @@ vi.mock('@/lib/lookups', () => ({
   useLocations: () => ({ data: [{ id: 1, name: 'Main Branch' }], isLoading: false }),
 }));
 
+// Centre scoping — mirrors useAssignedCentres. Default: company-wide (no lock)
+// so the Centre picker shows and the existing tests can select it. A test flips
+// this to single-centre to pin the auto-select + hidden-picker behaviour.
+let assignedCentres: {
+  ids: number[] | null;
+  singleCentreId: number | null;
+  isSingleCentre: boolean;
+} = { ids: null, singleCentreId: null, isSingleCentre: false };
+vi.mock('@/lib/use-assigned-centres', () => ({
+  useAssignedCentres: () => assignedCentres,
+}));
+
 const searchPatientsMock = vi.fn();
 vi.mock('@/lib/plan-api', () => ({
   searchPatients: (q: string) => searchPatientsMock(q),
@@ -99,6 +111,7 @@ beforeEach(() => {
   storeOrderMock.mockReset();
   storeOrderMock.mockResolvedValue(123);
   membershipData = { has_active_membership: false };
+  assignedCentres = { ids: null, singleCentreId: null, isSingleCentre: false };
   searchPatientsMock.mockResolvedValue([]);
   // Payment-mode lookup the dialog fires on open. The order form now reads the
   // login-gated GET /api/orders/getpaymentmodes (shape { payment_modes: [...] }),
@@ -233,5 +246,42 @@ describe('OrderCreateDialog — active-membership discount', () => {
     const payload = storeOrderMock.mock.calls[0][0] as Record<string, unknown>;
     expect(payload.discount).toBe(10);
     expect(payload.patient_id).toBe(777);
+  });
+});
+
+describe('OrderCreateDialog — single-centre staff', () => {
+  // A user bound to exactly one centre never picks a branch: the Centre control
+  // is hidden and the order is filed against their assigned centre automatically.
+  // Reverting the useAssignedCentres wiring brings the picker back (or leaves
+  // location_id empty), failing this test.
+  it('hides the Centre picker and auto-files the order against the assigned centre', async () => {
+    assignedCentres = { ids: [1], singleCentreId: 1, isSingleCentre: true };
+    searchPatientsMock.mockResolvedValue([
+      { id: 777, name: 'Existing Pat', phone: '03009998888' },
+    ]);
+
+    const user = userEvent.setup();
+    render(wrap(<OrderCreateDialog open onOpenChange={() => {}} />));
+
+    // No Centre control — the branch is decided for the operator.
+    expect(screen.queryByLabelText(/Centre/)).not.toBeInTheDocument();
+
+    // Centre-dependent fields still work because the centre auto-selected.
+    await selectByLabel(/Product/, '100');
+    await selectByLabel(/Prescribed by/, '10');
+    await selectByLabel(/Payment mode/, '1');
+
+    const search = screen.getByPlaceholderText(/Search by name or phone/i);
+    await act(async () => {
+      await user.type(search, 'Existing');
+    });
+    await waitFor(() => expect(screen.getByText('Existing Pat')).toBeInTheDocument());
+    await user.click(screen.getByText('Existing Pat'));
+
+    await user.click(screen.getByRole('button', { name: /Create order/i }));
+
+    await waitFor(() => expect(storeOrderMock).toHaveBeenCalledTimes(1));
+    const payload = storeOrderMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.location_id).toBe(1);
   });
 });

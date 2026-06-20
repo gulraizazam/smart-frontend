@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { openPrintWindow } from '@/lib/print-window';
 import { useLocations } from '@/lib/lookups';
+import { useAssignedCentres } from '@/lib/use-assigned-centres';
 import { searchPatients, type PatientSearchResult } from '@/lib/plan-api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
@@ -109,6 +110,9 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const locations = useLocations();
+  // Single-centre staff don't choose a branch — the centre is decided for
+  // them (see useAssignedCentres). Multi-centre / company-wide users pick.
+  const { isSingleCentre, singleCentreId } = useAssignedCentres();
   const products = useOrderProducts(locationId ? Number(locationId) : null);
   const doctors = useDoctorsWithFDM(locationId ? Number(locationId) : null, !!locationId);
   const employees = useEmployees(
@@ -171,6 +175,15 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
     setEmployeeId('');
     setLines([emptyLine()]);
   }, [locationId]);
+
+  // Single-centre staff: pre-select their one assigned centre on open so the
+  // dependent loads (products, doctors, stock) key off it without the operator
+  // picking — the Centre control is hidden for them.
+  useEffect(() => {
+    if (open && isSingleCentre && singleCentreId != null) {
+      setLocationId(String(singleCentreId));
+    }
+  }, [open, isSingleCentre, singleCentreId]);
 
   // Build product lookup off the location-scoped fetch.
   const productById = useMemo(() => {
@@ -305,15 +318,12 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !busy && onOpenChange(false)}>
       <DialogContent className="max-w-4xl p-0 overflow-hidden">
-        <DialogHero
-          icon={ShoppingBag}
-          title="New order"
-          description="Record a sale. Stock at the chosen centre is decremented automatically."
-        />
+        <DialogHero icon={ShoppingBag} title="New order" />
 
         <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-          {/* Centre + Sold-to */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Centre — hidden + auto-selected for single-centre staff; only
+              multi-centre / company-wide users see the picker. */}
+          {!isSingleCentre && (
             <div>
               <Label htmlFor="ord-centre">
                 Centre <span className="text-danger">*</span>
@@ -330,16 +340,18 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                 ))}
               </Select>
             </div>
-            <div>
-              <Label>Sold to</Label>
-              <div className="mt-1 inline-flex rounded-lg bg-elevated p-1 ring-1 ring-inset ring-hairline">
-                <SoldToButton active={soldTo === 'patient'} onClick={() => setSoldTo('patient')}>
-                  Patient
-                </SoldToButton>
-                <SoldToButton active={soldTo === 'employee'} onClick={() => setSoldTo('employee')}>
-                  Employee
-                </SoldToButton>
-              </div>
+          )}
+
+          {/* Sold to */}
+          <div>
+            <Label>Sold to</Label>
+            <div className="mt-1 inline-flex rounded-lg bg-elevated p-1 ring-1 ring-inset ring-hairline">
+              <SoldToButton active={soldTo === 'patient'} onClick={() => setSoldTo('patient')}>
+                Patient
+              </SoldToButton>
+              <SoldToButton active={soldTo === 'employee'} onClick={() => setSoldTo('employee')}>
+                Employee
+              </SoldToButton>
             </div>
           </div>
 
@@ -407,9 +419,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                       )}
                     </div>
                   )}
-                  <p className="pt-1 text-11 text-fg-subtle">
-                    Not in the system yet? Register the patient via a consultation first.
-                  </p>
                 </div>
               )}
 
@@ -457,7 +466,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                 <option key={d.id} value={d.id}>{d.name}</option>
               ))}
             </Select>
-            <p className="mt-1 text-11p5 text-fg-subtle">Doctors and FDM staff at this centre.</p>
           </div>
 
           {/* Line items */}
@@ -554,7 +562,7 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
           </div>
 
           {/* Payment + (conditional) discount */}
-          <div className={cn('grid grid-cols-1 gap-3', showDiscount ? 'sm:grid-cols-2' : '')}>
+          <div className="space-y-4">
             <div>
               <Label htmlFor="ord-pay">
                 Payment mode <span className="text-danger">*</span>
@@ -580,7 +588,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
                   </span>
                   <span className="text-13 font-medium text-fg nums-tabular">{discountPct}%</span>
                 </div>
-                <p className="mt-1 text-11p5 text-fg-subtle">Auto-applied — not editable.</p>
               </div>
             )}
           </div>
@@ -603,9 +610,6 @@ export function OrderCreateDialog({ open, onOpenChange }: Props) {
               <span className="font-medium text-fg">Grand total (est.)</span>
               <span className="text-13 font-semibold text-fg nums-tabular">{totals.grand.toLocaleString()}</span>
             </div>
-            <p className="pt-1 text-11 text-fg-subtle">
-              Final total is computed server-side from the sale prices at the chosen centre.
-            </p>
           </div>
 
           {error && (
