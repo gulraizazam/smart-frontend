@@ -19,7 +19,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard,
-  MessageCircle,
+  // MessageCircle, // WhatsApp nav entry commented out (2026-06-20)
   Stethoscope,
   Layers,
   Wallet,
@@ -75,14 +75,16 @@ export const NAV: NavItem[] = [
     icon: LayoutDashboard,
     implemented: true,
   },
-  {
-    type: 'link',
-    label: 'WhatsApp',
-    to: '/whatsapp',
-    icon: MessageCircle,
-    implemented: true,
-    permission: 'whatsapp.inbox.view',
-  },
+  // WhatsApp hidden from the sidebar for all users (2026-06-20). Re-enable by
+  // un-commenting this entry and the `MessageCircle` icon import above.
+  // {
+  //   type: 'link',
+  //   label: 'WhatsApp',
+  //   to: '/whatsapp',
+  //   icon: MessageCircle,
+  //   implemented: true,
+  //   permission: 'whatsapp.inbox.view',
+  // },
   {
     type: 'group',
     group: {
