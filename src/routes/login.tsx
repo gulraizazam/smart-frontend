@@ -135,9 +135,9 @@ export default function LoginPage() {
       <aside className="relative hidden overflow-hidden bg-brand-gradient text-fg-on-dark lg:flex lg:flex-col lg:justify-between lg:p-10">
         <div className="flex items-center gap-2">
           <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-blue to-accent-cyan text-sm font-bold text-white">
-            C
+            S
           </div>
-          <span className="text-base font-semibold tracking-tight">Cutera Aesthetics</span>
+          <span className="text-base font-semibold tracking-tight">Smart Aesthetics</span>
         </div>
 
         <div className="max-w-md space-y-6">
@@ -176,7 +176,7 @@ export default function LoginPage() {
         </div>
 
         <div className="text-12 text-white/40">
-          © {new Date().getFullYear()} Cutera Aesthetics — internal use only.
+          © {new Date().getFullYear()} Smart Aesthetics — internal use only.
         </div>
 
         {/* Decorative gradient orb */}
@@ -192,14 +192,14 @@ export default function LoginPage() {
           <div className="mb-8 lg:hidden">
             <div className="flex items-center gap-2">
               <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-blue to-accent-cyan text-sm font-bold text-white">
-                C
+                S
               </div>
-              <span className="text-base font-semibold tracking-tight">Cutera</span>
+              <span className="text-base font-semibold tracking-tight">Smart</span>
             </div>
           </div>
 
           <h2 className="text-xl font-semibold tracking-tight">Welcome back</h2>
-          <p className="mt-1 text-13 text-fg-muted">Sign in to your Cutera admin account.</p>
+          <p className="mt-1 text-13 text-fg-muted">Sign in to your Smart admin account.</p>
 
           <form className="mt-8 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
             <div className="space-y-1.5">

@@ -81,7 +81,7 @@ export default function DesignSystemPage() {
       {/* Intro */}
       <div>
         <div className="inline-flex items-center gap-2 rounded-full bg-accent-cyan-soft px-2.5 py-1 text-11 font-medium text-accent-cyan-hover ring-1 ring-inset ring-accent-cyan/20">
-          Cutera UI v2 — design system
+          Smart UI v2 — design system
         </div>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight">Design system reference</h1>
         <p className="mt-1 max-w-2xl text-13p5 text-fg-muted">

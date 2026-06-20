@@ -40,6 +40,16 @@ const rawAuthMode = (import.meta.env.VITE_AUTH_MODE as string | undefined)?.toLo
 export const AUTH_MODE: AuthMode =
   rawAuthMode === 'bearer' ? 'bearer' : rawAuthMode === 'passport' ? 'passport' : 'cookie';
 
+/**
+ * Cookie policy for fetches. Only cookie mode is stateful — it relies on the
+ * Laravel session + XSRF-TOKEN cookies, so it must send them. Token modes
+ * (bearer / passport) authenticate purely via the `Authorization` header and
+ * must stay stateless: sending the session cookie makes Laravel treat the
+ * call as cookie-authed and enforce CSRF, which breaks login with a "CSRF
+ * token mismatch" when a stale session cookie is present.
+ */
+const CREDENTIALS: RequestCredentials = AUTH_MODE === 'cookie' ? 'include' : 'omit';
+
 const TOKEN_KEY = 'cutera.token';
 
 export const tokenStore = {
@@ -224,7 +234,7 @@ async function refreshPassportTokens(): Promise<PassportTokens | null> {
   passportRefreshPromise = fetch(`${BASE_URL}/api/v2/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    credentials: 'include',
+    credentials: CREDENTIALS,
     body: JSON.stringify({ refresh_token: current.refreshToken }),
   })
     .then(async (r) => {
@@ -332,10 +342,7 @@ async function requestOnce<T>(
     headers,
     body,
     signal: opts.signal,
-    // Bearer mode may still want `include` if the same deploy serves
-    // both a cookie-authed Blade admin and the SPA; sending the cookie
-    // is harmless if the request doesn't rely on it.
-    credentials: 'include',
+    credentials: CREDENTIALS,
   });
 
   let json: Envelope<T> | null = null;
@@ -455,7 +462,7 @@ export async function downloadBlob(
     method,
     headers,
     body: payload,
-    credentials: 'include',
+    credentials: CREDENTIALS,
   });
 
   if (!res.ok) {
@@ -563,7 +570,7 @@ export async function apiFetch(
     headers,
     body,
     signal: opts.signal,
-    credentials: 'include',
+    credentials: CREDENTIALS,
   });
 
   if (res.status === 401) {

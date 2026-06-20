@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useMatches } from 'react-router';
 
-const APP_NAME = 'Cutera';
+const APP_NAME = 'Smart';
 const SEPARATOR = ' · ';
 
 type WithTitle = { title?: string };
@@ -34,7 +34,7 @@ function deriveTitleFromPath(pathname: string): string {
 
 /**
  * Set `document.title` to reflect the current page so the browser tab
- * is meaningful — multiple SPA tabs no longer all read "Cutera Admin".
+ * is meaningful — multiple SPA tabs no longer all read "Smart Admin".
  *
  * Resolution order:
  *   1. `explicit` arg if provided (use for dynamic titles, e.g.

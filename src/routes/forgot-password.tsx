@@ -134,9 +134,9 @@ function BrandPanel() {
     <aside className="relative hidden overflow-hidden bg-brand-gradient text-fg-on-dark lg:flex lg:flex-col lg:justify-between lg:p-10">
       <div className="flex items-center gap-2">
         <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-blue to-accent-cyan text-sm font-bold text-white">
-          C
+          S
         </div>
-        <span className="text-base font-semibold tracking-tight">Cutera Aesthetics</span>
+        <span className="text-base font-semibold tracking-tight">Smart Aesthetics</span>
       </div>
 
       <div className="space-y-5">
@@ -153,7 +153,7 @@ function BrandPanel() {
       </div>
 
       <div className="text-12 text-white/40">
-        © {new Date().getFullYear()} Cutera Aesthetics — internal use only.
+        © {new Date().getFullYear()} Smart Aesthetics — internal use only.
       </div>
 
       <div

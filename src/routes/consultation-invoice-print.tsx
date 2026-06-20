@@ -159,12 +159,19 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
         {/* Brand strip — identical to the treatment / plan receipts so the
             company identity is consistent across all three documents. */}
         <header>
-          <img
-            data-invoice-logo
-            src={`${import.meta.env.BASE_URL}invoice-logo.png`}
-            alt={acc?.name ?? 'Cutera Aesthetics'}
-            className="mb-4 h-[22px] w-auto object-contain"
-          />
+          {/* Dark band so the wordmark's white letters stay legible on
+              white paper; print-color-adjust forces the band to print. */}
+          <span
+            className="mb-4 inline-flex rounded-md bg-[#0F1629] px-3 py-2"
+            style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+          >
+            <img
+              data-invoice-logo
+              src={`${import.meta.env.BASE_URL}invoice-logo.png`}
+              alt={acc?.name ?? 'Smart Aesthetics'}
+              className="h-[22px] w-auto object-contain"
+            />
+          </span>
           <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
           <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>
@@ -402,7 +409,7 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
         >
           <div className="flex items-center justify-between gap-4">
             <span className="font-semibold text-black">
-              Thank you for choosing {acc?.name ?? 'Cutera Aesthetics'}.
+              Thank you for choosing {acc?.name ?? 'Smart Aesthetics'}.
             </span>
             <span className="text-neutral-500 tabular-nums">
               {invoiceRef} · {dateLine}
@@ -411,13 +418,13 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
           <p className="mt-1 text-neutral-600">
             For Privacy, Cancellation, Late and Refund policies, please visit{' '}
             <a
-              href="https://cuteraesthetics.com/"
+              href="https://www.alluraesthetics.pk/"
               target="_blank"
               rel="noreferrer"
               className="underline"
               style={{ color: accent }}
             >
-              www.cuteraesthetics.com
+              www.alluraesthetics.pk
             </a>
             .
           </p>

@@ -145,12 +145,19 @@ function PrintBody({ invoice }: { invoice: ConsultancyInvoice }) {
       <div className="mx-auto max-w-[820px] px-8 py-6 print:px-0 print:py-0">
         {/* ── Header: brand + contact strip ─────────────────────── */}
         <header>
-          <img
-            data-form-logo
-            src={`${import.meta.env.BASE_URL}invoice-logo.png`}
-            alt={acc?.name ?? 'Cutera Aesthetics'}
-            className="mb-3 h-[22px] w-auto object-contain"
-          />
+          {/* Dark band so the wordmark's white letters stay legible on
+              white paper; print-color-adjust forces the band to print. */}
+          <span
+            className="mb-3 inline-flex rounded-md bg-[#0F1629] px-3 py-2"
+            style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+          >
+            <img
+              data-form-logo
+              src={`${import.meta.env.BASE_URL}invoice-logo.png`}
+              alt={acc?.name ?? 'Smart Aesthetics'}
+              className="h-[22px] w-auto object-contain"
+            />
+          </span>
           <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
           <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
             <span>Phone. {loc?.fdo_phone ?? ''}</span>

@@ -273,7 +273,7 @@ export default function PlanPrintPage() {
   const data = query.data;
   const meta = data?.print_meta;
 
-  // Tab title: "Invoice #47441 · Cutera Admin" once the data lands;
+  // Tab title: "Invoice #47441 · Smart Admin" once the data lands;
   // generic "Invoice" while the fetch is in flight.
   useDocumentTitle(data?.package.name ? `Invoice #${data.package.name}` : 'Invoice');
   // Plan activity = real money received PLUS service consumption (cash_flow='out'
@@ -385,12 +385,19 @@ export default function PlanPrintPage() {
       <div className="mx-auto max-w-[820px] px-8 py-6 print:px-0 print:py-0">
         {/* ── Header: brand + contact strip ─────────────────────── */}
         <header>
-          <img
-            data-invoice-logo
-            src={`${import.meta.env.BASE_URL}invoice-logo.png`}
-            alt="Cutera Aesthetics"
-            className="mb-4 h-[22px] w-auto object-contain"
-          />
+          {/* Dark band so the wordmark's white letters stay legible on
+              white paper; print-color-adjust forces the band to print. */}
+          <span
+            className="mb-4 inline-flex rounded-md bg-[#0F1629] px-3 py-2"
+            style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+          >
+            <img
+              data-invoice-logo
+              src={`${import.meta.env.BASE_URL}invoice-logo.png`}
+              alt="Smart Aesthetics"
+              className="h-[22px] w-auto object-contain"
+            />
+          </span>
           <p className="text-12 font-semibold leading-snug">
             {loc?.address ?? ''}
           </p>
@@ -559,17 +566,17 @@ export default function PlanPrintPage() {
 
         {/* ── Footer ────────────────────────────────────────────── */}
         <section className="mt-7 space-y-2.5 text-14 avoid-break">
-          <p>Thank you for your business with Cutera Aesthetics.</p>
+          <p>Thank you for your business with Smart Aesthetics.</p>
           <p>
             <strong>Note: </strong>For Privacy, Cancellation, Late and Refund policies,
             please visit{' '}
             <a
-              href="https://cuteraesthetics.com/"
+              href="https://www.alluraesthetics.pk/"
               target="_blank"
               rel="noreferrer"
               className="text-blue-700 underline"
             >
-              www.cuteraesthetics.com
+              www.alluraesthetics.pk
             </a>
           </p>
         </section>

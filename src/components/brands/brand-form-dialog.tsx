@@ -95,7 +95,7 @@ export function BrandFormDialog({ brandId, open, onOpenChange }: Props) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoFocus={!isEdit}
-              placeholder="e.g. Cutera"
+              placeholder="e.g. Smart"
               maxLength={255}
             />
           </div>

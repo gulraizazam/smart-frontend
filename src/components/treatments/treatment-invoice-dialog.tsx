@@ -657,7 +657,7 @@ function Branding({ invoice }: { invoice: TreatmentInvoice }) {
     <div className="flex items-start justify-between gap-4 rounded-lg bg-surface/40 px-4 py-3 ring-1 ring-inset ring-hairline">
       <div className="min-w-0 flex-1">
         <div className="text-14 font-bold tracking-wider text-fg uppercase">
-          {acct?.name ?? 'Cutera Aesthetics'}
+          {acct?.name ?? 'Smart Aesthetics'}
         </div>
         {loc?.address && (
           <div className="mt-1 text-12 text-fg-muted">{loc.address}.</div>
@@ -665,7 +665,7 @@ function Branding({ invoice }: { invoice: TreatmentInvoice }) {
         <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-11p5 text-fg-subtle nums-tabular">
           {loc?.fdo_phone && <span>Phone. {loc.fdo_phone}</span>}
           {acct?.email && <span>| Email. {acct.email}</span>}
-          <span>| www.cuteraesthetics.com</span>
+          <span>| www.alluraesthetics.pk</span>
           {loc?.ntn && <span>| NTN. {loc.ntn}</span>}
           {loc?.stn && <span>| STN. {loc.stn}</span>}
         </div>

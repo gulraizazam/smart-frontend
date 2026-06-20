@@ -88,13 +88,13 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
               doesn't outgrow the h-14 header. */}
           {collapsed ? (
             <div
-              aria-label="Cutera"
+              aria-label="Smart"
               className="flex size-7 items-center justify-center rounded-md bg-gradient-to-br from-brand-blue to-accent-cyan text-11 font-bold text-white"
             >
-              C
+              S
             </div>
           ) : (
-            <NavLink to="/" className="inline-flex items-center" aria-label="Cutera home">
+            <NavLink to="/" className="inline-flex items-center" aria-label="Smart home">
               {/* Explicit 120×auto to match legacy `.cs-brand-logo img`
                   (resources/views/admin/partials/sidebar-v2.blade.php:182).
                   Inline style beats any resets that may target the <img>
@@ -102,7 +102,7 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
                   overridden to natural size in practice. */}
               <img
                 src={`${import.meta.env.BASE_URL}logo.png`}
-                alt="Cutera"
+                alt="Smart"
                 width={120}
                 height={15}
                 style={{ width: 120, height: 'auto' }}
