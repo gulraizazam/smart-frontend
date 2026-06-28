@@ -173,7 +173,7 @@ npm run build          # → dist/  (index.html + hashed assets, base=/)
 The SPA is a standalone site at **crm3.cutera.pk**, served from `dist/` at the
 domain root. Deploy is handled by the Bitbucket pipeline
 (`bitbucket-pipelines.yml`): a push to `main` builds `dist/` and FTPs it to the
-host. The SPA calls the API cross-origin at `api.cutera.pk` via
+host. The SPA calls the API cross-origin at `portal.alluraesthetics.pk` via
 `VITE_API_BASE_URL`. The shipped `.htaccess` rewrites deep links to
 `index.html` so client-side routing survives a hard refresh.
 

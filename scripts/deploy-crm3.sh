@@ -37,7 +37,7 @@ SSH_PORT="${SSH_PORT:-65002}"
 SSH_HOST="${SSH_HOST:-u572390775@156.67.66.146}"
 CRM3_SPA_DIR="${CRM3_SPA_DIR:-/home/u572390775/domains/crm3.cutera.pk/spa}"
 CRM3_URL="${CRM3_URL:-https://crm3.cutera.pk}"
-API_URL="${API_URL:-https://api.cutera.pk}"
+API_URL="${API_URL:-https://portal.alluraesthetics.pk}"
 
 CHECK_ONLY=0; [ "${1:-}" = "--check" ] && CHECK_ONLY=1
 
@@ -106,8 +106,8 @@ VITE_COMMIT="$HEAD_SHORT" npm run build
 printf '{"commit":"%s","branch":"%s","builtAt":"%s"}\n' \
   "$HEAD_SHORT" "$DEPLOY_BRANCH" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/version.json
 [ -f dist/index.html ] || die "build produced no dist/index.html"
-grep -rq "https://api.cutera.pk" dist/assets/ \
-  || die "dist bundle does not reference https://api.cutera.pk - .env.production not applied to the build."
+grep -rq "https://portal.alluraesthetics.pk" dist/assets/ \
+  || die "dist bundle does not reference https://portal.alluraesthetics.pk - .env.production not applied to the build."
 echo "   dist/ ok: index.html + version.json present, API base baked in"
 
 # ---- Stop here in --check mode ----------------------------------------------

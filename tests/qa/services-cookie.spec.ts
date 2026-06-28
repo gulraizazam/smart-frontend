@@ -17,7 +17,7 @@ import { test, expect, type Page } from '@playwright/test';
  *
  * Assumes the SPA was built with `VITE_AUTH_MODE=cookie` and served
  * same-origin with the API (cookie auth needs same origin). NOTE: prod
- * crm3 is cross-origin from api.cutera.pk and uses passport, so this
+ * crm3 is cross-origin from portal.alluraesthetics.pk and uses passport, so this
  * exercises the cookie code path against a local same-origin setup only.
  *
  * Required env:

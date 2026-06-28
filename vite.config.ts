@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
       // sees a single origin (no CORS preflight overhead for the local
       // dev loop). Override via VITE_API_PROXY_TARGET in .env.local. In
       // prod the SPA (crm3.cutera.pk) calls the API cross-origin via
-      // VITE_API_BASE_URL (api.cutera.pk).
+      // VITE_API_BASE_URL (portal.alluraesthetics.pk).
       //
       // `/sanctum` is required in cookie-mode: api.ts calls
       // `/sanctum/csrf-cookie` to seed the XSRF-TOKEN cookie before

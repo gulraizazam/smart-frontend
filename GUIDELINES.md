@@ -148,7 +148,7 @@ coordinate before changing security *behavior*.
 
 **Server / infra** `[B]`
 - Security-headers middleware + the SPA `.htaccess`: CSP, HSTS, X-Frame-Options/`frame-ancestors`, X-Content-Type-Options, Referrer-Policy — don't weaken them.
-- HTTPS only (`https://api.cutera.pk`); never commit or expose secrets/`.env`.
+- HTTPS only (`https://portal.alluraesthetics.pk`); never commit or expose secrets/`.env`.
 - The server `.htaccess` (Basic-Auth gate + headers) is **preserved** on deploy — never overwrite it; deploy via the gated pipeline, never ad-hoc SSH.
 - No directory listing; deny dotfiles.
 
