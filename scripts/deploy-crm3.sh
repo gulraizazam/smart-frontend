@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# deploy-crm3.sh - the SANCTIONED, gated way to put the SPA on crm3.cutera.pk.
+# deploy-crm3.sh - the SANCTIONED, gated way to put the SPA on portal.smartaesthetics.pk.
 # ---------------------------------------------------------------------------
-# NOTE on the name: this deploys to the crm3.cutera.pk DOMAIN. The git release
+# NOTE on the name: this deploys to the portal.smartaesthetics.pk DOMAIN. The git release
 # branch is `frontend` (not `crm3` - that branch was retired; the flow is now
 # shahid -> frontend -> deploy, mirroring the backend's `backend` branch).
 #
@@ -35,8 +35,8 @@ DEPLOY_BRANCH="${DEPLOY_BRANCH:-frontend}"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/cuteraesthetics_hostinger}"
 SSH_PORT="${SSH_PORT:-65002}"
 SSH_HOST="${SSH_HOST:-u572390775@156.67.66.146}"
-CRM3_SPA_DIR="${CRM3_SPA_DIR:-/home/u572390775/domains/crm3.cutera.pk/spa}"
-CRM3_URL="${CRM3_URL:-https://crm3.cutera.pk}"
+CRM3_SPA_DIR="${CRM3_SPA_DIR:-/home/u572390775/domains/portal.smartaesthetics.pk/spa}"
+CRM3_URL="${CRM3_URL:-https://portal.smartaesthetics.pk}"
 API_URL="${API_URL:-https://portal.alluraesthetics.pk}"
 
 CHECK_ONLY=0; [ "${1:-}" = "--check" ] && CHECK_ONLY=1

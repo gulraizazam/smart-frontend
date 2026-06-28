@@ -3,7 +3,7 @@ image: node:20
 # Branch model (mirrors the backend repo's single `backend` branch):
 #   frontend  integration AND release branch. Devs merge gulraiz + shahid
 #             locally, then push frontend. CI runs Verify + Mutation as a
-#             safety net. Deploy to crm3.cutera.pk is a MANUAL, gated step
+#             safety net. Deploy to portal.smartaesthetics.pk is a MANUAL, gated step
 #             run from a clean local `frontend`: bash scripts/deploy-crm3.sh
 #             (build + tar + scp over SSH). There is no separate crm3 branch.
 

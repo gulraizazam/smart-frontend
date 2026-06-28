@@ -2,7 +2,7 @@
 # Any request that isn't an existing file or directory is rewritten to the
 # SPA's index.html so client-side routing (react-router) can take over on
 # hard refresh and direct deep-link visits.
-# Base is / — the SPA is served at the domain root on crm3.cutera.pk
+# Base is / — the SPA is served at the domain root on portal.smartaesthetics.pk
 # (build base `/`, VITE_BASE_PATH default `/`).
 <IfModule mod_rewrite.c>
   RewriteEngine On

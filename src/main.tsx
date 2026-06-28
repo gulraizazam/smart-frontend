@@ -117,7 +117,7 @@ const SchedulingShiftsPage = lazy(() => import('@/routes/scheduling-shifts'));
 const SchedulingShiftsRepeatingPage = lazy(() => import('@/routes/scheduling-shifts-repeating'));
 
 // Router basename mirrors Vite's BASE_URL. The SPA is served at the domain
-// root (crm3.cutera.pk) so BASE_URL is '/'; if ever mounted under a sub-path
+// root (portal.smartaesthetics.pk) so BASE_URL is '/'; if ever mounted under a sub-path
 // again, the basename follows it automatically. BASE_URL always ends with a slash.
 const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 

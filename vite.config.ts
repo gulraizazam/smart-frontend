@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
       // Proxy /api and /sanctum → Laravel during dev so the browser
       // sees a single origin (no CORS preflight overhead for the local
       // dev loop). Override via VITE_API_PROXY_TARGET in .env.local. In
-      // prod the SPA (crm3.cutera.pk) calls the API cross-origin via
+      // prod the SPA (portal.smartaesthetics.pk) calls the API cross-origin via
       // VITE_API_BASE_URL (portal.alluraesthetics.pk).
       //
       // `/sanctum` is required in cookie-mode: api.ts calls
@@ -67,7 +67,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       // Build into the project's own dist/. The standalone host
-      // (crm3.cutera.pk) is served from this dist/ via the Bitbucket
+      // (portal.smartaesthetics.pk) is served from this dist/ via the Bitbucket
       // pipeline's FTP deploy.
       outDir: 'dist',
       emptyOutDir: true,
@@ -90,7 +90,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_COMMIT__: JSON.stringify(process.env.VITE_COMMIT ?? 'dev'),
     },
-    // Served at the domain root on the standalone host (crm3.cutera.pk).
+    // Served at the domain root on the standalone host (portal.smartaesthetics.pk).
     // Override via VITE_BASE_PATH at build time only if ever mounted under
     // a sub-path again.
     base: env.VITE_BASE_PATH ?? '/',
