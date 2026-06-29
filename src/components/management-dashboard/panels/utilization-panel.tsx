@@ -217,7 +217,7 @@ function UtilizationFooter({
         {offRota > 0 && (
           <>
             <span> · </span>
-            <span className="font-semibold text-slate-500">{offRota}</span>
+            <span className="font-semibold text-fg-subtle">{offRota}</span>
             <span> off-rota</span>
           </>
         )}
@@ -247,7 +247,7 @@ function Row({ row }: { row: UtilizationRow }) {
         <div className="flex items-baseline gap-1.5">
           <HealthDot health={row.health} />
           <span
-            className="truncate text-12 font-medium text-slate-800"
+            className="truncate text-12 font-medium text-fg"
             title={row.resource_name}
           >
             {row.resource_name}
@@ -262,19 +262,19 @@ function Row({ row }: { row: UtilizationRow }) {
         <span
           className={cn(
             'text-13 font-semibold tabular-nums',
-            row.util_pct === null ? 'text-slate-400' : utilColorClass(row.health),
+            row.util_pct === null ? 'text-fg-subtle' : utilColorClass(row.health),
           )}
         >
           {mdPercent(row.util_pct, 0)}
         </span>
-        <span className="mt-0.5 text-11 tabular-nums text-slate-400">
+        <span className="mt-0.5 text-11 tabular-nums text-fg-subtle">
           {formatHoursCompact(row.busy_minutes)} / {formatHoursCompact(row.available_minutes)}
         </span>
         {mixTotal > 0 && (
-          <span className="mt-0.5 text-11 tabular-nums text-slate-400">
+          <span className="mt-0.5 text-11 tabular-nums text-fg-subtle">
             <span className="text-indigo-500/80">{consultShare}%</span>
             <span> C · </span>
-            <span className="text-slate-600">{100 - consultShare}%</span>
+            <span className="text-fg-muted">{100 - consultShare}%</span>
             <span> T</span>
           </span>
         )}
@@ -291,7 +291,7 @@ function HealthDot({ health }: { health: UtilizationRow['health'] }) {
         ? 'bg-amber-500'
         : health === 'red'
           ? 'bg-rose-500'
-          : 'bg-slate-300';
+          : 'bg-hairline-strong';
   return (
     <span
       className={cn('inline-block size-1.5 flex-none translate-y-[-1px] rounded-full', color)}
@@ -333,7 +333,7 @@ function Sparkline({ daily }: { daily: UtilizationRow['daily'] }) {
           const pct = d.u ?? 0;
           const heightPct = Math.max(6, Math.min(100, pct));
           const bg = isOff
-            ? 'bg-slate-200'
+            ? 'bg-hairline-strong'
             : pct > 60
               ? 'bg-emerald-500'
               : pct >= 40
@@ -385,7 +385,7 @@ function SparklineTip({
   const pct = cell.u;
   const color =
     pct === null
-      ? 'text-slate-400'
+      ? 'text-fg-subtle'
       : pct > 60
         ? 'text-emerald-600'
         : pct >= 40
@@ -397,17 +397,17 @@ function SparklineTip({
       style={{ left: `${anchorFraction * 100}%`, transform: 'translateX(-50%)' }}
       role="tooltip"
     >
-      <div className="font-medium text-slate-700">
+      <div className="font-medium text-fg-muted">
         {formatTipDate(cell.d)}
       </div>
       {isOff ? (
-        <div className="mt-0.5 text-slate-400">Off / closure</div>
+        <div className="mt-0.5 text-fg-subtle">Off / closure</div>
       ) : (
         <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
           <span className={cn('font-semibold', color)}>
             {pct === null ? '—' : `${pct.toFixed(0)}%`}
           </span>
-          <span className="text-slate-400">
+          <span className="text-fg-subtle">
             {formatHoursCompact(cell.b)} / {formatHoursCompact(cell.a)}
           </span>
         </div>
@@ -442,7 +442,7 @@ function utilColorClass(health: UtilizationRow['health']): string {
   if (health === 'green') return 'text-emerald-600';
   if (health === 'amber') return 'text-amber-600';
   if (health === 'red') return 'text-rose-600';
-  return 'text-slate-900';
+  return 'text-fg';
 }
 
 /**
@@ -589,31 +589,31 @@ function TrendTooltip({ row }: { row: ChartRow }) {
     = row.util_pct === null && row.busy_minutes > 0 && row.available_minutes === 0;
   return (
     <div className="pointer-events-none whitespace-nowrap rounded border border-hairline/70 bg-elevated/95 px-1.5 py-1 text-11 leading-tight tabular-nums shadow-[0_2px_6px_rgb(15_23_42/0.08)] backdrop-blur">
-      <span className="font-semibold text-slate-700">{row.month_label}</span>
-      <span className="mx-1 text-slate-300">·</span>
+      <span className="font-semibold text-fg-muted">{row.month_label}</span>
+      <span className="mx-1 text-fg-subtle">·</span>
       <span
         className={cn(
           'font-semibold',
-          row.util_pct === null ? 'text-slate-400' : bandTextClass(row.util_pct),
+          row.util_pct === null ? 'text-fg-subtle' : bandTextClass(row.util_pct),
         )}
       >
         {row.util_pct === null ? '—' : `${row.util_pct.toFixed(0)}%`}
       </span>
-      <span className="mx-1 text-slate-300">·</span>
-      <span className="text-slate-500">
+      <span className="mx-1 text-fg-subtle">·</span>
+      <span className="text-fg-subtle">
         {formatHoursCompact(row.busy_minutes)}/{formatHoursCompact(row.available_minutes)}
       </span>
       {isAttrAnomaly && (
         <>
-          <span className="mx-1 text-slate-300">·</span>
-          <span className="text-slate-400" title="Rota share was attributed elsewhere this month">
+          <span className="mx-1 text-fg-subtle">·</span>
+          <span className="text-fg-subtle" title="Rota share was attributed elsewhere this month">
             no rota share
           </span>
         </>
       )}
       {!isAttrAnomaly && (row.is_current || row.is_peak) && (
         <>
-          <span className="mx-1 text-slate-300">·</span>
+          <span className="mx-1 text-fg-subtle">·</span>
           <span className={row.is_current ? 'text-indigo-500' : 'text-indigo-700'}>
             {row.is_current ? 'in progress' : 'peak'}
           </span>
@@ -792,8 +792,8 @@ function BranchTrendGrid({
     <div className="mt-1 flex flex-col">
       {/* Legend — tells the reader what each bar colour means before
           they start scanning. Tiny swatches, single line. */}
-      <div className="flex items-center gap-2 pb-1 text-11 text-slate-500">
-        <span className="uppercase tracking-[0.06em] text-slate-400">Legend</span>
+      <div className="flex items-center gap-2 pb-1 text-11 text-fg-subtle">
+        <span className="uppercase tracking-[0.06em] text-fg-subtle">Legend</span>
         <BandSwatch color="bg-emerald-500" label=">60%" />
         <BandSwatch color="bg-amber-500" label="40–60%" />
         <BandSwatch color="bg-rose-400" label="<40%" />
@@ -802,7 +802,7 @@ function BranchTrendGrid({
 
       {/* Column header — each value now sits in its own column so the
           header labels align directly above the numbers. */}
-      <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 border-b border-hairline/50 pb-0.5 pt-0.5 text-11 font-semibold uppercase tracking-[0.06em] text-slate-400">
+      <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 border-b border-hairline/50 pb-0.5 pt-0.5 text-11 font-semibold uppercase tracking-[0.06em] text-fg-subtle">
         <span>#</span>
         <span>{rowLabel}</span>
         <span>{months}-month trend</span>
@@ -896,13 +896,13 @@ function BranchRow({
     <li
       className={cn(
         'grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3.5rem] items-center gap-3 py-1',
-        isPool && 'bg-slate-50/60 rounded-sm px-1',
+        isPool && 'bg-surface/60 rounded-sm px-1',
       )}
     >
       <span
         className={cn(
           'tabular-nums',
-          isPool ? 'text-12 font-semibold text-slate-500' : 'text-11 text-slate-400',
+          isPool ? 'text-12 font-semibold text-fg-subtle' : 'text-11 text-fg-subtle',
         )}
       >
         {isPool ? 'Σ' : rank}
@@ -910,7 +910,7 @@ function BranchRow({
       <span
         className={cn(
           'truncate',
-          isPool ? 'text-12 font-semibold text-fg' : 'text-12 font-medium text-slate-800',
+          isPool ? 'text-12 font-semibold text-fg' : 'text-12 font-medium text-fg',
         )}
         title={branch.branch_name}
       >
@@ -987,7 +987,7 @@ function BranchRow({
         className={cn(
           'text-right font-semibold tabular-nums',
           isPool ? 'text-13' : 'text-12',
-          windowUtil === null ? 'text-slate-400' : bandTextClass(windowUtil),
+          windowUtil === null ? 'text-fg-subtle' : bandTextClass(windowUtil),
         )}
         title="Utilization across the full window — total busy minutes ÷ total rostered minutes"
       >
@@ -998,12 +998,12 @@ function BranchRow({
           'text-right font-semibold tabular-nums',
           isPool ? 'text-12' : 'text-11',
           deltaPct === null
-            ? 'text-slate-300'
+            ? 'text-fg-subtle'
             : deltaPct > 0
               ? 'text-emerald-600'
               : deltaPct < 0
                 ? 'text-rose-600'
-                : 'text-slate-400',
+                : 'text-fg-subtle',
         )}
         title="MoM — most recent completed month vs the previous, in percentage points (pp)"
       >

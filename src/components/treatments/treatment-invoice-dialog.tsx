@@ -665,7 +665,7 @@ function Branding({ invoice }: { invoice: TreatmentInvoice }) {
         <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-11p5 text-fg-subtle nums-tabular">
           {loc?.fdo_phone && <span>Phone. {loc.fdo_phone}</span>}
           {acct?.email && <span>| Email. {acct.email}</span>}
-          <span>| www.alluraesthetics.pk</span>
+          <span>| smartaesthetics.pk</span>
           {loc?.ntn && <span>| NTN. {loc.ntn}</span>}
           {loc?.stn && <span>| STN. {loc.stn}</span>}
         </div>

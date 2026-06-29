@@ -29,14 +29,14 @@ export type MetricTone =
   | 'slate';
 
 const TONES = {
-  emerald: { accent: 'border-l-emerald-500', icon: 'text-emerald-600', value: 'text-slate-900' },
-  indigo: { accent: 'border-l-indigo-500', icon: 'text-indigo-600', value: 'text-slate-900' },
-  sky: { accent: 'border-l-sky-500', icon: 'text-sky-600', value: 'text-slate-900' },
-  violet: { accent: 'border-l-violet-500', icon: 'text-violet-600', value: 'text-slate-900' },
-  rose: { accent: 'border-l-rose-500', icon: 'text-rose-600', value: 'text-slate-900' },
-  amber: { accent: 'border-l-amber-500', icon: 'text-amber-600', value: 'text-slate-900' },
-  cyan: { accent: 'border-l-cyan-500', icon: 'text-cyan-600', value: 'text-slate-900' },
-  slate: { accent: 'border-l-slate-400', icon: 'text-slate-500', value: 'text-slate-900' },
+  emerald: { accent: 'border-l-emerald-500', icon: 'text-emerald-600', value: 'text-fg' },
+  indigo: { accent: 'border-l-indigo-500', icon: 'text-indigo-600', value: 'text-fg' },
+  sky: { accent: 'border-l-sky-500', icon: 'text-sky-600', value: 'text-fg' },
+  violet: { accent: 'border-l-violet-500', icon: 'text-violet-600', value: 'text-fg' },
+  rose: { accent: 'border-l-rose-500', icon: 'text-rose-600', value: 'text-fg' },
+  amber: { accent: 'border-l-amber-500', icon: 'text-amber-600', value: 'text-fg' },
+  cyan: { accent: 'border-l-cyan-500', icon: 'text-cyan-600', value: 'text-fg' },
+  slate: { accent: 'border-l-slate-400', icon: 'text-fg-subtle', value: 'text-fg' },
 } satisfies Record<MetricTone, { accent: string; icon: string; value: string }>;
 
 /**
@@ -45,11 +45,11 @@ const TONES = {
  */
 export const dashboardText = {
   /** Tile / column label — small, slate, medium weight. */
-  label: 'text-12 font-medium text-slate-500',
+  label: 'text-12 font-medium text-fg-subtle',
   /** Big tile value — 17px semibold tabular. */
   value: 'text-17 font-semibold tracking-tight tabular-nums',
   /** Inline sub-line under a tile (delta hint, "as of …", etc.). */
-  meta: 'text-12 text-slate-400',
+  meta: 'text-12 text-fg-subtle',
   /** Section heading inside a panel — uppercase tracked label. */
   sectionHeading: 'text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle',
 } as const;
@@ -91,9 +91,9 @@ export function MetricTile({
   return (
     <div
       className={cn(
-        'rounded-md border-l-2 bg-slate-50/80 px-3 py-2.5 transition-colors',
+        'rounded-md border-l-2 bg-surface/80 px-3 py-2.5 transition-colors',
         t.accent,
-        emphasized && 'bg-slate-100/90 ring-1 ring-inset ring-slate-200',
+        emphasized && 'bg-surface/90 ring-1 ring-inset ring-hairline',
         className,
       )}
     >

@@ -248,7 +248,7 @@ function LocationMultiSelect({
                 className={cn(
                   'flex size-4 shrink-0 items-center justify-center rounded border',
                   checked
-                    ? 'border-accent-cyan bg-accent-cyan text-white'
+                    ? 'border-accent-cyan bg-accent-cyan text-brand-navy'
                     : 'border-hairline bg-elevated',
                 )}
               >

@@ -46,7 +46,7 @@ export function ServiceInterestPanel() {
                 key={r.service_id}
                 className="grid grid-cols-[minmax(0,5rem)_minmax(0,1fr)_auto] items-center gap-2 text-12 leading-tight"
               >
-                <span className="truncate font-medium text-slate-700" title={r.service_name}>
+                <span className="truncate font-medium text-fg-muted" title={r.service_name}>
                   {r.service_name}
                 </span>
                 <div
@@ -59,10 +59,10 @@ export function ServiceInterestPanel() {
                   >
                     <div className="h-full bg-pink-400" style={{ width: `${fPct.toFixed(2)}%` }} />
                     <div className="h-full bg-blue-400" style={{ width: `${mPct.toFixed(2)}%` }} />
-                    {uPct > 0 && <div className="h-full bg-gray-300" style={{ width: `${uPct.toFixed(2)}%` }} />}
+                    {uPct > 0 && <div className="h-full bg-hairline-strong" style={{ width: `${uPct.toFixed(2)}%` }} />}
                   </div>
                 </div>
-                <span className="shrink-0 tabular-nums font-semibold text-slate-900">
+                <span className="shrink-0 tabular-nums font-semibold text-fg">
                   {r.total.toLocaleString()}
                 </span>
               </li>

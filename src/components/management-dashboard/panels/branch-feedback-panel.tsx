@@ -304,7 +304,7 @@ type ChartRow = BranchFeedbackRow & { short_name: string; score_label: string };
 function SimpleScoreTooltip({ row, label }: { row: ChartRow; label: string }) {
   const rated = row.total_feedback > 0;
   return (
-    <div className="rounded-md border border-hairline bg-white px-2.5 py-1.5 text-12 tabular-nums shadow-[0_4px_12px_rgb(15_23_42/0.10)]">
+    <div className="rounded-md border border-hairline bg-elevated px-2.5 py-1.5 text-12 tabular-nums shadow-[0_4px_12px_rgb(15_23_42/0.10)]">
       <div className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         {label}
       </div>
@@ -312,7 +312,7 @@ function SimpleScoreTooltip({ row, label }: { row: ChartRow; label: string }) {
         {row.branch_name}
       </div>
       <div className="mt-1 flex items-baseline gap-2">
-        <span className={`text-14 font-semibold leading-none ${rated ? scoreTierClass(row.avg_rating) : 'text-slate-400'}`}>
+        <span className={`text-14 font-semibold leading-none ${rated ? scoreTierClass(row.avg_rating) : 'text-fg-subtle'}`}>
           {rated ? row.avg_rating.toFixed(2) : '—'}
           <span className="ml-0.5 text-11 font-medium text-fg-subtle">/10</span>
         </span>
@@ -342,8 +342,8 @@ function DoctorHoverCard({
   const branchRated = row.total_feedback > 0;
 
   return (
-    <div className="min-w-[300px] max-w-[340px] overflow-hidden rounded-lg border border-hairline bg-white text-12 shadow-[0_8px_24px_rgb(15_23_42/0.12)]">
-      <div className="flex items-center justify-between gap-3 border-b border-hairline/60 bg-slate-50/70 px-3 py-2">
+    <div className="min-w-[300px] max-w-[340px] overflow-hidden rounded-lg border border-hairline bg-elevated text-12 shadow-[0_8px_24px_rgb(15_23_42/0.12)]">
+      <div className="flex items-center justify-between gap-3 border-b border-hairline/60 bg-surface/70 px-3 py-2">
         <div className="min-w-0">
           <div className="truncate text-13 font-semibold text-fg">{name}</div>
           <div className="text-11 uppercase tracking-[0.08em] text-fg-subtle">
@@ -351,7 +351,7 @@ function DoctorHoverCard({
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <div className={`text-15 font-semibold leading-none ${branchRated ? scoreTierClass(row.avg_rating) : 'text-slate-400'}`}>
+          <div className={`text-15 font-semibold leading-none ${branchRated ? scoreTierClass(row.avg_rating) : 'text-fg-subtle'}`}>
             {branchRated ? row.avg_rating.toFixed(2) : '—'}
             <span className="ml-0.5 text-11 font-medium text-fg-subtle">/10</span>
           </div>
@@ -614,7 +614,7 @@ function FeedbackTrendGrid({
 
   return (
     <div className="mt-1 flex flex-col">
-      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         <span>#</span>
         <span>{rowLabel}</span>
         <span>{TREND_MONTHS}-month trend</span>
@@ -640,7 +640,7 @@ function FeedbackTrendGrid({
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-fg-subtle">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-full bg-emerald-500" /> {EXCELLENT_LABEL}
         </span>
@@ -706,13 +706,13 @@ function FeedbackTrendRow({
     <li
       className={cn(
         'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-12 leading-[1.4]',
-        isPool && 'bg-slate-50/60 rounded-sm px-1',
+        isPool && 'bg-surface/60 rounded-sm px-1',
       )}
     >
       <span
         className={cn(
           'tabular-nums',
-          isPool ? 'font-semibold text-slate-500' : 'text-slate-400',
+          isPool ? 'font-semibold text-fg-subtle' : 'text-fg-subtle',
         )}
       >
         {isPool ? 'Σ' : rank}
@@ -720,7 +720,7 @@ function FeedbackTrendRow({
       <span
         className={cn(
           'truncate',
-          isPool ? 'font-semibold text-fg' : 'font-medium text-slate-700',
+          isPool ? 'font-semibold text-fg' : 'font-medium text-fg-muted',
         )}
         title={row.name}
       >
@@ -768,7 +768,7 @@ function FeedbackTrendRow({
       <span
         className={cn(
           'text-right font-semibold tabular-nums',
-          latestRate === null ? 'text-slate-400' : scoreTierClass(latestRate),
+          latestRate === null ? 'text-fg-subtle' : scoreTierClass(latestRate),
         )}
         title={
           latest && latestRate !== null
@@ -782,12 +782,12 @@ function FeedbackTrendRow({
         className={cn(
           'text-right font-semibold tabular-nums',
           deltaPts === null
-            ? 'text-slate-300'
+            ? 'text-fg-subtle'
             : deltaPts > 0
               ? 'text-emerald-600'
               : deltaPts < 0
                 ? 'text-rose-600'
-                : 'text-slate-400',
+                : 'text-fg-subtle',
         )}
         title="MoM — latest month minus previous month, in rating points"
       >
@@ -847,7 +847,7 @@ function FeedbackBarTooltip({
       }}
     >
       <div className="flex items-baseline justify-between gap-3 text-11 uppercase tracking-[0.06em] text-fg-subtle">
-        <span className="truncate font-semibold text-slate-500" title={rowName}>
+        <span className="truncate font-semibold text-fg-subtle" title={rowName}>
           {rowName}
         </span>
         <span>{formatMonthLabel(month)}</span>
@@ -863,7 +863,7 @@ function FeedbackBarTooltip({
               <span className="text-11 font-medium text-fg-subtle">{verdict}</span>
             )}
           </div>
-          <div className="mt-1 text-11 text-slate-500">
+          <div className="mt-1 text-11 text-fg-subtle">
             {count} feedback{count === 1 ? '' : 's'}
             {cohortNote}
           </div>
@@ -873,7 +873,7 @@ function FeedbackBarTooltip({
               <span
                 className={cn(
                   'font-semibold',
-                  delta > 0 ? 'text-emerald-600' : delta < 0 ? 'text-rose-600' : 'text-slate-500',
+                  delta > 0 ? 'text-emerald-600' : delta < 0 ? 'text-rose-600' : 'text-fg-subtle',
                 )}
               >
                 {delta > 0 ? '+' : ''}

@@ -442,7 +442,7 @@ function MonthGrid({
               className={cn(
                 'rounded-md py-1.5 text-12p5 font-medium transition-colors',
                 selected
-                  ? 'bg-accent-cyan text-white'
+                  ? 'bg-accent-cyan text-brand-navy'
                   : disabled
                     ? 'cursor-not-allowed text-fg-subtle/40'
                     : 'text-fg-muted hover:bg-surface hover:text-fg',

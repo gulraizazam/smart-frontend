@@ -153,7 +153,7 @@ function CompactCashColumn({
   const balance = data?.pool_balance ?? null;
   const negative = balance !== null && balance < 0;
   return (
-    <div className="rounded-md border-l-2 border-l-emerald-500 bg-slate-50/80 px-3 py-2.5">
+    <div className="rounded-md border-l-2 border-l-emerald-500 bg-surface/80 px-3 py-2.5">
       <div className={dashboardText.label}>Live Cash</div>
       {loading ? (
         <Skeleton className="mt-1 h-6 w-32" />
@@ -162,7 +162,7 @@ function CompactCashColumn({
           className={cn(
             dashboardText.value,
             'mt-0.5 text-20 leading-tight',
-            negative ? 'text-rose-700' : 'text-slate-900',
+            negative ? 'text-rose-700' : 'text-fg',
           )}
         >
           {balance == null ? '—' : formatPkr(balance)}
@@ -172,7 +172,7 @@ function CompactCashColumn({
         <div className="mt-2 space-y-1 text-12 tabular-nums">
           <div className="flex items-baseline justify-between gap-2">
             <span className={dashboardText.meta}>Opening</span>
-            <span className="font-semibold text-slate-700">{formatPkr(data.opening_balance)}</span>
+            <span className="font-semibold text-fg-muted">{formatPkr(data.opening_balance)}</span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className={dashboardText.meta}>Services in</span>
@@ -223,8 +223,8 @@ function CompactExpensesColumn({
               className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-2 py-1 tabular-nums"
               title={`${e.description ?? e.category} · ${e.category} · ${e.pool}`}
             >
-              <span className="text-slate-400">{formatDate(e.date)}</span>
-              <span className="truncate text-slate-700">{e.description ?? e.category}</span>
+              <span className="text-fg-subtle">{formatDate(e.date)}</span>
+              <span className="truncate text-fg-muted">{e.description ?? e.category}</span>
               <span className="font-semibold text-rose-700">{pkrCompact(e.amount)}</span>
             </li>
           ))}
@@ -271,8 +271,8 @@ function CompactTransfersAdvancesColumn({
                 className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-2 py-1 tabular-nums"
                 title={`${t.from_pool} → ${t.to_pool} · ${t.method === 'bank_deposit' ? 'Bank deposit' : 'Cash'} · ${t.created_by}`}
               >
-                <span className="text-slate-400">{formatDate(t.date)}</span>
-                <span className="truncate text-slate-700">
+                <span className="text-fg-subtle">{formatDate(t.date)}</span>
+                <span className="truncate text-fg-muted">
                   {t.from_pool} → {t.to_pool}
                 </span>
                 <span
@@ -308,8 +308,8 @@ function CompactTransfersAdvancesColumn({
                 className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-2 py-1 tabular-nums"
                 title={`${a.staff_name} · ${a.pool} · ${a.description ?? '—'}`}
               >
-                <span className="text-slate-400">{formatDate(a.date)}</span>
-                <span className="truncate text-slate-700">{a.staff_name}</span>
+                <span className="text-fg-subtle">{formatDate(a.date)}</span>
+                <span className="truncate text-fg-muted">{a.staff_name}</span>
                 <span className="font-semibold text-amber-700">{pkrCompact(a.amount)}</span>
               </li>
             ))}
@@ -341,7 +341,7 @@ function CompactColumnHeader({
     <div className="flex items-baseline justify-between gap-2 border-b border-hairline/60 pb-1">
       <span className={dashboardText.sectionHeading}>
         {title}
-        {count > 0 && <span className="ml-1 font-normal text-slate-400">· {count}</span>}
+        {count > 0 && <span className="ml-1 font-normal text-fg-subtle">· {count}</span>}
       </span>
       {count > 0 && (
         <span className={cn('text-11 font-semibold tabular-nums', COMPACT_TONE_VALUE[tone])}>
@@ -360,7 +360,7 @@ function Hero({ data, loading }: { data: FdmCashData | undefined; loading: boole
   const balance = data?.pool_balance ?? null;
   const negative = balance !== null && balance < 0;
   return (
-    <div className="rounded-md border-l-2 border-l-emerald-500 bg-slate-50/80 px-3 py-2.5">
+    <div className="rounded-md border-l-2 border-l-emerald-500 bg-surface/80 px-3 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
           <div className={dashboardText.label}>Live Cash</div>
@@ -371,7 +371,7 @@ function Hero({ data, loading }: { data: FdmCashData | undefined; loading: boole
               className={cn(
                 dashboardText.value,
                 'mt-0.5 leading-tight',
-                negative ? 'text-rose-700' : 'text-slate-900',
+                negative ? 'text-rose-700' : 'text-fg',
               )}
             >
               {balance == null ? '—' : formatPkr(balance)}
@@ -381,7 +381,7 @@ function Hero({ data, loading }: { data: FdmCashData | undefined; loading: boole
         {!loading && data && (
           <div className="text-right tabular-nums">
             <div className={dashboardText.meta}>Opening</div>
-            <div className="text-12 font-semibold text-slate-700">
+            <div className="text-12 font-semibold text-fg-muted">
               {formatPkr(data.opening_balance)}
             </div>
             <div className={dashboardText.meta}>{formatDate(data.week_start)}</div>
@@ -420,7 +420,7 @@ const TONE_VALUE: Record<'emerald' | 'rose' | 'cyan' | 'amber', string> = {
 function Stat({ label, value, count, tone }: { label: string; value: number; count: number; tone: keyof typeof TONE_VALUE }) {
   return (
     <span className="inline-flex items-baseline gap-1">
-      <span className="text-slate-400">{label}</span>
+      <span className="text-fg-subtle">{label}</span>
       <span className={cn('font-semibold', TONE_VALUE[tone])}>{pkrCompact(value)}</span>
       {count > 0 && <span className={dashboardText.meta}>·&nbsp;{count}</span>}
     </span>
@@ -444,7 +444,7 @@ function ExpensesSection({ rows, loading }: { rows: FdmExpense[]; loading: boole
         <CollapsedEmpty text="No payments in the last 7 days." />
       ) : (
         <table className="w-full text-12">
-          <thead className="text-11 font-semibold uppercase tracking-[0.06em] text-slate-400">
+          <thead className="text-11 font-semibold uppercase tracking-[0.06em] text-fg-subtle">
             <tr>
               <th className="w-16 py-1 text-left">Date</th>
               <th className="py-1 text-left">Description</th>
@@ -457,10 +457,10 @@ function ExpensesSection({ rows, loading }: { rows: FdmExpense[]; loading: boole
           <tbody>
             {rows.map((e) => (
               <tr key={e.id} className="border-t border-hairline/40">
-                <td className="py-1 text-slate-500 tabular-nums">{formatDate(e.date)}</td>
-                <td className="py-1 text-slate-800">{e.description ?? '—'}</td>
-                <td className="py-1 text-slate-600">{e.category}</td>
-                <td className="py-1 text-slate-600">{e.pool}</td>
+                <td className="py-1 text-fg-subtle tabular-nums">{formatDate(e.date)}</td>
+                <td className="py-1 text-fg">{e.description ?? '—'}</td>
+                <td className="py-1 text-fg-muted">{e.category}</td>
+                <td className="py-1 text-fg-muted">{e.pool}</td>
                 <td className="py-1 text-right tabular-nums font-semibold text-rose-700">{formatPkr(e.amount)}</td>
                 <td className="py-1">
                   <StatusPill status={e.status} />
@@ -518,7 +518,7 @@ function CollapsibleActivity<T>({
 function TransfersTable({ rows }: { rows: FdmTransfer[] }) {
   return (
     <table className="w-full text-12">
-      <thead className="text-11 uppercase tracking-[0.06em] text-slate-400">
+      <thead className="text-11 uppercase tracking-[0.06em] text-fg-subtle">
         <tr>
           <th className="w-16 py-1 text-left">Date</th>
           <th className="py-1 text-left">From</th>
@@ -531,17 +531,17 @@ function TransfersTable({ rows }: { rows: FdmTransfer[] }) {
       <tbody>
         {rows.map((t) => (
           <tr key={t.id} className="border-t border-hairline/40">
-            <td className="py-1 text-slate-500 tabular-nums">{formatDate(t.date)}</td>
-            <td className="py-1 text-slate-700">{t.from_pool}</td>
-            <td className="py-1 text-slate-700">{t.to_pool}</td>
+            <td className="py-1 text-fg-subtle tabular-nums">{formatDate(t.date)}</td>
+            <td className="py-1 text-fg-muted">{t.from_pool}</td>
+            <td className="py-1 text-fg-muted">{t.to_pool}</td>
             <td className={cn('py-1 text-right tabular-nums font-semibold', t.direction === 'in' ? 'text-emerald-700' : 'text-rose-700')}>
               {t.direction === 'in' ? '+' : '−'}
               {formatPkr(t.amount)}
             </td>
-            <td className="py-1 text-slate-600 text-11 uppercase tracking-[0.06em]">
+            <td className="py-1 text-fg-muted text-11 uppercase tracking-[0.06em]">
               {t.method === 'bank_deposit' ? 'Bank deposit' : 'Cash'}
             </td>
-            <td className="py-1 text-slate-600">{t.created_by}</td>
+            <td className="py-1 text-fg-muted">{t.created_by}</td>
           </tr>
         ))}
       </tbody>
@@ -552,7 +552,7 @@ function TransfersTable({ rows }: { rows: FdmTransfer[] }) {
 function AdvancesTable({ rows }: { rows: FdmStaffAdvance[] }) {
   return (
     <table className="w-full text-12">
-      <thead className="text-11 uppercase tracking-[0.06em] text-slate-400">
+      <thead className="text-11 uppercase tracking-[0.06em] text-fg-subtle">
         <tr>
           <th className="w-16 py-1 text-left">Date</th>
           <th className="py-1 text-left">Staff</th>
@@ -564,11 +564,11 @@ function AdvancesTable({ rows }: { rows: FdmStaffAdvance[] }) {
       <tbody>
         {rows.map((a) => (
           <tr key={a.id} className="border-t border-hairline/40">
-            <td className="py-1 text-slate-500 tabular-nums">{formatDate(a.date)}</td>
-            <td className="py-1 text-slate-800">{a.staff_name}</td>
-            <td className="py-1 text-slate-600">{a.pool}</td>
+            <td className="py-1 text-fg-subtle tabular-nums">{formatDate(a.date)}</td>
+            <td className="py-1 text-fg">{a.staff_name}</td>
+            <td className="py-1 text-fg-muted">{a.pool}</td>
             <td className="py-1 text-right tabular-nums font-semibold text-amber-700">{formatPkr(a.amount)}</td>
-            <td className="py-1 text-slate-600">{a.description ?? '—'}</td>
+            <td className="py-1 text-fg-muted">{a.description ?? '—'}</td>
           </tr>
         ))}
       </tbody>
@@ -597,7 +597,7 @@ function Section({
         <h4 className={dashboardText.sectionHeading}>
           {title}
           {!loading && count !== null && (
-            <span className="ml-1.5 font-normal text-slate-400">· {count}</span>
+            <span className="ml-1.5 font-normal text-fg-subtle">· {count}</span>
           )}
         </h4>
       </div>

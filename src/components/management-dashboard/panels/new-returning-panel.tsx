@@ -98,7 +98,7 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
   return (
     <div className="overflow-x-auto">
       {summary && <CompanySummary summary={summary} />}
-      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         <span>#</span>
         <span>Branch</span>
         <span className="text-right">New / Ret</span>
@@ -114,20 +114,20 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
           return (
             <li
               key={r.branch_id}
-              className="grid grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] items-center gap-2 py-1.5 text-12 leading-[1.4] transition-colors hover:bg-slate-50/70"
+              className="grid grid-cols-[1.5rem_minmax(0,2fr)_3.5rem_minmax(100px,1fr)_3.25rem_2.75rem_0.75rem] items-center gap-2 py-1.5 text-12 leading-[1.4] transition-colors hover:bg-surface/70"
               title={splitTooltip(r, summary?.companyNewPct)}
             >
-              <span className="tabular-nums text-slate-400">{i + 1}</span>
-              <span className={cn('truncate font-medium', isOutlier ? 'text-slate-900' : 'text-slate-700')}>
+              <span className="tabular-nums text-fg-subtle">{i + 1}</span>
+              <span className={cn('truncate font-medium', isOutlier ? 'text-fg' : 'text-fg-muted')}>
                 {r.branch_name}
               </span>
-              <span className="text-right tabular-nums text-slate-700">
+              <span className="text-right tabular-nums text-fg-muted">
                 <span className="text-sky-600">{r.new_patients}</span>
-                <span className="mx-0.5 text-slate-300">/</span>
+                <span className="mx-0.5 text-fg-subtle">/</span>
                 <span className="text-indigo-700">{r.returning_patients}</span>
               </span>
               <MixBar newPct={r.new_pct} returningPct={r.returning_pct} />
-              <span className="text-right tabular-nums font-semibold text-slate-900">
+              <span className="text-right tabular-nums font-semibold text-fg">
                 {(r.new_patients + r.returning_patients).toLocaleString()}
               </span>
               <DeltaChip delta={delta} highlight={isOutlier} />
@@ -137,7 +137,7 @@ function SplitList({ rows }: { rows: NewReturningRow[] }) {
         })}
       </ul>
 
-      <div className="mt-2 flex items-center gap-3 text-11 text-slate-400">
+      <div className="mt-2 flex items-center gap-3 text-11 text-fg-subtle">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-sm bg-sky-400" /> New
         </span>
@@ -166,27 +166,27 @@ function CompanySummary({
   };
 }) {
   return (
-    <div className="mb-3 rounded-md border-l-2 border-indigo-500 bg-slate-50/80 px-3 py-2">
+    <div className="mb-3 rounded-md border-l-2 border-indigo-500 bg-surface/80 px-3 py-2">
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <div className="text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
+          <div className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
             Company average
           </div>
-          <div className="mt-0.5 flex items-baseline gap-2 text-14 font-semibold text-slate-900">
+          <div className="mt-0.5 flex items-baseline gap-2 text-14 font-semibold text-fg">
             <span className="text-sky-600 tabular-nums">{summary.companyNewPct.toFixed(1)}%</span>
-            <span className="text-12 font-medium text-slate-400">new</span>
-            <span className="text-slate-300">·</span>
+            <span className="text-12 font-medium text-fg-subtle">new</span>
+            <span className="text-fg-subtle">·</span>
             <span className="text-indigo-700 tabular-nums">{summary.companyReturningPct.toFixed(1)}%</span>
-            <span className="text-12 font-medium text-slate-400">returning</span>
+            <span className="text-12 font-medium text-fg-subtle">returning</span>
           </div>
         </div>
-        <div className="text-right text-12 text-slate-500">
+        <div className="text-right text-12 text-fg-subtle">
           <div className="tabular-nums">
-            <span className="font-semibold text-slate-900">{summary.total.toLocaleString()}</span>{' '}
+            <span className="font-semibold text-fg">{summary.total.toLocaleString()}</span>{' '}
             patients
           </div>
           <div>
-            <span className={cn('tabular-nums font-medium', summary.healthy === summary.branches ? 'text-emerald-600' : 'text-slate-600')}>
+            <span className={cn('tabular-nums font-medium', summary.healthy === summary.branches ? 'text-emerald-600' : 'text-fg-muted')}>
               {summary.healthy}/{summary.branches}
             </span>{' '}
             healthy
@@ -216,12 +216,12 @@ function MixBar({ newPct, returningPct }: { newPct: number; returningPct: number
 
 function DeltaChip({ delta, highlight }: { delta: number; highlight: boolean }) {
   if (!Number.isFinite(delta)) {
-    return <span className="text-right text-slate-300">—</span>;
+    return <span className="text-right text-fg-subtle">—</span>;
   }
   const rounded = delta.toFixed(1);
   const sign = delta > 0 ? '+' : '';
   const tone = !highlight
-    ? 'text-slate-400'
+    ? 'text-fg-subtle'
     : delta > 0
     ? 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-100'
     : 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-100';

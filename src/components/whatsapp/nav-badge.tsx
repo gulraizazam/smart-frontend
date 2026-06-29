@@ -15,7 +15,7 @@ export function WhatsAppNavBadge() {
   return (
     <span
       aria-label={`${data.count} unread WhatsApp conversations`}
-      className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-accent-cyan px-1.5 py-0.5 text-11 font-semibold leading-none text-white nums-tabular"
+      className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-accent-cyan px-1.5 py-0.5 text-11 font-semibold leading-none text-brand-navy nums-tabular"
     >
       {data.count > 99 ? '99+' : data.count}
     </span>

@@ -304,7 +304,7 @@ export default function ActivityLogsReportPage() {
               type="button"
               onClick={() => report.mutate({ cursor: null })}
               disabled={report.isPending || filters.isLoading}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-accent-cyan text-white shadow-xs transition-colors hover:bg-accent-cyan/90 disabled:opacity-60"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-accent-cyan text-brand-navy shadow-xs transition-colors hover:bg-accent-cyan/90 disabled:opacity-60"
               aria-label="Apply filters"
             >
               {report.isPending ? <Spinner /> : <Search className="size-4" />}
@@ -481,7 +481,7 @@ function PresetPill({
       className={cn(
         'inline-flex h-8 items-center rounded-full px-3.5 text-12 font-medium transition-colors',
         active
-          ? 'bg-accent-cyan text-white shadow-sm'
+          ? 'bg-accent-cyan text-brand-navy shadow-sm'
           : 'bg-surface text-fg-muted ring-1 ring-inset ring-hairline hover:bg-elevated hover:text-fg',
       )}
     >
@@ -516,7 +516,7 @@ function CustomRangePill({
           className={cn(
             'inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-12 font-medium transition-colors',
             active
-              ? 'bg-accent-cyan text-white shadow-sm'
+              ? 'bg-accent-cyan text-brand-navy shadow-sm'
               : 'bg-surface text-fg-muted ring-1 ring-inset ring-hairline hover:bg-elevated hover:text-fg',
           )}
         >

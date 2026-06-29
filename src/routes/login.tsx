@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Clock, Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
+import { Clock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -130,78 +130,24 @@ export default function LoginPage() {
   const submitDisabled = isSubmitting || secondsLeft > 0 || captchaPending;
 
   return (
-    <div className="grid h-full grid-cols-1 lg:grid-cols-2">
-      {/* Brand panel — desktop only */}
-      <aside className="relative hidden overflow-hidden bg-brand-gradient text-fg-on-dark lg:flex lg:flex-col lg:justify-between lg:p-10">
-        <div className="flex items-center gap-2">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-blue to-accent-cyan text-sm font-bold text-white">
-            S
-          </div>
-          <span className="text-base font-semibold tracking-tight">Smart Aesthetics</span>
+    <div className="relative flex min-h-full items-center justify-center overflow-hidden bg-brand-gradient px-4 py-12">
+      {/* Decorative gold glow — subtle brand warmth on the dark canvas */}
+      {/* <div
+        aria-hidden
+        className="pointer-events-none absolute -top-40 left-1/2 size-[34rem] -translate-x-1/2 rounded-full bg-accent-cyan/10 blur-3xl"
+      /> */}
+
+      <div className="relative w-full max-w-[420px]">
+        {/* Smart Aesthetics wordmark */}
+        <div className="mb-8 flex justify-center">
+          <img src="/logo.svg" alt="Smart Aesthetics" className="h-14 w-auto" />
         </div>
 
-        <div className="max-w-md space-y-6">
-          {/* "What's new" — refresh per release, drop items as they age out. */}
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-11 font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
-              <Sparkles className="size-3" /> Latest release
-            </div>
-            <h1 className="text-2xl font-semibold leading-tight tracking-tight">
-              What&rsquo;s new
-            </h1>
-            <ul className="space-y-2 text-13p5 leading-relaxed text-white/75">
-              <li>
-                <span className="font-medium text-white/95">Cashflow dashboard</span> &mdash; live cash position across all centres
-              </li>
-              <li>
-                <span className="font-medium text-white/95">Reports</span> &mdash; Doctor Incentive, Upselling, Conversion, Tax
-              </li>
-              <li>
-                <span className="font-medium text-white/95">Plans</span> &mdash; Configurable Buy/Get discount preview
-              </li>
-              <li>
-                <span className="font-medium text-white/95">Consultations</span> &mdash; printable form &amp; invoice
-              </li>
-            </ul>
-          </div>
+        <div className="rounded-2xl border border-white/10 bg-elevated/80 p-7 shadow-xl backdrop-blur-sm sm:px-6 sm:py-8">
+          <h2 className="text-xl font-semibold tracking-tight text-fg">Welcome back</h2>
+          <p className="mt-1 text-13 text-fg-muted">Sign in to your Smart Aesthetics admin account.</p>
 
-          <div className="space-y-1.5 rounded-lg bg-white/5 p-4 text-12p5 leading-relaxed text-white/70 ring-1 ring-inset ring-white/10">
-            <p>
-              <span className="font-medium text-white/90">Browser:</span> Chrome or Edge work best. Bookmark this page for quick access.
-            </p>
-            <p>
-              <span className="font-medium text-white/90">Locked out?</span> Contact your branch admin.
-            </p>
-          </div>
-        </div>
-
-        <div className="text-12 text-white/40">
-          © {new Date().getFullYear()} Smart Aesthetics — internal use only.
-        </div>
-
-        {/* Decorative gradient orb */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-32 -top-32 size-96 rounded-full bg-accent-cyan/20 blur-3xl"
-        />
-      </aside>
-
-      {/* Form panel */}
-      <main className="flex items-center justify-center px-6 py-10 sm:px-10">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden">
-            <div className="flex items-center gap-2">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-blue to-accent-cyan text-sm font-bold text-white">
-                S
-              </div>
-              <span className="text-base font-semibold tracking-tight">Smart</span>
-            </div>
-          </div>
-
-          <h2 className="text-xl font-semibold tracking-tight">Welcome back</h2>
-          <p className="mt-1 text-13 text-fg-muted">Sign in to your Smart admin account.</p>
-
-          <form className="mt-8 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+            <form className="mt-7 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
             <div className="space-y-1.5">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -209,6 +155,7 @@ export default function LoginPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="username"
+                className="bg-transparent ring-white/10 focus-visible:ring-accent-cyan"
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? 'email-err' : undefined}
                 {...register('email')}
@@ -225,7 +172,7 @@ export default function LoginPage() {
                 <Label htmlFor="password">Password</Label>
                 <Link
                   to="/forgot-password"
-                  className="text-12 font-medium text-brand-blue hover:underline"
+                  className="text-12 font-medium text-accent-cyan hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -235,7 +182,7 @@ export default function LoginPage() {
                   id="password"
                   type={showPwd ? 'text' : 'password'}
                   autoComplete="current-password"
-                  className="pr-10"
+                  className="bg-transparent ring-white/10 pr-10 focus-visible:ring-accent-cyan"
                   aria-invalid={!!errors.password}
                   aria-describedby={errors.password ? 'pwd-err' : undefined}
                   {...register('password')}
@@ -244,7 +191,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPwd((v) => !v)}
                   aria-label={showPwd ? 'Hide password' : 'Show password'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-fg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-fg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan"
                 >
                   {showPwd ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
@@ -289,7 +236,7 @@ export default function LoginPage() {
               />
             )}
 
-            <Button type="submit" size="lg" className="w-full" disabled={submitDisabled}>
+            <Button type="submit" variant="accent" size="lg" className="w-full" disabled={submitDisabled}>
               {isSubmitting && <Loader2 className="size-4 animate-spin" />}
               {isSubmitting
                 ? 'Signing in…'
@@ -297,13 +244,13 @@ export default function LoginPage() {
                   ? `Try again in ${formatCountdown(secondsLeft)}`
                   : 'Sign in'}
             </Button>
-          </form>
+            </form>
+          </div>
 
-          <p className="mt-8 text-center text-12 text-fg-subtle">
+          <p className="mt-6 text-center text-12 text-fg-subtle">
             Trouble signing in? Contact your administrator.
           </p>
-        </div>
-      </main>
+      </div>
     </div>
   );
 }

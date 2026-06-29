@@ -39,7 +39,7 @@ const THEME = {
     todayBg: 'bg-violet-500',
     gradient: 'bg-gradient-to-br from-violet-600 to-purple-700',
     monthBg: 'bg-violet-600',
-    activeTab: 'bg-white text-fg shadow-xs',
+    activeTab: 'bg-elevated text-fg shadow-xs',
     icon: Cake,
   },
   anniversaries: {
@@ -52,7 +52,7 @@ const THEME = {
     todayBg: 'bg-blue-500',
     gradient: 'bg-gradient-to-br from-blue-600 to-indigo-700',
     monthBg: 'bg-blue-600',
-    activeTab: 'bg-white text-fg shadow-xs',
+    activeTab: 'bg-elevated text-fg shadow-xs',
     icon: Trophy,
   },
 } as const;
@@ -483,7 +483,7 @@ function EmployeeCard({
         <div
           className={cn(
             'py-1 text-11 font-bold uppercase tracking-wider text-white',
-            isToday ? 'bg-white text-fg' : theme.monthBg,
+            isToday ? 'bg-white text-brand-navy' : theme.monthBg,
           )}
         >
           {employee.month_short}

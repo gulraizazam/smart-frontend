@@ -486,7 +486,7 @@ export function ConsultationResourceCalendar({
 
               {/* Non-working day overlay */}
               {closed && (
-                <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
+                <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-surface/70 backdrop-blur-[1px]">
                   <div className="rounded-xl bg-elevated px-6 py-4 shadow-lg ring-1 ring-inset ring-hairline">
                     <div className="text-13 font-semibold text-fg">{closedMessage}</div>
                     <div className="mt-1 text-12 text-fg-muted">No consultations can be booked on this day.</div>

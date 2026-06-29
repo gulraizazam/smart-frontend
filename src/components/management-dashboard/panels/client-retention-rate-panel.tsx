@@ -194,7 +194,7 @@ function DoctorRetentionList({
       <div
         className={cn(
           grid,
-          'border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400',
+          'border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle',
         )}
       >
         <span>#</span>
@@ -225,7 +225,7 @@ function DoctorRetentionList({
               key={d.doctor_id}
               className={cn(
                 grid,
-                'group items-center py-1.5 text-12 leading-[1.4] transition-colors hover:bg-slate-50/70',
+                'group items-center py-1.5 text-12 leading-[1.4] transition-colors hover:bg-surface/70',
               )}
               title={
                 sameRate !== null
@@ -233,8 +233,8 @@ function DoctorRetentionList({
                   : `Branch retention: ${rate?.toFixed(1) ?? '—'}% (${d.returned_count}/${d.cohort_count})`
               }
             >
-              <span className="tabular-nums text-slate-400">{i + 1}</span>
-              <span className="truncate font-medium text-slate-700 group-hover:text-fg">
+              <span className="tabular-nums text-fg-subtle">{i + 1}</span>
+              <span className="truncate font-medium text-fg-muted group-hover:text-fg">
                 {d.doctor_name}
               </span>
               <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/40">
@@ -248,7 +248,7 @@ function DoctorRetentionList({
               <span
                 className={cn(
                   'text-right tabular-nums font-semibold',
-                  rate === null ? 'text-slate-400' : 'text-slate-900',
+                  rate === null ? 'text-fg-subtle' : 'text-fg',
                 )}
               >
                 {rate === null ? '—' : `${rate.toFixed(1)}%`}
@@ -256,12 +256,12 @@ function DoctorRetentionList({
               <span
                 className={cn(
                   'text-right tabular-nums',
-                  sameRate === null ? 'text-slate-400' : 'text-slate-700',
+                  sameRate === null ? 'text-fg-subtle' : 'text-fg-muted',
                 )}
               >
                 {sameRate === null ? '—' : `${sameRate.toFixed(1)}%`}
               </span>
-              <span className="text-right tabular-nums text-slate-500">
+              <span className="text-right tabular-nums text-fg-subtle">
                 {rate === null ? '—' : `${d.returned_count}/${d.cohort_count}`}
               </span>
             </li>
@@ -275,10 +275,10 @@ function DoctorRetentionList({
       <div
         className={cn(
           grid,
-          'mt-1 items-center rounded-sm border-t-2 border-hairline/70 bg-slate-50/70 px-1 py-1.5 text-12 leading-[1.4]',
+          'mt-1 items-center rounded-sm border-t-2 border-hairline/70 bg-surface/70 px-1 py-1.5 text-12 leading-[1.4]',
         )}
       >
-        <span className="text-12 font-semibold tabular-nums text-slate-500">Σ</span>
+        <span className="text-12 font-semibold tabular-nums text-fg-subtle">Σ</span>
         <span
           className="truncate text-12 font-semibold text-fg"
           title={branchName ?? 'Branch avg'}
@@ -296,18 +296,18 @@ function DoctorRetentionList({
         <span
           className={cn(
             'text-right tabular-nums font-semibold',
-            totals.retention_rate === null ? 'text-slate-400' : 'text-slate-900',
+            totals.retention_rate === null ? 'text-fg-subtle' : 'text-fg',
           )}
         >
           {totals.retention_rate === null ? '—' : `${totals.retention_rate.toFixed(1)}%`}
         </span>
-        <span className="text-right tabular-nums text-slate-300">—</span>
-        <span className="text-right tabular-nums text-slate-500">
+        <span className="text-right tabular-nums text-fg-subtle">—</span>
+        <span className="text-right tabular-nums text-fg-subtle">
           {totals.returned_count}/{totals.cohort_count}
         </span>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-fg-subtle">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
         </span>
@@ -346,7 +346,7 @@ export function RetentionList({
 
   return (
     <div className="relative">
-      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <div className="grid min-w-full grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         <span>#</span>
         <span>Branch</span>
         <span>Retention</span>
@@ -364,11 +364,11 @@ export function RetentionList({
           return (
             <li
               key={r.branch_id}
-              className="group grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-12 leading-[1.4] transition-colors hover:bg-slate-50/70"
+              className="group grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(120px,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-12 leading-[1.4] transition-colors hover:bg-surface/70"
               onMouseEnter={(e) => setHovered({ id: r.branch_id, anchor: e.currentTarget })}
             >
-              <span className="tabular-nums text-slate-400">{i + 1}</span>
-              <span className="truncate font-medium text-slate-700 group-hover:text-fg">
+              <span className="tabular-nums text-fg-subtle">{i + 1}</span>
+              <span className="truncate font-medium text-fg-muted group-hover:text-fg">
                 {r.branch_name}
               </span>
               <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/40">
@@ -382,12 +382,12 @@ export function RetentionList({
               <span
                 className={cn(
                   'text-right tabular-nums font-semibold',
-                  rate === null ? 'text-slate-400' : 'text-slate-900',
+                  rate === null ? 'text-fg-subtle' : 'text-fg',
                 )}
               >
                 {rate === null ? '—' : `${rate.toFixed(1)}%`}
               </span>
-              <span className="text-right tabular-nums text-slate-500">
+              <span className="text-right tabular-nums text-fg-subtle">
                 {rate === null ? '—' : `${r.follow_up_returned}/${r.follow_up_treated}`}
               </span>
             </li>
@@ -403,7 +403,7 @@ export function RetentionList({
         />
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-fg-subtle">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
         </span>
@@ -476,11 +476,11 @@ function BranchRetentionHoverCard({
 
   return createPortal(
     <div
-      className="pointer-events-none z-50 flex flex-col overflow-hidden rounded-lg border border-hairline bg-white text-12 shadow-[0_8px_24px_rgb(15_23_42/0.12)]"
+      className="pointer-events-none z-50 flex flex-col overflow-hidden rounded-lg border border-hairline bg-elevated text-12 shadow-[0_8px_24px_rgb(15_23_42/0.12)]"
       style={style}
       role="tooltip"
     >
-      <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline/60 bg-slate-50/70 px-2.5 py-1.5">
+      <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline/60 bg-surface/70 px-2.5 py-1.5">
         <div className="min-w-0">
           <div className="truncate text-12 font-semibold text-fg">
             {branchRow.branch_name}
@@ -655,7 +655,7 @@ function rateTierClass(rate: number | null): string {
       ? 'text-amber-600'
       : t === 'weak'
         ? 'text-rose-600'
-        : 'text-slate-400';
+        : 'text-fg-subtle';
 }
 
 /* ================================================================
@@ -831,7 +831,7 @@ function BranchRetentionTrendGrid({
 
   return (
     <div className="mt-1 flex flex-col">
-      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 border-b border-hairline/60 pb-1 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         <span>#</span>
         <span>{rowLabel}</span>
         <span>{months}-month trend</span>
@@ -868,7 +868,7 @@ function BranchRetentionTrendGrid({
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-slate-400">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-11 text-fg-subtle">
         <span className="flex items-center gap-1">
           <span className="inline-block size-2 rounded-full bg-emerald-500" /> Healthy {HEALTHY_LABEL}
         </span>
@@ -938,13 +938,13 @@ function BranchTrendRow({
     <li
       className={cn(
         'grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3.5rem_4.5rem] items-center gap-2 py-1.5 text-12 leading-[1.4]',
-        isPool && 'bg-slate-50/60 rounded-sm px-1',
+        isPool && 'bg-surface/60 rounded-sm px-1',
       )}
     >
       <span
         className={cn(
           'tabular-nums',
-          isPool ? 'font-semibold text-slate-500' : 'text-slate-400',
+          isPool ? 'font-semibold text-fg-subtle' : 'text-fg-subtle',
         )}
       >
         {isPool ? 'Σ' : rank}
@@ -952,7 +952,7 @@ function BranchTrendRow({
       <span
         className={cn(
           'truncate',
-          isPool ? 'font-semibold text-fg' : 'font-medium text-slate-700',
+          isPool ? 'font-semibold text-fg' : 'font-medium text-fg-muted',
         )}
         title={branch.branch_name}
       >
@@ -999,7 +999,7 @@ function BranchTrendRow({
       <span
         className={cn(
           'text-right font-semibold tabular-nums',
-          latestRate === null ? 'text-slate-400' : bandTextClass(latestRate),
+          latestRate === null ? 'text-fg-subtle' : bandTextClass(latestRate),
         )}
         title={latest ? `${formatMonthLabel(latest.month)} — ${latest.returned}/${latest.cohort} returned` : 'No completed month yet'}
       >
@@ -1009,12 +1009,12 @@ function BranchTrendRow({
         className={cn(
           'text-right font-semibold tabular-nums',
           deltaPct === null
-            ? 'text-slate-300'
+            ? 'text-fg-subtle'
             : deltaPct > 0
               ? 'text-emerald-600'
               : deltaPct < 0
                 ? 'text-rose-600'
-                : 'text-slate-400',
+                : 'text-fg-subtle',
         )}
         title="MoM — most recent completed month vs the previous, in percentage points (pp)"
       >
@@ -1034,23 +1034,23 @@ function BranchTrendRow({
 function TrendTooltip({ row }: { row: ChartRow }) {
   return (
     <div className="pointer-events-none whitespace-nowrap rounded border border-hairline/70 bg-elevated/95 px-1.5 py-1 text-11 leading-tight tabular-nums shadow-[0_2px_6px_rgb(15_23_42/0.08)] backdrop-blur">
-      <span className="font-semibold text-slate-700">{row.month_label}</span>
-      <span className="mx-1 text-slate-300">·</span>
+      <span className="font-semibold text-fg-muted">{row.month_label}</span>
+      <span className="mx-1 text-fg-subtle">·</span>
       <span
         className={cn(
           'font-semibold',
-          row.rate === null ? 'text-slate-400' : bandTextClass(row.rate),
+          row.rate === null ? 'text-fg-subtle' : bandTextClass(row.rate),
         )}
       >
         {row.rate === null ? '—' : `${row.rate.toFixed(1)}%`}
       </span>
-      <span className="mx-1 text-slate-300">·</span>
-      <span className="text-slate-500">
+      <span className="mx-1 text-fg-subtle">·</span>
+      <span className="text-fg-subtle">
         {row.returned}/{row.cohort}
       </span>
       {row.is_peak && (
         <>
-          <span className="mx-1 text-slate-300">·</span>
+          <span className="mx-1 text-fg-subtle">·</span>
           <span className="text-indigo-700">peak</span>
         </>
       )}

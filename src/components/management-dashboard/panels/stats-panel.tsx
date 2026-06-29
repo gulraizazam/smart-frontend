@@ -193,7 +193,7 @@ function RangeSelect({
         value={value}
         onChange={(e) => onChange(e.target.value as RangePreset)}
         className={cn(
-          'rounded-md border border-hairline bg-elevated px-2 py-1 text-12 font-medium text-slate-900',
+          'rounded-md border border-hairline bg-elevated px-2 py-1 text-12 font-medium text-fg',
           'focus:outline-none focus:ring-2 focus:ring-emerald-500/40',
         )}
       >
@@ -242,22 +242,22 @@ function Tile({
   return (
     <div
       className={cn(
-        'rounded-md border-l-2 bg-slate-50/80 px-3 py-2.5 transition-colors hover:bg-slate-50',
+        'rounded-md border-l-2 bg-surface/80 px-3 py-2.5 transition-colors hover:bg-surface',
         t.accent,
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-12 font-medium text-slate-500">
+          <div className="flex items-center gap-1.5 text-12 font-medium text-fg-subtle">
             <Icon aria-hidden className={cn('size-3.5', t.icon)} strokeWidth={2} />
             <span>{label}</span>
           </div>
           {loading ? (
             <Skeleton className="mt-1 h-5 w-28" />
           ) : (
-            <div className="mt-0.5 flex items-baseline gap-1 leading-tight text-slate-900">
+            <div className="mt-0.5 flex items-baseline gap-1 leading-tight text-fg">
               {prefix && (
-                <span className="text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
+                <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
                   {prefix}
                 </span>
               )}
@@ -282,7 +282,7 @@ function DeltaChip({ pct }: { pct: number | null }) {
     return (
       <span
         title="No prior-period baseline"
-        className="inline-flex items-center gap-0.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-11 font-semibold text-slate-400"
+        className="inline-flex items-center gap-0.5 rounded-full bg-surface px-1.5 py-0.5 text-11 font-semibold text-fg-subtle"
       >
         <Minus className="size-2.5" />
         n/a
@@ -292,7 +292,7 @@ function DeltaChip({ pct }: { pct: number | null }) {
   const up = pct > 0;
   const flat = Math.abs(pct) < 0.1;
   const tone = flat
-    ? 'bg-slate-100 text-slate-500'
+    ? 'bg-surface text-fg-subtle'
     : up
     ? 'bg-emerald-50 text-emerald-700'
     : 'bg-rose-50 text-rose-700';
@@ -328,7 +328,7 @@ function arrivalSecondary(arrived: number | null | undefined, total: number | nu
   if (t === 0) return null;
   const pct = (a / t) * 100;
   return (
-    <span className="text-12 font-normal text-slate-400">
+    <span className="text-12 font-normal text-fg-subtle">
       / {t.toLocaleString()} · {pct.toFixed(0)}%
     </span>
   );

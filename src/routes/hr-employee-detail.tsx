@@ -263,7 +263,7 @@ export default function HrEmployeeDetailPage() {
                 {p.avatar_url ? (
                   <img src={p.avatar_url} alt="" className="size-full rounded-full object-cover" />
                 ) : (
-                  <AvatarFallback className="text-2xl font-semibold bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-white">
+                  <AvatarFallback className="text-2xl font-semibold bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-brand-navy">
                     {initials(p.name)}
                   </AvatarFallback>
                 )}
@@ -872,7 +872,7 @@ function DocumentCard({
       <div className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-cyan-soft text-accent-cyan">
         <FileText className="size-5" />
         {ext && (
-          <span className="absolute -bottom-1 -right-1 rounded px-1 py-px text-11 font-bold tracking-wide bg-accent-cyan text-white">
+          <span className="absolute -bottom-1 -right-1 rounded px-1 py-px text-11 font-bold tracking-wide bg-accent-cyan text-brand-navy">
             {ext}
           </span>
         )}

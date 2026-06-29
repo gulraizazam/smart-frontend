@@ -127,7 +127,7 @@ function TableView({
   // rather than mushed-together numbers.
   return (
     <div className="overflow-x-auto">
-      <div className="mb-1.5 text-11 font-medium tracking-[0.04em] text-slate-400">{unitNote}</div>
+      <div className="mb-1.5 text-11 font-medium tracking-[0.04em] text-fg-subtle">{unitNote}</div>
       <div
         className={
           scrollable
@@ -137,7 +137,7 @@ function TableView({
       >
       <table className="w-full min-w-[640px] text-12">
         <thead className={scrollable ? 'sticky top-0 z-10 bg-elevated' : undefined}>
-          <tr className="border-b border-hairline/70 text-11 font-semibold uppercase tracking-[0.06em] text-slate-400">
+          <tr className="border-b border-hairline/70 text-11 font-semibold uppercase tracking-[0.06em] text-fg-subtle">
             <th className="w-[34%] min-w-[160px] py-1 pr-2 text-left">{itemLabel}</th>
             {data.months.map((m, i) => {
               const isCurrent = i === data.months.length - 1 && isCurrentMonth(m);
@@ -164,8 +164,8 @@ function TableView({
           {sorted.map((row) => {
             const share = grand > 0 ? (row.total / grand) * 100 : 0;
             return (
-              <tr key={String(row.id)} className="leading-tight transition-colors hover:bg-slate-50/70">
-                <td className="py-1 pr-2 text-left text-slate-700" title={row.name}>
+              <tr key={String(row.id)} className="leading-tight transition-colors hover:bg-surface/70">
+                <td className="py-1 pr-2 text-left text-fg-muted" title={row.name}>
                   <div className="flex items-center gap-1.5">
                     <span
                       className="size-2 shrink-0 rounded-sm"
@@ -175,14 +175,14 @@ function TableView({
                   </div>
                 </td>
                 {row.values.map((v, i) => (
-                  <td key={i} className="py-1 pl-3 pr-2 text-right tabular-nums text-slate-700 whitespace-nowrap">
-                    {v > 0 ? shortNumber(v) : <span className="text-slate-300">—</span>}
+                  <td key={i} className="py-1 pl-3 pr-2 text-right tabular-nums text-fg-muted whitespace-nowrap">
+                    {v > 0 ? shortNumber(v) : <span className="text-fg-subtle">—</span>}
                   </td>
                 ))}
-                <td className="py-1 pl-3 pr-2 text-right tabular-nums font-semibold text-slate-900 whitespace-nowrap">
+                <td className="py-1 pl-3 pr-2 text-right tabular-nums font-semibold text-fg whitespace-nowrap">
                   {shortNumber(row.total)}
                 </td>
-                <td className="py-1 pl-3 text-right tabular-nums text-slate-500 whitespace-nowrap">
+                <td className="py-1 pl-3 text-right tabular-nums text-fg-subtle whitespace-nowrap">
                   {share.toFixed(1)}%
                 </td>
               </tr>
@@ -190,7 +190,7 @@ function TableView({
           })}
         </tbody>
         <tfoot className={scrollable ? 'sticky bottom-0 z-10 bg-elevated' : undefined}>
-          <tr className="border-t border-hairline/70 text-12 font-semibold text-slate-900">
+          <tr className="border-t border-hairline/70 text-12 font-semibold text-fg">
             <td className="py-1.5 pr-2 text-left">Total</td>
             {monthTotals.map((v, i) => (
               <td key={i} className="py-1.5 pl-3 pr-2 text-right tabular-nums whitespace-nowrap">

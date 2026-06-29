@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, Loader2, Mail } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,11 +58,14 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="grid h-full grid-cols-1 lg:grid-cols-2">
-      <BrandPanel />
+    <div className="relative flex min-h-full items-center justify-center overflow-hidden bg-brand-gradient px-4 py-12">
+      <div className="relative w-full max-w-[420px]">
+        {/* Smart Aesthetics wordmark */}
+        <div className="mb-8 flex justify-center">
+          <img src="/logo.svg" alt="Smart Aesthetics" className="h-14 w-auto" />
+        </div>
 
-      <main className="flex items-center justify-center px-6 py-10 sm:px-10">
-        <div className="w-full max-w-sm">
+        <div className="rounded-2xl border border-white/10 bg-elevated/80 p-7 shadow-xl backdrop-blur-sm sm:px-6 sm:py-8">
           <Link
             to="/login"
             className="mb-6 inline-flex items-center gap-1 text-12 font-medium text-fg-muted hover:text-fg"
@@ -74,12 +77,13 @@ export default function ForgotPasswordPage() {
             <SentPanel email={sentTo} />
           ) : (
             <>
-              <h2 className="text-xl font-semibold tracking-tight">Forgot your password?</h2>
+              <h2 className="text-xl font-semibold tracking-tight text-fg">Forgot your password?</h2>
               <p className="mt-1 text-13 text-fg-muted">
-                Enter your email and we&rsquo;ll send a reset link.
+                Enter your email and we&rsquo;ll send a single-use reset link. Links expire after one
+                hour.
               </p>
 
-              <form className="mt-8 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+              <form className="mt-7 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
                 <div className="space-y-1.5">
                   <Label htmlFor="email">Email</Label>
                   <Input
@@ -87,6 +91,7 @@ export default function ForgotPasswordPage() {
                     type="email"
                     inputMode="email"
                     autoComplete="username"
+                    className="bg-transparent ring-white/10 focus-visible:ring-accent-cyan"
                     aria-invalid={!!errors.email}
                     aria-describedby={errors.email ? 'email-err' : undefined}
                     {...register('email')}
@@ -98,7 +103,13 @@ export default function ForgotPasswordPage() {
                   )}
                 </div>
 
-                <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+                <Button
+                  type="submit"
+                  variant="accent"
+                  size="lg"
+                  className="w-full"
+                  disabled={isSubmitting}
+                >
                   {isSubmitting && <Loader2 className="size-4 animate-spin" />}
                   {isSubmitting ? 'Sending…' : 'Send reset link'}
                 </Button>
@@ -106,7 +117,11 @@ export default function ForgotPasswordPage() {
             </>
           )}
         </div>
-      </main>
+
+        <p className="mt-6 text-center text-12 text-fg-subtle">
+          Trouble signing in? Contact your administrator.
+        </p>
+      </div>
     </div>
   );
 }
@@ -117,7 +132,7 @@ function SentPanel({ email }: { email: string }) {
       <div className="mb-3 inline-flex size-10 items-center justify-center rounded-full bg-success-soft text-success">
         <CheckCircle2 className="size-5" />
       </div>
-      <h2 className="text-xl font-semibold tracking-tight">Check your email</h2>
+      <h2 className="text-xl font-semibold tracking-tight text-fg">Check your email</h2>
       <p className="mt-1 text-13 text-fg-muted">
         If an account exists for <span className="font-medium text-fg">{email}</span>, we&rsquo;ve
         sent a password reset link. It expires in 60&nbsp;minutes.
@@ -126,40 +141,5 @@ function SentPanel({ email }: { email: string }) {
         Didn&rsquo;t see it? Check your spam folder, or wait a minute and try again.
       </p>
     </div>
-  );
-}
-
-function BrandPanel() {
-  return (
-    <aside className="relative hidden overflow-hidden bg-brand-gradient text-fg-on-dark lg:flex lg:flex-col lg:justify-between lg:p-10">
-      <div className="flex items-center gap-2">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-blue to-accent-cyan text-sm font-bold text-white">
-          S
-        </div>
-        <span className="text-base font-semibold tracking-tight">Smart Aesthetics</span>
-      </div>
-
-      <div className="space-y-5">
-        <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-11 font-medium uppercase tracking-wide text-accent-cyan ring-1 ring-inset ring-white/10">
-          <Mail className="size-3" /> Reset by email
-        </div>
-        <h1 className="text-3xl font-semibold leading-tight tracking-tight">
-          We&rsquo;ll get you<br />back in.
-        </h1>
-        <p className="max-w-md text-14 leading-relaxed text-white/65">
-          Enter your email and we&rsquo;ll send a single-use link to set a new
-          password. Links expire after one hour.
-        </p>
-      </div>
-
-      <div className="text-12 text-white/40">
-        © {new Date().getFullYear()} Smart Aesthetics — internal use only.
-      </div>
-
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-32 -top-32 size-96 rounded-full bg-accent-cyan/20 blur-3xl"
-      />
-    </aside>
   );
 }

@@ -31,7 +31,7 @@ export function RetentionCohortsPanel() {
       title="Retention cohorts"
       subtitle="% of each monthly cohort returning within N days of first visit"
       actions={
-        <label className="flex cursor-pointer items-center gap-1.5 text-12 text-slate-500">
+        <label className="flex cursor-pointer items-center gap-1.5 text-12 text-fg-subtle">
           <input
             type="checkbox"
             checked={extended}
@@ -50,7 +50,7 @@ export function RetentionCohortsPanel() {
         <div className="overflow-x-auto">
           <table className="w-full text-12">
             <thead>
-              <tr className="border-b border-hairline/70 text-12 uppercase tracking-wide text-slate-400">
+              <tr className="border-b border-hairline/70 text-12 uppercase tracking-wide text-fg-subtle">
                 <th className="py-1.5 pr-4 text-left font-semibold">Cohort</th>
                 <th className="py-1.5 pr-4 text-right font-semibold">Size</th>
                 {r.windows.map((w) => (
@@ -70,18 +70,18 @@ export function RetentionCohortsPanel() {
                 const immature = isMaturing(m, r.windows);
                 return (
                   <tr key={m}>
-                    <td className="py-1.5 pr-4 text-left tabular-nums text-slate-700">
+                    <td className="py-1.5 pr-4 text-left tabular-nums text-fg-muted">
                       <span className="font-medium">{formatCohortLabel(m)}</span>
                       {immature && (
                         <span
-                          className="ml-1.5 rounded bg-slate-100 px-1 py-0.5 text-11 font-semibold uppercase tracking-wide text-slate-400"
+                          className="ml-1.5 rounded bg-surface px-1 py-0.5 text-11 font-semibold uppercase tracking-wide text-fg-subtle"
                           title="Windows haven't fully elapsed — values will climb as the cohort matures."
                         >
                           maturing
                         </span>
                       )}
                     </td>
-                    <td className="py-1.5 pr-4 text-right tabular-nums text-slate-500">
+                    <td className="py-1.5 pr-4 text-right tabular-nums text-fg-subtle">
                       {cell.size.toLocaleString()}
                     </td>
                     {r.windows.map((w) => {
@@ -91,7 +91,7 @@ export function RetentionCohortsPanel() {
                           key={w}
                           className={cn(
                             'py-0.5 pr-1 text-right',
-                            immature && 'text-slate-400',
+                            immature && 'text-fg-subtle',
                           )}
                         >
                           <HeatCell value={v} muted={immature} />
@@ -116,7 +116,7 @@ export function RetentionCohortsPanel() {
  */
 function HeatCell({ value, muted }: { value: number | null | undefined; muted?: boolean }) {
   if (value === null || value === undefined) {
-    return <span className="inline-block w-full rounded px-2 py-0.5 text-slate-300">—</span>;
+    return <span className="inline-block w-full rounded px-2 py-0.5 text-fg-subtle">—</span>;
   }
   // Cap the scale at 80% so the brightest cells don't saturate on the
   // occasional outlier cohort.

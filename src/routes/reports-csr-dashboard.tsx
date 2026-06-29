@@ -428,7 +428,7 @@ function CountPill({
           : 'bg-warning/10 text-warning'
         : tone === 'info'
           ? filled
-            ? 'bg-accent-cyan text-white'
+            ? 'bg-accent-cyan text-brand-navy'
             : 'bg-accent-cyan/10 text-accent-cyan'
           : 'bg-surface text-fg-subtle';
   return (

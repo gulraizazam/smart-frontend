@@ -184,13 +184,13 @@ function BranchTable({
     <div className="relative">
       <div
         className={cn(
-          'grid min-w-full gap-1.5 pb-0.5 text-11 font-semibold uppercase tracking-[0.06em] text-slate-400',
+          'grid min-w-full gap-1.5 pb-0.5 text-11 font-semibold uppercase tracking-[0.06em] text-fg-subtle',
           gridCols,
         )}
       >
         <span>#</span>
         <span>Branch</span>
-        <span className={cn('text-right', metric === 'net_revenue' && 'text-slate-600')}>
+        <span className={cn('text-right', metric === 'net_revenue' && 'text-fg-muted')}>
           Sales
         </span>
         <span
@@ -205,10 +205,10 @@ function BranchTable({
         >
           Share
         </span>
-        <span className={cn('text-right', metric === 'conversion_rate' && 'text-slate-600')}>
+        <span className={cn('text-right', metric === 'conversion_rate' && 'text-fg-muted')}>
           Conv.
         </span>
-        <span className={cn('text-right', metric === 'avg_value' && 'text-slate-600')}>Avg</span>
+        <span className={cn('text-right', metric === 'avg_value' && 'text-fg-muted')}>Avg</span>
       </div>
       {/* Explicit border-t on every row instead of `divide-y`. With
           divide-y, Tailwind uses :first-child to skip the first row's
@@ -232,14 +232,14 @@ function BranchTable({
                 // doesn't depend on :first-child position. Combined
                 // with the header's absent bottom border, you get one
                 // clean line between each row — no flicker on re-sort.
-                'group relative grid cursor-default items-baseline gap-1.5 border-t border-hairline/50 py-0.5 text-12 leading-tight hover:bg-slate-50/70',
+                'group relative grid cursor-default items-baseline gap-1.5 border-t border-hairline/50 py-0.5 text-12 leading-tight hover:bg-surface/70',
                 gridCols,
               )}
               onMouseEnter={() => setHoveredBranchId(r.branch_id)}
             >
-              <span className="text-slate-400 tabular-nums">{i + 1}</span>
+              <span className="text-fg-subtle tabular-nums">{i + 1}</span>
               <span
-                className="truncate font-medium text-slate-700"
+                className="truncate font-medium text-fg-muted"
                 title={r.branch_name}
               >
                 {stripBranchPrefix(r.branch_name)}
@@ -256,7 +256,7 @@ function BranchTable({
               <span
                 className={cn(
                   'text-right tabular-nums',
-                  r.conversion_rate === null ? 'text-slate-400' : 'text-slate-900',
+                  r.conversion_rate === null ? 'text-fg-subtle' : 'text-fg',
                   metric === 'conversion_rate' ? 'font-semibold' : 'font-medium',
                 )}
               >
@@ -301,8 +301,8 @@ function RelativeCell({
 
   return (
     <div className="flex flex-col items-end gap-[2px]">
-      <span className="text-12 tabular-nums text-slate-500">{share.toFixed(1)}%</span>
-      <span className="block h-[2px] w-full overflow-hidden rounded-full bg-slate-100">
+      <span className="text-12 tabular-nums text-fg-subtle">{share.toFixed(1)}%</span>
+      <span className="block h-[2px] w-full overflow-hidden rounded-full bg-surface">
         <span
           className="block h-full rounded-full bg-sky-400"
           style={{ width: `${barPct.toFixed(2)}%` }}
@@ -346,13 +346,13 @@ function BranchDoctorHoverCard({
   return (
     <div
       className={cn(
-        'pointer-events-none absolute right-2 z-30 w-[400px] overflow-hidden rounded-lg border border-hairline bg-white text-12 shadow-[0_8px_24px_rgb(15_23_42/0.12)]',
+        'pointer-events-none absolute right-2 z-30 w-[400px] overflow-hidden rounded-lg border border-hairline bg-elevated text-12 shadow-[0_8px_24px_rgb(15_23_42/0.12)]',
         flipUp ? 'bottom-full mb-1' : 'top-full mt-1',
       )}
       role="tooltip"
     >
       {/* Header — branch + rolled-up value for the active metric */}
-      <div className="flex items-baseline justify-between gap-3 border-b border-hairline/60 bg-slate-50/70 px-2.5 py-1.5">
+      <div className="flex items-baseline justify-between gap-3 border-b border-hairline/60 bg-surface/70 px-2.5 py-1.5">
         <div className="min-w-0">
           <div className="truncate text-12 font-semibold text-fg">
             {stripBranchPrefix(branchName)}
@@ -581,17 +581,17 @@ function Money({
   emphasis?: boolean;
 }) {
   if (value === null || value === undefined || Number.isNaN(value)) {
-    return <span className="text-right tabular-nums text-slate-400">—</span>;
+    return <span className="text-right tabular-nums text-fg-subtle">—</span>;
   }
   return (
     <span className="flex items-baseline justify-end gap-1 tabular-nums">
-      <span className="text-11 font-semibold uppercase tracking-[0.08em] text-slate-400">
+      <span className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
         PKR
       </span>
       <span
         className={cn(
           'tabular-nums',
-          emphasis ? 'font-semibold text-slate-900' : 'font-medium text-slate-700',
+          emphasis ? 'font-semibold text-fg' : 'font-medium text-fg-muted',
         )}
       >
         {formatCompact(value)}
