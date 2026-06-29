@@ -82,7 +82,7 @@ export function AtRiskPatientsModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden p-0">
-        <div className="border-b border-hairline bg-slate-50/60 px-6 pb-4 pt-5 pr-14">
+        <div className="border-b border-hairline bg-surface/60 px-6 pb-4 pt-5 pr-14">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <div className="min-w-0">
               <DialogTitle className="text-15 font-semibold tracking-tight text-fg">
@@ -214,7 +214,7 @@ export function AtRiskPatientsModal({
 
 function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
   return (
-    <tr className="text-12 transition-colors hover:bg-slate-50/60">
+    <tr className="text-12 transition-colors hover:bg-surface/60">
       <td className="px-2 py-2 align-top tabular-nums text-fg-subtle">{rank}</td>
       <td className="px-2 py-2 align-top">
         <div className="font-medium text-fg" title={row.patient_name}>
@@ -260,7 +260,7 @@ function PatientRow({ row, rank }: { row: AtRiskRow; rank: number }) {
           )}
           {row.signals.length > 1 && (
             <span
-              className="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-11 font-medium text-slate-600 ring-1 ring-slate-200"
+              className="inline-flex items-center whitespace-nowrap rounded-full bg-surface px-1.5 py-0.5 text-11 font-medium text-fg-muted ring-1 ring-hairline"
               title={`Other signals firing: ${row.signals.filter((s) => s !== row.primary_signal).join(', ')}`}
             >
               +{row.signals.length - 1}
@@ -465,7 +465,7 @@ function SignalChip({
       )}
     >
       <span>{label}</span>
-      <span className="rounded-full bg-white/70 px-1 text-11 font-semibold">{count}</span>
+      <span className="rounded-full bg-elevated/70 px-1 text-11 font-semibold">{count}</span>
       {hint && (
         <span className="rounded-full bg-rose-200/80 px-1 text-11 font-semibold text-rose-800">
           {hint}
@@ -543,8 +543,8 @@ const TIER_CONFIG = {
   },
   low: {
     label: 'Low',
-    className: 'bg-slate-100 text-slate-600 ring-slate-200',
-    chipClassName: 'border-slate-200 text-slate-600 hover:bg-slate-50 ring-slate-300',
+    className: 'bg-surface text-fg-muted ring-hairline',
+    chipClassName: 'border-hairline text-fg-muted hover:bg-surface ring-hairline',
     tooltip: 'Bottom 30% by spending in the last 12 months.',
   },
 } satisfies Record<ValueTier, {

@@ -2095,7 +2095,7 @@ function PlanEditHero({
   const paidPct = total > 0 ? Math.min(100, Math.max(0, (cashIn / total) * 100)) : 0;
   const chipClass = settled
     ? 'bg-warning-soft text-warning ring-warning/30'
-    : 'bg-white/80 text-fg-muted ring-hairline';
+    : 'bg-elevated text-fg-muted ring-hairline';
 
   return (
     <DialogHeader className="relative shrink-0 space-y-1.5 bg-gradient-to-br from-accent-cyan/[0.08] to-brand-blue/[0.06] px-5 pb-2.5 pt-3">

@@ -8,10 +8,10 @@ import { Plus } from 'lucide-react';
 export function ReservedSlot() {
   return (
     <div className="flex min-h-[140px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-hairline/80 bg-surface/40 p-5 text-center">
-      <span className="flex size-7 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+      <span className="flex size-7 items-center justify-center rounded-full bg-surface text-fg-subtle">
         <Plus className="size-4" strokeWidth={2} />
       </span>
-      <div className="text-12 font-medium text-slate-400">Future section to come</div>
+      <div className="text-12 font-medium text-fg-subtle">Future section to come</div>
     </div>
   );
 }

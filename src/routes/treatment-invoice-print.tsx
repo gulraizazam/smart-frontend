@@ -430,13 +430,13 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
           <p className="mt-1 text-neutral-600">
             For Privacy, Cancellation, Late and Refund policies, please visit{' '}
             <a
-              href="https://www.alluraesthetics.pk/"
+              href="https://smartaesthetics.pk/"
               target="_blank"
               rel="noreferrer"
               className="underline"
               style={{ color: accent }}
             >
-              www.alluraesthetics.pk
+              smartaesthetics.pk
             </a>
             .
           </p>

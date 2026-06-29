@@ -46,7 +46,7 @@ export function FdmBranchPicker({
   if (loading) {
     return (
       <div className="flex items-center gap-2">
-        <Building2 aria-hidden className="size-3.5 text-slate-400" strokeWidth={2} />
+        <Building2 aria-hidden className="size-3.5 text-fg-subtle" strokeWidth={2} />
         <Skeleton className="h-6 w-40" />
       </div>
     );
@@ -54,8 +54,8 @@ export function FdmBranchPicker({
 
   if (branches.length === 0) {
     return (
-      <div className="flex items-center gap-1.5 text-12 text-slate-500">
-        <Building2 aria-hidden className="size-3.5 text-slate-400" strokeWidth={2} />
+      <div className="flex items-center gap-1.5 text-12 text-fg-subtle">
+        <Building2 aria-hidden className="size-3.5 text-fg-subtle" strokeWidth={2} />
         <span>No branches assigned</span>
       </div>
     );
@@ -64,8 +64,8 @@ export function FdmBranchPicker({
   if (branches.length === 1) {
     return (
       <div className="flex items-center gap-1.5 text-12">
-        <Building2 aria-hidden className="size-3.5 text-slate-400" strokeWidth={2} />
-        <span className="font-medium text-slate-900">{branches[0].name}</span>
+        <Building2 aria-hidden className="size-3.5 text-fg-subtle" strokeWidth={2} />
+        <span className="font-medium text-fg">{branches[0].name}</span>
         <FdmDataLoadingBadge visible={dataLoading} />
       </div>
     );
@@ -73,7 +73,7 @@ export function FdmBranchPicker({
 
   return (
     <div className="flex items-center gap-1.5">
-      <Building2 aria-hidden className="size-3.5 text-slate-400" strokeWidth={2} />
+      <Building2 aria-hidden className="size-3.5 text-fg-subtle" strokeWidth={2} />
       <label htmlFor="fdm-branch-picker" className="sr-only">
         Branch
       </label>
@@ -82,7 +82,7 @@ export function FdmBranchPicker({
         value={selectedBranchId ?? branches[0]?.id ?? ''}
         onChange={(e) => onChange(Number(e.target.value))}
         className={cn(
-          'rounded-md border border-hairline bg-elevated px-2 py-1 text-12 font-medium text-slate-900',
+          'rounded-md border border-hairline bg-elevated px-2 py-1 text-12 font-medium text-fg',
           'focus:outline-none focus:ring-2 focus:ring-emerald-500/40',
         )}
       >
@@ -109,7 +109,7 @@ function FdmDataLoadingBadge({ visible }: { visible: boolean }) {
       aria-live="polite"
       aria-busy={visible}
       className={cn(
-        'inline-flex items-center gap-1 text-12 text-slate-500 transition-opacity',
+        'inline-flex items-center gap-1 text-12 text-fg-subtle transition-opacity',
         visible ? 'opacity-100' : 'opacity-0',
       )}
     >

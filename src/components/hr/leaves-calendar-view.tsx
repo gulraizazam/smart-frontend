@@ -107,7 +107,7 @@ export function LeavesCalendarView({ month, year, onMonthChange, onItemClick }: 
                 <div
                   className={cn(
                     'mb-1 text-11 nums-tabular',
-                    cell.isToday && 'inline-flex size-5 items-center justify-center rounded-full bg-accent-cyan text-white font-semibold',
+                    cell.isToday && 'inline-flex size-5 items-center justify-center rounded-full bg-accent-cyan text-brand-navy font-semibold',
                     !cell.isToday && 'text-fg-subtle',
                   )}
                 >

@@ -31,7 +31,7 @@ export function PresetChip({
         ? 'bg-rose-100 text-rose-800 ring-rose-300'
         : tone === 'emerald'
           ? 'bg-emerald-100 text-emerald-800 ring-emerald-300'
-          : 'bg-slate-200 text-slate-800 ring-slate-300';
+          : 'bg-hairline-strong text-fg ring-hairline-strong';
   return (
     <button
       type="button"
@@ -41,7 +41,7 @@ export function PresetChip({
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-11 font-medium transition',
         active
           ? cn('ring-1', toneActive)
-          : 'bg-elevated text-fg-subtle ring-1 ring-hairline hover:ring-slate-300 hover:text-fg',
+          : 'bg-elevated text-fg-subtle ring-1 ring-hairline hover:ring-hairline-strong hover:text-fg',
       )}
     >
       {label}

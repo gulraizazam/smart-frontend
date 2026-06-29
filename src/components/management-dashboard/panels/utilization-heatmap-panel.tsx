@@ -61,13 +61,13 @@ export function UtilizationHeatmapPanel() {
             <table className="w-full border-collapse text-11 tabular-nums">
               <thead>
                 <tr>
-                  <th className="w-12 pr-2 text-left text-11 font-semibold uppercase tracking-[0.06em] text-slate-400">
+                  <th className="w-12 pr-2 text-left text-11 font-semibold uppercase tracking-[0.06em] text-fg-subtle">
                     Day
                   </th>
                   {visibleHours.map((h) => (
                     <th
                       key={h}
-                      className="pb-1 text-center font-medium text-slate-400"
+                      className="pb-1 text-center font-medium text-fg-subtle"
                       style={{ width: `${100 / visibleHours.length}%` }}
                     >
                       {formatHourLabel(h)}
@@ -78,7 +78,7 @@ export function UtilizationHeatmapPanel() {
               <tbody>
                 {DOW_LABELS.map((label, dow) => (
                   <tr key={label}>
-                    <td className="pr-2 text-12 font-medium text-slate-500">
+                    <td className="pr-2 text-12 font-medium text-fg-subtle">
                       {label}
                     </td>
                     {visibleHours.map((h) => (
@@ -150,7 +150,7 @@ function HeatCell({
 }) {
   if (!cell || cell.available_minutes === 0) {
     return (
-      <td className="h-6 border border-white bg-slate-50" title="Not rostered" />
+      <td className="h-6 border border-white bg-surface" title="Not rostered" />
     );
   }
 
@@ -194,7 +194,7 @@ function heatColor(pct: number): { bg: string; fg: string } {
 
 function Legend({ peak }: { peak: GridShape['peak'] }) {
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline/60 pt-2 text-11 text-slate-500">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline/60 pt-2 text-11 text-fg-subtle">
       <div className="flex items-center gap-1.5">
         <span>Low</span>
         <span className="h-2 w-4 rounded-sm bg-rose-200" />
@@ -206,7 +206,7 @@ function Legend({ peak }: { peak: GridShape['peak'] }) {
       {peak && (
         <span>
           Peak{' '}
-          <span className="font-semibold text-slate-700">
+          <span className="font-semibold text-fg-muted">
             {DOW_LABELS[peak.dow]} {formatHourLabel(peak.hour)}
           </span>
           {' · '}

@@ -129,7 +129,7 @@ export type DialogHeroTone = 'brand' | 'danger' | 'warning';
 const HERO_TONE_STYLES = {
   brand: {
     bg: 'bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10',
-    tile: 'bg-accent-cyan text-white',
+    tile: 'bg-accent-cyan text-brand-navy',
   },
   danger: {
     bg: 'bg-gradient-to-br from-danger-soft to-danger/5',

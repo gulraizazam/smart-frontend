@@ -561,12 +561,12 @@ export default function PlanPrintPage() {
             <strong>Note: </strong>For Privacy, Cancellation, Late and Refund policies,
             please visit{' '}
             <a
-              href="https://www.alluraesthetics.pk/"
+              href="https://smartaesthetics.pk/"
               target="_blank"
               rel="noreferrer"
               className="text-blue-700 underline"
             >
-              www.alluraesthetics.pk
+              smartaesthetics.pk
             </a>
           </p>
         </section>

@@ -65,7 +65,7 @@ function RouteFallback() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <div
-        className="size-6 animate-spin rounded-full border-2 border-slate-200 border-t-slate-500"
+        className="size-6 animate-spin rounded-full border-2 border-hairline border-t-accent-cyan"
         role="status"
         aria-label="Loading"
       />

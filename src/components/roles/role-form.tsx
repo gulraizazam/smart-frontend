@@ -333,7 +333,7 @@ function CategoryBlock({
           }}
           className={cn(
             'inline-flex size-4 shrink-0 items-center justify-center rounded',
-            allOn ? 'bg-accent-cyan text-white' : 'ring-1 ring-inset ring-hairline',
+            allOn ? 'bg-accent-cyan text-brand-navy' : 'ring-1 ring-inset ring-hairline',
           )}
         >
           {allOn && <Check className="size-3" />}

@@ -184,7 +184,7 @@ function Hero({
     ? 'text-rose-700'
     : positive
       ? 'text-emerald-700'
-      : 'text-slate-600';
+      : 'text-fg-muted';
   const accent = negative
     ? 'border-l-rose-500'
     : positive
@@ -199,16 +199,16 @@ function Hero({
         // the headline card real presence vs. the flat slate-50 fields
         // beneath. The accent thickens on the left edge to read as a
         // status stripe rather than a hairline.
-        'relative overflow-hidden rounded-lg border-l-4 bg-gradient-to-br from-white to-slate-100/80 px-4 pt-3 pb-2 shadow-sm ring-1 ring-inset ring-slate-200/80',
+        'relative overflow-hidden rounded-lg border-l-4 bg-gradient-to-br from-white to-hairline/80 px-4 pt-3 pb-2 shadow-sm ring-1 ring-inset ring-hairline/80',
         accent,
       )}
     >
       <div className="grid grid-cols-1 gap-3 @sm:grid-cols-[1fr_auto] @sm:items-center @sm:gap-x-6">
         {/* Total cash + net delta */}
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-11 font-semibold uppercase tracking-[0.08em] text-slate-500">
+          <div className="flex items-center gap-2 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
             <span>Total Cash</span>
-            <span className="rounded-sm bg-white/80 px-1.5 py-0.5 text-11 font-medium tracking-[0.06em] text-slate-500 ring-1 ring-inset ring-slate-200">
+            <span className="rounded-sm bg-elevated/80 px-1.5 py-0.5 text-11 font-medium tracking-[0.06em] text-fg-subtle ring-1 ring-inset ring-hairline">
               {monthLabel}
             </span>
           </div>
@@ -218,7 +218,7 @@ function Hero({
             <div
               className={cn(
                 'mt-0.5 text-22 font-semibold leading-tight tracking-tight tabular-nums',
-                totalNegative ? 'text-rose-700' : 'text-slate-900',
+                totalNegative ? 'text-rose-700' : 'text-fg',
               )}
             >
               {formatPkr(totalCash)}
@@ -230,7 +230,7 @@ function Hero({
             <div className="mt-1 flex items-center text-12">
               <span
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-full bg-white/90 px-1.5 py-0.5 font-semibold tabular-nums shadow-xs ring-1 ring-inset ring-slate-200',
+                  'inline-flex items-center gap-1 rounded-full bg-elevated/90 px-1.5 py-0.5 font-semibold tabular-nums shadow-xs ring-1 ring-inset ring-hairline',
                   netColor,
                 )}
                 title="Net cash flow this month"
@@ -245,9 +245,9 @@ function Hero({
             </div>
           )}
           {!loading && (
-            <div className="mt-1 text-11 text-slate-400 tabular-nums">
+            <div className="mt-1 text-11 text-fg-subtle tabular-nums">
               <span className="text-emerald-700">Cash {formatCompactPkr(cashTotal)}</span>
-              <span className="mx-1.5 text-slate-300">·</span>
+              <span className="mx-1.5 text-fg-subtle">·</span>
               <span className="text-violet-700">Bank {formatCompactPkr(bankTotal)}</span>
             </div>
           )}
@@ -256,7 +256,7 @@ function Hero({
         {/* Daily-flow sparkline — replaces the dead right-side space
             with the actual story this panel exists to tell. */}
         <div className="@sm:w-[180px] @lg:w-[220px]">
-          <div className="mb-1 text-11 font-semibold uppercase tracking-[0.08em] text-slate-500">
+          <div className="mb-1 text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
             Daily Net
           </div>
           <DailyNetSparkline days={dailyTrend} loading={loading} />
@@ -290,7 +290,7 @@ function DailyNetSparkline({
   if (loading) return <Skeleton className="h-9 w-full rounded" />;
   if (!days.length) {
     return (
-      <div className="flex h-9 items-center justify-center rounded bg-white/60 text-11 text-slate-400 ring-1 ring-inset ring-slate-200/80">
+      <div className="flex h-9 items-center justify-center rounded bg-elevated/60 text-11 text-fg-subtle ring-1 ring-inset ring-hairline/80">
         No activity yet
       </div>
     );
@@ -394,7 +394,7 @@ function PoolList({
         <h4 className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           {title}
           {!loading && (
-            <span className="ml-1.5 font-normal text-slate-400">· {pools.length}</span>
+            <span className="ml-1.5 font-normal text-fg-subtle">· {pools.length}</span>
           )}
         </h4>
         {!loading && (
@@ -471,7 +471,7 @@ function PoolRow({
     ? 'text-rose-600'
     : variant === 'bank'
       ? 'text-violet-700'
-      : 'text-slate-900';
+      : 'text-fg';
 
   // Heatmap-style row tint: top pool gets a visible emerald wash,
   // smaller pools fade toward neutral. Lets the list read as a
@@ -492,7 +492,7 @@ function PoolRow({
       title={`${label} — ${formatPkr(balance)}${total > 0 ? ` (${pctOfTotal.toFixed(1)}% of section)` : ''}`}
       style={{ backgroundColor: heatColor }}
     >
-      <span className="truncate text-slate-700">{label}</span>
+      <span className="truncate text-fg-muted">{label}</span>
       <span className={cn('shrink-0 font-semibold tabular-nums', amountColor)}>
         {formatCompactPkr(balance)}
       </span>
@@ -532,7 +532,7 @@ function VendorList({
         <h4 className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
           Vendors
           {!loading && (
-            <span className="ml-1.5 font-normal text-slate-400">
+            <span className="ml-1.5 font-normal text-fg-subtle">
               · {countOutstanding} outstanding
             </span>
           )}
@@ -571,10 +571,10 @@ function VendorList({
             const visibleSum = vendors.reduce((acc, v) => acc + Number(v.balance ?? 0), 0);
             const hiddenSum = Math.max(0, totalOutstanding - visibleSum);
             return (
-              <div className="mt-1 text-11 text-slate-400">
+              <div className="mt-1 text-11 text-fg-subtle">
                 + {hidden} more not shown
                 {hiddenSum > 0 ? ` · ${formatCompactPkr(hiddenSum)}` : ''}
-                <span className="ml-1 text-slate-300">(total above includes these)</span>
+                <span className="ml-1 text-fg-subtle">(total above includes these)</span>
               </div>
             );
           })()}
@@ -606,10 +606,10 @@ function VendorRow({
       style={{ backgroundColor: tint }}
     >
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate text-slate-700">{vendor.name}</span>
+        <span className="truncate text-fg-muted">{vendor.name}</span>
         {termsLabel && (
           <span
-            className="hidden shrink-0 rounded-sm bg-white/70 px-1 py-px text-11 font-medium uppercase tracking-[0.04em] text-slate-500 ring-1 ring-inset ring-amber-200/70 @sm:inline-block"
+            className="hidden shrink-0 rounded-sm bg-elevated/70 px-1 py-px text-11 font-medium uppercase tracking-[0.04em] text-fg-subtle ring-1 ring-inset ring-amber-200/70 @sm:inline-block"
             aria-label={`Payment terms: ${termsLabel}`}
           >
             {termsLabel}

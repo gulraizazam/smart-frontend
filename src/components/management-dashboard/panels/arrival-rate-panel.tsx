@@ -112,7 +112,7 @@ export function ArrivalRatePanel() {
                 <li
                   key={`${r.id}-${i}`}
                   className={cn(
-                    'grid gap-2 px-3 py-1.5 text-12 transition-colors hover:bg-slate-50/70',
+                    'grid gap-2 px-3 py-1.5 text-12 transition-colors hover:bg-surface/70',
                     showWalkin
                       ? 'grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem]'
                       : 'grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_4rem_4rem]',
@@ -200,7 +200,7 @@ function tierHex(rate: number | null): string {
 }
 
 function tierClass(rate: number | null): string {
-  if (rate === null) return 'text-slate-400';
+  if (rate === null) return 'text-fg-subtle';
   if (rate >= 50) return 'text-emerald-600';
   if (rate >= 45) return 'text-amber-600';
   return 'text-red-600';

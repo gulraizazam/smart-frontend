@@ -201,7 +201,7 @@ function RecoverableStrip({
 }) {
   if (isLoading) {
     return (
-      <div className="mb-2 rounded-md border border-hairline/40 bg-slate-50/40 px-3 py-1.5">
+      <div className="mb-2 rounded-md border border-hairline/40 bg-surface/40 px-3 py-1.5">
         <Skeleton className="h-3 w-2/3" />
       </div>
     );
@@ -211,7 +211,7 @@ function RecoverableStrip({
   return (
     <div
       className={cn(
-        'relative mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border border-hairline/50 bg-slate-50/60 px-3 py-1.5',
+        'relative mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border border-hairline/50 bg-surface/60 px-3 py-1.5',
         rightExtra ? 'pr-[10.5rem]' : '',
       )}
       title={`Collectable (owed to us, net of refunds): ${mdCurrencyFull(collectable)}\nPrepaid at risk (cash already paid for unused sessions): ${mdCurrencyFull(prepaid)}\n${abandonedPatients} patients with abandoned packages`}
@@ -304,7 +304,7 @@ function DoctorRow({
       <button
         type="button"
         onClick={onOpen}
-        className="group relative grid h-10 w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 text-left transition-colors hover:bg-slate-50/70"
+        className="group relative grid h-10 w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 text-left transition-colors hover:bg-surface/70"
       >
         <span className="text-11 font-medium leading-none tabular-nums text-fg-subtle">
           {rank.toString().padStart(2, '0')}
@@ -411,7 +411,7 @@ function BranchRow({
       <button
         type="button"
         onClick={onOpen}
-        className="group relative grid h-10 w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 text-left transition-colors hover:bg-slate-50/70"
+        className="group relative grid h-10 w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 text-left transition-colors hover:bg-surface/70"
       >
         <span className="text-11 font-medium leading-none tabular-nums text-fg-subtle">
           {rank.toString().padStart(2, '0')}
@@ -486,7 +486,7 @@ const SEVERITY_DOT: Record<'high' | 'abandoned' | 'cadence' | 'broken' | 'none',
   abandoned: 'bg-rose-400/70',
   cadence: 'bg-amber-400/80',
   broken: 'bg-orange-400/70',
-  none: 'bg-slate-300',
+  none: 'bg-hairline-strong',
 };
 
 function PatientView({
@@ -532,7 +532,7 @@ function PatientList({
         return (
           <li
             key={r.patient_id}
-            className="group grid h-10 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 transition-colors hover:bg-slate-50/70"
+            className="group grid h-10 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1 transition-colors hover:bg-surface/70"
           >
             <span className="text-11 font-medium leading-none tabular-nums text-fg-subtle">
               {(i + 1).toString().padStart(2, '0')}
@@ -611,17 +611,17 @@ const TIER_LABEL = {
   },
   high: {
     label: 'High',
-    cls: 'bg-slate-50 text-slate-700 ring-1 ring-slate-200/70',
+    cls: 'bg-surface text-fg-muted ring-1 ring-hairline/70',
     tooltip: '10–30% by 12-month spend.',
   },
   mid: {
     label: 'Mid',
-    cls: 'bg-slate-50 text-slate-600 ring-1 ring-slate-200/60',
+    cls: 'bg-surface text-fg-muted ring-1 ring-hairline/60',
     tooltip: '30–70% by 12-month spend.',
   },
   low: {
     label: 'Low',
-    cls: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200/60',
+    cls: 'bg-surface text-fg-subtle ring-1 ring-hairline/60',
     tooltip: 'Bottom 30% by 12-month spend.',
   },
 } satisfies Record<ValueTier, { label: string; cls: string; tooltip: string }>;

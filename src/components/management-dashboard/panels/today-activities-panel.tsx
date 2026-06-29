@@ -95,7 +95,7 @@ export function TodayActivitiesPanel() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-12p5 text-slate-400">
+        <div className="flex items-center justify-center gap-2 py-8 text-12p5 text-fg-subtle">
           <CircleDot className="size-4" />
           <span>No activity yet today</span>
         </div>
@@ -112,7 +112,7 @@ export function TodayActivitiesPanel() {
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="mt-2 w-full rounded-md bg-slate-50 px-3 py-1.5 text-12 font-medium text-indigo-600 transition-colors hover:bg-slate-100 disabled:opacity-50"
+              className="mt-2 w-full rounded-md bg-surface px-3 py-1.5 text-12 font-medium text-indigo-600 transition-colors hover:bg-surface disabled:opacity-50"
             >
               {loadingMore ? 'Loading…' : 'Load more'}
             </button>
@@ -141,7 +141,7 @@ function ActivityItem({ r }: { r: TodayActivityRow }) {
     <li
       data-amount-tone={amountTone}
       className={cn(
-        'md-activity-row relative flex items-start gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-slate-50',
+        'md-activity-row relative flex items-start gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-surface',
         ribbon,
       )}
     >
@@ -154,11 +154,11 @@ function ActivityItem({ r }: { r: TodayActivityRow }) {
       >
         <style.Icon className="size-3" strokeWidth={2} />
       </span>
-      <div className="min-w-0 flex-1 text-12 leading-[1.4] text-slate-700">
+      <div className="min-w-0 flex-1 text-12 leading-[1.4] text-fg-muted">
         {r.title || r.subtitle ? (
           <>
-            <div className="font-medium text-slate-800">{r.title}</div>
-            {r.subtitle && <div className="text-12 text-slate-500">{r.subtitle}</div>}
+            <div className="font-medium text-fg">{r.title}</div>
+            {r.subtitle && <div className="text-12 text-fg-subtle">{r.subtitle}</div>}
           </>
         ) : r.description_html ? (
           // Real rows from ActivityPulseMetric — description is pre-rendered
@@ -171,7 +171,7 @@ function ActivityItem({ r }: { r: TodayActivityRow }) {
         )}
       </div>
       <span
-        className="shrink-0 self-start whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-11 font-medium tabular-nums text-slate-500"
+        className="shrink-0 self-start whitespace-nowrap rounded bg-surface px-1.5 py-0.5 text-11 font-medium tabular-nums text-fg-subtle"
         title={r.time}
       >
         {r.time_for_humans}
@@ -198,7 +198,7 @@ const TYPE_STYLE: Record<ActivityType, { Icon: LucideIcon; tone: string }> = {
   invoice_cancelled: { Icon: FileX, tone: 'bg-amber-50 text-amber-600 ring-amber-100' },
 };
 
-const FALLBACK_STYLE = { Icon: CircleDot, tone: 'bg-slate-100 text-slate-500 ring-slate-200' };
+const FALLBACK_STYLE = { Icon: CircleDot, tone: 'bg-surface text-fg-subtle ring-hairline' };
 
 const AMOUNT_TONE = {
   payment_received: 'in',

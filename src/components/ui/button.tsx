@@ -6,11 +6,12 @@ import { cn } from '@/lib/cn';
    • Primary: deep brand navy (matches sidebar surface) with a faint
      top-light gradient + 1px white inner highlight on top and a soft
      outer shadow. Reads premium and clinical, not enterprise-blue.
-   • Hover lifts subtly with a cyan glow ring (brand accent), active
+   • Hover lifts subtly with a gold glow ring (brand accent), active
      presses 1px down so it feels tactile.
    • Secondary: hairline-bordered surface card, ghost text. Quieter,
      used for non-primary actions in a row of buttons.
-   • Accent: cyan — kept for occasional emphasis (dialog confirms etc.). */
+   • Accent: gold — kept for occasional emphasis (dialog confirms etc.);
+     gold is a light fill, so it carries dark navy text, not white. */
 const buttonVariants = cva(
   'relative inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium select-none transition-all duration-150 cursor-pointer disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/60 focus-visible:ring-offset-2 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
@@ -21,7 +22,7 @@ const buttonVariants = cva(
           // dominating the page. Subtle top highlight + low drop shadow.
           'bg-gradient-to-b from-[#475569] to-[#334155] text-white',
           'shadow-[inset_0_1px_0_rgb(255_255_255/0.10),0_1px_2px_rgb(15_23_42/0.10)]',
-          'hover:from-[#52617A] hover:to-[#3B475C] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_2px_5px_rgb(6_182_212/0.18)]',
+          'hover:from-[#52617A] hover:to-[#3B475C] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_2px_5px_rgb(241_174_9/0.22)]',
           'active:translate-y-px active:shadow-[inset_0_1px_2px_rgb(0_0_0/0.18)]',
         ].join(' '),
         secondary: [
@@ -32,8 +33,8 @@ const buttonVariants = cva(
         ].join(' '),
         ghost: 'text-fg hover:bg-surface',
         accent: [
-          'bg-gradient-to-b from-accent-cyan to-accent-cyan-hover text-white',
-          'shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(6_182_212/0.25),0_3px_8px_-2px_rgb(6_182_212/0.35)]',
+          'bg-gradient-to-b from-accent-cyan to-accent-cyan-hover text-brand-navy',
+          'shadow-[inset_0_1px_0_rgb(255_255_255/0.30),0_1px_2px_rgb(241_174_9/0.30),0_3px_8px_-2px_rgb(241_174_9/0.40)]',
           'hover:brightness-[1.05] active:translate-y-px',
         ].join(' '),
         danger: [
