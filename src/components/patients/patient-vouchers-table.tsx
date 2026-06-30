@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, History, Loader2, Pencil, Plus, Ticket, Trash2 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { formatCurrency } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DateTimeCell } from '@/components/ui/date-time-cell';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -162,35 +162,34 @@ export function PatientVouchersTable({ patientId, canAssign = true }: Props) {
                       <DateTimeCell value={row.created_at} dateOnly />
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
-                      <div className="inline-flex items-center gap-1">
-                        {canViewHistory && (
-                          <RowIconAction
-                            icon={History}
-                            label="View history"
-                            onClick={() =>
+                      <RowActionsMenu
+                        label={`Actions for ${row.voucher_type ?? 'row'}`}
+                        actions={[
+                          {
+                            icon: History,
+                            label: 'View history',
+                            hidden: !canViewHistory,
+                            onClick: () =>
                               setHistoryFor({
                                 userVoucherId: row.id,
                                 label: row.voucher_type || `#${row.id}`,
-                              })
-                            }
-                          />
-                        )}
-                        {row.can_edit && perms.edit !== false && (
-                          <RowIconAction
-                            icon={Pencil}
-                            label="Edit amount"
-                            onClick={() => setEditId(row.id)}
-                          />
-                        )}
-                        {row.can_delete && perms.delete !== false && (
-                          <RowIconAction
-                            icon={Trash2}
-                            label="Delete"
-                            destructive
-                            onClick={() => setDeleteTarget(row)}
-                          />
-                        )}
-                      </div>
+                              }),
+                          },
+                          {
+                            icon: Pencil,
+                            label: 'Edit amount',
+                            hidden: !(row.can_edit && perms.edit !== false),
+                            onClick: () => setEditId(row.id),
+                          },
+                          {
+                            icon: Trash2,
+                            label: 'Delete',
+                            destructive: true,
+                            hidden: !(row.can_delete && perms.delete !== false),
+                            onClick: () => setDeleteTarget(row),
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 );
@@ -263,32 +262,4 @@ function toNumber(v: unknown): number | null {
   if (v == null) return null;
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? n : null;
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
 }

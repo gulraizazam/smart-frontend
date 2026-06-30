@@ -33,6 +33,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -560,37 +561,36 @@ export default function MembershipsPage() {
                     )}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      {isAssigned && hasPermission('memberships.detail.view') && (
-                        <RowIconAction
-                          icon={Gift}
-                          label="Consumption history"
-                          onClick={() => setConsumptionTarget(row)}
-                        />
-                      )}
-                      {(row.active ? perms.inactive : perms.active) !== false && (
-                        <RowIconAction
-                          icon={row.active ? PowerOff : Power}
-                          label={row.active ? 'Deactivate' : 'Activate'}
-                          onClick={() => setStatusTarget(row)}
-                        />
-                      )}
-                      {perms.edit !== false && (
-                        <RowIconAction
-                          icon={Pencil}
-                          label="Edit"
-                          onClick={() => setEditId(row.id)}
-                        />
-                      )}
-                      {perms.delete !== false && (
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          destructive
-                          onClick={() => setDeleteTarget(row)}
-                        />
-                      )}
-                    </div>
+                    <RowActionsMenu
+                      label={`Actions for ${row.code ?? 'membership'}`}
+                      actions={[
+                        {
+                          icon: Gift,
+                          label: 'Consumption history',
+                          hidden: !(isAssigned && hasPermission('memberships.detail.view')),
+                          onClick: () => setConsumptionTarget(row),
+                        },
+                        {
+                          icon: row.active ? PowerOff : Power,
+                          label: row.active ? 'Deactivate' : 'Activate',
+                          hidden: (row.active ? perms.inactive : perms.active) === false,
+                          onClick: () => setStatusTarget(row),
+                        },
+                        {
+                          icon: Pencil,
+                          label: 'Edit',
+                          hidden: perms.edit === false,
+                          onClick: () => setEditId(row.id),
+                        },
+                        {
+                          icon: Trash2,
+                          label: 'Delete',
+                          destructive: true,
+                          hidden: perms.delete === false,
+                          onClick: () => setDeleteTarget(row),
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               );
@@ -723,34 +723,6 @@ function isExpired(endDate: string | null): boolean {
   const t = Date.parse(endDate);
   if (Number.isNaN(t)) return false;
   return t < Date.now();
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
 }
 
 /**

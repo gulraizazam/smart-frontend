@@ -28,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { ErrorBox } from '@/components/ui/error-box';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { SortHeader } from '@/components/ui/sort-header';
@@ -806,7 +807,7 @@ export default function TreatmentsPage() {
                 <TableHead className="w-[120px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Scheduled" field="scheduled_date" sort={sort} onToggle={toggleSort} />
                 </TableHead>
-                <TableHead className="w-[100px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">
+                <TableHead className="w-[132px] text-11 font-semibold uppercase tracking-wide text-fg-subtle">
                   <SortHeader label="Status" field="appointment_status_id" sort={sort} onToggle={toggleSort} />
                 </TableHead>
                 <TableHead className="hidden w-[120px] text-11 font-semibold uppercase tracking-wide text-fg-subtle lg:table-cell">
@@ -924,46 +925,33 @@ export default function TreatmentsPage() {
                       {row.created_at ? <DateTimeCell value={row.created_at} /> : <span className="text-fg-subtle">—</span>}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
-                      {/* All actions inline (no overflow dropdown):
+                      {/* All row actions collapsed into one kebab menu:
                           View, Edit, Invoice, SMS, Feedback (only on
                           arrived rows), Delete. Each gated independently
                           on its matching `treatments.*` perm. */}
-                      <div className="flex items-center justify-end gap-0.5">
-                        {canDetail && (
-                          <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                        )}
-                        {canEdit && (
-                          <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
-                        )}
-                        {canInvoiceCreate && (
-                          <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
-                        )}
-                        {canViewSmsLogs && (
-                          <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                        )}
-                        {flags?.is_arrived && canFeedback && (
-                          <RowIconAction
-                            icon={Star}
-                            label={row.has_feedback ? 'Feedback recorded — view' : 'Feedback'}
-                            onClick={() => setFeedbackTarget(row)}
-                            className={row.has_feedback ? 'text-warning hover:text-warning' : undefined}
-                          />
-                        )}
-                        {canDelete && (
-                          <RowIconAction
-                            icon={Trash2}
-                            label="Delete"
-                            title={
-                              row.has_children
-                                ? 'Cannot delete — invoice, advance, measurement, or image already exists for this treatment.'
-                                : 'Delete'
-                            }
-                            destructive
-                            disabled={!!row.has_children}
-                            onClick={() => setDeleteTarget(row)}
-                          />
-                        )}
-                      </div>
+                      <RowActionsMenu
+                        label={`Actions for ${row.patient?.name ?? row.name ?? `#${row.id}`}`}
+                        actions={[
+                          { icon: Eye, label: 'View', hidden: !canDetail, onClick: () => setDetailId(row.id) },
+                          { icon: PencilLine, label: 'Edit', hidden: !canEdit, onClick: () => setEditId(row.id) },
+                          { icon: Receipt, label: 'Invoice', hidden: !canInvoiceCreate, onClick: () => setInvoiceId(row.id) },
+                          { icon: MessageSquare, label: 'SMS logs', hidden: !canViewSmsLogs, onClick: () => setSmsLogId(row.id) },
+                          {
+                            icon: Star,
+                            label: row.has_feedback ? 'Feedback recorded — view' : 'Feedback',
+                            hidden: !(flags?.is_arrived && canFeedback),
+                            onClick: () => setFeedbackTarget(row),
+                          },
+                          {
+                            icon: Trash2,
+                            label: 'Delete',
+                            destructive: true,
+                            hidden: !canDelete,
+                            disabled: !!row.has_children,
+                            onClick: () => setDeleteTarget(row),
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 );

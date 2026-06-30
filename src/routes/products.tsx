@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { FilterPill, ComboPicker, RadioPicker } from '@/components/filters/filter-pill';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
@@ -28,6 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import {
   Table,
   TableBody,
@@ -385,44 +385,21 @@ export default function ProductsPage() {
                     {active ? <Badge variant="success" dot>Active</Badge> : <Badge variant="neutral">Inactive</Badge>}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      {perms.stock_detail !== false && (
-                        <RowIconAction
-                          icon={Boxes}
-                          label="Stock & inventory"
-                          onClick={() => setDetailFor(row)}
-                        />
-                      )}
-                      {perms.add_stock !== false && (
-                        <RowIconAction
-                          icon={PackagePlus}
-                          label="Add stock"
-                          onClick={() => setAddStockFor(row)}
-                        />
-                      )}
-                      {perms.edit !== false && (
-                        <RowIconAction
-                          icon={Pencil}
-                          label="Edit"
-                          onClick={() => setEditId(row.id)}
-                        />
-                      )}
-                      {perms.active !== false && (
-                        <RowIconAction
-                          icon={active ? PowerOff : Power}
-                          label={active ? 'Deactivate' : 'Activate'}
-                          onClick={() => setStatusTarget(row)}
-                        />
-                      )}
-                      {perms.delete !== false && (
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          destructive
-                          onClick={() => setDeleteTarget(row)}
-                        />
-                      )}
-                    </div>
+                    <RowActionsMenu
+                      label={`Actions for ${row.name ?? 'product'}`}
+                      actions={[
+                        { icon: Boxes, label: 'Stock & inventory', hidden: perms.stock_detail === false, onClick: () => setDetailFor(row) },
+                        { icon: PackagePlus, label: 'Add stock', hidden: perms.add_stock === false, onClick: () => setAddStockFor(row) },
+                        { icon: Pencil, label: 'Edit', hidden: perms.edit === false, onClick: () => setEditId(row.id) },
+                        {
+                          icon: active ? PowerOff : Power,
+                          label: active ? 'Deactivate' : 'Activate',
+                          hidden: perms.active === false,
+                          onClick: () => setStatusTarget(row),
+                        },
+                        { icon: Trash2, label: 'Delete', destructive: true, hidden: perms.delete === false, onClick: () => setDeleteTarget(row) },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               );
@@ -566,32 +543,4 @@ function isActive(row: ProductRow): boolean {
   if (typeof row.active === 'boolean') return row.active;
   if (typeof row.active === 'number') return row.active === 1;
   return false;
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
 }

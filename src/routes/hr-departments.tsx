@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
   Table,
@@ -208,20 +208,21 @@ export default function HrDepartmentsPage() {
                     )}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      {canManage && (
-                        <RowIconAction
-                          icon={Pencil}
-                          label="Edit"
-                          onClick={() => dispatch(openDialog({ kind: 'edit', departmentId: r.id }))}
-                        />
-                      )}
-                      {canManage && (
-                        <RowIconAction
-                          icon={r.active ? PowerOff : Power}
-                          label={r.active ? 'Deactivate' : 'Activate'}
-                          destructive={r.active}
-                          onClick={() =>
+                    <RowActionsMenu
+                      label={`Actions for ${r.name ?? 'row'}`}
+                      actions={[
+                        {
+                          icon: Pencil,
+                          label: 'Edit',
+                          hidden: !canManage,
+                          onClick: () => dispatch(openDialog({ kind: 'edit', departmentId: r.id })),
+                        },
+                        {
+                          icon: r.active ? PowerOff : Power,
+                          label: r.active ? 'Deactivate' : 'Activate',
+                          destructive: r.active,
+                          hidden: !canManage,
+                          onClick: () =>
                             dispatch(
                               openDialog({
                                 kind: 'status',
@@ -229,19 +230,17 @@ export default function HrDepartmentsPage() {
                                 name: r.name,
                                 nextStatus: r.active ? 0 : 1,
                               }),
-                            )
-                          }
-                        />
-                      )}
-                      {canManage && (
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          destructive
-                          onClick={() => dispatch(openDialog({ kind: 'delete', departmentId: r.id, name: r.name }))}
-                        />
-                      )}
-                    </div>
+                            ),
+                        },
+                        {
+                          icon: Trash2,
+                          label: 'Delete',
+                          destructive: true,
+                          hidden: !canManage,
+                          onClick: () => dispatch(openDialog({ kind: 'delete', departmentId: r.id, name: r.name })),
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

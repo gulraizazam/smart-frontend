@@ -10,7 +10,7 @@ export function TabsList({
   return (
     <TabsPrimitive.List
       className={cn(
-        'inline-flex h-9 items-center gap-1 rounded-lg bg-surface p-1 ring-1 ring-inset ring-hairline',
+        'inline-flex h-9 items-center gap-1 rounded-lg p-1 ring-1 ring-inset ring-hairline',
         className,
       )}
       {...props}

@@ -32,7 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -437,33 +437,33 @@ export default function HrLeavesPage() {
                       <StatusBadge status={r.status} />
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
-                      <div className="flex items-center justify-end gap-0.5">
-                        <RowIconAction
-                          icon={Eye}
-                          label="View"
-                          onClick={() => dispatch(openDialog({ kind: 'detail', applicationId: r.id }))}
-                        />
-                        {canApproveRow && (
-                          <RowIconAction
-                            icon={Check}
-                            label="Approve"
-                            onClick={() => dispatch(openDialog({ kind: 'detail', applicationId: r.id }))}
-                          />
-                        )}
-                        {canApproveRow && (
-                          <RowIconAction
-                            icon={X}
-                            label="Reject"
-                            destructive
-                            onClick={() =>
-                              dispatch(openDialog({ kind: 'reject', applicationId: r.id, employeeName }))
-                            }
-                          />
-                        )}
-                        {/* Cancel row-action hidden for now — cancel and
-                            reject are functionally the same here. The cancel
-                            flow is still reachable from the detail dialog. */}
-                      </div>
+                      {/* Cancel row-action hidden for now — cancel and
+                          reject are functionally the same here. The cancel
+                          flow is still reachable from the detail dialog. */}
+                      <RowActionsMenu
+                        label={`Actions for ${employeeName}`}
+                        actions={[
+                          {
+                            icon: Eye,
+                            label: 'View',
+                            onClick: () => dispatch(openDialog({ kind: 'detail', applicationId: r.id })),
+                          },
+                          {
+                            icon: Check,
+                            label: 'Approve',
+                            hidden: !canApproveRow,
+                            onClick: () => dispatch(openDialog({ kind: 'detail', applicationId: r.id })),
+                          },
+                          {
+                            icon: X,
+                            label: 'Reject',
+                            destructive: true,
+                            hidden: !canApproveRow,
+                            onClick: () =>
+                              dispatch(openDialog({ kind: 'reject', applicationId: r.id, employeeName })),
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 );

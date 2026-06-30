@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-11 font-medium leading-tight ring-1 ring-inset',
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-11 font-medium leading-tight ring-1 ring-inset',
   {
     variants: {
       variant: {
@@ -28,7 +28,7 @@ export interface BadgeProps
 export function Badge({ className, variant, dot, children, ...props }: BadgeProps) {
   return (
     <span className={cn(badgeVariants({ variant, className }))} {...props}>
-      {dot && <span className="size-1.5 rounded-full bg-current" />}
+      {dot && <span className="size-1.5 shrink-0 rounded-full bg-current" />}
       {children}
     </span>
   );

@@ -117,17 +117,26 @@ describe('LeadsPage — row status action lock', () => {
       ]),
     );
 
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(wrap(<LeadsPage />));
 
     await waitFor(() => expect(screen.getAllByText('Alice Open').length).toBeGreaterThan(0));
 
-    // Converted lead → disabled "Status locked" button (same as the drawer).
-    const locked = screen.getByRole('button', { name: 'Status locked' });
-    expect(locked).toBeDisabled();
+    // Each row collapses its actions into a kebab; the status item inside
+    // mirrors the drawer lock — a converted lead shows a disabled "Status
+    // locked" item, an open lead shows the actionable "Change status" item.
+    const kebabs = screen.getAllByRole('button', { name: 'Lead actions' });
 
-    // Open lead → enabled "Update status" button.
-    const editable = screen.getByRole('button', { name: 'Update status' });
-    expect(editable).toBeEnabled();
+    // Row 1 = Bob (Converted) → locked: a disabled "Status locked" item, no options.
+    await user.click(kebabs[1]);
+    expect(await screen.findByRole('menuitem', { name: 'Status locked' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Contacted' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // Row 0 = Alice (Open) → editable: status options are offered, no lock.
+    await user.click(kebabs[0]);
+    expect(await screen.findByRole('menuitem', { name: 'Contacted' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Status locked' })).not.toBeInTheDocument();
   });
 
   it('locks the row action for a booked lead', async () => {
@@ -142,12 +151,19 @@ describe('LeadsPage — row status action lock', () => {
       ]),
     );
 
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(wrap(<LeadsPage />));
 
     await waitFor(() => expect(screen.getAllByText('Carol Booked').length).toBeGreaterThan(0));
 
-    expect(screen.getByRole('button', { name: 'Status locked' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Update status' })).toBeEnabled();
+    const kebabs = screen.getAllByRole('button', { name: 'Lead actions' });
+    // Row 1 = Carol (Booked) → locked.
+    await user.click(kebabs[1]);
+    expect(await screen.findByRole('menuitem', { name: 'Status locked' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    // Row 0 = Alice (Open) → editable.
+    await user.click(kebabs[0]);
+    expect(await screen.findByRole('menuitem', { name: 'Contacted' })).toBeInTheDocument();
   });
 });
 
@@ -169,7 +185,7 @@ describe('LeadsPage — row status change error surfacing', () => {
 
     await waitFor(() => expect(screen.getAllByText('Alice Open').length).toBeGreaterThan(0));
 
-    await user.click(screen.getByRole('button', { name: 'Update status' }));
+    await user.click(screen.getByRole('button', { name: 'Lead actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Contacted' }));
 
     await waitFor(() =>
@@ -211,7 +227,7 @@ describe('LeadsPage — status change toast (success)', () => {
 
     await waitFor(() => expect(screen.getAllByText('Alice Open').length).toBeGreaterThan(0));
 
-    await user.click(screen.getByRole('button', { name: 'Update status' }));
+    await user.click(screen.getByRole('button', { name: 'Lead actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Contacted' }));
 
     await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith('Status updated.'));

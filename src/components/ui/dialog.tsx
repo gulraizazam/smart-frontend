@@ -128,7 +128,10 @@ export type DialogHeroTone = 'brand' | 'danger' | 'warning';
 
 const HERO_TONE_STYLES = {
   brand: {
-    bg: 'bg-gradient-to-br from-accent-cyan/10 to-brand-blue/10',
+    // Neutral light lift (not an amber wash — amber over the cool slate read
+    // as muddy brown on the dark theme). The amber identity is carried by the
+    // solid tile below.
+    bg: 'bg-gradient-to-br from-white/[0.06] to-white/[0.02]',
     tile: 'bg-accent-cyan text-brand-navy',
   },
   danger: {

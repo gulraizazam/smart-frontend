@@ -150,7 +150,7 @@ function HeatCell({
 }) {
   if (!cell || cell.available_minutes === 0) {
     return (
-      <td className="h-6 border border-white bg-surface" title="Not rostered" />
+      <td className="h-6 border border-white/10 bg-black/20" title="Not rostered" />
     );
   }
 
@@ -162,10 +162,10 @@ function HeatCell({
     <td
       title={title}
       className={cn(
-        'h-6 border border-white text-center',
+        'h-6 border border-white/10 text-center',
         bg,
         fg,
-        isPeak && 'ring-2 ring-offset-[-1px] ring-emerald-600',
+        isPeak && 'ring-2 ring-offset-[-1px] ring-emerald-400',
       )}
     >
       {pct >= 25 ? (
@@ -178,18 +178,18 @@ function HeatCell({
 }
 
 /**
- * Heat colour by util %. Three-stop ramp using the same band colours
- * used elsewhere on the panel so the heatmap reads consistently with
- * the per-doctor list (red/amber/green). We darken the background and
- * switch the text to white when the cell is deep enough to need it.
+ * Heat colour by util %. Red→amber→green ramp matching the per-doctor
+ * list, rendered as translucent fills over the dark panel so low cells
+ * read as faint tints (not bright light-theme pinks) and intensity grows
+ * with utilisation. Text stays light at every band for contrast on dark.
  */
 function heatColor(pct: number): { bg: string; fg: string } {
-  if (pct < 15) return { bg: 'bg-rose-100', fg: 'text-rose-700' };
-  if (pct < 30) return { bg: 'bg-rose-200', fg: 'text-rose-800' };
-  if (pct < 45) return { bg: 'bg-amber-200', fg: 'text-amber-800' };
-  if (pct < 60) return { bg: 'bg-amber-300', fg: 'text-amber-900' };
-  if (pct < 80) return { bg: 'bg-emerald-400', fg: 'text-emerald-900' };
-  return { bg: 'bg-emerald-600', fg: 'text-white' };
+  if (pct < 15) return { bg: 'bg-rose-500/15', fg: 'text-rose-200' };
+  if (pct < 30) return { bg: 'bg-rose-500/25', fg: 'text-rose-100' };
+  if (pct < 45) return { bg: 'bg-amber-500/25', fg: 'text-amber-100' };
+  if (pct < 60) return { bg: 'bg-amber-500/40', fg: 'text-amber-50' };
+  if (pct < 80) return { bg: 'bg-emerald-500/45', fg: 'text-emerald-50' };
+  return { bg: 'bg-emerald-500/80', fg: 'text-white' };
 }
 
 function Legend({ peak }: { peak: GridShape['peak'] }) {
@@ -197,8 +197,8 @@ function Legend({ peak }: { peak: GridShape['peak'] }) {
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline/60 pt-2 text-11 text-fg-subtle">
       <div className="flex items-center gap-1.5">
         <span>Low</span>
-        <span className="h-2 w-4 rounded-sm bg-rose-200" />
-        <span className="h-2 w-4 rounded-sm bg-amber-300" />
+        <span className="h-2 w-4 rounded-sm bg-rose-400" />
+        <span className="h-2 w-4 rounded-sm bg-amber-400" />
         <span className="h-2 w-4 rounded-sm bg-emerald-400" />
         <span className="h-2 w-4 rounded-sm bg-emerald-600" />
         <span>High</span>
@@ -210,7 +210,7 @@ function Legend({ peak }: { peak: GridShape['peak'] }) {
             {DOW_LABELS[peak.dow]} {formatHourLabel(peak.hour)}
           </span>
           {' · '}
-          <span className="font-semibold text-emerald-700">
+          <span className="font-semibold text-success">
             {peak.util_pct.toFixed(0)}%
           </span>
         </span>

@@ -5,12 +5,12 @@
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Smart Aesthetics UI — Design tokens (CSS-first config, Tailwind v4 @theme)
-   DARK theme: navy #072542 canvas, light text, gold accent.
+   DARK theme: near-black neutral canvas, light text, amber accent.
 
    Brand:
-     Navy   #072542  app canvas / surface (the dark base)
-     Blue   #3B82F6  primary CTA / links (lifted for dark contrast)
-     Gold   #F1AE09  brand accent + hovers — matches the Smart Aesthetics wordmark
+     Canvas #0B0C0F  app surface — a neutral near-black (no blue tint)
+     Rail   #14161A  sidebar — a hair lifted off the canvas so it reads as a panel
+     Amber  #FFB600  brand accent + hovers + active/focus emphasis
 
    Type: Inter (variable). Headings tracking-tight; body 14–15px.
    Radius: lg (8) on inputs/buttons, xl (12) on cards, full on chips.
@@ -18,34 +18,43 @@
    ───────────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* Brand */
-  --color-brand-navy: #072542;
-  --color-brand-navy-2: #04192E;
-  --color-brand-blue: #3B82F6;        /* lifted for contrast on the dark theme */
-  --color-brand-blue-hover: #60A5FA;
-  --color-brand-blue-soft: #0E2444;   /* dark blue wash */
+  /* Brand — sidebar rail. Kept dark: `text-brand-navy` is ALSO the dark
+     foreground we drop onto solid amber fills, so this MUST stay near-black.
+     The rail sits one step lighter than the canvas so it reads as a panel. */
+  --color-brand-navy: #202630;        /* rail top — lifted off the canvas */
+  --color-brand-navy-2: #1d2634;      /* rail bottom — settles toward the canvas */
 
-  /* Brand accent — gold (#F1AE09), matches the Smart Aesthetics wordmark.
-     The token keeps its historical `accent-cyan` name (used in ~180 files) so
-     this single value edit re-themes the whole app without a mass rename.
-     NOTE: gold is a light fill — put dark (text-brand-navy) foreground on solid
-     `bg-accent-cyan`, never `text-white`. */
-  --color-accent-cyan: #F1AE09;
-  --color-accent-cyan-hover: #FCC838;   /* brightens on hover against the dark UI */
-  --color-accent-cyan-soft: #2A2207;    /* dark gold wash */
+  /* `brand-blue` is the historical name for the secondary accent (links, focus
+     rings, decorative gradient partner). Re-pointed to a deeper amber so NO blue
+     remains; the name is kept to avoid a ~58-file rename. It is a light fill, so
+     pair it with dark text — never `text-white`. */
+  --color-brand-blue: #FF9500;        /* deep amber */
+  --color-brand-blue-hover: #FFB347;
+  --color-brand-blue-soft: #2A1B05;   /* dark amber wash */
 
-  /* Surfaces — DARK theme (navy #072542 base). Page is the deepest layer,
-     cards (elevated) sit one step lighter so they lift; borders are a soft
-     navy hairline (shadows read poorly on dark, so separation is the border). */
-  --color-surface: #072542;          /* page bg */
-  --color-elevated: #0E3358;          /* card bg — lifts off the page */
-  --color-hairline: #1C3F62;          /* 1px borders */
-  --color-hairline-strong: #2A5179;
+  /* Brand accent — amber (#FFB600). The token keeps its historical `accent-cyan`
+     name (used in ~180 files) so this single value edit re-themes the whole app
+     without a mass rename. NOTE: amber is a light fill — put dark
+     (text-brand-navy) foreground on solid `bg-accent-cyan`, never `text-white`. */
+  --color-accent-cyan: #FFB600;
+  --color-accent-cyan-hover: #FFC94D;   /* brightens on hover against the dark UI */
+  --color-accent-cyan-soft: #2A2007;    /* dark amber wash */
+
+  /* Surfaces — DARK theme (neutral near-black base, no blue tint). Page is the
+     deepest layer, cards (elevated) sit one step lighter so they lift; borders
+     are a soft neutral hairline (shadows read poorly on dark, so separation is
+     the border). */
+  --color-surface: #0B0C0F;          /* page bg */
+  --color-elevated: #29313d;          /* card bg — lifts off the page */
+  --color-hairline: #3A4452;          /* 1px borders — sits ABOVE the elevated
+                                         surface so field/card edges read as a
+                                         soft visible line, not a black recess */
+  --color-hairline-strong: #4C596B;   /* stronger edge for hover/emphasis */
 
   /* Text — light on dark */
   --color-fg: #F1F5F9;                /* primary */
   --color-fg-muted: #B6C4D6;          /* secondary */
-  --color-fg-subtle: #8295AD;         /* tertiary */
+  --color-fg-subtle: #aeb8c5;         /* tertiary */
   --color-fg-on-dark: #F1F5F9;        /* text on brand-navy/gradient (already dark) */
 
   /* Semantic — vivid mains stay; soft washes become dark tints for dark cards */

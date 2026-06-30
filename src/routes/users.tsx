@@ -38,7 +38,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import { PresetChip } from '@/components/ui/preset-chip';
@@ -525,29 +525,28 @@ export default function UsersPage() {
                         )}
                       </TableCell>
                       <TableCell className="py-2.5 pr-3 text-end">
-                        <div className="flex items-center justify-end gap-0.5">
-                          {canEdit && (
-                            <RowIconAction
-                              icon={Pencil}
-                              label="Edit"
-                              onClick={() => dispatch(openDialog({ kind: 'edit', userId: u.id }))}
-                            />
-                          )}
-                          {canChangePassword && (
-                            <RowIconAction
-                              icon={KeyRound}
-                              label="Change password"
-                              onClick={() =>
-                                dispatch(openDialog({ kind: 'password', userId: u.id, name: u.name }))
-                              }
-                            />
-                          )}
-                          {canToggleStatus && (
-                            <RowIconAction
-                              icon={isActive ? PowerOff : Power}
-                              label={isActive ? 'Deactivate' : 'Activate'}
-                              destructive={isActive}
-                              onClick={() =>
+                        <RowActionsMenu
+                          label={`Actions for ${u.name || 'user'}`}
+                          actions={[
+                            {
+                              icon: Pencil,
+                              label: 'Edit',
+                              hidden: !canEdit,
+                              onClick: () => dispatch(openDialog({ kind: 'edit', userId: u.id })),
+                            },
+                            {
+                              icon: KeyRound,
+                              label: 'Change password',
+                              hidden: !canChangePassword,
+                              onClick: () =>
+                                dispatch(openDialog({ kind: 'password', userId: u.id, name: u.name })),
+                            },
+                            {
+                              icon: isActive ? PowerOff : Power,
+                              label: isActive ? 'Deactivate' : 'Activate',
+                              destructive: isActive,
+                              hidden: !canToggleStatus,
+                              onClick: () =>
                                 dispatch(
                                   openDialog({
                                     kind: 'status',
@@ -555,21 +554,18 @@ export default function UsersPage() {
                                     name: u.name,
                                     nextStatus: isActive ? 0 : 1,
                                   }),
-                                )
-                              }
-                            />
-                          )}
-                          {canDelete && (
-                            <RowIconAction
-                              icon={Trash2}
-                              label="Delete"
-                              destructive
-                              onClick={() =>
-                                dispatch(openDialog({ kind: 'delete', userId: u.id, name: u.name }))
-                              }
-                            />
-                          )}
-                        </div>
+                                ),
+                            },
+                            {
+                              icon: Trash2,
+                              label: 'Delete',
+                              destructive: true,
+                              hidden: !canDelete,
+                              onClick: () =>
+                                dispatch(openDialog({ kind: 'delete', userId: u.id, name: u.name })),
+                            },
+                          ]}
+                        />
                       </TableCell>
                     </TableRow>
                   );

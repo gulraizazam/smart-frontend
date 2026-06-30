@@ -31,6 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { ErrorBox } from '@/components/ui/error-box';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { SortHeader } from '@/components/ui/sort-header';
@@ -957,48 +958,61 @@ export default function ConsultationsPage() {
                       )}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end">
-                      <div className="flex items-center justify-end gap-0.5">
-                        {canDetail && (
-                          <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                        )}
-                        {canEdit && (
-                          <RowIconAction icon={PencilLine} label="Edit" onClick={() => setEditId(row.id)} />
-                        )}
-                        {canCopyWhatsapp && (
-                          <RowIconAction
-                            icon={copyingId === row.id ? Loader2 : Copy}
-                            label="Copy WhatsApp message"
-                            spinning={copyingId === row.id}
-                            disabled={copyingId !== null && copyingId !== row.id}
-                            onClick={() => handleCopyWhatsappMessage(row.id)}
-                          />
-                        )}
-                        {canInvoiceCreate && (
-                          <RowIconAction icon={Receipt} label="Invoice" onClick={() => setInvoiceId(row.id)} />
-                        )}
-                        {canViewSmsLogs && (
-                          <RowIconAction icon={MessageSquare} label="SMS logs" onClick={() => setSmsLogId(row.id)} />
-                        )}
-                        {canViewActivity && (
-                          <RowIconAction icon={ActivityIcon} label="Activity logs" onClick={() => setActivityLogId(row.id)} />
-                        )}
-                        {canDelete && (
-                          <RowIconAction
-                            icon={Trash2}
-                            label={
-                              row.has_children
-                                ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
-                                : 'Delete'
-                            }
-                            destructive
-                            disabled={!!row.has_children}
-                            onClick={() => {
+                      <RowActionsMenu
+                        label={`Actions for ${row.patient?.name ?? row.name ?? 'row'}`}
+                        actions={[
+                          {
+                            icon: Eye,
+                            label: 'View',
+                            hidden: !canDetail,
+                            onClick: () => setDetailId(row.id),
+                          },
+                          {
+                            icon: PencilLine,
+                            label: 'Edit',
+                            hidden: !canEdit,
+                            onClick: () => setEditId(row.id),
+                          },
+                          {
+                            icon: Copy,
+                            label: 'Copy WhatsApp message',
+                            hidden: !canCopyWhatsapp,
+                            disabled: copyingId !== null,
+                            onClick: () => handleCopyWhatsappMessage(row.id),
+                          },
+                          {
+                            icon: Receipt,
+                            label: 'Invoice',
+                            hidden: !canInvoiceCreate,
+                            onClick: () => setInvoiceId(row.id),
+                          },
+                          {
+                            icon: MessageSquare,
+                            label: 'SMS logs',
+                            hidden: !canViewSmsLogs,
+                            onClick: () => setSmsLogId(row.id),
+                          },
+                          {
+                            icon: ActivityIcon,
+                            label: 'Activity logs',
+                            hidden: !canViewActivity,
+                            onClick: () => setActivityLogId(row.id),
+                          },
+                          {
+                            icon: Trash2,
+                            label: row.has_children
+                              ? 'Cannot delete — invoice, advance, measurement, or image already exists for this consultation.'
+                              : 'Delete',
+                            destructive: true,
+                            disabled: !!row.has_children,
+                            hidden: !canDelete,
+                            onClick: () => {
                               if (row.has_children) return;
                               setDeleteTarget(row);
-                            }}
-                          />
-                        )}
-                      </div>
+                            },
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 );

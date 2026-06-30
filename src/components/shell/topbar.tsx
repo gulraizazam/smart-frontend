@@ -41,7 +41,7 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-elevated/80 px-3 backdrop-blur sm:px-5">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-white/5 bg-[#1e2633] px-3 backdrop-blur sm:px-5">
       {/* Mobile-only hamburger — sized 44×44 to meet Apple HIG touch-target
           guidance (CLAUDE.md UX rule, stricter than WCAG 2.2 AA's 24×24).
           Sidebar's own in-drawer buttons are already comfortably sized; this
@@ -78,7 +78,7 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
         >
           <Search className="size-3.5" />
           <span className="text-13 font-normal">Jump to a page…</span>
-          <kbd className="ml-auto rounded border border-hairline bg-surface px-1 py-px font-mono text-11 text-fg-subtle">⌘K</kbd>
+          <kbd className="ml-auto rounded px-1 py-px font-mono text-11 text-fg-subtle">⌘K</kbd>
         </Button>
         <Button
           variant="ghost"

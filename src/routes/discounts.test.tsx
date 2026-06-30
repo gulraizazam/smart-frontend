@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
@@ -101,11 +102,16 @@ describe('DiscountsPage — row-action permission gating', () => {
     expect(screen.queryAllByRole('button', { name: 'Delete' })).toHaveLength(0);
   });
 
-  it('shows Edit and Delete (desktop + mobile) when both permissions are granted', () => {
+  it('shows Edit and Delete (desktop + mobile) when both permissions are granted', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     grant('discounts.list.view', 'discounts.edit', 'discounts.destroy');
     renderPage();
-    // Two of each: one in the desktop icon row, one in the mobile card grid.
-    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
+    // Mobile card grid keeps its inline buttons.
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    // Desktop row collapses its actions into a kebab — opening it reveals both.
+    await user.click(screen.getByRole('button', { name: 'Actions for Eid Special' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
   });
 });

@@ -22,7 +22,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
@@ -244,22 +244,22 @@ export default function UserTypesPage() {
                     {ut.created_at ?? '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      {canEdit && (
-                        <RowIconAction
-                          icon={Pencil}
-                          label="Edit"
-                          onClick={() =>
-                            dispatch(openDialog({ kind: 'edit', userTypeId: ut.id }))
-                          }
-                        />
-                      )}
-                      {canToggleActive && (
-                        <RowIconAction
-                          icon={isActive ? PowerOff : Power}
-                          label={isActive ? 'Deactivate' : 'Activate'}
-                          destructive={isActive}
-                          onClick={() =>
+                    <RowActionsMenu
+                      label={`Actions for ${ut.name || 'user type'}`}
+                      actions={[
+                        {
+                          icon: Pencil,
+                          label: 'Edit',
+                          hidden: !canEdit,
+                          onClick: () =>
+                            dispatch(openDialog({ kind: 'edit', userTypeId: ut.id })),
+                        },
+                        {
+                          icon: isActive ? PowerOff : Power,
+                          label: isActive ? 'Deactivate' : 'Activate',
+                          destructive: isActive,
+                          hidden: !canToggleActive,
+                          onClick: () =>
                             dispatch(
                               openDialog({
                                 kind: 'status',
@@ -267,11 +267,10 @@ export default function UserTypesPage() {
                                 name: ut.name,
                                 nextStatus: isActive ? 0 : 1,
                               }),
-                            )
-                          }
-                        />
-                      )}
-                    </div>
+                            ),
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
                 );

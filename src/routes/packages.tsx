@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
 import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
@@ -306,29 +307,15 @@ export default function PackagesPage() {
                     )}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      {perms.details && (
-                        <RowIconAction icon={Eye} label="View" onClick={() => setDetailId(row.id)} />
-                      )}
-                      {(perms.active || perms.inactive) && (
-                        <RowIconAction
-                          icon={row.active ? PowerOff : Power}
-                          label={row.active ? 'Deactivate' : 'Activate'}
-                          onClick={() => setStatusTarget(row)}
-                        />
-                      )}
-                      {perms.edit !== false && (
-                        <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
-                      )}
-                      {perms.delete !== false && (
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          destructive
-                          onClick={() => setDeleteTarget(row)}
-                        />
-                      )}
-                    </div>
+                    <RowActionsMenu
+                      label={`Actions for ${row.name || 'package'}`}
+                      actions={[
+                        { icon: Eye, label: 'View', hidden: !perms.details, onClick: () => setDetailId(row.id) },
+                        { icon: row.active ? PowerOff : Power, label: row.active ? 'Deactivate' : 'Activate', hidden: !(perms.active || perms.inactive), onClick: () => setStatusTarget(row) },
+                        { icon: Pencil, label: 'Edit', hidden: perms.edit === false, onClick: () => setEditId(row.id) },
+                        { icon: Trash2, label: 'Delete', destructive: true, hidden: perms.delete === false, onClick: () => setDeleteTarget(row) },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

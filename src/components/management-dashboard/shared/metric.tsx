@@ -29,15 +29,15 @@ export type MetricTone =
   | 'slate';
 
 const TONES = {
-  emerald: { accent: 'border-l-emerald-500', icon: 'text-emerald-600', value: 'text-fg' },
-  indigo: { accent: 'border-l-indigo-500', icon: 'text-indigo-600', value: 'text-fg' },
-  sky: { accent: 'border-l-sky-500', icon: 'text-sky-600', value: 'text-fg' },
-  violet: { accent: 'border-l-violet-500', icon: 'text-violet-600', value: 'text-fg' },
-  rose: { accent: 'border-l-rose-500', icon: 'text-rose-600', value: 'text-fg' },
-  amber: { accent: 'border-l-amber-500', icon: 'text-amber-600', value: 'text-fg' },
-  cyan: { accent: 'border-l-cyan-500', icon: 'text-cyan-600', value: 'text-fg' },
-  slate: { accent: 'border-l-slate-400', icon: 'text-fg-subtle', value: 'text-fg' },
-} satisfies Record<MetricTone, { accent: string; icon: string; value: string }>;
+  emerald: { accent: 'border-l-emerald-400', icon: 'text-emerald-400', bg: 'bg-emerald-500/[0.07]', value: 'text-fg' },
+  indigo: { accent: 'border-l-indigo-400', icon: 'text-indigo-400', bg: 'bg-indigo-500/[0.07]', value: 'text-fg' },
+  sky: { accent: 'border-l-sky-400', icon: 'text-sky-400', bg: 'bg-sky-500/[0.07]', value: 'text-fg' },
+  violet: { accent: 'border-l-violet-400', icon: 'text-violet-400', bg: 'bg-violet-500/[0.07]', value: 'text-fg' },
+  rose: { accent: 'border-l-rose-400', icon: 'text-rose-400', bg: 'bg-rose-500/[0.07]', value: 'text-fg' },
+  amber: { accent: 'border-l-amber-400', icon: 'text-amber-400', bg: 'bg-amber-500/[0.07]', value: 'text-fg' },
+  cyan: { accent: 'border-l-cyan-400', icon: 'text-cyan-400', bg: 'bg-cyan-500/[0.07]', value: 'text-fg' },
+  slate: { accent: 'border-l-slate-400', icon: 'text-fg-subtle', bg: 'bg-white/[0.03]', value: 'text-fg' },
+} satisfies Record<MetricTone, { accent: string; icon: string; bg: string; value: string }>;
 
 /**
  * Shared typography class strings for non-tile elements that still need
@@ -91,9 +91,10 @@ export function MetricTile({
   return (
     <div
       className={cn(
-        'rounded-md border-l-2 bg-surface/80 px-3 py-2.5 transition-colors',
+        'rounded-lg border-l-2 px-3 py-2.5 ring-1 ring-inset ring-white/[0.05] transition-colors',
         t.accent,
-        emphasized && 'bg-surface/90 ring-1 ring-inset ring-hairline',
+        t.bg,
+        emphasized && 'ring-white/[0.12]',
         className,
       )}
     >

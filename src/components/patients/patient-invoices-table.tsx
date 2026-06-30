@@ -10,7 +10,6 @@ import {
   Loader2,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
@@ -18,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DateTimeCell } from '@/components/ui/date-time-cell';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -229,58 +229,22 @@ function InvoiceRow({
       <TableCell className="py-2.5 text-end text-13 font-medium text-fg nums-tabular">
         {formatCurrency(inv.total_price)}
       </TableCell>
-      <TableCell className="py-2.5 pr-3 text-end">
-        <div className="inline-flex items-center gap-0.5">
-          <RowIconAction
-            icon={Eye}
-            label="Display"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpen();
-            }}
-          />
-          {canCancel && !isCancelled && (
-            <RowIconAction
-              icon={Ban}
-              label="Cancel invoice"
-              destructive
-              onClick={(e) => {
-                e.stopPropagation();
-                onCancel();
-              }}
-            />
-          )}
-        </div>
+      <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
+        <RowActionsMenu
+          label={`Actions for invoice #${inv.invoice_number}`}
+          actions={[
+            { icon: Eye, label: 'Display', onClick: () => onOpen() },
+            {
+              icon: Ban,
+              label: 'Cancel invoice',
+              destructive: true,
+              hidden: !(canCancel && !isCancelled),
+              onClick: () => onCancel(),
+            },
+          ]}
+        />
       </TableCell>
     </TableRow>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: (e: React.MouseEvent) => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }
 
