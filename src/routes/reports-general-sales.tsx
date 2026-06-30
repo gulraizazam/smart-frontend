@@ -809,7 +809,7 @@ function GenderWiseTable({ response }: { response: GeneralSalesResponse<GenderWi
       <ResultHeader response={response} title="Gender-wise revenue" standalone />
       {/* Overall summary hero */}
       <div className="overflow-hidden rounded-xl bg-gradient-to-br from-brand-blue via-accent-cyan/80 to-accent-cyan p-1 shadow-sm">
-        <div className="rounded-[10px] bg-gradient-to-br from-brand-blue to-accent-cyan px-6 py-5">
+        <div className="rounded-[10px] bg-gradient-to-br from-elevated to-surface px-6 py-5">
           <h3 className="text-center text-14 font-semibold tracking-wide text-white">
             Overall Summary
           </h3>

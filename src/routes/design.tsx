@@ -45,33 +45,33 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const TOKENS = {
   brand: [
-    { name: 'brand-navy', hex: '#0F1629' },
-    { name: 'brand-navy-2', hex: '#0B1121' },
-    { name: 'brand-blue', hex: '#2563EB' },
-    { name: 'brand-blue-hover', hex: '#1D4ED8' },
-    { name: 'brand-blue-soft', hex: '#EFF6FF' },
+    { name: 'brand-navy', hex: '#14161A' },
+    { name: 'brand-navy-2', hex: '#0D0E11' },
+    { name: 'brand-blue', hex: '#FF9500' },
+    { name: 'brand-blue-hover', hex: '#FFB347' },
+    { name: 'brand-blue-soft', hex: '#2A1B05' },
   ],
   accent: [
-    { name: 'accent-cyan', hex: '#06B6D4' },
-    { name: 'accent-cyan-hover', hex: '#0891B2' },
-    { name: 'accent-cyan-soft', hex: '#ECFEFF' },
+    { name: 'accent-cyan', hex: '#FFB600' },
+    { name: 'accent-cyan-hover', hex: '#FFC94D' },
+    { name: 'accent-cyan-soft', hex: '#2A2007' },
   ],
   surface: [
-    { name: 'surface', hex: '#F8FAFC' },
-    { name: 'elevated', hex: '#FFFFFF' },
-    { name: 'hairline', hex: '#E2E8F0' },
-    { name: 'hairline-strong', hex: '#CBD5E1' },
+    { name: 'surface', hex: '#0B0C0F' },
+    { name: 'elevated', hex: '#15171B' },
+    { name: 'hairline', hex: '#262A30' },
+    { name: 'hairline-strong', hex: '#353A42' },
   ],
   text: [
-    { name: 'fg', hex: '#0F172A' },
-    { name: 'fg-muted', hex: '#475569' },
-    { name: 'fg-subtle', hex: '#94A3B8' },
+    { name: 'fg', hex: '#F1F5F9' },
+    { name: 'fg-muted', hex: '#B6C4D6' },
+    { name: 'fg-subtle', hex: '#8295AD' },
   ],
   semantic: [
-    { name: 'success', hex: '#10B981' },
-    { name: 'warning', hex: '#F59E0B' },
-    { name: 'danger', hex: '#EF4444' },
-    { name: 'info', hex: '#06B6D4' },
+    { name: 'success', hex: '#34D399' },
+    { name: 'warning', hex: '#FBBF24' },
+    { name: 'danger', hex: '#F87171' },
+    { name: 'info', hex: '#22D3EE' },
   ],
 };
 
@@ -92,7 +92,7 @@ export default function DesignSystemPage() {
       </div>
 
       {/* Colors */}
-      <Section title="Colors" desc="Brand navy + brand blue + the new fresh cyan accent. Pair with neutral slate surfaces and semantic colors for state.">
+      <Section title="Colors" desc="Neutral near-black canvas + amber accent. Pair with the dark surfaces and semantic colors for state.">
         {Object.entries(TOKENS).map(([group, items]) => (
           <div key={group} className="mt-5 first:mt-0">
             <div className="mb-2 text-11 font-semibold uppercase tracking-wide text-fg-subtle">

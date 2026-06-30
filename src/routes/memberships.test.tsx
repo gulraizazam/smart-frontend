@@ -100,18 +100,23 @@ afterEach(() => {
 });
 
 describe('MembershipsPage — consumption action gating', () => {
-  it('shows the Consumption history action for an assigned card with memberships.detail.view', () => {
+  it('shows the Consumption history action for an assigned card with memberships.detail.view', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     grant('memberships.list.view', 'memberships.detail.view');
     renderPage();
     expect(screen.getAllByText('GOLD-001').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Consumption history' })).toBeInTheDocument();
+    // Row actions live in a kebab menu — open it to reveal the gated action.
+    await user.click(screen.getByRole('button', { name: 'Actions for GOLD-001' }));
+    expect(await screen.findByRole('menuitem', { name: 'Consumption history' })).toBeInTheDocument();
   });
 
-  it('hides the Consumption history action without memberships.detail.view', () => {
+  it('hides the Consumption history action without memberships.detail.view', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     grant('memberships.list.view'); // view list, but not detail
     renderPage();
     expect(screen.getAllByText('GOLD-001').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Consumption history' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Actions for GOLD-001' }));
+    expect(screen.queryByRole('menuitem', { name: 'Consumption history' })).toBeNull();
   });
 
   it('shows the patient name with a copyable C-id and phone alongside it', () => {

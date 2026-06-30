@@ -32,7 +32,7 @@ export function AvatarFallback({
   return (
     <AvatarPrimitive.Fallback
       className={cn(
-        'flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-blue to-accent-cyan text-12 font-semibold text-white',
+        'flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-blue to-accent-cyan text-12 font-semibold text-brand-navy',
         className,
       )}
       {...props}

@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import { PresetChip } from '@/components/ui/preset-chip';
@@ -367,35 +368,39 @@ export default function DiscountsPage() {
                     )}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      {(perms.active || perms.inactive) && (
-                        <RowIconAction
-                          icon={row.active ? PowerOff : Power}
-                          label={row.active ? 'Deactivate' : 'Activate'}
-                          onClick={() => setStatusTarget(row)}
-                        />
-                      )}
-                      {perms.allocate !== false && (
-                        <RowIconAction
-                          icon={MapPin}
-                          label="Allocate"
-                          attention={notAllocated}
-                          onClick={() => setAllocateId(row.id)}
-                        />
-                      )}
-                      {canEdit && (
-                        <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditId(row.id)} />
-                      )}
-                      {canDelete && (
-                        <RowIconAction
-                          icon={Trash2}
-                          label={inUse ? `Can't delete — applied to ${plansUsing} ${plansUsing === 1 ? 'plan' : 'plans'}` : 'Delete'}
-                          destructive
-                          disabled={inUse}
-                          onClick={() => setDeleteTarget(row)}
-                        />
-                      )}
-                    </div>
+                    <RowActionsMenu
+                      label={`Actions for ${row.name ?? 'row'}`}
+                      actions={[
+                        {
+                          icon: row.active ? PowerOff : Power,
+                          label: row.active ? 'Deactivate' : 'Activate',
+                          hidden: !(perms.active || perms.inactive),
+                          onClick: () => setStatusTarget(row),
+                        },
+                        {
+                          icon: MapPin,
+                          label: 'Allocate',
+                          hidden: perms.allocate === false,
+                          onClick: () => setAllocateId(row.id),
+                        },
+                        {
+                          icon: Pencil,
+                          label: 'Edit',
+                          hidden: !canEdit,
+                          onClick: () => setEditId(row.id),
+                        },
+                        {
+                          icon: Trash2,
+                          label: inUse
+                            ? `Can't delete — applied to ${plansUsing} ${plansUsing === 1 ? 'plan' : 'plans'}`
+                            : 'Delete',
+                          destructive: true,
+                          disabled: inUse,
+                          hidden: !canDelete,
+                          onClick: () => setDeleteTarget(row),
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
                 );
@@ -685,46 +690,6 @@ function FlashFeedback({
     >
       {children}
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-  attention,
-  disabled,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-  /** Accent the icon + ring it to nudge the operator toward this action
-   *  (used for "needs allocation" on newly-created discounts). */
-  attention?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        disabled
-          ? 'cursor-not-allowed text-fg-subtle/50'
-          : 'hover:bg-surface ' +
-            (attention
-              ? 'text-warning ring-1 ring-inset ring-warning/40 hover:text-warning'
-              : 'text-fg-subtle ' + (destructive ? 'hover:text-danger' : 'hover:text-fg')),
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }
 

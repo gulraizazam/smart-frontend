@@ -31,7 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { ErrorBox } from '@/components/ui/error-box';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import {
   Table,
@@ -612,32 +612,32 @@ export default function PlansPage() {
                       <LastActivityCell iso={row.latest_activity} />
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-0.5">
-                        <RowIconAction icon={Eye} label="View detail" onClick={() => setDetailId(row.id)} />
-                        {perms.edit !== false && row.plan_type !== 'membership' && (
-                          <RowIconAction
-                            icon={Pencil}
-                            label="Manage plan"
-                            onClick={() => setEditPackageId(row.id)}
-                          />
-                        )}
-                        {perms.edit !== false && row.plan_type === 'membership' && (
-                          <RowIconAction
-                            icon={Pencil}
-                            label="Manage membership"
-                            onClick={() => setEditMembershipId(row.id)}
-                          />
-                        )}
-                        {perms.delete !== false && (
-                          <RowIconAction
-                            icon={Trash2}
-                            label={row.can_delete ? 'Delete' : (row.delete_blocked_reason ?? 'Cannot delete')}
-                            destructive
-                            disabled={!row.can_delete}
-                            onClick={() => setDeleteTarget(row)}
-                          />
-                        )}
-                      </div>
+                      <RowActionsMenu
+                        label={`Actions for ${row.name ?? 'plan'}`}
+                        actions={[
+                          { icon: Eye, label: 'View detail', onClick: () => setDetailId(row.id) },
+                          {
+                            icon: Pencil,
+                            label: 'Manage plan',
+                            hidden: !(perms.edit !== false && row.plan_type !== 'membership'),
+                            onClick: () => setEditPackageId(row.id),
+                          },
+                          {
+                            icon: Pencil,
+                            label: 'Manage membership',
+                            hidden: !(perms.edit !== false && row.plan_type === 'membership'),
+                            onClick: () => setEditMembershipId(row.id),
+                          },
+                          {
+                            icon: Trash2,
+                            label: row.can_delete ? 'Delete' : (row.delete_blocked_reason ?? 'Cannot delete'),
+                            destructive: true,
+                            disabled: !row.can_delete,
+                            hidden: perms.delete === false,
+                            onClick: () => setDeleteTarget(row),
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 );

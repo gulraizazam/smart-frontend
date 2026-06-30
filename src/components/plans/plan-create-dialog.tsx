@@ -2098,7 +2098,7 @@ function PlanEditHero({
     : 'bg-elevated text-fg-muted ring-hairline';
 
   return (
-    <DialogHeader className="relative shrink-0 space-y-1.5 bg-gradient-to-br from-accent-cyan/[0.08] to-brand-blue/[0.06] px-5 pb-2.5 pt-3">
+    <DialogHeader className="relative shrink-0 space-y-1.5 bg-[#000] px-5 pb-2.5 pt-3">
       {/* Row 1 — identity. Right padding (pr-10) clears the dialog X
           button so the plan chip never overlaps it. */}
       <div className="flex items-center gap-2.5 pr-10">

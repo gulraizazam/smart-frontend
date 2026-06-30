@@ -23,7 +23,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -483,19 +483,21 @@ function ResourceRow({
         </button>
       </TableCell>
       <TableCell className="py-2.5 pr-3 text-end">
-        <div className="flex items-center justify-end gap-0.5">
-          {canToggleActive && (
-            <RowIconAction
-              icon={r.active ? PowerOff : Power}
-              label={r.active ? 'Deactivate' : 'Activate'}
-              onClick={() => onToggle(r.active ? 0 : 1)}
-              disabled={toggling}
-              destructive={r.active}
-            />
-          )}
-          {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={onEdit} />}
-          {canDelete && <RowIconAction icon={Trash2} label="Delete" destructive onClick={onDelete} />}
-        </div>
+        <RowActionsMenu
+          label={`Actions for ${r.name ?? 'resource'}`}
+          actions={[
+            {
+              icon: r.active ? PowerOff : Power,
+              label: r.active ? 'Deactivate' : 'Activate',
+              hidden: !canToggleActive,
+              disabled: toggling,
+              destructive: r.active,
+              onClick: () => onToggle(r.active ? 0 : 1),
+            },
+            { icon: Pencil, label: 'Edit', hidden: !canEdit, onClick: onEdit },
+            { icon: Trash2, label: 'Delete', destructive: true, hidden: !canDelete, onClick: onDelete },
+          ]}
+        />
       </TableCell>
     </TableRow>
   );

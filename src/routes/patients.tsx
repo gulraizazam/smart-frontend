@@ -26,6 +26,7 @@ import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { PhoneLink } from '@/components/ui/phone-link';
 import { CopyableId } from '@/components/ui/copyable-id';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatPhone, formatTableDate } from '@/lib/format';
@@ -375,22 +376,29 @@ export default function PatientsPage() {
                       )}
                     </TableCell>
                     <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-0.5">
-                        <RowIconAction icon={Eye} label="View patient" onClick={() => navigate(`/patients/${p.id}`)} />
-                        {/* Activate/Deactivate — same Power/PowerOff pattern used
-                            across services, products, users, etc. Permission gate
-                            is per-direction: hide when the user can't make the
-                            move from the current state. */}
-                        {(p.active ? canInactivate : canActivate) && (
-                          <RowIconAction
-                            icon={p.active ? PowerOff : Power}
-                            label={p.active ? 'Deactivate' : 'Activate'}
-                            onClick={() => setStatusTarget({ id: p.id, name: p.name, active: !!p.active })}
-                          />
-                        )}
-                        {canEdit && <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditPatientId(p.id)} />}
-                        {canDelete && <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget({ id: p.id, name: p.name })} />}
-                      </div>
+                      {/* Row actions collapsed into a kebab (⋯) menu. Permission
+                          gates set `hidden` so the menu lists only what the user
+                          may actually do; an all-gated row shows no kebab. */}
+                      <RowActionsMenu
+                        label={`Actions for ${p.name || 'patient'}`}
+                        actions={[
+                          { icon: Eye, label: 'View patient', onClick: () => navigate(`/patients/${p.id}`) },
+                          {
+                            icon: p.active ? PowerOff : Power,
+                            label: p.active ? 'Deactivate' : 'Activate',
+                            hidden: !(p.active ? canInactivate : canActivate),
+                            onClick: () => setStatusTarget({ id: p.id, name: p.name, active: !!p.active }),
+                          },
+                          { icon: Pencil, label: 'Edit', hidden: !canEdit, onClick: () => setEditPatientId(p.id) },
+                          {
+                            icon: Trash2,
+                            label: 'Delete',
+                            destructive: true,
+                            hidden: !canDelete,
+                            onClick: () => setDeleteTarget({ id: p.id, name: p.name }),
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 );

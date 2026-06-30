@@ -14,7 +14,6 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { formatTableDate, initials } from '@/lib/format';
 import { FilterPill, ComboPicker } from '@/components/filters/filter-pill';
@@ -27,6 +26,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -427,34 +427,35 @@ export default function OrdersPage() {
                   })()}
                 </TableCell>
                 <TableCell className="py-2.5 pr-3 text-end">
-                  <div className="flex items-center justify-end gap-0.5">
-                    <RowIconAction
-                      icon={Download}
-                      label="Print / save invoice as PDF"
-                      // Open the SPA's printable invoice route — same one
-                      // the create-order flow auto-opens — so a download
-                      // from the table and a fresh print from create
-                      // produce visually identical receipts. The
-                      // browser's print dialog handles Save-as-PDF;
-                      // `?auto=1` fires window.print() once the data +
-                      // logo settle and closes the tab on `afterprint`.
-                      onClick={() =>
-                        window.open(
-                          `${import.meta.env.BASE_URL}orders/${row.id}/invoice/print?auto=1`,
-                          '_blank',
-                          'noopener',
-                        )
-                      }
-                    />
-                    {perms.delete !== false && (
-                      <RowIconAction
-                        icon={Trash2}
-                        label="Delete"
-                        destructive
-                        onClick={() => setDeleteTarget(row)}
-                      />
-                    )}
-                  </div>
+                  <RowActionsMenu
+                    label={`Actions for ${row.patient_name ?? 'order'}`}
+                    actions={[
+                      {
+                        icon: Download,
+                        label: 'Print / save invoice as PDF',
+                        // Open the SPA's printable invoice route — same one
+                        // the create-order flow auto-opens — so a download
+                        // from the table and a fresh print from create
+                        // produce visually identical receipts. The
+                        // browser's print dialog handles Save-as-PDF;
+                        // `?auto=1` fires window.print() once the data +
+                        // logo settle and closes the tab on `afterprint`.
+                        onClick: () =>
+                          window.open(
+                            `${import.meta.env.BASE_URL}orders/${row.id}/invoice/print?auto=1`,
+                            '_blank',
+                            'noopener',
+                          ),
+                      },
+                      {
+                        icon: Trash2,
+                        label: 'Delete',
+                        destructive: true,
+                        hidden: perms.delete === false,
+                        onClick: () => setDeleteTarget(row),
+                      },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -545,32 +546,4 @@ function StatusPill({ status }: { status: OrderRow['status'] }) {
   if (l.includes('pending')) return <Badge variant="warning">Pending</Badge>;
   if (l.includes('cancel')) return <Badge variant="danger">Cancelled</Badge>;
   return <Badge variant="neutral">{label}</Badge>;
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Download;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
 }

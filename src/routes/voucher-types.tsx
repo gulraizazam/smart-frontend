@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
 import { FilterPill, RadioPicker } from '@/components/filters/filter-pill';
@@ -26,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import {
   Table,
   TableBody,
@@ -248,44 +248,42 @@ export default function VoucherTypesPage() {
                   )}
                 </TableCell>
                 <TableCell className="py-2.5 pr-3 text-end">
-                  <div className="flex items-center justify-end gap-0.5">
-                    {(row.active ? perms.inactive : perms.active) !== false && (
-                      <RowIconAction
-                        icon={row.active ? PowerOff : Power}
-                        label={row.active ? 'Deactivate' : 'Activate'}
-                        onClick={() => setStatusTarget(row)}
-                      />
-                    )}
-                    {row.active && perms.assign !== false && (
-                      <RowIconAction
-                        icon={UserPlus}
-                        label="Issue to patient"
-                        onClick={() => setIssueTarget(row)}
-                      />
-                    )}
-                    {perms.allocate !== false && (
-                      <RowIconAction
-                        icon={Layers}
-                        label="Allocations"
-                        onClick={() => setAllocateId(row.id)}
-                      />
-                    )}
-                    {perms.edit !== false && (
-                      <RowIconAction
-                        icon={Pencil}
-                        label="Edit"
-                        onClick={() => setEditId(row.id)}
-                      />
-                    )}
-                    {perms.delete !== false && (
-                      <RowIconAction
-                        icon={Trash2}
-                        label="Delete"
-                        destructive
-                        onClick={() => setDeleteTarget(row)}
-                      />
-                    )}
-                  </div>
+                  <RowActionsMenu
+                    label={`Actions for ${row.name || 'voucher type'}`}
+                    actions={[
+                      {
+                        icon: row.active ? PowerOff : Power,
+                        label: row.active ? 'Deactivate' : 'Activate',
+                        hidden: (row.active ? perms.inactive : perms.active) === false,
+                        onClick: () => setStatusTarget(row),
+                      },
+                      {
+                        icon: UserPlus,
+                        label: 'Issue to patient',
+                        hidden: !(row.active && perms.assign !== false),
+                        onClick: () => setIssueTarget(row),
+                      },
+                      {
+                        icon: Layers,
+                        label: 'Allocations',
+                        hidden: perms.allocate === false,
+                        onClick: () => setAllocateId(row.id),
+                      },
+                      {
+                        icon: Pencil,
+                        label: 'Edit',
+                        hidden: perms.edit === false,
+                        onClick: () => setEditId(row.id),
+                      },
+                      {
+                        icon: Trash2,
+                        label: 'Delete',
+                        destructive: true,
+                        hidden: perms.delete === false,
+                        onClick: () => setDeleteTarget(row),
+                      },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -423,34 +421,6 @@ export default function VoucherTypesPage() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }
 

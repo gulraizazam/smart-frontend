@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
 import { searchPatients, type PatientSearchResult } from '@/lib/plan-api';
@@ -28,6 +27,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { PhoneLink } from '@/components/ui/phone-link';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { MapPin } from 'lucide-react';
 import { DateRangePicker, formatDateRangeLabel } from '@/components/filters/date-range-picker';
@@ -266,14 +266,24 @@ export default function FeedbacksManagePage() {
                 </TableCell>
                 <TableCell className="hidden py-2.5 text-12 text-fg-muted md:table-cell">{row.created_at || '—'}</TableCell>
                 <TableCell className="py-2.5 pr-3 text-end">
-                  <div className="flex items-center justify-end gap-0.5">
-                    {perms.edit !== false && (
-                      <RowIconAction icon={Pencil} label="Edit" onClick={() => setEditTarget(row)} />
-                    )}
-                    {perms.delete !== false && (
-                      <RowIconAction icon={Trash2} label="Delete" destructive onClick={() => setDeleteTarget(row)} />
-                    )}
-                  </div>
+                  <RowActionsMenu
+                    label={`Actions for ${row.paient_name ?? 'row'}`}
+                    actions={[
+                      {
+                        icon: Pencil,
+                        label: 'Edit',
+                        hidden: perms.edit === false,
+                        onClick: () => setEditTarget(row),
+                      },
+                      {
+                        icon: Trash2,
+                        label: 'Delete',
+                        destructive: true,
+                        hidden: perms.delete === false,
+                        onClick: () => setDeleteTarget(row),
+                      },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -350,34 +360,6 @@ export default function FeedbacksManagePage() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }
 

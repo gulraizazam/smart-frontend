@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarDays, History, MapPin, Pencil, Plus, RotateCcw, Search, X } from 'lucide-react';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { ApiError } from '@/lib/api';
 import { initials } from '@/lib/format';
 import { usePermissions } from '@/lib/permissions';
@@ -369,10 +369,13 @@ function Row({
       <TableCell className="py-2.5 text-12 text-fg-muted">{row.case_setteled}</TableCell>
       <TableCell className="py-2.5 text-12 tabular-nums text-fg-muted">{row.created_at}</TableCell>
       <TableCell className="py-2.5 pr-4 text-end">
-        <div className="inline-flex items-center gap-0.5">
-          {canEdit && <RowIconAction icon={Pencil} label="Edit latest refund" onClick={onEdit} />}
-          <RowIconAction icon={History} label="View history" onClick={onHistory} />
-        </div>
+        <RowActionsMenu
+          label={`Actions for ${row.name ?? 'refund'}`}
+          actions={[
+            { icon: Pencil, label: 'Edit latest refund', hidden: !canEdit, onClick: onEdit },
+            { icon: History, label: 'View history', onClick: onHistory },
+          ]}
+        />
       </TableCell>
     </TableRow>
   );

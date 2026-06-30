@@ -18,6 +18,7 @@ import { ComboPicker, FilterPill } from '@/components/filters/filter-pill';
 import { ListPageHeader } from '@/components/ui/list-page-header';
 import { ListSearchInput } from '@/components/ui/list-search-input';
 import { PresetChip } from '@/components/ui/preset-chip';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { todayISO, toLocalISO } from '@/lib/date';
 import {
   DateRangePicker,
@@ -26,7 +27,6 @@ import {
 import { AddFilterMenu } from '@/components/filters/add-filter-menu';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
 import { formatCurrency, formatTableDate } from '@/lib/format';
 import { PatientCell } from '@/components/ui/patient-cell';
 import { usePermissions } from '@/lib/permissions';
@@ -623,58 +623,22 @@ function InvoiceRow({
       <TableCell className="py-2.5 text-end text-13 font-medium text-fg nums-tabular">
         {formatCurrency(inv.total_price)}
       </TableCell>
-      <TableCell className="py-2.5 pr-3 text-end">
-        <div className="inline-flex items-center gap-0.5">
-          <RowIconAction
-            icon={Eye}
-            label="Display"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpen();
-            }}
-          />
-          {canCancel && !isCancelled && (
-            <RowIconAction
-              icon={Ban}
-              label="Cancel invoice"
-              destructive
-              onClick={(e) => {
-                e.stopPropagation();
-                onCancel();
-              }}
-            />
-          )}
-        </div>
+      <TableCell className="py-2.5 pr-3 text-end" onClick={(e) => e.stopPropagation()}>
+        <RowActionsMenu
+          label="Invoice actions"
+          actions={[
+            { icon: Eye, label: 'Display', onClick: () => onOpen() },
+            {
+              icon: Ban,
+              label: 'Cancel invoice',
+              destructive: true,
+              hidden: !(canCancel && !isCancelled),
+              onClick: () => onCancel(),
+            },
+          ]}
+        />
       </TableCell>
     </TableRow>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: (e: React.MouseEvent) => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }
 

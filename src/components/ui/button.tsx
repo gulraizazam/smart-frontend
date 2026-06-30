@@ -22,7 +22,7 @@ const buttonVariants = cva(
           // dominating the page. Subtle top highlight + low drop shadow.
           'bg-gradient-to-b from-[#475569] to-[#334155] text-white',
           'shadow-[inset_0_1px_0_rgb(255_255_255/0.10),0_1px_2px_rgb(15_23_42/0.10)]',
-          'hover:from-[#52617A] hover:to-[#3B475C] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_2px_5px_rgb(241_174_9/0.22)]',
+          'hover:from-[#52617A] hover:to-[#3B475C] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_2px_5px_rgb(255_182_0/0.22)]',
           'active:translate-y-px active:shadow-[inset_0_1px_2px_rgb(0_0_0/0.18)]',
         ].join(' '),
         secondary: [
@@ -34,7 +34,7 @@ const buttonVariants = cva(
         ghost: 'text-fg hover:bg-surface',
         accent: [
           'bg-gradient-to-b from-accent-cyan to-accent-cyan-hover text-brand-navy',
-          'shadow-[inset_0_1px_0_rgb(255_255_255/0.30),0_1px_2px_rgb(241_174_9/0.30),0_3px_8px_-2px_rgb(241_174_9/0.40)]',
+          'shadow-[inset_0_1px_0_rgb(255_255_255/0.30),0_1px_2px_rgb(255_182_0/0.30),0_3px_8px_-2px_rgb(255_182_0/0.40)]',
           'hover:brightness-[1.05] active:translate-y-px',
         ].join(' '),
         danger: [

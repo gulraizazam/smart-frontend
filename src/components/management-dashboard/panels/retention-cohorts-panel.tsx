@@ -121,14 +121,16 @@ function HeatCell({ value, muted }: { value: number | null | undefined; muted?: 
   // Cap the scale at 80% so the brightest cells don't saturate on the
   // occasional outlier cohort.
   const norm = Math.min(1, Math.max(0, value) / 80);
-  const bgAlpha = Math.max(0.04, norm * 0.75);
-  const textAlpha = muted ? 0.5 : 0.95;
+  // Floor the tile a touch higher so even 0% cells read as a tile on the
+  // dark panel rather than vanishing into it.
+  const bgAlpha = Math.max(0.08, norm * 0.75);
+  const textAlpha = muted ? 0.7 : 1;
   return (
     <span
       className="inline-block min-w-[52px] rounded px-2 py-0.5 text-right tabular-nums font-semibold"
       style={{
         background: `rgba(99, 102, 241, ${bgAlpha})`, // indigo-500
-        color: `rgba(30, 27, 75, ${textAlpha})`, // indigo-950 at target alpha
+        color: `rgba(199, 210, 254, ${textAlpha})`, // indigo-200 — light text, readable on the dark heatmap
       }}
     >
       {value.toFixed(1)}%

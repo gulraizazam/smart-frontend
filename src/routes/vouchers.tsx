@@ -14,7 +14,6 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 import { usePermissions } from '@/lib/permissions';
 import { formatCurrency, initials } from '@/lib/format';
@@ -26,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import {
   Table,
   TableBody,
@@ -321,34 +321,34 @@ export default function VouchersPage() {
                     {row.created_at || '—'}
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="inline-flex items-center gap-1">
-                      <RowIconAction
-                        icon={History}
-                        label="History"
-                        onClick={() =>
-                          setHistoryFor({
-                            patientId: row.patient_id,
-                            userVoucherId: row.id,
-                            label: row.voucher_type || `#${row.id}`,
-                          })
-                        }
-                      />
-                      {row.can_edit && perms.edit !== false && (
-                        <RowIconAction
-                          icon={Pencil}
-                          label="Edit"
-                          onClick={() => setEditId(row.id)}
-                        />
-                      )}
-                      {row.can_delete && perms.delete !== false && (
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          destructive
-                          onClick={() => setDeleteTarget(row)}
-                        />
-                      )}
-                    </div>
+                    <RowActionsMenu
+                      label={`Actions for ${row.name || `#${row.patient_id}`}`}
+                      actions={[
+                        {
+                          icon: History,
+                          label: 'History',
+                          onClick: () =>
+                            setHistoryFor({
+                              patientId: row.patient_id,
+                              userVoucherId: row.id,
+                              label: row.voucher_type || `#${row.id}`,
+                            }),
+                        },
+                        {
+                          icon: Pencil,
+                          label: 'Edit',
+                          hidden: !(row.can_edit && perms.edit !== false),
+                          onClick: () => setEditId(row.id),
+                        },
+                        {
+                          icon: Trash2,
+                          label: 'Delete',
+                          destructive: true,
+                          hidden: !(row.can_delete && perms.delete !== false),
+                          onClick: () => setDeleteTarget(row),
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               );
@@ -444,32 +444,4 @@ function toNumber(v: unknown): number | null {
   if (v == null) return null;
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? n : null;
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
 }

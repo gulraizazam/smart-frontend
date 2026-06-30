@@ -21,6 +21,7 @@ import { cn } from '@/lib/cn';
 import { usePermissions } from '@/lib/permissions';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -444,30 +445,21 @@ function ParentGroup({
         <span className="shrink-0 text-11 text-fg-subtle nums-tabular">
           {activeChildren}/{childCount} active
         </span>
-        <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-          {canEdit && (
-            <RowIconAction
-              icon={Pencil}
-              label="Edit"
-              onClick={() => onEdit(node.id)}
-            />
-          )}
-          {canEdit && (
-            <RowIconAction
-              icon={node.status ? PowerOff : Power}
-              label={node.status ? 'Deactivate' : 'Activate'}
-              destructive={node.status}
-              onClick={() => onStatus(node.id, node.name, node.status ? 0 : 1)}
-            />
-          )}
-          {canDelete && (
-            <RowIconAction
-              icon={Trash2}
-              label="Delete"
-              destructive
-              onClick={() => onDelete(node.id, node.name, true)}
-            />
-          )}
+        <div onClick={(e) => e.stopPropagation()}>
+          <RowActionsMenu
+            label={`Actions for ${node.name}`}
+            actions={[
+              { icon: Pencil, label: 'Edit', hidden: !canEdit, onClick: () => onEdit(node.id) },
+              {
+                icon: node.status ? PowerOff : Power,
+                label: node.status ? 'Deactivate' : 'Activate',
+                destructive: !!node.status,
+                hidden: !canEdit,
+                onClick: () => onStatus(node.id, node.name, node.status ? 0 : 1),
+              },
+              { icon: Trash2, label: 'Delete', destructive: true, hidden: !canDelete, onClick: () => onDelete(node.id, node.name, true) },
+            ]}
+          />
         </div>
       </button>
 
@@ -533,59 +525,21 @@ function ChildRow({
         )}
       </div>
       {!child.status && <Badge variant="danger" dot>Inactive</Badge>}
-      <div className="flex items-center gap-0.5">
-        {canEdit && (
-          <RowIconAction icon={Pencil} label="Edit" onClick={() => onEdit(child.id)} />
-        )}
-        {canEdit && (
-          <RowIconAction
-            icon={child.status ? PowerOff : Power}
-            label={child.status ? 'Deactivate' : 'Activate'}
-            destructive={child.status}
-            onClick={() => onStatus(child.id, child.name, child.status ? 0 : 1)}
-          />
-        )}
-        {canDelete && (
-          <RowIconAction
-            icon={Trash2}
-            label="Delete"
-            destructive
-            onClick={() => onDelete(child.id, child.name, false)}
-          />
-        )}
-      </div>
+      <RowActionsMenu
+        label={`Actions for ${child.name}`}
+        actions={[
+          { icon: Pencil, label: 'Edit', hidden: !canEdit, onClick: () => onEdit(child.id) },
+          {
+            icon: child.status ? PowerOff : Power,
+            label: child.status ? 'Deactivate' : 'Activate',
+            destructive: !!child.status,
+            hidden: !canEdit,
+            onClick: () => onStatus(child.id, child.name, child.status ? 0 : 1),
+          },
+          { icon: Trash2, label: 'Delete', destructive: true, hidden: !canDelete, onClick: () => onDelete(child.id, child.name, false) },
+        ]}
+      />
     </li>
-  );
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Pencil;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className={cn(
-        'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
   );
 }
 

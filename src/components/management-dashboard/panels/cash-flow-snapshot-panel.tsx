@@ -181,9 +181,9 @@ function Hero({
   const flat = net !== null && net === 0;
   const NetGlyph = positive ? ArrowUp : negative ? ArrowDown : Minus;
   const netColor = negative
-    ? 'text-rose-700'
+    ? 'text-danger'
     : positive
-      ? 'text-emerald-700'
+      ? 'text-success'
       : 'text-fg-muted';
   const accent = negative
     ? 'border-l-rose-500'
@@ -195,11 +195,10 @@ function Hero({
   return (
     <div
       className={cn(
-        // Soft gradient + thicker accent bar + subtle shadow to give
-        // the headline card real presence vs. the flat slate-50 fields
-        // beneath. The accent thickens on the left edge to read as a
-        // status stripe rather than a hairline.
-        'relative overflow-hidden rounded-lg border-l-4 bg-gradient-to-br from-white to-hairline/80 px-4 pt-3 pb-2 shadow-sm ring-1 ring-inset ring-hairline/80',
+        // Faint light wash lifts the headline card off the darker panel
+        // beneath (a literal white fill would blow out on the dark theme).
+        // The accent thickens on the left edge to read as a status stripe.
+        'relative overflow-hidden rounded-lg border-l-4 bg-gradient-to-br from-white/[0.07] to-white/[0.02] px-4 pt-3 pb-2 shadow-sm ring-1 ring-inset ring-hairline/80',
         accent,
       )}
     >
@@ -218,7 +217,7 @@ function Hero({
             <div
               className={cn(
                 'mt-0.5 text-22 font-semibold leading-tight tracking-tight tabular-nums',
-                totalNegative ? 'text-rose-700' : 'text-fg',
+                totalNegative ? 'text-danger' : 'text-fg',
               )}
             >
               {formatPkr(totalCash)}
@@ -246,9 +245,9 @@ function Hero({
           )}
           {!loading && (
             <div className="mt-1 text-11 text-fg-subtle tabular-nums">
-              <span className="text-emerald-700">Cash {formatCompactPkr(cashTotal)}</span>
+              <span className="text-success">Cash {formatCompactPkr(cashTotal)}</span>
               <span className="mx-1.5 text-fg-subtle">·</span>
-              <span className="text-violet-700">Bank {formatCompactPkr(bankTotal)}</span>
+              <span className="text-violet-400">Bank {formatCompactPkr(bankTotal)}</span>
             </div>
           )}
         </div>
@@ -387,7 +386,7 @@ function PoolList({
 }) {
   // Header total color matches the row heatmap hue so the section
   // reads as one visual unit (cash = emerald, bank = violet).
-  const headerAmountColor = variant === 'bank' ? 'text-violet-700' : 'text-emerald-700';
+  const headerAmountColor = variant === 'bank' ? 'text-violet-400' : 'text-success';
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -470,7 +469,7 @@ function PoolRow({
   const amountColor = negative
     ? 'text-rose-600'
     : variant === 'bank'
-      ? 'text-violet-700'
+      ? 'test-white'
       : 'text-fg';
 
   // Heatmap-style row tint: top pool gets a visible emerald wash,
@@ -616,7 +615,7 @@ function VendorRow({
           </span>
         )}
       </div>
-      <span className="shrink-0 font-semibold tabular-nums text-amber-800">
+      <span className="shrink-0 font-semibold tabular-nums">
         {formatCompactPkr(balance)}
       </span>
     </li>

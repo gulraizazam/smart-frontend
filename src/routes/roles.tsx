@@ -23,7 +23,7 @@ import { DateTimeCell } from '@/components/ui/date-time-cell';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorBox } from '@/components/ui/error-box';
 import { Spinner } from '@/components/ui/spinner';
-import { RowIconAction } from '@/components/ui/row-icon-action';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { DataTableToolbar } from '@/components/ui/data-table-toolbar';
 import {
@@ -217,30 +217,20 @@ export default function RolesPage() {
                     <DateTimeCell value={r.created_at} dateOnly />
                   </TableCell>
                   <TableCell className="py-2.5 pr-3 text-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      {canEdit && (
-                        <RowIconAction
-                          icon={Pencil}
-                          label="Edit"
-                          onClick={() => navigate(`/roles/${r.id}/edit`)}
-                        />
-                      )}
-                      {canDuplicate && (
-                        <RowIconAction
-                          icon={Copy}
-                          label="Duplicate"
-                          onClick={() => navigate(`/roles/${r.id}/duplicate`)}
-                        />
-                      )}
-                      {canDelete && (
-                        <RowIconAction
-                          icon={Trash2}
-                          label="Delete"
-                          destructive
-                          onClick={() => dispatch(openDialog({ kind: 'delete', roleId: r.id, name: r.name }))}
-                        />
-                      )}
-                    </div>
+                    <RowActionsMenu
+                      label={`Actions for ${r.name ?? 'role'}`}
+                      actions={[
+                        { icon: Pencil, label: 'Edit', hidden: !canEdit, onClick: () => navigate(`/roles/${r.id}/edit`) },
+                        { icon: Copy, label: 'Duplicate', hidden: !canDuplicate, onClick: () => navigate(`/roles/${r.id}/duplicate`) },
+                        {
+                          icon: Trash2,
+                          label: 'Delete',
+                          destructive: true,
+                          hidden: !canDelete,
+                          onClick: () => dispatch(openDialog({ kind: 'delete', roleId: r.id, name: r.name })),
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

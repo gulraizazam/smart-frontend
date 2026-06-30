@@ -362,7 +362,7 @@ function SummaryHero({ result }: { result: TaxCalculationResult }) {
   const { summary, feasibility, parameters, pool } = result;
   return (
     <div className="overflow-hidden rounded-xl bg-gradient-to-br from-brand-blue via-accent-cyan/80 to-accent-cyan p-1 shadow-sm">
-      <div className="rounded-[10px] bg-gradient-to-br from-brand-blue to-accent-cyan px-6 py-5 text-white">
+      <div className="rounded-[10px] bg-gradient-to-br from-elevated to-surface px-6 py-5 text-white">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-11 font-medium uppercase tracking-wide text-white/80">

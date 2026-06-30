@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { api, ApiError, downloadBlob } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/cn';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { deriveLeadLockState, lockedStatusNames } from '@/lib/lead-lock';
 import { formatPhone, formatTableDate } from '@/lib/format';
@@ -35,6 +34,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ListSearchInput } from '@/components/ui/list-search-input';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import {
   Table,
   TableBody,
@@ -51,13 +51,6 @@ import {
   DialogSheet,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { LeadFormDialog } from '@/components/leads/lead-form-dialog';
 import { LeadImportDialog } from '@/components/leads/lead-import-dialog';
 import {
@@ -591,61 +584,34 @@ export default function LeadsPage() {
                           Trash   → confirm dialog → moves to junk directly
                         Convert is intentionally absent — "Converted" is
                         auto-derived from the appointment/invoice flow. */}
-                    <div className="flex items-center justify-end gap-0.5">
-                      <RowIconAction
-                        icon={Eye}
-                        label="View lead"
-                        onClick={() => setOpenLeadId(lead.id)}
-                      />
-                      {canUpdateStatus && (() => {
-                        const statusLocked =
-                          !!lead.lead_status_id && lockedNames.has(lead.lead_status_id);
-                        return (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label={statusLocked ? 'Status locked' : 'Update status'}
-                              title={statusLocked ? 'Status locked' : 'Update status'}
-                              disabled={statusLocked || quickStatusOptions.length === 0 || quickStatusChange.isPending}
-                              className={cn(
-                                'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-                                'hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-                                'disabled:cursor-not-allowed disabled:opacity-50',
-                              )}
-                            >
-                              <Tag className="size-3.5" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="min-w-[180px]">
-                            <DropdownMenuLabel>Change status</DropdownMenuLabel>
-                            {quickStatusOptions.map((s) => (
-                              <DropdownMenuItem
-                                key={s.value}
-                                onSelect={() =>
-                                  quickStatusChange.mutate({ leadId: lead.id, statusId: s.value })
-                                }
-                              >
-                                {s.text}
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                        );
-                      })()}
-                      {canEdit && (
-                        <RowIconAction
-                          icon={Pencil}
-                          label="Edit lead"
-                          onClick={() => setEditLeadId(lead.id)}
-                        />
-                      )}
-                      {/* Move to junk and Delete intentionally live only
-                          in the detail drawer. Destructive actions deserve
-                          the extra context (status, comments, history)
-                          that the drawer surfaces, and pulling them off
-                          the row prevents fat-finger mistakes on a list. */}
-                    </div>
+                    {/* Move to junk / Delete intentionally live only in the
+                        detail drawer — destructive actions deserve the extra
+                        context (status, comments, history) the drawer surfaces,
+                        and keeping them off the row prevents fat-finger deletes. */}
+                    <RowActionsMenu
+                      label="Lead actions"
+                      actions={[
+                        { icon: Eye, label: 'View lead', onClick: () => setOpenLeadId(lead.id) },
+                        { icon: Pencil, label: 'Edit lead', hidden: !canEdit, onClick: () => setEditLeadId(lead.id) },
+                        {
+                          icon: Tag,
+                          label:
+                            !!lead.lead_status_id && lockedNames.has(lead.lead_status_id)
+                              ? 'Status locked'
+                              : 'Change status',
+                          hidden: !canUpdateStatus,
+                          disabled:
+                            (!!lead.lead_status_id && lockedNames.has(lead.lead_status_id)) ||
+                            quickStatusOptions.length === 0 ||
+                            quickStatusChange.isPending,
+                          submenu: quickStatusOptions.map((s) => ({
+                            label: s.text,
+                            onSelect: () =>
+                              quickStatusChange.mutate({ leadId: lead.id, statusId: s.value }),
+                          })),
+                        },
+                      ]}
+                    />
                   </TableCell>
                 </TableRow>
               ))}
@@ -884,34 +850,6 @@ function toneFromLabel(label: string) {
   if (l.includes('follow') || l.includes('callback') || l.includes('schedul')) return 'warning' as const;
   if (l.includes('book') || l.includes('new') || l.includes('open') || l.includes('contact')) return 'brand' as const;
   return 'neutral' as const;
-}
-
-function RowIconAction({
-  icon: Icon,
-  label,
-  onClick,
-  destructive,
-}: {
-  icon: typeof Eye;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'inline-flex size-7 items-center justify-center rounded-md text-fg-subtle transition-colors',
-        'hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/50',
-        destructive ? 'hover:text-danger' : 'hover:text-fg',
-      )}
-    >
-      <Icon className="size-3.5" />
-    </button>
-  );
 }
 
 /* GET /api/leads/detail/{id} response — verified shape with nested

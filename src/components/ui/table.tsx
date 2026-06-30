@@ -19,7 +19,7 @@ export function Table({ className, ...props }: React.ComponentProps<'table'>) {
 export function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
-      className={cn('sticky top-0 z-10 bg-surface/95 backdrop-blur', className)}
+      className={cn('sticky top-0 z-10 border-b border-hairline bg-[#313c4b]', className)}
       {...props}
     />
   );
@@ -33,7 +33,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   return (
     <tr
       className={cn(
-        'border-b border-hairline/70 transition-colors hover:bg-surface/60 data-[state=selected]:bg-brand-blue-soft',
+        'border-b border-white/[0.05] transition-colors hover:bg-white/[0.035] data-[state=selected]:bg-accent-cyan/10',
         className,
       )}
       {...props}
@@ -45,7 +45,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   return (
     <th
       className={cn(
-        'h-10 px-3 text-start align-middle text-11 font-semibold uppercase tracking-wide text-fg-subtle',
+        'h-11 px-3 text-start align-middle text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle',
         className,
       )}
       {...props}

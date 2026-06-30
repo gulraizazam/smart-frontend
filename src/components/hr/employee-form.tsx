@@ -747,7 +747,7 @@ function AvatarUploader({
             {shownUrl ? (
               <img src={shownUrl} alt="" className="size-full rounded-full object-cover" />
             ) : (
-              <AvatarFallback className="text-xl font-semibold bg-gradient-to-br from-accent-cyan to-brand-blue text-white">
+              <AvatarFallback className="text-xl font-semibold bg-gradient-to-br from-accent-cyan to-brand-blue text-brand-navy">
                 {initials(name)}
               </AvatarFallback>
             )}
