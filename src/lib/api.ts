@@ -52,14 +52,28 @@ const CREDENTIALS: RequestCredentials = AUTH_MODE === 'cookie' ? 'include' : 'om
 
 const TOKEN_KEY = 'cutera.token';
 
+/**
+ * Bearer PAT lives in localStorage so a new tab of the same origin picks up
+ * the existing session — sessionStorage would be per-tab, and admins opening
+ * a module in a new tab would land on the login screen. Prod runs against a
+ * cross-domain API (frontend and backend on different registrable domains)
+ * where Sanctum SPA cookie mode is not viable, so bearer mode is the
+ * primary auth path and its ergonomics have to match a normal web session.
+ *
+ * A stale token still surfaces as 401 → `auth:expired` → `clear()`, so the
+ * usual invalidation path is unaffected. sessionStorage is checked on read
+ * as a migration fallback for tabs that were signed in before this change.
+ */
 export const tokenStore = {
   get(): string | null {
-    return sessionStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
   },
   set(token: string): void {
-    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.removeItem(TOKEN_KEY);
   },
   clear(): void {
+    localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
   },
 };

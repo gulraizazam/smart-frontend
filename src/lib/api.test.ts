@@ -3,15 +3,38 @@ import { api, ApiError, downloadBlob, tokenStore } from './api';
 
 describe('tokenStore', () => {
   beforeEach(() => {
+    localStorage.clear();
     sessionStorage.clear();
   });
 
-  it('round-trips token through sessionStorage', () => {
+  it('round-trips token through localStorage', () => {
     expect(tokenStore.get()).toBeNull();
     tokenStore.set('abc123');
     expect(tokenStore.get()).toBe('abc123');
+    // Regression: token must land in localStorage (survives a new tab),
+    // never sessionStorage (per-tab). A prior version stored it in
+    // sessionStorage, which logged admins out when they opened a module
+    // in a new tab.
+    expect(localStorage.getItem('cutera.token')).toBe('abc123');
+    expect(sessionStorage.getItem('cutera.token')).toBeNull();
     tokenStore.clear();
     expect(tokenStore.get()).toBeNull();
+  });
+
+  it('migrates a legacy sessionStorage token on read', () => {
+    // Existing signed-in tabs from before the fix keep their token in
+    // sessionStorage; the store must still find it so those tabs don't
+    // silently sign out until the user re-logs.
+    sessionStorage.setItem('cutera.token', 'legacy');
+    expect(tokenStore.get()).toBe('legacy');
+  });
+
+  it('clear() wipes both localStorage and sessionStorage copies', () => {
+    localStorage.setItem('cutera.token', 'new');
+    sessionStorage.setItem('cutera.token', 'legacy');
+    tokenStore.clear();
+    expect(localStorage.getItem('cutera.token')).toBeNull();
+    expect(sessionStorage.getItem('cutera.token')).toBeNull();
   });
 });
 
@@ -37,6 +60,7 @@ describe('ApiError', () => {
 
 describe('api client — envelope unwrapping', () => {
   beforeEach(() => {
+    localStorage.clear();
     sessionStorage.clear();
     vi.stubGlobal('fetch', vi.fn());
   });
@@ -138,6 +162,7 @@ describe('api client — cookie-mode CSRF recovery (419)', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_AUTH_MODE', 'cookie');
     vi.resetModules();
+    localStorage.clear();
     sessionStorage.clear();
     // A token IS present but stale — so the pre-write seed short-circuits and
     // the first fetch is the write itself (not a csrf prefetch).
@@ -202,6 +227,7 @@ describe('downloadBlob — filename resolution', () => {
   let clickSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    localStorage.clear();
     sessionStorage.clear();
     downloadName = undefined;
     vi.stubGlobal('fetch', vi.fn());
@@ -266,6 +292,7 @@ describe('downloadBlob — filename resolution', () => {
 
 describe('api client — Idempotency-Key', () => {
   beforeEach(() => {
+    localStorage.clear();
     sessionStorage.clear();
     vi.stubGlobal('fetch', vi.fn());
   });
