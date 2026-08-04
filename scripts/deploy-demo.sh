@@ -8,8 +8,8 @@
 #   u941750079_demo_db  (MySQL, cloned from prod once — drifts independently)
 #
 # It is FAIL-CLOSED: on the wrong branch, dirty tree, out-of-sync with origin,
-# missing build output → refuses. Same shape as scripts/deploy-crm3.sh, targets
-# the demo host.
+# missing build output → refuses. Same shape as scripts/deploy-frontend.sh,
+# targets the demo host.
 #
 # Usage:
 #   bash scripts/deploy-demo.sh --check   # run all gates + build, do NOT upload
