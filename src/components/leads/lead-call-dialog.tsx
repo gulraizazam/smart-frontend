@@ -3,7 +3,7 @@ import { Loader2, Mic, MicOff, Phone, PhoneOff } from 'lucide-react';
 
 import { api } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { useCallSession, type CallState } from '@/lib/plivo-call';
+import { useCallSession, type CallState } from '@/lib/telnyx-call';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

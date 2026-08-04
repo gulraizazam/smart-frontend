@@ -1124,7 +1124,7 @@ function LeadDrawer({
               copyValue={lead.phone}
               className="text-12p5 text-fg-muted"
             />
-            {/* Call button — click-to-call via Plivo WebRTC. Hidden for
+            {/* Call button — click-to-call via Telnyx WebRTC. Hidden for
                 roles without leads.call; also disabled if the lead has
                 no phone (the tel: link above would be equally useless).
                 Server enforces leads.call on the token/initiate endpoints
