@@ -77,7 +77,7 @@ const baseSchema = z.object({
     .or(z.literal('')),
   price: z.coerce.number({ invalid_type_error: 'Price must be a number.' }).min(0, 'Price cannot be negative.').optional(),
   color: z.string().max(20).optional().or(z.literal('')),
-  description: z.string().max(5000, 'Description is too long.').optional().or(z.literal('')),
+  description: z.string().max(20000, 'Description is too long.').optional().or(z.literal('')),
   end_node: z.boolean(),
   complimentory: z.boolean(),
 });

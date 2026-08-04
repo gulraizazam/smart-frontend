@@ -236,7 +236,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const payload =
           AUTH_MODE === 'cookie'
             ? { ...credPart, ...captchaField, client: 'web' }
-            : { ...credPart, ...captchaField };
+            : AUTH_MODE === 'bearer'
+              ? { ...credPart, ...captchaField, device_name: 'web-spa' }
+              : { ...credPart, ...captchaField };
         const data = await api.post<LoginResponse>('/api/login', payload);
 
         if (AUTH_MODE === 'bearer') {
