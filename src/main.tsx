@@ -24,6 +24,7 @@ const PatientsPage = lazy(() => import('@/routes/patients'));
 const PatientDetailPage = lazy(() => import('@/routes/patient-detail'));
 const LeadSourcesPage = lazy(() => import('@/routes/lead-sources'));
 const LeadStatusesPage = lazy(() => import('@/routes/lead-statuses'));
+const LeadDepartmentsPage = lazy(() => import('@/routes/lead-departments'));
 const ServicesPage = lazy(() => import('@/routes/services'));
 const BundlesPage = lazy(() => import('@/routes/bundles'));
 const DiscountsPage = lazy(() => import('@/routes/discounts'));
@@ -193,6 +194,7 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
       { path: 'patients/:id', element: <PatientDetailPage /> },
       { path: 'settings/lead-sources', element: <LeadSourcesPage /> },
       { path: 'settings/lead-statuses', element: <LeadStatusesPage /> },
+      { path: 'settings/lead-departments', element: <LeadDepartmentsPage /> },
       { path: 'services', element: <ServicesPage /> },
       { path: 'bundles', element: <BundlesPage /> },
       { path: 'discounts', element: <DiscountsPage /> },

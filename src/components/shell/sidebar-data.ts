@@ -329,6 +329,7 @@ export const NAV: NavItem[] = [
           items: [
             { label: 'Lead Sources', to: '/settings/lead-sources', implemented: true, permission: 'lead_sources_manage' },
             { label: 'Lead Statuses', to: '/settings/lead-statuses', implemented: true, permission: 'lead_statuses_manage' },
+            { label: 'Lead Departments', to: '/settings/lead-departments', implemented: true, permission: 'leads.departments.manage' },
             { label: 'Appointment Statuses', to: '/settings/appointment-statuses', implemented: true, permission: 'appointment_statuses_manage' },
             // `machineType_manage` is camelCase in the seed catalog — keep it
             // verbatim or the gate never matches.

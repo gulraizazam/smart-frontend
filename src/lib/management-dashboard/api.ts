@@ -220,4 +220,125 @@ export const mdApi = {
     api.get<BranchDoctorUtilizationTrendResponse>(
       `${BASE}/branch-doctor-utilization-trend${buildQuery({ branch_id: branchId, months })}`,
     ),
+
+  // -------------------------------------------------------------------
+  // Leads-reporting dashboard (Marketing tab — new in phase 1).
+  // Every endpoint returns the standard {success,data,...} envelope;
+  // api.get<T> unwraps to T. See src/lib/management-dashboard/types.ts
+  // for the response shapes.
+  // -------------------------------------------------------------------
+  leadsOverview: (f: FilterParams) =>
+    api.get<LeadsOverviewResponse>(`${BASE}/leads-overview${filterQuery(f)}`),
+  leadsOverTime: (f: FilterParams) =>
+    api.get<LeadsOverTimeResponse>(`${BASE}/leads-over-time${filterQuery(f)}`),
+  leadsStatusSplit: (f: FilterParams) =>
+    api.get<LeadsSplitResponse>(`${BASE}/leads-status-split${filterQuery(f)}`),
+  leadsSourceSplit: (f: FilterParams) =>
+    api.get<LeadsSplitResponse>(`${BASE}/leads-source-split${filterQuery(f)}`),
+  leadsServiceSplit: (f: FilterParams) =>
+    api.get<LeadsSplitResponse>(`${BASE}/leads-service-split${filterQuery(f)}`),
+  leadsDepartmentSplit: (f: FilterParams) =>
+    api.get<LeadsSplitResponse>(`${BASE}/leads-department-split${filterQuery(f)}`),
+  leadsFunnel: (f: FilterParams) =>
+    api.get<LeadsFunnelResponse>(`${BASE}/leads-funnel${filterQuery(f)}`),
+  leadsAgentLeaderboard: (f: FilterParams) =>
+    api.get<LeadsAgentLeaderboardResponse>(`${BASE}/leads-agent-leaderboard${filterQuery(f)}`),
+  leadsTimeToConversion: (f: FilterParams) =>
+    api.get<LeadsTimeMetricResponse>(`${BASE}/leads-time-to-conversion${filterQuery(f)}`),
+  leadsResponseTime: (f: FilterParams) =>
+    api.get<LeadsResponseTimeResponse>(`${BASE}/leads-response-time${filterQuery(f)}`),
+  leadsRevenue: (f: FilterParams) =>
+    api.get<LeadsRevenueResponse>(`${BASE}/leads-revenue${filterQuery(f)}`),
 };
+
+// -------------------------------------------------------------------
+// Response types for the leads-reporting endpoints. Kept in this file
+// (not types.ts) so they're colocated with the callers — small enough
+// that the extra jump would be pure friction.
+// -------------------------------------------------------------------
+
+export interface LeadsOverviewResponse {
+  total: number;
+  converted: number;
+  converted_pct: number;
+  junk: number;
+  junk_pct: number;
+  revenue: number;
+}
+
+export interface LeadsOverTimePoint {
+  bucket: string;
+  generated: number;
+  booked: number;
+  arrived: number;
+  converted: number;
+  junk: number;
+}
+
+export interface LeadsOverTimeResponse {
+  bucket: 'day' | 'week' | 'month';
+  series: LeadsOverTimePoint[];
+}
+
+export interface LeadsSplitItem {
+  // Shape varies slightly by dimension (status has extra bit fields, service
+  // has service_id, etc.) — kept as an index type to keep the API surface
+  // small; the panel just needs (name, count).
+  name: string;
+  count: number;
+  status_id?: number | null;
+  source_id?: number | null;
+  service_id?: number | null;
+  department_id?: number | null;
+  is_junk?: boolean;
+  is_booked?: boolean;
+  is_arrived?: boolean;
+  is_converted?: boolean;
+}
+
+export interface LeadsSplitResponse {
+  items: LeadsSplitItem[];
+}
+
+export interface LeadsFunnelStage {
+  key: 'generated' | 'booked' | 'arrived' | 'converted';
+  label: string;
+  count: number;
+  pct_of_prev: number;
+}
+
+export interface LeadsFunnelResponse {
+  stages: LeadsFunnelStage[];
+}
+
+export interface LeadsAgentRow {
+  user_id: number | null;
+  name: string;
+  generated: number;
+  converted: number;
+  conversion_pct: number;
+  revenue: number;
+}
+
+export interface LeadsAgentLeaderboardResponse {
+  items: LeadsAgentRow[];
+}
+
+export interface LeadsTimeMetricResponse {
+  median_days: number;
+  p90_days: number;
+  sample_size: number;
+}
+
+export interface LeadsResponseTimeResponse {
+  median_hours: number;
+  p90_hours: number;
+  sample_size: number;
+  pending_first_touch: number;
+}
+
+export interface LeadsRevenueResponse {
+  total: number;
+  series: { bucket: string; revenue: number }[];
+  top_leads: { lead_id: number; name: string; revenue: number }[];
+}

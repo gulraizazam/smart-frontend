@@ -33,10 +33,18 @@ export const DASHBOARD_PERMS = {
     list: 'dashboard.practitioners.list.view',
   },
   marketing: {
+    // Legacy panels (kept alongside the new leads dashboard until the
+    // retired-panel cleanup pass — see the plan file's "open items").
     serviceInterest: 'dashboard.marketing.service_interest.view',
     leadConversion: 'dashboard.marketing.lead_conversion.view',
     serviceCategoryTrend: 'dashboard.marketing.service_category_trend.view',
     salesConcentration: 'dashboard.marketing.sales_concentration.view',
+    // Leads reporting dashboard (new panels — seeded by
+    // 2026_08_04_140200_add_leads_dashboard_permissions).
+    leadsOverview: 'dashboard.marketing.leads_overview.view',
+    leadsLeaderboard: 'dashboard.marketing.leads_leaderboard.view',
+    leadsRevenue: 'dashboard.marketing.leads_revenue.view',
+    leadsFunnel: 'dashboard.marketing.leads_funnel.view',
   },
   fdm: {
     cash: 'dashboard.fdm.cash.view',

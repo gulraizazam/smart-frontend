@@ -1,36 +1,43 @@
-import { DASHBOARD_PERMS } from '@/lib/management-dashboard/permissions';
-import { ServiceInterestPanel } from '../panels/service-interest-panel';
-import { LeadDeepDivePanel } from '../panels/lead-deepdive-panel';
-import { ServiceCategoryTrendPanel } from '../panels/service-category-trend-panel';
-import { RevenueConcentrationPanel } from '../panels/revenue-concentration-panel';
-import { Gated } from '../shared/gated';
-
-const P = DASHBOARD_PERMS.marketing;
+import { LeadsOverviewKpiRow } from '../panels/leads-overview-kpi-row';
+import { LeadsOverTimePanel } from '../panels/leads-over-time-panel';
+import { LeadsSplitByPanel } from '../panels/leads-split-by-panel';
+import { LeadsFunnelPanel } from '../panels/leads-funnel-panel';
+import { LeadsTimeMetricsPanel } from '../panels/leads-time-metrics-panel';
+import { LeadsRevenuePanel } from '../panels/leads-revenue-panel';
+import { LeadsAgentLeaderboardPanel } from '../panels/leads-agent-leaderboard-panel';
 
 /**
- * Marketing section — lead-acquisition / lead-quality signal plus
- * customer-concentration analysis.
+ * Marketing tab — Leads reporting dashboard (phase 1).
  *
- *   • Service Interest        — what prospects enquire about
- *   • Lead Conversion         — gender funnel → rescue $ → per-lead economics
- *   • Service Category Trend  — what's actually being collected per category
- *   • Sales Concentration     — Lorenz-style "what % of patients drive
- *                               what % of sales". Moved here from
- *                               Overview because it's a customer-mix
- *                               question, more at home alongside the
- *                               other "who's coming and converting"
- *                               panels than in the operational rhythm.
+ * Replaces the previous specialty panels (service-interest, lead-deepdive,
+ * service-category-trend, revenue-concentration) with a leads-first view a
+ * marketing manager can open every morning:
  *
- * All panels read from the shared filter context, so the top-bar date
- * range + branch filter apply automatically.
+ *   1. KPI row              — total / converted / conversion% / junk / revenue
+ *   2. Leads over time      — 5-series line chart (bucket auto-scales)
+ *   3. Split-by             — ViewToggle: status / source / service / department
+ *   4. Conversion funnel    — Generated → Booked → Arrived → Converted
+ *   5. Sales cycle          — median TTC + median response + awaiting-first-touch
+ *   6. Revenue attributed   — headline + monthly bars + top-10 leads
+ *   7. Agent leaderboard    — per-agent generated / converted / revenue (sortable)
+ *
+ * All panels read from ManagementFiltersProvider (top-bar date range +
+ * branches) via useManagementFilters(). Each panel gates itself on the
+ * user's dashboard.marketing.leads_* permissions.
+ *
+ * The retired panel component files still exist (unused) for easy
+ * revert — cleanup pass tracked in the plan file's open items.
  */
 export function MarketingSection() {
   return (
     <div className="space-y-4">
-      <Gated gate={P.serviceInterest}><ServiceInterestPanel /></Gated>
-      <Gated gate={P.leadConversion}><LeadDeepDivePanel /></Gated>
-      <Gated gate={P.serviceCategoryTrend}><ServiceCategoryTrendPanel /></Gated>
-      <Gated gate={P.salesConcentration}><RevenueConcentrationPanel /></Gated>
+      <LeadsOverviewKpiRow />
+      <LeadsOverTimePanel />
+      <LeadsSplitByPanel />
+      <LeadsFunnelPanel />
+      <LeadsTimeMetricsPanel />
+      <LeadsRevenuePanel />
+      <LeadsAgentLeaderboardPanel />
     </div>
   );
 }
