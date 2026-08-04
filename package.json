@@ -45,6 +45,7 @@
     "dompurify": "^3.4.8",
     "lucide-react": "^0.469.0",
     "opus-recorder": "^8.0.5",
+    "plivo-browser-sdk": "^2.2.21",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.54.2",

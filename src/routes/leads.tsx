@@ -53,6 +53,8 @@ import {
 } from '@/components/ui/dialog';
 import { LeadFormDialog } from '@/components/leads/lead-form-dialog';
 import { LeadImportDialog } from '@/components/leads/lead-import-dialog';
+import { LeadCallDialog } from '@/components/leads/lead-call-dialog';
+import { LeadCallHistory } from '@/components/leads/lead-call-history';
 import {
   LeadFilterShelf,
   EMPTY_LEAD_FILTERS,
@@ -383,6 +385,10 @@ export default function LeadsPage() {
   // gates flow through one path. `canComment` powers the comment
   // composer in the drawer; convert is shown next to the status row.
   const canComment = perms.comment === true;
+  // Click-to-call button. Backend enforces `leads.call` on the token /
+  // initiate endpoints, so this is UX-only — but hiding the button when
+  // the user lacks the perm avoids the fetch that would 403 anyway.
+  const canCall = perms.call === true;
   const meta = leads.data?.meta;
   const total = meta?.total ?? 0;
   const totalPages = meta?.pages
@@ -740,6 +746,7 @@ export default function LeadsPage() {
               canUpdateStatus={canUpdateStatus}
               canDelete={canDelete}
               canComment={canComment}
+              canCall={canCall}
             />
           )}
         </DialogSheet>
@@ -921,6 +928,7 @@ function LeadDrawer({
   canUpdateStatus,
   canDelete,
   canComment,
+  canCall,
 }: {
   id: number | string;
   onClose: () => void;
@@ -931,6 +939,7 @@ function LeadDrawer({
   canEdit: boolean;
   canUpdateStatus: boolean;
   canDelete: boolean;
+  canCall: boolean;
   canComment: boolean;
 }) {
   const qc = useQueryClient();
@@ -938,6 +947,7 @@ function LeadDrawer({
   const [pendingStatus, setPendingStatus] = useState<string>('');
   const [confirmJunk, setConfirmJunk] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [callDialogOpen, setCallDialogOpen] = useState(false);
 
   const detail = useQuery({
     queryKey: ['leads', 'detail', id],
@@ -1108,11 +1118,29 @@ function LeadDrawer({
           {lead?.name || (detail.isLoading ? <Skeleton className="h-6 w-40" /> : 'Untitled')}
         </h2>
         {lead?.phone && (
-          <PhoneLink
-            phone={formatPhone(lead.phone)}
-            copyValue={lead.phone}
-            className="mt-1 text-12p5 text-fg-muted"
-          />
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <PhoneLink
+              phone={formatPhone(lead.phone)}
+              copyValue={lead.phone}
+              className="text-12p5 text-fg-muted"
+            />
+            {/* Call button — click-to-call via Plivo WebRTC. Hidden for
+                roles without leads.call; also disabled if the lead has
+                no phone (the tel: link above would be equally useless).
+                Server enforces leads.call on the token/initiate endpoints
+                regardless of this UI. */}
+            {canCall && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setCallDialogOpen(true)}
+                aria-label="Call this lead"
+              >
+                <Phone className="size-4" />
+                Call
+              </Button>
+            )}
+          </div>
         )}
         {lead && (
           <div className="mt-2 flex items-center gap-2">
@@ -1300,6 +1328,12 @@ function LeadDrawer({
                 />
               </dl>
             </section>
+
+            {/* Call history sits between "Details" and "Comments" so the
+                agent sees prior calls before deciding to leave a note.
+                The component fetches lazily via useQuery — no cost if
+                nobody expands the section on a lead that's never been called. */}
+            <LeadCallHistory leadId={id} />
 
             <section>
               <h3 className="mb-2 flex items-center gap-2 text-11 font-semibold uppercase tracking-wider text-fg-subtle">
@@ -1502,6 +1536,24 @@ function LeadDrawer({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Click-to-call dialog. Rendered inside the drawer so the call
+          session is torn down when the drawer closes (browsing away).
+          The hook itself hangs up on unmount as a defence-in-depth. */}
+      {callDialogOpen && lead?.phone && (
+        <LeadCallDialog
+          open={callDialogOpen}
+          onOpenChange={setCallDialogOpen}
+          leadId={id}
+          leadName={lead.name || `Lead #${id}`}
+          leadPhone={lead.phone}
+          onCallCompleted={() => {
+            // Refresh the Call History query so the just-ended call
+            // shows up without needing a manual drawer refresh.
+            qc.invalidateQueries({ queryKey: ['leads', 'calls', id] });
+          }}
+        />
+      )}
     </>
   );
 }
