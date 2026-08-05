@@ -35,7 +35,9 @@
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
-  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+  # microphone=(self) — the Telnyx WebRTC SDK needs mic access from the SPA's
+  # own origin for click-to-call. Camera + geolocation stay disabled.
+  Header always set Permissions-Policy "geolocation=(), microphone=(self), camera=()"
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
   # Content-Security-Policy — demo branch variant. The connect-src is scoped
   # to the demo API (apidemo.smartaesthetics.pk) so the SPA can't be tricked

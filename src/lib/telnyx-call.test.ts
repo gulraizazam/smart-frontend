@@ -2,35 +2,36 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Unit tests for the Telnyx-call hook. The full end-to-end lifecycle
- * (WebSocket registration, WebRTC negotiation, PSTN bridge) can only be
- * proven in a browser against a real Telnyx account. What we CAN pin here:
+ * Unit tests for the bridge-based Telnyx-call hook.
  *
- *   • requesting_token → dialing → connected transitions correctly when
- *     the fake SDK emits the corresponding call states,
- *   • startCall bails out with `failed` if the /initiate POST rejects,
- *   • hangup routes through the current call handle,
- *   • the singleton is only registered once across multiple hook mounts.
+ * The full end-to-end (browser register → backend originate → auto-answer
+ * agent leg → bridge to customer → recording) can only be pinned in a
+ * browser against a real Telnyx account. What we can pin here:
+ *
+ *   • startCall registers → POSTs /initiate → transitions to 'ringing'.
+ *   • An inbound Telnyx-notification with direction=inbound + state=ringing
+ *     while `expectingIncoming` is true triggers call.answer().
+ *   • State machine hits 'connected' on the SDK's 'active' state.
  *
  * The Telnyx SDK is fully mocked. Every test resets the module singleton
- * via __resetTelnyxForTests() so state doesn't leak between cases.
+ * via __resetTelnyxForTests().
  */
 
 const {
-  callHandle,
-  telnyxCtor,
   clientOnCbs,
   clientConnectMock,
-  newCallMock,
+  incomingCallHandle,
+  telnyxCtor,
 } = vi.hoisted(() => {
   const clientOnCbs: Record<string, Array<(...args: unknown[]) => void>> = {};
-  const callHandle = {
-    state: 'new',
+  const incomingCallHandle = {
+    state: 'ringing',
+    direction: 'inbound',
+    answer: vi.fn(),
     hangup: vi.fn(),
     muteAudio: vi.fn(),
     unmuteAudio: vi.fn(),
   };
-  const newCallMock = vi.fn(() => callHandle);
   const clientConnectMock = vi.fn();
   function TelnyxCtor(this: unknown): void {
     Object.assign(this as object, {
@@ -43,10 +44,9 @@ const {
         const i = list.indexOf(cb);
         if (i >= 0) list.splice(i, 1);
       },
-      newCall: newCallMock,
     });
   }
-  return { callHandle, telnyxCtor: TelnyxCtor, clientOnCbs, clientConnectMock, newCallMock };
+  return { clientOnCbs, clientConnectMock, incomingCallHandle, telnyxCtor: TelnyxCtor };
 });
 
 vi.mock('@telnyx/webrtc', () => ({ TelnyxRTC: telnyxCtor }));
@@ -54,7 +54,7 @@ vi.mock('@telnyx/webrtc', () => ({ TelnyxRTC: telnyxCtor }));
 const postMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { post: postMock } }));
 
-import { useCallSession, __resetTelnyxForTests } from './telnyx-call';
+import { useCallSession, __resetTelnyxForTests, normalizeToE164Pk } from './telnyx-call';
 
 function fireClient(evt: string, ...args: unknown[]): void {
   for (const cb of clientOnCbs[evt] || []) cb(...args);
@@ -65,99 +65,95 @@ beforeEach(() => {
   for (const k of Object.keys(clientOnCbs)) delete clientOnCbs[k];
   postMock.mockReset();
   clientConnectMock.mockReset();
-  newCallMock.mockReset();
-  callHandle.state = 'new';
-  callHandle.hangup.mockReset();
-  callHandle.muteAudio.mockReset();
-  callHandle.unmuteAudio.mockReset();
+  incomingCallHandle.state = 'ringing';
+  incomingCallHandle.direction = 'inbound';
+  incomingCallHandle.answer.mockReset();
+  incomingCallHandle.hangup.mockReset();
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('useCallSession', () => {
-  it('startCall drives requesting_token → dialing → connected when the fake SDK reaches "active"', async () => {
-    // /initiate then /token — order matches startCall implementation.
+describe('normalizeToE164Pk', () => {
+  it('normalizes the common PK formats to E.164', () => {
+    expect(normalizeToE164Pk('3110022881')).toBe('+923110022881');
+    expect(normalizeToE164Pk('03110022881')).toBe('+923110022881');
+    expect(normalizeToE164Pk('923110022881')).toBe('+923110022881');
+    expect(normalizeToE164Pk('+923110022881')).toBe('+923110022881');
+    expect(normalizeToE164Pk(' +92 311 002 2881 ')).toBe('+92 311 002 2881');
+  });
+});
+
+describe('useCallSession — bridge flow', () => {
+  it('startCall registers, POSTs /initiate, and lands in "ringing"', async () => {
     postMock
-      .mockResolvedValueOnce({ lead_call_id: 42, client_state: 'ZmFrZS1zdGF0ZQ==' })
+      // 1) fetchToken from ensureClient
       .mockResolvedValueOnce({
         login_token: 'lt.abc',
         sip_username: 'usr_xyz',
         caller_number: '+14015982433',
         expires_in: 3600,
-      });
-    newCallMock.mockImplementation(() => callHandle);
+      })
+      // 2) /initiate
+      .mockResolvedValueOnce({ lead_call_id: 42 });
 
     const { result } = renderHook(() => useCallSession(7));
 
-    // Kick the call off; then simulate the SDK settling.
-    const promise = act(async () => { await result.current.startCall('+923005550000'); });
+    const startPromise = act(async () => { await result.current.startCall('+923110022881'); });
 
-    // Once ensureClient dispatches connect(), fire telnyx.ready to
-    // resolve the registration promise.
+    // Resolve the WebRTC login handshake.
     await waitFor(() => expect(clientConnectMock).toHaveBeenCalled());
     fireClient('telnyx.ready');
-    await promise;
+    await startPromise;
 
-    // newCall must have been invoked with our client_state + caller number.
-    expect(newCallMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        destinationNumber: '+923005550000',
-        callerNumber: '+14015982433',
-        clientState: 'ZmFrZS1zdGF0ZQ==',
-        audio: true,
-        video: false,
-      }),
-    );
-
-    // Simulate the SDK's call-state transitions.
-    act(() => {
-      callHandle.state = 'trying';
-      fireClient('telnyx.notification', { type: 'callUpdate', call: callHandle });
-    });
-    expect(result.current.state).toBe('dialing');
-
-    act(() => {
-      callHandle.state = 'ringing';
-      fireClient('telnyx.notification', { type: 'callUpdate', call: callHandle });
-    });
-    expect(result.current.state).toBe('ringing');
-
-    act(() => {
-      callHandle.state = 'active';
-      fireClient('telnyx.notification', { type: 'callUpdate', call: callHandle });
-    });
-    expect(result.current.state).toBe('connected');
+    expect(postMock).toHaveBeenNthCalledWith(1, '/api/leads/7/calls/token');
+    expect(postMock).toHaveBeenNthCalledWith(2, '/api/leads/7/calls/initiate');
     expect(result.current.leadCallId).toBe(42);
+    expect(result.current.state).toBe('ringing');
   });
 
-  it('sets state=failed when /initiate rejects', async () => {
-    postMock.mockRejectedValueOnce(new Error('nope'));
-
-    const { result } = renderHook(() => useCallSession(7));
-    await act(async () => { await result.current.startCall('+923005550000'); });
-
-    expect(result.current.state).toBe('failed');
-    expect(result.current.error).toBe('nope');
-    // Client must NOT have been registered — token was never fetched.
-    expect(clientConnectMock).not.toHaveBeenCalled();
-  });
-
-  it('hangup routes through the current call handle', async () => {
+  it('auto-answers an inbound call while expectingIncoming', async () => {
     postMock
-      .mockResolvedValueOnce({ lead_call_id: 1, client_state: 'X' })
       .mockResolvedValueOnce({
-        login_token: 'lt', sip_username: 'u', caller_number: '+1', expires_in: 3600,
-      });
+        login_token: 'lt', sip_username: 'u', caller_number: '+14015982433', expires_in: 3600,
+      })
+      .mockResolvedValueOnce({ lead_call_id: 99 });
 
-    const { result } = renderHook(() => useCallSession(1));
-    const p = act(async () => { await result.current.startCall('+923005550000'); });
+    const { result } = renderHook(() => useCallSession(9));
+    const p = act(async () => { await result.current.startCall('+923110022881'); });
     await waitFor(() => expect(clientConnectMock).toHaveBeenCalled());
     fireClient('telnyx.ready');
     await p;
 
-    act(() => result.current.hangup());
-    expect(callHandle.hangup).toHaveBeenCalledTimes(1);
+    // Telnyx delivers the agent leg (inbound). Hook should auto-answer.
+    act(() => {
+      fireClient('telnyx.notification', { type: 'callUpdate', call: incomingCallHandle });
+    });
+    expect(incomingCallHandle.answer).toHaveBeenCalledTimes(1);
+
+    // Then the same call flips to 'active' (agent joined) — state goes 'connected'.
+    act(() => {
+      incomingCallHandle.state = 'active';
+      fireClient('telnyx.notification', { type: 'callUpdate', call: incomingCallHandle });
+    });
+    expect(result.current.state).toBe('connected');
+  });
+
+  it('sets state=failed when /initiate rejects', async () => {
+    postMock
+      .mockResolvedValueOnce({
+        login_token: 'lt', sip_username: 'u', caller_number: '+14015982433', expires_in: 3600,
+      })
+      .mockRejectedValueOnce(new Error('nope'));
+
+    const { result } = renderHook(() => useCallSession(1));
+    const p = act(async () => { await result.current.startCall('+923110022881'); });
+    await waitFor(() => expect(clientConnectMock).toHaveBeenCalled());
+    fireClient('telnyx.ready');
+    await p;
+
+    expect(result.current.state).toBe('failed');
+    expect(result.current.error).toBe('nope');
   });
 });

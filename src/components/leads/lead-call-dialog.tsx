@@ -74,7 +74,7 @@ export function LeadCallDialog({
   // (`ended`/`failed`) closing is fine as-is.
   const handleOpenChange = (next: boolean): void => {
     if (!next) {
-      if (session.state === 'connected' || session.state === 'ringing' || session.state === 'dialing') {
+      if (session.state === 'connected' || session.state === 'ringing' || session.state === 'initiating') {
         session.hangup();
       }
       onCallCompleted?.();
@@ -117,17 +117,15 @@ export function LeadCallDialog({
 
         {/* Body: live status + controls, or post-call outcome form. */}
         <div className="px-5 pb-4">
-          {(session.state === 'requesting_token' || session.state === 'registering') && (
+          {(session.state === 'initiating' || session.state === 'registering') && (
             <div className="mt-3 flex items-center gap-2 text-13 text-fg-muted">
               <Loader2 className="size-4 animate-spin" />
               <span>Connecting to voice service…</span>
             </div>
           )}
 
-          {(session.state === 'dialing' || session.state === 'ringing') && (
-            <div className="mt-3 text-13 text-fg-muted">
-              {session.state === 'dialing' ? 'Dialing…' : 'Ringing…'}
-            </div>
+          {session.state === 'ringing' && (
+            <div className="mt-3 text-13 text-fg-muted">Ringing…</div>
           )}
 
           {session.state === 'connected' && (
@@ -223,11 +221,9 @@ export function LeadCallDialog({
 
 function callTitle(state: CallState, leadName: string): string {
   switch (state) {
-    case 'requesting_token':
+    case 'initiating':
     case 'registering':
       return `Preparing to call ${leadName}`;
-    case 'dialing':
-      return `Calling ${leadName}`;
     case 'ringing':
       return `Ringing ${leadName}`;
     case 'connected':

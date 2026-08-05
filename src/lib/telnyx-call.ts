@@ -1,21 +1,29 @@
 /**
  * Telnyx WebRTC wrapper for the leads-screen click-to-call feature.
  *
- * Ownership model:
- *   • ONE global TelnyxRTC client per browser session. The SDK maintains
- *     a WebRTC/WebSocket registration to `wss://*.telnyx.com`;
- *     re-registering per dial would be wasteful (Telnyx throttles) and
- *     buggy (torn-down sockets race with new calls).
- *   • The client logs in with a per-user login_token the backend mints via
- *     POST /api/leads/{id}/calls/token. Token TTL is 1h; we re-fetch on
- *     `telnyx.error` (login failure) or when the SPA notices a stale token.
- *   • Each call is placed through `startCall(phoneE164)` which:
- *     (1) writes the lead_calls intent row via /calls/initiate and receives
- *         a base64 client_state carrying the row id,
- *     (2) attaches that client_state to the newCall() so every Telnyx
- *         webhook can join back to the row,
- *     (3) invokes client.newCall() with the customer number and our
- *         PK caller-id.
+ * Architecture — bridge-based (rewritten 2026-08-05):
+ *
+ *   Direct-dial from the browser via Credential Connection routes outbound
+ *   PSTN legs through a Telnyx edge that Pakistan carriers reject with
+ *   UNALLOCATED_NUMBER / USER_BUSY. The fix is architectural: the BACKEND
+ *   originates both legs via the Call Control App (proven to reach PK),
+ *   then bridges them once both answer.
+ *
+ *   Browser role in the new flow:
+ *     1. Register once via WebRTC using a login_token minted from the
+ *        agent's telephony credential (Credential Connection). Registration
+ *        stays put across drawer opens.
+ *     2. On Call click, POST /api/leads/{id}/calls/initiate — the backend
+ *        does everything: originates the PSTN leg to the customer AND the
+ *        SIP leg to *this browser's* SIP URI.
+ *     3. The SDK receives an incoming SIP INVITE (the agent leg the backend
+ *        just originated). We auto-answer it. The browser is now on the
+ *        call, waiting for the customer to answer.
+ *     4. When the customer picks up, the backend issues a bridge command
+ *        via webhook. Audio starts flowing. UI flips to `connected`.
+ *
+ *   The browser never calls `client.newCall({destinationNumber})` any more —
+ *   it only handles the incoming leg the backend originated.
  *
  * The `useCallSession` hook is a thin React shell over the singleton — it
  * subscribes to SDK events, mirrors them into a state machine the dialog
@@ -34,10 +42,12 @@ import { api } from '@/lib/api';
 
 export type CallState =
   | 'idle'
-  | 'requesting_token'
   | 'registering'
   | 'ready'
-  | 'dialing'
+  // 'initiating' = /initiate POST in-flight; backend hasn't fired the origination yet.
+  | 'initiating'
+  // 'ringing' = backend has originated; we're waiting for the incoming leg OR
+  //             the leg is on the wire and the far side hasn't picked up yet.
   | 'ringing'
   | 'connected'
   | 'ended'
@@ -54,7 +64,7 @@ export interface CallSessionApi {
   leadCallId: number | null;
   /** `true` if the mic is currently muted. */
   isMuted: boolean;
-  /** Begin an outbound call to the given number. Idempotent while a call is active. */
+  /** Begin an outbound call. Idempotent while a call is active. */
   startCall(phoneE164: string): Promise<void>;
   /** Toggle mute. No-op unless `state === 'connected'`. */
   toggleMute(): void;
@@ -73,25 +83,41 @@ interface TokenPayload {
 
 interface InitiatePayload {
   lead_call_id: number;
-  client_state: string;
+}
+
+/** Coerce a lead phone in any local format into E.164 (PK). Kept exported for tests. */
+export function normalizeToE164Pk(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed === '') return trimmed;
+  if (trimmed.startsWith('+')) return trimmed;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits === '') return trimmed;
+  if (digits.startsWith('92') && digits.length >= 11 && digits.length <= 13) {
+    return '+' + digits;
+  }
+  if (digits.startsWith('0') && digits.length === 11) {
+    return '+92' + digits.slice(1);
+  }
+  if (digits.length === 10 && digits.startsWith('3')) {
+    return '+92' + digits;
+  }
+  return '+' + digits;
 }
 
 /**
- * Minimal shape of the Call object the SDK returns from newCall(). We only
- * touch the handful of methods we actually use; the SDK's full Call type
- * pulls in a large graph we don't need.
+ * Minimal shape of the Call object the SDK exposes. Includes `answer()` for
+ * the incoming-leg auto-accept path and `direction` so we can tell inbound
+ * (Telnyx dialing us) from outbound (we dialed something).
  */
 interface CallHandle {
   state: string;
+  direction?: string;
   hangup(): void;
+  answer(): void;
   muteAudio(): void;
   unmuteAudio(): void;
 }
 
-/**
- * Shape of the notification object the SDK emits on client.on('telnyx.notification', ...).
- * `type` is usually 'callUpdate'; `call` mirrors the CallHandle for the leg that changed.
- */
 interface TelnyxNotification {
   type: string;
   call?: CallHandle & { cause?: string; causeCode?: number };
@@ -104,25 +130,13 @@ interface TelnyxNotification {
 let singleton: TelnyxRTC | null = null;
 let singletonReady = false;
 let registerPromise: Promise<void> | null = null;
-let cachedCallerNumber: string | null = null;
 
-/**
- * Test-only. Drops the singleton so a fresh registration happens on
- * the next ensureClient(). Not for production use — the whole point
- * of the singleton is to survive across drawer opens.
- */
 export function __resetTelnyxForTests(): void {
   singleton = null;
   singletonReady = false;
   registerPromise = null;
-  cachedCallerNumber = null;
 }
 
-/**
- * Boot the singleton client and register with the current user's login_token.
- * Deduplicates concurrent callers — every call to `ensureClient` during an
- * in-flight registration returns the same promise.
- */
 async function ensureClient(leadIdForTokenScope: number | string): Promise<TelnyxRTC> {
   if (singleton && singletonReady) {
     return singleton;
@@ -135,14 +149,13 @@ async function ensureClient(leadIdForTokenScope: number | string): Promise<Telny
 
   registerPromise = (async () => {
     const token = await fetchToken(leadIdForTokenScope);
-    cachedCallerNumber = token.caller_number;
-
+    // caller_number now flows via the backend .env, not this cache — the
+    // backend uses it directly when originating both legs.
     const client = new TelnyxRTC({
       login_token: token.login_token,
     });
     singleton = client;
 
-    // Wait for `telnyx.ready` / `telnyx.error` before returning.
     await new Promise<void>((resolve, reject) => {
       let settled = false;
       const onReady = (): void => {
@@ -182,13 +195,6 @@ async function fetchToken(leadIdForScope: number | string): Promise<TokenPayload
 // Hook
 // ---------------------------------------------------------------------------
 
-/**
- * React hook powering the in-drawer call dialog.
- *
- * Lifecycle: idempotent — safe to mount/unmount across drawer opens.
- * Ends any in-flight call on unmount so a mistaken drawer close doesn't
- * leave a zombie call in the tab.
- */
 export function useCallSession(leadId: number | string): CallSessionApi {
   const [state, setState] = useState<CallState>('idle');
   const [durationSec, setDurationSec] = useState(0);
@@ -199,6 +205,11 @@ export function useCallSession(leadId: number | string): CallSessionApi {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const currentCallRef = useRef<CallHandle | null>(null);
   const notifyHandlerRef = useRef<((n: TelnyxNotification) => void) | null>(null);
+  // `expectingIncoming` guards the auto-answer: without it, ANY inbound
+  // Verto INVITE (e.g. from a stray test call to the same SIP username)
+  // would be answered. Flipped to true when startCall's /initiate resolves,
+  // reset to false as soon as we auto-answer or the call ends.
+  const expectingIncomingRef = useRef(false);
 
   const stopTimer = useCallback(() => {
     if (timerRef.current) {
@@ -209,7 +220,6 @@ export function useCallSession(leadId: number | string): CallSessionApi {
 
   const detachNotifyHandler = useCallback(() => {
     if (singleton && notifyHandlerRef.current) {
-      // TelnyxRTC's client.off signature matches on-callback pair.
       (singleton as unknown as { off(evt: string, cb: unknown): void })
         .off('telnyx.notification', notifyHandlerRef.current);
     }
@@ -219,18 +229,29 @@ export function useCallSession(leadId: number | string): CallSessionApi {
   const handleNotification = useCallback((notif: TelnyxNotification): void => {
     if (notif.type !== 'callUpdate' || !notif.call) return;
     const callState = notif.call.state;
+    const direction = notif.call.direction;
 
-    // Telnyx call state machine (Verto stack under the hood):
-    //   new → trying/requesting → ringing → answering → active → hangup → destroy
-    // Also possible: recovering (transient), held, purge.
+    // Auto-answer the agent leg the backend just originated to us. Only
+    // if we're expecting it — belt-and-braces so a stray incoming call
+    // during idle state doesn't get picked up.
+    if (
+      direction === 'inbound'
+      && (callState === 'ringing' || callState === 'trying' || callState === 'new')
+      && expectingIncomingRef.current
+    ) {
+      currentCallRef.current = notif.call;
+      try { notif.call.answer(); } catch { /* SDK may throw if leg already gone */ }
+      expectingIncomingRef.current = false;
+      return;
+    }
+
     switch (callState) {
       case 'trying':
       case 'requesting':
       case 'new':
-        setState('dialing');
-        return;
       case 'ringing':
       case 'early':
+        // We're waiting for the customer's PSTN leg — surface ringing.
         setState('ringing');
         return;
       case 'active':
@@ -251,8 +272,7 @@ export function useCallSession(leadId: number | string): CallSessionApi {
         stopTimer();
         currentCallRef.current = null;
         answeredAtRef.current = null;
-        // Cause is only present on hangup — presence of it AND
-        // never having reached `active` means the far end never picked up.
+        expectingIncomingRef.current = false;
         const causeText = typeof notif.call.cause === 'string' ? notif.call.cause : '';
         if (durationSec === 0 && causeText && causeText !== 'NORMAL_CLEARING') {
           setError(`Call ${causeText.replaceAll('_', ' ').toLowerCase()}`);
@@ -263,17 +283,15 @@ export function useCallSession(leadId: number | string): CallSessionApi {
         return;
       }
       default:
-        // Ignore held/recovering/etc — no dialog state matches them.
         return;
     }
   }, [durationSec, stopTimer]);
 
-  // Cleanup on unmount — hang up any live call, detach listeners.
   useEffect(() => {
     return () => {
       if (
         currentCallRef.current
-        && (state === 'ringing' || state === 'connected' || state === 'dialing')
+        && (state === 'ringing' || state === 'connected')
       ) {
         try { currentCallRef.current.hangup(); } catch { /* best-effort */ }
       }
@@ -284,58 +302,56 @@ export function useCallSession(leadId: number | string): CallSessionApi {
   }, []);
 
   const startCall = useCallback(async (phoneE164: string) => {
+    // phoneE164 param kept for API compat with the old direct-dial path,
+    // but the backend re-normalizes and dials — we don't send the number
+    // over the wire, the server pulls it from the lead row itself.
+    void phoneE164;
     setError(null);
-    setState('requesting_token');
 
-    let intent: InitiatePayload;
-    try {
-      intent = await api.post<InitiatePayload>(`/api/leads/${leadId}/calls/initiate`);
-    } catch (e) {
-      setError((e as Error).message || 'Failed to initiate call.');
-      setState('failed');
-      return;
-    }
-    setLeadCallId(intent.lead_call_id);
-
+    // 1. Make sure the SDK is registered — the backend needs a live SIP
+    //    endpoint to originate the agent leg to. If we're not registered
+    //    yet, the agent leg fails and Telnyx returns "no such endpoint".
     setState('registering');
-    let client: TelnyxRTC;
     try {
-      client = await ensureClient(leadId);
+      await ensureClient(leadId);
     } catch (e) {
       setError((e as Error).message || 'Failed to connect to voice service.');
       setState('failed');
       return;
     }
 
-    // Attach the notification handler once per session — but stash the
-    // reference so cleanup can detach the exact same closure.
+    const client = singleton;
+    if (!client) {
+      setError('Voice service not ready.');
+      setState('failed');
+      return;
+    }
+
+    // Attach the notification handler once — closure captures whatever the
+    // latest handleNotification is (React re-creates it every render, but
+    // we only bind the first one; state updates still flow via setState).
     if (!notifyHandlerRef.current) {
       notifyHandlerRef.current = handleNotification;
       client.on('telnyx.notification', notifyHandlerRef.current);
     }
 
-    setState('dialing');
-    if (!cachedCallerNumber) {
-      setError('Caller number not configured on the server.');
+    // 2. Set the auto-answer guard BEFORE POSTing /initiate — the backend
+    //    origination happens synchronously in the same request, and the
+    //    incoming INVITE can arrive before initiate's response resolves.
+    expectingIncomingRef.current = true;
+
+    setState('initiating');
+    let intent: InitiatePayload;
+    try {
+      intent = await api.post<InitiatePayload>(`/api/leads/${leadId}/calls/initiate`);
+    } catch (e) {
+      expectingIncomingRef.current = false;
+      setError((e as Error).message || 'Failed to initiate call.');
       setState('failed');
       return;
     }
-
-    try {
-      const call = client.newCall({
-        destinationNumber: phoneE164,
-        callerNumber: cachedCallerNumber,
-        // Telnyx echoes clientState on every subsequent webhook — this is
-        // the ONLY join key back to our lead_calls row.
-        clientState: intent.client_state,
-        audio: true,
-        video: false,
-      }) as unknown as CallHandle;
-      currentCallRef.current = call;
-    } catch (e) {
-      setError((e as Error).message || 'Telnyx SDK refused the call.');
-      setState('failed');
-    }
+    setLeadCallId(intent.lead_call_id);
+    setState('ringing');
   }, [handleNotification, leadId]);
 
   const toggleMute = useCallback(() => {
@@ -366,6 +382,7 @@ export function useCallSession(leadId: number | string): CallSessionApi {
     setIsMuted(false);
     answeredAtRef.current = null;
     currentCallRef.current = null;
+    expectingIncomingRef.current = false;
   }, [detachNotifyHandler, stopTimer]);
 
   return useMemo<CallSessionApi>(
