@@ -132,7 +132,7 @@ const HERO_TONE_STYLES = {
     // as muddy brown on the dark theme). The amber identity is carried by the
     // solid tile below.
     bg: 'bg-gradient-to-br from-white/[0.06] to-white/[0.02]',
-    tile: 'bg-accent-cyan text-brand-navy',
+    tile: 'bg-accent-cyan text-white',
   },
   danger: {
     bg: 'bg-gradient-to-br from-danger-soft to-danger/5',

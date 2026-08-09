@@ -625,7 +625,7 @@ function LocationMultiSelect({
                 className={cn(
                   'flex size-4 shrink-0 items-center justify-center rounded border',
                   checked
-                    ? 'border-accent-cyan bg-accent-cyan text-brand-navy'
+                    ? 'border-accent-cyan bg-accent-cyan text-white'
                     : 'border-hairline bg-elevated',
                 )}
               >
@@ -747,7 +747,7 @@ function AvatarUploader({
             {shownUrl ? (
               <img src={shownUrl} alt="" className="size-full rounded-full object-cover" />
             ) : (
-              <AvatarFallback className="text-xl font-semibold bg-gradient-to-br from-accent-cyan to-brand-blue text-brand-navy">
+              <AvatarFallback className="text-xl font-semibold bg-gradient-to-br from-accent-cyan to-brand-blue text-white">
                 {initials(name)}
               </AvatarFallback>
             )}

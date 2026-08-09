@@ -547,7 +547,7 @@ function SingleDateEditor({
               type="button"
               disabled={!local}
               onClick={() => onApply(local)}
-              className="rounded-md bg-accent-cyan px-3 py-1.5 text-12p5 font-medium text-brand-navy transition-colors hover:bg-accent-cyan-hover disabled:opacity-50 disabled:pointer-events-none"
+              className="rounded-md bg-accent-cyan px-3 py-1.5 text-12p5 font-medium text-white transition-colors hover:bg-accent-cyan-hover disabled:opacity-50 disabled:pointer-events-none"
             >
               Apply
             </button>

@@ -64,7 +64,7 @@ export function TextFilterEditor({
           <button
             type="button"
             onClick={commit}
-            className="rounded-md bg-accent-cyan px-3 py-1.5 text-12p5 font-medium text-brand-navy transition-colors hover:bg-accent-cyan-hover"
+            className="rounded-md bg-accent-cyan px-3 py-1.5 text-12p5 font-medium text-white transition-colors hover:bg-accent-cyan-hover"
           >
             Apply
           </button>

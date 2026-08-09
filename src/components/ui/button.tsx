@@ -33,7 +33,7 @@ const buttonVariants = cva(
         ].join(' '),
         ghost: 'text-fg hover:bg-surface',
         accent: [
-          'bg-gradient-to-b from-accent-cyan to-accent-cyan-hover text-brand-navy',
+          'bg-gradient-to-b from-accent-cyan to-accent-cyan-hover text-white',
           'shadow-[inset_0_1px_0_rgb(255_255_255/0.30),0_1px_2px_rgb(255_182_0/0.30),0_3px_8px_-2px_rgb(255_182_0/0.40)]',
           'hover:brightness-[1.05] active:translate-y-px',
         ].join(' '),
@@ -42,7 +42,7 @@ const buttonVariants = cva(
           'shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_1px_2px_rgb(239_68_68/0.25)]',
           'hover:brightness-[1.03] active:translate-y-px',
         ].join(' '),
-        link: 'text-brand-navy underline-offset-4 hover:underline hover:text-accent-cyan-hover',
+        link: 'text-accent-cyan underline-offset-4 hover:underline hover:text-accent-cyan-hover',
       },
       size: {
         sm: 'h-8 px-3 text-13 rounded-lg [&_svg]:size-3.5',
