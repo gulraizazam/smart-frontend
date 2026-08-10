@@ -1,6 +1,7 @@
 import { DASHBOARD_PERMS } from '@/lib/management-dashboard/permissions';
 import { KpiCardsRowPanel } from '../panels/kpi-cards-row-panel';
-import { CentreWiseSalesPanel, CentreWiseConversionPanel } from '../panels/centre-wise-panels';
+import { CentreWiseSalesPanel } from '../panels/centre-wise-panels';
+import { DoctorConversionByCentrePanel } from '../panels/doctor-conversion-by-centre-panel';
 import { CashFlowSnapshotPanel } from '../panels/cash-flow-snapshot-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
 import { ClientRetentionRatePanel } from '../panels/client-retention-rate-panel';
@@ -46,17 +47,12 @@ export function OverviewSection() {
         <KpiCardsRowPanel />
       </Gated>
 
-      {/* Row 2 — Centre-wise breakdowns.
-          Sales and Conversion are two independent slots so the user can
-          scan them side by side; GenderRevenue rides along as the third
-          column (compact composition chart). All three feed off the same
-          md/branches or md/overview queries React Query dedupes. */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      {/* Row 2 — Centre-wise Sales alongside Gender Revenue composition.
+          Centre-wise Conversion moved to the bottom of the tab (with its
+          own centre picker + doctor bar chart — see the last row below). */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Gated gate={P.salesMomentum}>
           <LazyMount className="min-h-[320px]"><CentreWiseSalesPanel /></LazyMount>
-        </Gated>
-        <Gated gate={P.salesMomentum}>
-          <LazyMount className="min-h-[320px]"><CentreWiseConversionPanel /></LazyMount>
         </Gated>
         <Gated gate={P.genderRevenue}>
           <LazyMount className="min-h-[320px]"><GenderRevenuePanel /></LazyMount>
@@ -84,6 +80,13 @@ export function OverviewSection() {
         <Gated gate={P.cashFlow}><LazyMount className="min-h-[360px]"><CashFlowSnapshotPanel /></LazyMount></Gated>
         <Gated gate={P.arrivalRate}><LazyMount className="min-h-[360px]"><ArrivalRatePanel /></LazyMount></Gated>
       </div>
+
+      {/* Bottom row (full-width): Centre-wise Conversion with its own
+          centre picker + per-doctor bar chart. Bars need horizontal room
+          so this sits alone. Same gate as the other centre-wise panels. */}
+      <Gated gate={P.salesMomentum}>
+        <LazyMount className="min-h-[320px]"><DoctorConversionByCentrePanel /></LazyMount>
+      </Gated>
     </div>
   );
 }

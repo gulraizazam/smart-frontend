@@ -4,14 +4,15 @@ import { MdPanel } from '../shared/panel';
 import { SalesByCentreSection } from './branch-leaderboard-panel';
 
 /**
- * Centre-wise Sales / Centre-wise Conversion — two dashboard panels that
- * both wrap the existing `SalesByCentreSection` with a fixed metric so the
- * dashboard shows both views side by side (previously they were a pill
- * toggle inside the Stats panel; 2026-08-10 broken out per product ask).
+ * Centre-wise Sales — thin MdPanel wrapper around SalesByCentreSection
+ * with `lockedMetric` set to `net_revenue`, so the section renders as a
+ * ranked branch list by revenue only (no pill toggle).
  *
- * Each panel provides its own MdPanel title so the section renders header-
- * less (`hideHeader`). React Query dedupes the two `md/branches` calls to
- * one request (same query key inside the section).
+ * A companion CentreWiseConversionPanel briefly lived here (2026-08-10)
+ * but was replaced by DoctorConversionByCentrePanel at the bottom of the
+ * Overview tab — a per-doctor bar chart with its own centre picker. If
+ * you need a per-branch conversion list back, re-add a second wrapper
+ * with `lockedMetric="conversion_rate"`.
  */
 
 export function CentreWiseSalesPanel() {
@@ -23,19 +24,6 @@ export function CentreWiseSalesPanel() {
       inlineSubtitle
     >
       <SalesByCentreSection lockedMetric="net_revenue" hideHeader />
-    </MdPanel>
-  );
-}
-
-export function CentreWiseConversionPanel() {
-  const { state } = useManagementFilters();
-  return (
-    <MdPanel
-      title="Centre-wise Conversion"
-      subtitle={<span className="font-medium">{periodLabel(state.from, state.to)}</span>}
-      inlineSubtitle
-    >
-      <SalesByCentreSection lockedMetric="conversion_rate" hideHeader />
     </MdPanel>
   );
 }
