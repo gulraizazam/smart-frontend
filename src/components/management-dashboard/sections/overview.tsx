@@ -1,12 +1,8 @@
 import { DASHBOARD_PERMS } from '@/lib/management-dashboard/permissions';
-import { ReservedSlot } from '../shared/reserved-slot';
-import { StatsPanel } from '../panels/stats-panel';
-import { RevenueHeroPanel } from '../panels/revenue-hero-panel';
-import { TodayActivitiesPanel } from '../panels/today-activities-panel';
+import { KpiCardsRowPanel } from '../panels/kpi-cards-row-panel';
+import { CentreWiseSalesPanel, CentreWiseConversionPanel } from '../panels/centre-wise-panels';
 import { CashFlowSnapshotPanel } from '../panels/cash-flow-snapshot-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
-import { SalesMomentumPanel } from '../panels/sales-momentum-panel';
-import { AvgValuesPanel } from '../panels/avg-values-panel';
 import { NewReturningPanel } from '../panels/new-returning-panel';
 import { ClientRetentionRatePanel } from '../panels/client-retention-rate-panel';
 import { AtRiskOverviewPanel } from '../panels/at-risk-overview-panel';
@@ -18,39 +14,55 @@ import { ArrivalRatePanel } from '../panels/arrival-rate-panel';
 import { Gated } from '../shared/gated';
 import { LazyMount } from '@/components/ui/lazy-mount';
 
+// HIDDEN/REMOVED 2026-08-10 (dashboard rework, user directive):
+//   - StatsPanel — its 4 tiles moved into KpiCardsRowPanel (Row 1) and its
+//     nested Sales-by-Centre list moved into CentreWiseSalesPanel (Row 2).
+//     The component itself is still exported for the FDM tab.
+//   - TodayActivitiesPanel — hidden per product ask.
+//   - RevenueHeroPanel — obsolete now that Revenue is one of the 4 big KPI
+//     cards. File deleted; import removed.
+//   - SalesMomentumPanel — removed per product ask.
+//   - AvgValuesPanel — removed per product ask.
+// Un-hide any of the above by re-importing and re-inserting in a grid slot.
+
 const P = DASHBOARD_PERMS.overview;
 
 /**
  * Overview section. Each panel is wrapped in a `<Gated>` permission
  * check so the user only sees panels they're explicitly granted access
- * to. The grid layout fills any gaps — a paired row with one hidden
- * side renders as a single-column row naturally.
+ * to. The grid layout fills gaps naturally when a slot is hidden.
  *
- * Rows 1–2 (Stats + KPI strip) mount eagerly — they're above the fold.
- * Rows 3–7 are wrapped in `<LazyMount>` *inside* `<Gated>` so they (and the
- * API calls inside them) only fetch once the user scrolls them near the
- * viewport. Row 3 (Retention + At-Risk) is deferred too: At-Risk is the
- * dashboard's heaviest endpoint (~46 queries), so it must not block the
- * initial paint. Keeping LazyMount inside Gated means a permission-hidden
- * panel reserves no placeholder space.
+ * Row 1 (KPI cards) mounts eagerly — above the fold.
+ * Rows 2+ wrap in `<LazyMount>` inside `<Gated>` so the API calls only
+ * fire once the user scrolls the panel into view. `LazyMount` inside
+ * `Gated` (rather than outside) means a permission-hidden panel reserves
+ * no placeholder space.
  */
 export function OverviewSection() {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.stats}><StatsPanel /></Gated>
-        <Gated gate={P.todayActivities}><TodayActivitiesPanel /></Gated>
-      </div>
+      {/* Row 1 — 4 big KPI cards (Sales · Revenue · Consultations · Treatments).
+          Shares the salesMomentum gate since the numbers come from the
+          same md/overview endpoint that Sales Momentum used to gate on. */}
+      <Gated gate={P.salesMomentum}>
+        <KpiCardsRowPanel />
+      </Gated>
 
-      {/* Row 2 — compact KPI strip. First slot is the indigo Revenue hero
-          (shares the salesMomentum gate + data query, so no extra request).
-          Falls back to the dashed placeholder for users without the gate so
-          the 4-column rhythm holds. */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Gated gate={P.salesMomentum} fallback={<ReservedSlot />}><RevenueHeroPanel /></Gated>
-        <Gated gate={P.genderRevenue}><GenderRevenuePanel /></Gated>
-        <Gated gate={P.salesMomentum}><SalesMomentumPanel /></Gated>
-        <Gated gate={P.avgValues}><AvgValuesPanel /></Gated>
+      {/* Row 2 — Centre-wise breakdowns.
+          Sales and Conversion are two independent slots so the user can
+          scan them side by side; GenderRevenue rides along as the third
+          column (compact composition chart). All three feed off the same
+          md/branches or md/overview queries React Query dedupes. */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <Gated gate={P.salesMomentum}>
+          <LazyMount className="min-h-[320px]"><CentreWiseSalesPanel /></LazyMount>
+        </Gated>
+        <Gated gate={P.salesMomentum}>
+          <LazyMount className="min-h-[320px]"><CentreWiseConversionPanel /></LazyMount>
+        </Gated>
+        <Gated gate={P.genderRevenue}>
+          <LazyMount className="min-h-[320px]"><GenderRevenuePanel /></LazyMount>
+        </Gated>
       </div>
 
       {/* Retention surface paired with the at-risk drill. */}
@@ -84,4 +96,3 @@ export function OverviewSection() {
     </div>
   );
 }
-
