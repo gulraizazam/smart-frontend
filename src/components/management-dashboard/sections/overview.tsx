@@ -6,7 +6,7 @@ import { CashFlowSnapshotPanel } from '../panels/cash-flow-snapshot-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
 import { UnattendedPaymentsPanel, OverdueTreatmentsPanel } from '../panels/patient-attention-panels';
 import { BranchFeedbackPanel } from '../panels/branch-feedback-panel';
-import { UtilizationPanel } from '../panels/utilization-panel';
+import { SalesByCategoryPanel } from '../panels/sales-by-category-panel';
 import { ArrivalRatePanel } from '../panels/arrival-rate-panel';
 import { Gated } from '../shared/gated';
 import { LazyMount } from '@/components/ui/lazy-mount';
@@ -26,6 +26,8 @@ import { LazyMount } from '@/components/ui/lazy-mount';
 //                                UnattendedPaymentsPanel)
 //   - AtRiskOverviewPanel      — 2026-08-10 (Row 3, replaced by
 //                                OverdueTreatmentsPanel)
+//   - UtilizationPanel         — 2026-08-10 (Row 4, replaced by
+//                                SalesByCategoryPanel)
 
 const P = DASHBOARD_PERMS.overview;
 
@@ -72,10 +74,13 @@ export function OverviewSection() {
         <Gated gate={P.atRisk}><LazyMount className="min-h-[360px]"><OverdueTreatmentsPanel /></LazyMount></Gated>
       </div>
 
-      {/* People-quality signals: branch feedback alongside practitioner utilization. */}
+      {/* Branch feedback paired with sales composition by service category.
+          Utilization panel retired 2026-08-10 — SalesByCategoryPanel keeps
+          the same P.utilization gate as a semantic drop-in so users who
+          could see the old card keep access to the new one. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Gated gate={P.branchFeedback}><LazyMount className="min-h-[360px]"><BranchFeedbackPanel /></LazyMount></Gated>
-        <Gated gate={P.utilization}><LazyMount className="min-h-[360px]"><UtilizationPanel /></LazyMount></Gated>
+        <Gated gate={P.utilization}><LazyMount className="min-h-[360px]"><SalesByCategoryPanel /></LazyMount></Gated>
       </div>
 
       {/* Financial rhythm paired with arrival rates.
