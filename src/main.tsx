@@ -63,7 +63,7 @@ const InvoicesPage = lazy(() => import('@/routes/invoices'));
 const SMSTemplatesPage = lazy(() => import('@/routes/sms-templates'));
 const PackagesPage = lazy(() => import('@/routes/packages'));
 const ConsultationsPage = lazy(() => import('@/routes/consultations'));
-const CashFlowIndexPage = lazy(() => import('@/routes/cashflow-index'));
+const CashflowHubPage = lazy(() => import('@/routes/cashflow-hub'));
 const CashFlowSettingsPage = lazy(() => import('@/routes/cashflow-settings'));
 const CashFlowExpensesPage = lazy(() => import('@/routes/cashflow-expenses'));
 const CashFlowMovementsPage = lazy(() => import('@/routes/cashflow-movements'));
@@ -252,7 +252,7 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
       { path: 'treatments', element: <TreatmentsPage /> },
       { path: 'scheduling-shifts', element: <SchedulingShiftsPage /> },
       { path: 'scheduling-shifts/repeating', element: <SchedulingShiftsRepeatingPage /> },
-      { path: 'cashflow', element: <CashFlowIndexPage /> },
+      { path: 'cashflow', element: <CashflowHubPage /> },
       { path: 'cashflow/settings', element: <CashFlowSettingsPage /> },
       { path: 'cashflow/payments', element: <CashFlowExpensesPage /> },
       // Legacy redirect — the route was renamed from /cashflow/expenses to

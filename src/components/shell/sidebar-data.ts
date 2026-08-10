@@ -133,6 +133,15 @@ export const NAV: NavItem[] = [
   },
 
   // ── CASH FLOW ─────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: the 5 individual cashflow leaves live at
+  // /cashflow/* (still wired in main.tsx for deep links / bookmarks). The
+  // sidebar now points at the hub page /cashflow which shows a card grid
+  // of every area the user can open. See routes/cashflow-hub.tsx.
+  //
+  // The single hub leaf uses an OR of every cashflow gate so the section
+  // stays visible if the user can open ANY cashflow area — the hub itself
+  // hides cards the user lacks access to. This matches the pre-hub
+  // behaviour: a user with no cashflow gates saw no Cash Flow section.
   {
     type: 'group',
     group: {
@@ -140,11 +149,22 @@ export const NAV: NavItem[] = [
       label: 'Cash Flow',
       icon: DollarSign,
       items: [
-        { label: 'Payments', to: '/cashflow/payments', icon: DollarSign, implemented: true, permission: ['cashflow.expense.view', 'cashflow.manage'] },
-        { label: 'Cash Movements', to: '/cashflow/movements', icon: DollarSign, implemented: true, permission: ['cashflow.transfer.view', 'cashflow.staff_advance.view', 'cashflow.manage'] },
-        { label: 'Vendors', to: '/cashflow/vendors', icon: Building2, implemented: true, permission: ['cashflow.vendor.view', 'cashflow.vendor.manage', 'cashflow.manage'] },
-        { label: 'Front Desk Cash', to: '/cashflow/fdm', icon: Wallet, implemented: true, permission: ['cashflow.fdm.view', 'cashflow.manage'] },
-        { label: 'Cash Flow Settings', to: '/cashflow/settings', icon: Settings, implemented: true, permission: 'cashflow.settings.manage' },
+        {
+          label: 'Cash Flow Hub',
+          to: '/cashflow',
+          icon: DollarSign,
+          implemented: true,
+          permission: [
+            'cashflow.expense.view',
+            'cashflow.transfer.view',
+            'cashflow.staff_advance.view',
+            'cashflow.vendor.view',
+            'cashflow.vendor.manage',
+            'cashflow.fdm.view',
+            'cashflow.manage',
+            'cashflow.settings.manage',
+          ],
+        },
       ],
     },
   },

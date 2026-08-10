@@ -52,9 +52,14 @@ describe('sidebar IA — flat sectioned tree', () => {
     expect(allLeaves().find((l) => l.to === '/whatsapp')).toBeUndefined();
   });
 
-  it('Cash Flow section has no "Dashboard" entry pointing at /cashflow', () => {
-    expect(labelsIn('cashflow').find((_l, i) => labelsIn('cashflow')[i] === 'Dashboard')).toBeUndefined();
-    expect(allLeaves().find((l) => l.to === '/cashflow')).toBeUndefined();
+  it('Cash Flow section is a single Hub link pointing at /cashflow', () => {
+    // 2026-08-10 hub reorg: the 5 Cash Flow leaves collapsed into one
+    // /cashflow hub page. The old cashflow-index redirector was removed
+    // together with its firstAllowedCashflowChild helper.
+    expect(labelsIn('cashflow')).toEqual(['Cash Flow Hub']);
+    const hubLeaf = allLeaves().find((l) => l.to === '/cashflow');
+    expect(hubLeaf).toBeTruthy();
+    expect(hubLeaf?.label).toBe('Cash Flow Hub');
   });
 
   it('Leads is implemented and lives in Main', () => {
@@ -233,54 +238,37 @@ describe('filterNavByPermissions', () => {
     }
   });
 
-  it('shows Cash Movements as the only cashflow-movement menu entry (legacy entries retired)', () => {
-    const filtered = filterNavByPermissions(NAV, () => true);
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow).toBeTruthy();
-    if (cashflow?.type === 'group') {
-      const labels = cashflow.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toContain('Cash Movements');
-      expect(labels).not.toContain('Transfers');
-      expect(labels).not.toContain('Staff Advances');
+  /**
+   * 2026-08-10 hub reorg: Cash Flow sidebar collapsed to one /cashflow Hub
+   * link. Per-area permission gating (Payments / Cash Movements / Vendors /
+   * Front Desk Cash / Cash Flow Settings) now lives in routes/cashflow-hub.tsx
+   * — the sidebar just decides whether to show the Hub entry at all, based
+   * on an OR of every Cash Flow gate.
+   */
+  it('shows the Cash Flow Hub link for ANY single Cash Flow gate', () => {
+    for (const gate of [
+      'cashflow.expense.view',
+      'cashflow.transfer.view',
+      'cashflow.staff_advance.view',
+      'cashflow.vendor.view',
+      'cashflow.vendor.manage',
+      'cashflow.fdm.view',
+      'cashflow.manage',
+      'cashflow.settings.manage',
+    ]) {
+      const filtered = filterNavByPermissions(NAV, (g) => g === gate);
+      const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+      expect(cashflow, `gate ${gate}`).toBeTruthy();
+      if (cashflow?.type === 'group') {
+        const labels = cashflow.group.items.map((i) => !isSubsection(i) && i.label);
+        expect(labels, `gate ${gate}`).toEqual(['Cash Flow Hub']);
+      }
     }
   });
 
-  it('hides Cash Flow → Cash Flow Settings for a cashflow.manage-only user (matches backend)', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.manage');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow).toBeTruthy();
-    if (cashflow?.type === 'group') {
-      const labels = cashflow.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toContain('Payments');
-      expect(labels).toContain('Vendors');
-      expect(labels).not.toContain('Cash Flow Settings');
-    }
-  });
-
-  it('shows Cash Flow Settings only for cashflow.settings.manage holders', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.settings.manage');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow?.type === 'group'
-      ? cashflow.group.items.map((i) => !isSubsection(i) && i.label)
-      : []).toContain('Cash Flow Settings');
-  });
-
-  it('surfaces Cash Flow → Vendors for a vendor-manager (cashflow.vendor.manage)', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.vendor.manage');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow?.type === 'group'
-      ? cashflow.group.items.map((i) => !isSubsection(i) && i.label)
-      : []).toContain('Vendors');
-  });
-
-  it('shows Cash Flow → Front Desk Cash to an FDM (cashflow.fdm.view only)', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.fdm.view');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow).toBeTruthy();
-    if (cashflow?.type === 'group') {
-      const labels = cashflow.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toEqual(['Front Desk Cash']);
-    }
+  it('prunes the Cash Flow section when the user has no Cash Flow gates', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients.card.view');
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow')).toBeUndefined();
   });
 
   it('shows only Orders in Inventory for an FDM (inventory.manage + inventory.order.view)', () => {
