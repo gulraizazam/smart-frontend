@@ -95,6 +95,7 @@ const InventoryReportPage = lazy(() => import('@/routes/reports-inventory'));
 const TaxCalculationReportPage = lazy(() => import('@/routes/reports-tax'));
 const ReportsHubPage = lazy(() => import('@/routes/reports-hub'));
 const HrHubPage = lazy(() => import('@/routes/hr-hub'));
+const SettingsHubPage = lazy(() => import('@/routes/settings-hub'));
 const CelebrationsReportPage = lazy(() => import('@/routes/reports-celebrations'));
 const RefundsPage = lazy(() => import('@/routes/refunds'));
 const PatientRefundsPage = lazy(() => import('@/routes/patient-refunds'));
@@ -233,7 +234,12 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
       { path: 'hr/leave-balances', element: <HrLeaveBalancesPage /> },
       { path: 'hr/recruitment', element: <HrRecruitmentPage /> },
       { path: 'business-closures', element: <BusinessClosuresPage /> },
-      { path: 'settings', element: <GlobalSettingsPage /> },
+      { path: 'settings', element: <SettingsHubPage /> },
+      // Global Settings moved from /settings to /settings/general (2026-08-10)
+      // so /settings could host the hub. Old bookmarks landing at /settings
+      // now hit the hub, which surfaces Global Settings as a card — a soft
+      // migration path without a hard redirect.
+      { path: 'settings/general', element: <GlobalSettingsPage /> },
       { path: 'business-working-days', element: <BusinessWorkingDaysPage /> },
       { path: 'settings/operators', element: <OperatorSettingsPage /> },
       { path: 'payment-modes', element: <PaymentModesPage /> },

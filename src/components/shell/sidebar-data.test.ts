@@ -6,8 +6,13 @@ import { NAV, activeGroupForPath, filterNavByPermissions, isSubsection } from '.
  * Sidebar is a flat sectioned tree (2026-08-10 reskin) — every NAV entry is
  * a `type: 'group'`, no top-level links, no nested subsections. Section keys:
  * main / catalog / finance / cashflow / inventory / reports / hr / access /
- * settings-general / settings-scheduling / settings-locations /
- * settings-taxonomies / settings-forms.
+ * settings.
+ *
+ * The Reports / HR / Cash Flow / Settings sections were later collapsed
+ * to a single hub link each — per-area gating (Scheduling / Locations /
+ * Taxonomies / Forms / …) now lives inside the hub pages, not the sidebar.
+ * See `routes/reports-hub.tsx`, `hr-hub.tsx`, `cashflow-hub.tsx`,
+ * `settings-hub.tsx`.
  */
 
 /** Flatten every leaf in NAV so per-leaf assertions don't care about nesting. */
@@ -76,14 +81,18 @@ describe('sidebar IA — flat sectioned tree', () => {
 });
 
 describe('activeGroupForPath', () => {
-  it('returns the owning section key for a leaf path', () => {
+  it('returns the owning section key for a leaf path (hub links only for reports/hr/cashflow/settings)', () => {
     expect(activeGroupForPath('/leads')).toBe('main');
     expect(activeGroupForPath('/plans')).toBe('main');
-    expect(activeGroupForPath('/scheduling-shifts')).toBe('settings-scheduling');
-    expect(activeGroupForPath('/business-working-days')).toBe('settings-scheduling');
-    expect(activeGroupForPath('/cashflow/payments')).toBe('cashflow');
-    expect(activeGroupForPath('/hr/employees')).toBe('hr');
-    expect(activeGroupForPath('/settings/regions')).toBe('settings-locations');
+    // Reports / HR / Cash Flow / Settings sections point at their hubs;
+    // individual leaf routes only appear in the sidebar via the hub link,
+    // so their `activeGroupForPath` result is '' unless we hit the hub path.
+    expect(activeGroupForPath('/reports')).toBe('reports');
+    expect(activeGroupForPath('/hr')).toBe('hr');
+    expect(activeGroupForPath('/cashflow')).toBe('cashflow');
+    expect(activeGroupForPath('/settings')).toBe('settings');
+    expect(activeGroupForPath('/settings/general')).toBe('settings');
+    expect(activeGroupForPath('/settings/regions')).toBe('settings');
     expect(activeGroupForPath('/users')).toBe('access');
     expect(activeGroupForPath('/doctors')).toBe('access');
   });
@@ -106,37 +115,34 @@ describe('isSubsection type guard', () => {
 });
 
 describe('filterNavByPermissions', () => {
-  it('hides Scheduling Shifts when scheduling_shifts.list.view is missing', () => {
-    const granted = new Set(['settings_manage']);
-    const filtered = filterNavByPermissions(NAV, (g) => granted.has(g));
-    // Scheduling section itself must be pruned since its ONLY items are the
-    // three gated ones and none of them are granted here.
-    const scheduling = filtered.find((n) => n.type === 'group' && n.group.key === 'settings-scheduling');
-    expect(scheduling).toBeUndefined();
-    // The general Settings section survives — Global Settings uses settings_manage.
-    const general = filtered.find((n) => n.type === 'group' && n.group.key === 'settings-general');
-    expect(general).toBeTruthy();
-    if (general?.type === 'group') {
-      expect(general.group.items.map((i) => !isSubsection(i) && i.label)).toContain('Global Settings');
+  /**
+   * 2026-08-10 hub reorg: Settings sections (General / Scheduling /
+   * Locations / Taxonomies / Forms) collapsed to one /settings Hub link.
+   * Per-area gating now lives in routes/settings-hub.tsx — the sidebar
+   * just shows/hides the Settings section based on ANY settings gate.
+   */
+  it('Settings section stays visible when the user has ANY settings gate (e.g. settings_manage or scheduling_shifts.list.view)', () => {
+    for (const gate of ['settings_manage', 'scheduling_shifts.list.view', 'regions_manage']) {
+      const filtered = filterNavByPermissions(NAV, (g) => g === gate);
+      const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
+      expect(settings, `gate ${gate}`).toBeTruthy();
+      if (settings?.type === 'group') {
+        const labels = settings.group.items.map((i) => !isSubsection(i) && i.label);
+        expect(labels, `gate ${gate}`).toEqual(['Settings Hub']);
+      }
     }
   });
 
-  it('keeps Scheduling Shifts (Scheduling section) when its gate is granted', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'scheduling_shifts.list.view');
-    const scheduling = filtered.find((n) => n.type === 'group' && n.group.key === 'settings-scheduling');
-    expect(scheduling).toBeTruthy();
-    if (scheduling?.type === 'group') {
-      const labels = scheduling.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toEqual(['Scheduling Shifts']);
-    }
-  });
-
-  it('homes Plans in Main and the schedule config in Scheduling', () => {
+  it('homes Plans in Main (patient purchase — not a catalog definition)', () => {
     expect(labelsIn('main')).toContain('Plans');
     expect(labelsIn('catalog')).not.toContain('Plans');
-    for (const moved of ['Working Days', 'Closed Periods', 'Scheduling Shifts']) {
-      expect(labelsIn('main')).not.toContain(moved);
-      expect(labelsIn('settings-scheduling')).toContain(moved);
+    // The old schedule-config leaves (Working Days / Closed Periods /
+    // Scheduling Shifts) are no longer in the sidebar at all — they live
+    // in the Settings hub's Scheduling tab. Their permission gates are
+    // pinned in the hub file, not here.
+    for (const leaf of ['Working Days', 'Closed Periods', 'Scheduling Shifts']) {
+      expect(labelsIn('main')).not.toContain(leaf);
+      expect(labelsIn('settings')).not.toContain(leaf);
     }
   });
 
@@ -195,12 +201,16 @@ describe('filterNavByPermissions', () => {
     expect(filtered.find((n) => n.type === 'group' && n.group.key === 'reports')).toBeUndefined();
   });
 
-  it('prunes every settings-* section when the user has no settings gates', () => {
+  it('prunes the Settings section when the user has no settings gates', () => {
     const filtered = filterNavByPermissions(NAV, () => false);
-    const keys = ['settings-general', 'settings-scheduling', 'settings-locations', 'settings-taxonomies', 'settings-forms'];
-    for (const k of keys) {
-      expect(filtered.find((n) => n.type === 'group' && n.group.key === k)).toBeUndefined();
-    }
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'settings')).toBeUndefined();
+  });
+
+  it('Settings section is a single Hub link pointing at /settings', () => {
+    const settings = NAV.find((n) => n.type === 'group' && n.group.key === 'settings');
+    expect(settings?.type === 'group'
+      ? settings.group.items.map((i) => !isSubsection(i) && i.to)
+      : []).toEqual(['/settings']);
   });
 
   it('hides HR + Access sections for a user with no HR/Access permissions (FDM-style)', () => {
@@ -230,11 +240,11 @@ describe('filterNavByPermissions', () => {
       : []).toEqual(['/hr']);
   });
 
-  it('shows the full HR + Access + all settings-* sections when every gate is granted (admin)', () => {
+  it('shows HR + Access + Settings + Reports + Cash Flow hub sections when every gate is granted (admin)', () => {
     const filtered = filterNavByPermissions(NAV, () => true);
-    const keys = ['hr', 'access', 'settings-general', 'settings-scheduling', 'settings-locations', 'settings-taxonomies', 'settings-forms'];
+    const keys = ['hr', 'access', 'settings', 'reports', 'cashflow'];
     for (const k of keys) {
-      expect(filtered.find((n) => n.type === 'group' && n.group.key === k)).toBeTruthy();
+      expect(filtered.find((n) => n.type === 'group' && n.group.key === k), `key ${k}`).toBeTruthy();
     }
   });
 
@@ -285,13 +295,11 @@ describe('filterNavByPermissions', () => {
   it('uses concise labels; no leaf label collisions across sections', () => {
     const leafLabels = allLeaves().map((l) => l.label);
     expect(leafLabels).toContain('Consultations');
-    expect(leafLabels).toContain('Closed Periods');
-    expect(leafLabels).toContain('Working Days');
     expect(leafLabels).not.toContain('Consultancies');
-    expect(leafLabels).not.toContain('FDM View');
-    // Every leaf label must be unique — duplicates would confuse the menu +
-    // ⌘K search. The historical "Report(s)" suffixes exist to avoid collision
-    // between Catalog and Reports items (Doctor Ratings, Memberships).
+    // Closed Periods / Working Days / Scheduling Shifts / FDM View / etc.
+    // live inside hub pages now, not the sidebar — they're pinned in the
+    // hub route files, not here.
+    // Every leaf label in the sidebar must be unique.
     expect(new Set(leafLabels).size).toBe(leafLabels.length);
   });
 

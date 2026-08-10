@@ -27,7 +27,6 @@ import {
   DollarSign,
   Wallet,
   CreditCard,
-  Building2,
   Tag,
   ShoppingCart,
   BarChart3,
@@ -35,9 +34,7 @@ import {
   Stethoscope,
   Shield,
   Settings,
-  MapPin,
   Boxes,
-  ClipboardList,
 } from 'lucide-react';
 
 export type NavLeaf = {
@@ -284,81 +281,50 @@ export const NAV: NavItem[] = [
     },
   },
 
-  // ── SETTINGS: GENERAL ─────────────────────────────────────────────────
+  // ── SETTINGS ──────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: 5 sidebar sections (General / Scheduling /
+  // Locations / Taxonomies / Forms — 19 leaves total) fold into one
+  // /settings hub link that groups them by the same section names in tabs.
+  // Individual /settings/* routes stay wired in main.tsx for deep links.
+  // Global Settings moved from /settings to /settings/general so /settings
+  // could host the hub itself. See routes/settings-hub.tsx.
+  //
+  // The hub leaf uses an OR of every settings gate so the section stays
+  // visible if the user can open ANY settings area — the hub itself hides
+  // cards the user lacks access to. This matches the pre-hub behaviour.
   {
     type: 'group',
     group: {
-      key: 'settings-general',
+      key: 'settings',
       label: 'Settings',
       icon: Settings,
       items: [
-        { label: 'Global Settings', to: '/settings', icon: Settings, implemented: true, permission: 'settings_manage' },
-        { label: 'Operator Settings', to: '/settings/operators', icon: Settings, implemented: true, permission: 'user_operator_settings_manage' },
-        { label: 'SMS Templates', to: '/settings/sms', icon: MessageCircle, implemented: true, permission: 'sms_templates_manage' },
-        { label: 'Google Reviews', to: '/settings/google-reviews', icon: Star, implemented: false, permission: 'settings_manage' },
-      ],
-    },
-  },
-
-  // ── SETTINGS: SCHEDULING ──────────────────────────────────────────────
-  {
-    type: 'group',
-    group: {
-      key: 'settings-scheduling',
-      label: 'Scheduling',
-      icon: ClipboardList,
-      items: [
-        { label: 'Working Days', to: '/business-working-days', icon: ClipboardList, implemented: true, permission: ['business_working_days.list.view', 'business_working_days.edit'] },
-        { label: 'Closed Periods', to: '/business-closures', icon: ClipboardList, implemented: true, permission: 'business_closures.list.view' },
-        { label: 'Scheduling Shifts', to: '/scheduling-shifts', icon: ClipboardList, implemented: true, permission: 'scheduling_shifts.list.view' },
-      ],
-    },
-  },
-
-  // ── SETTINGS: LOCATIONS ───────────────────────────────────────────────
-  {
-    type: 'group',
-    group: {
-      key: 'settings-locations',
-      label: 'Locations',
-      icon: MapPin,
-      items: [
-        { label: 'Regions', to: '/settings/regions', icon: MapPin, implemented: true, permission: 'regions_manage' },
-        { label: 'Cities', to: '/settings/cities', icon: MapPin, implemented: true, permission: 'cities_manage' },
-        { label: 'Towns', to: '/settings/towns', icon: MapPin, implemented: true, permission: 'towns_manage' },
-        { label: 'Centres', to: '/settings/centres', icon: Building2, implemented: true, permission: 'locations_manage' },
-      ],
-    },
-  },
-
-  // ── SETTINGS: TAXONOMIES ──────────────────────────────────────────────
-  {
-    type: 'group',
-    group: {
-      key: 'settings-taxonomies',
-      label: 'Taxonomies',
-      icon: Tag,
-      items: [
-        { label: 'Lead Sources', to: '/settings/lead-sources', icon: Tag, implemented: true, permission: 'lead_sources_manage' },
-        { label: 'Lead Statuses', to: '/settings/lead-statuses', icon: Tag, implemented: true, permission: 'lead_statuses_manage' },
-        { label: 'Lead Departments', to: '/settings/lead-departments', icon: Tag, implemented: true, permission: 'leads.departments.manage' },
-        { label: 'Appointment Statuses', to: '/settings/appointment-statuses', icon: Tag, implemented: true, permission: 'appointment_statuses_manage' },
-        { label: 'Machine Type', to: '/settings/machine-types', icon: Tag, implemented: true, permission: 'machineType_manage' },
-        { label: 'Resource', to: '/settings/resources', icon: Tag, implemented: true, permission: 'resources_manage' },
-      ],
-    },
-  },
-
-  // ── SETTINGS: FORMS ───────────────────────────────────────────────────
-  {
-    type: 'group',
-    group: {
-      key: 'settings-forms',
-      label: 'Forms',
-      icon: FileText,
-      items: [
-        { label: 'Custom Forms', to: '/settings/custom-forms', icon: FileText, implemented: false, permission: 'custom_forms_manage' },
-        { label: 'Custom Form Feedbacks', to: '/settings/form-feedbacks', icon: FileText, implemented: false, permission: 'custom_forms_manage' },
+        {
+          label: 'Settings Hub',
+          to: '/settings',
+          icon: Settings,
+          implemented: true,
+          permission: [
+            'settings_manage',
+            'user_operator_settings_manage',
+            'sms_templates_manage',
+            'business_working_days.list.view',
+            'business_working_days.edit',
+            'business_closures.list.view',
+            'scheduling_shifts.list.view',
+            'regions_manage',
+            'cities_manage',
+            'towns_manage',
+            'locations_manage',
+            'lead_sources_manage',
+            'lead_statuses_manage',
+            'leads.departments.manage',
+            'appointment_statuses_manage',
+            'machineType_manage',
+            'resources_manage',
+            'custom_forms_manage',
+          ],
+        },
       ],
     },
   },
