@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
 import { treatmentsApi, type TreatmentInvoice } from '@/lib/treatments-api';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { PrintBrandHeader } from './_print/print-brand-header';
 
 /**
  * Printable treatment-invoice page. Mirrors `consultation-invoice-print.tsx`
@@ -148,9 +149,9 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
   // Monochrome palette — single dark "accent" used for rules + the
   // Amount Paid band, neutral light fill for the patient card, and a
   // standard hairline border. No cyan/teal/coloured tints.
-  const accent = '#111827';
-  const accentSoft = '#f9fafb';
-  const accentBorder = '#e5e7eb';
+  const accent = '#5145CD';
+  const accentSoft = '#EEECFA';
+  const accentBorder = '#D5D6E2';
 
   return (
     <div className="min-h-screen bg-white text-13 text-black antialiased">
@@ -163,23 +164,8 @@ function PrintBody({ invoice }: { invoice: TreatmentInvoice }) {
       `}</style>
 
       <div className="mx-auto max-w-[820px] px-8 py-6 print:px-0 print:py-0">
-        {/* Brand strip — kept identical to other receipts so the company
-            identity is consistent across consultation / treatment / plan. */}
-        <header>
-          <div className="mb-4 text-2xl font-bold tracking-tight text-black">
-            Smart Aesthetics
-          </div>
-          <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
-            <span>Phone. {loc?.fdo_phone ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>Email. {acc?.email ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>NTN. {loc?.ntn ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>STN. {loc?.stn ?? ''}</span>
-          </p>
-        </header>
+        {/* Brand strip — shared PrintBrandHeader across every printable page. */}
+        <PrintBrandHeader location={loc} account={acc} />
 
         {/* Treatment-invoice banner — this is the visual that separates
             a treatment receipt from the plain consultation invoice.

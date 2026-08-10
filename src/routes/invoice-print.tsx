@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import type { InvoiceDetail } from '@/components/invoices/types';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { PrintBrandHeader } from './_print/print-brand-header';
 
 /**
  * Printable invoice page for the Invoices module. Shares its layout +
@@ -163,10 +164,12 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
 
   const invoiceRef = `INV-${invoice.invoice_number || invoice.id}`;
 
-  // Monochrome palette — matches consultation/treatment-invoice-print.tsx.
-  const accent = '#111827';
-  const accentSoft = '#f9fafb';
-  const accentBorder = '#e5e7eb';
+  // Indigo brand palette — Smart Aesthetics identity (2026-08-10).
+  // Matches consultation/treatment/order-invoice-print.tsx so the four
+  // receipt documents read as one visual family.
+  const accent = '#5145CD';
+  const accentSoft = '#EEECFA';
+  const accentBorder = '#D5D6E2';
 
   return (
     <div className="min-h-screen bg-white text-13 text-black antialiased">
@@ -179,23 +182,9 @@ function PrintBody({ invoice }: { invoice: InvoiceDetail }) {
       `}</style>
 
       <div className="mx-auto max-w-[820px] px-8 py-6 print:px-0 print:py-0">
-        {/* Brand strip — identical to the treatment / consultation / plan
-            receipts so the company identity is consistent across all four. */}
-        <header>
-          <div className="mb-4 text-2xl font-bold tracking-tight text-black">
-            Smart Aesthetics
-          </div>
-          <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
-            <span>Phone. {loc?.fdo_phone ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>Email. {acc?.email ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>NTN. {loc?.ntn ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>STN. {loc?.stn ?? ''}</span>
-          </p>
-        </header>
+        {/* Brand strip — shared PrintBrandHeader across every printable
+            page. Rebrand or address changes = one file. */}
+        <PrintBrandHeader location={loc} account={acc} />
 
         {/* Doc-type banner. The wordmark on the left flips based on the
             underlying appointment type so the reprinted receipt reads

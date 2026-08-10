@@ -3,6 +3,7 @@ import { Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { PrintBrandHeader } from './_print/print-brand-header';
 
 /**
  * Printable order invoice. Shares its layout primitives — brand strip,
@@ -148,9 +149,9 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
         ? `Membership discount (${invoice.auto_discount_percent}%)`
         : null;
 
-  // Monochrome palette — kept consistent with treatment + consultation
-  // receipts so the three documents feel like one family.
-  const accent = '#111827';
+  // Indigo brand palette (2026-08-10) — matches the other four receipt
+  // documents so all five feel like one family.
+  const accent = '#5145CD';
 
   return (
     <div className="min-h-screen bg-white text-13 text-black antialiased">
@@ -163,23 +164,23 @@ function PrintBody({ payload }: { payload: OrderInvoicePayload }) {
       `}</style>
 
       <div className="mx-auto max-w-[820px] px-8 py-6 print:px-0 print:py-0">
-        {/* Brand strip — same as the sibling receipts. */}
-        <header>
-          <div className="mb-4 text-2xl font-bold tracking-tight text-black">
-            Smart Aesthetics
-          </div>
-          <p className="text-12 font-semibold leading-snug">{loc?.address ?? ''}</p>
-          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
-            {loc?.phone && <><span>Phone. {loc.phone}</span><span className="px-2">|</span></>}
-            <span>{loc?.name ?? ''}</span>
-            {branding.head_office_phone && (
-              <>
-                <span className="px-2">|</span>
-                <span>Head office. {branding.head_office_phone}</span>
-              </>
-            )}
-          </p>
-        </header>
+        {/* Brand strip — shared PrintBrandHeader.
+            Order-invoice's location has `phone` (not `fdo_phone`) and no
+            email/NTN/STN; map to the shared shape + append the head-office
+            phone via `extraContact`. */}
+        <PrintBrandHeader
+          location={{
+            address: loc?.address,
+            fdo_phone: loc?.phone,
+            name: loc?.name,
+          }}
+          account={null}
+          extraContact={
+            branding.head_office_phone
+              ? [`Head office ${branding.head_office_phone}`]
+              : []
+          }
+        />
 
         {/* Banner */}
         <section
