@@ -26,14 +26,14 @@ export function MdPanel({
   return (
     <section
       className={cn(
-        'relative flex min-h-0 flex-col rounded-2xl bg-gradient-to-b from-[#2c3543] to-[#252c37] ring-1 ring-inset ring-white/[0.07] shadow-lg shadow-black/30',
+        'relative flex min-h-0 flex-col rounded-2xl border border-hairline bg-elevated shadow-md',
         className,
       )}
     >
       <header
         className={cn(
           'flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-3',
-          inlineSubtitle ? 'pb-1' : 'border-b border-white/[0.06]',
+          inlineSubtitle ? 'pb-1' : 'border-b border-hairline',
         )}
       >
         <div className={cn('min-w-0 flex-1', inlineSubtitle ? 'flex items-baseline justify-between gap-3' : '')}>

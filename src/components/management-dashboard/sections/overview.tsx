@@ -1,6 +1,7 @@
 import { DASHBOARD_PERMS } from '@/lib/management-dashboard/permissions';
 import { ReservedSlot } from '../shared/reserved-slot';
 import { StatsPanel } from '../panels/stats-panel';
+import { RevenueHeroPanel } from '../panels/revenue-hero-panel';
 import { TodayActivitiesPanel } from '../panels/today-activities-panel';
 import { CashFlowSnapshotPanel } from '../panels/cash-flow-snapshot-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
@@ -41,10 +42,12 @@ export function OverviewSection() {
         <Gated gate={P.todayActivities}><TodayActivitiesPanel /></Gated>
       </div>
 
-      {/* Row 2 — compact KPI strip. First slot reserved for a future widget;
-          shown as a dashed-ghost frame so the grid doesn't look lopsided. */}
+      {/* Row 2 — compact KPI strip. First slot is the indigo Revenue hero
+          (shares the salesMomentum gate + data query, so no extra request).
+          Falls back to the dashed placeholder for users without the gate so
+          the 4-column rhythm holds. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <ReservedSlot />
+        <Gated gate={P.salesMomentum} fallback={<ReservedSlot />}><RevenueHeroPanel /></Gated>
         <Gated gate={P.genderRevenue}><GenderRevenuePanel /></Gated>
         <Gated gate={P.salesMomentum}><SalesMomentumPanel /></Gated>
         <Gated gate={P.avgValues}><AvgValuesPanel /></Gated>
