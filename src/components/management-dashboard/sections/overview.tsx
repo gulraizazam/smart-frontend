@@ -4,8 +4,7 @@ import { CentreWiseSalesPanel } from '../panels/centre-wise-sales-panel';
 import { DoctorConversionByCentrePanel } from '../panels/doctor-conversion-by-centre-panel';
 import { CashFlowSnapshotPanel } from '../panels/cash-flow-snapshot-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
-import { ClientRetentionRatePanel } from '../panels/client-retention-rate-panel';
-import { AtRiskOverviewPanel } from '../panels/at-risk-overview-panel';
+import { UnattendedPaymentsPanel, OverdueTreatmentsPanel } from '../panels/patient-attention-panels';
 import { BranchFeedbackPanel } from '../panels/branch-feedback-panel';
 import { UtilizationPanel } from '../panels/utilization-panel';
 import { ArrivalRatePanel } from '../panels/arrival-rate-panel';
@@ -15,7 +14,7 @@ import { LazyMount } from '@/components/ui/lazy-mount';
 // HIDDEN/REMOVED from Overview per product ask (component files kept
 // intact — re-import from `../panels/<file>` to re-add):
 //   - StatsPanel       — tiles absorbed into KpiCardsRowPanel; centre list
-//                        into CentreWiseSalesPanel. Still used on FDM tab.
+//                        into CentreWiseSalesPanel.
 //   - TodayActivitiesPanel   — 2026-08-10
 //   - SalesMomentumPanel     — 2026-08-10
 //   - AvgValuesPanel         — 2026-08-10
@@ -23,6 +22,10 @@ import { LazyMount } from '@/components/ui/lazy-mount';
 //   - NewReturningPanel      — 2026-08-10
 //   - RetentionCohortsPanel  — 2026-08-10
 //   - UtilizationHeatmapPanel — 2026-08-10
+//   - ClientRetentionRatePanel — 2026-08-10 (Row 3, replaced by
+//                                UnattendedPaymentsPanel)
+//   - AtRiskOverviewPanel      — 2026-08-10 (Row 3, replaced by
+//                                OverdueTreatmentsPanel)
 
 const P = DASHBOARD_PERMS.overview;
 
@@ -59,10 +62,14 @@ export function OverviewSection() {
         </Gated>
       </div>
 
-      {/* Retention surface paired with the at-risk drill. */}
+      {/* Attention lists — replaces Client Retention + At-Risk (2026-08-10).
+          Both panels are patient-lists the manager should action today:
+          unattended payments (paid but not started) and overdue treatments
+          (long-gap follow-ups). Gates reuse the retired panels' slugs so
+          users who had access to those cards keep access to these. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.clientRetention}><LazyMount className="min-h-[360px]"><ClientRetentionRatePanel /></LazyMount></Gated>
-        <Gated gate={P.atRisk}><LazyMount className="min-h-[420px]"><AtRiskOverviewPanel /></LazyMount></Gated>
+        <Gated gate={P.clientRetention}><LazyMount className="min-h-[360px]"><UnattendedPaymentsPanel /></LazyMount></Gated>
+        <Gated gate={P.atRisk}><LazyMount className="min-h-[360px]"><OverdueTreatmentsPanel /></LazyMount></Gated>
       </div>
 
       {/* People-quality signals: branch feedback alongside practitioner utilization. */}
