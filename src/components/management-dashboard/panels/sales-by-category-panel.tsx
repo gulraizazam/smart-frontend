@@ -1,43 +1,59 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { mdApi } from '@/lib/management-dashboard/api';
 import { useManagementFilters } from '@/lib/management-dashboard/filter-context';
-import { mdCurrencyCompact, mdCurrencyFull } from '@/lib/management-dashboard/format';
+import { mdCurrencyCompact } from '@/lib/management-dashboard/format';
 import { MdEmpty, MdPanel } from '../shared/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
- * Sales by Service Category — horizontal ranked bar chart. Uses the same
- * `mdApi.serviceCategoryTrend` endpoint the trend panel does (top 15
- * categories + "Other" bucket, backend-scoped by branches from the shared
- * filter), summing each category's trailing-6-month series into one
- * headline number. Replaces the previous UtilizationPanel slot on Overview.
+ * Sales by Service Category — donut chart with legend, matches the
+ * Centre-wise Sales / Sales by Gender panels' visual language. Reuses
+ * `mdApi.serviceCategoryTrend` (top 15 categories + backend "Other"
+ * bucket, both branch-filter-aware from the top bar). Each category's
+ * trailing-6-month series is summed to a single headline number so the
+ * donut reads correctly.
  *
- * Why sum vs a period snapshot: `serviceCategoryTrend` is the only
- * filter-aware category endpoint the SPA already has wired. Using it means
- * this panel honours the top-bar branch filter for free. Trade-off is
- * that the time window is trailing-6-months, not the exact date range
- * on the top bar — surfaced in the subtitle so the reader isn't misled.
+ * Window is trailing 6 months (surfaced in the subtitle) — the trend
+ * endpoint is the only category endpoint the SPA already has wired
+ * that honours branches; a period-scoped variant would need a new
+ * backend endpoint.
  */
 
 interface Row {
   id: string;
   name: string;
   total: number;
+  color: string;
 }
+
+// Distinct hue palette tuned for a donut on a light card — top categories
+// take the strongest colors; muted grey reserved for the aggregate "Other"
+// slice so it visually reads as an aggregate.
+const PALETTE = [
+  '#5145CD', // indigo primary
+  '#F472B6', // pink
+  '#60A5FA', // sky
+  '#34D399', // emerald
+  '#FBBF24', // amber
+  '#A78BFA', // violet
+  '#F87171', // rose
+  '#22D3EE', // cyan
+  '#8579E0',
+  '#FB923C', // orange
+  '#4ADE80', // lime-green
+  '#E879F9', // fuchsia
+  '#38BDF8',
+  '#FACC15',
+  '#C084FC',
+];
+const OTHER_COLOR = '#94A3B8'; // slate — reads as an aggregate, not a peer
 
 export function SalesByCategoryPanel() {
   const { committed } = useManagementFilters();
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
   const q = useQuery({
     queryKey: ['md', 'service-category-trend', committed],
     queryFn: () => mdApi.serviceCategoryTrend(committed, 6),
@@ -47,40 +63,34 @@ export function SalesByCategoryPanel() {
   const rows: Row[] = useMemo(() => {
     const d = q.data;
     if (!d) return [];
-    // Sum each category's monthly series into a single trailing-6m total.
-    // Numeric ids come through as `number` — coerce to string so we can
-    // use them as React keys and stringify for series lookup.
-    const cats: Row[] = d.categories.map((c) => {
+    const cats: Array<Omit<Row, 'color'>> = d.categories.map((c) => {
       const key = String(c.id);
       const series = d.series[key] ?? [];
-      const total = series.reduce((s, n) => s + (n ?? 0), 0);
-      return { id: key, name: c.name, total };
+      return { id: key, name: c.name, total: series.reduce((s, n) => s + (n ?? 0), 0) };
     });
-    // Include the aggregated "Other" bucket if the backend surfaced one —
-    // sum its members' totals so nothing gets silently dropped.
+    // "Other" bucket — sum members so nothing is dropped.
     const other = d.other_members ?? [];
     if (other.length > 0) {
       const otherTotal = other.reduce((s, m) => s + (m.total ?? 0), 0);
-      if (otherTotal > 0) {
-        cats.push({ id: '__other__', name: 'Other', total: otherTotal });
-      }
+      if (otherTotal > 0) cats.push({ id: '__other__', name: 'Other', total: otherTotal });
     }
     return cats
       .filter((r) => r.total > 0)
-      .sort((a, b) => b.total - a.total);
+      .sort((a, b) => b.total - a.total)
+      .map((r, i) => ({
+        ...r,
+        color: r.id === '__other__' ? OTHER_COLOR : PALETTE[i % PALETTE.length],
+      }));
   }, [q.data]);
 
-  const grandTotal = useMemo(
-    () => rows.reduce((s, r) => s + r.total, 0),
-    [rows],
-  );
+  const total = useMemo(() => rows.reduce((s, r) => s + r.total, 0), [rows]);
 
   return (
     <MdPanel
       title="Sales by Service Category"
       subtitle={
         <span className="whitespace-nowrap text-11">
-          Trailing 6 months · Top {q.data?.categories.length ?? 15} + Other
+          Trailing 6 months
         </span>
       }
       inlineSubtitle
@@ -90,92 +100,80 @@ export function SalesByCategoryPanel() {
       ) : rows.length === 0 ? (
         <MdEmpty>No category sales in range</MdEmpty>
       ) : (
-        <CategoryBars data={rows} grandTotal={grandTotal} />
+        <div
+          className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-start"
+          onMouseLeave={() => setHoveredId(null)}
+        >
+          {/* LEFT — donut with total in the ring center */}
+          <div className="relative mx-auto size-52 shrink-0">
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie
+                  data={rows}
+                  dataKey="total"
+                  nameKey="name"
+                  innerRadius={62}
+                  outerRadius={94}
+                  paddingAngle={1}
+                  strokeWidth={0}
+                  isAnimationActive={false}
+                  onMouseEnter={(_, i) => {
+                    const r = rows[i];
+                    if (r) setHoveredId(r.id);
+                  }}
+                >
+                  {rows.map((r) => (
+                    <Cell
+                      key={r.id}
+                      fill={r.color}
+                      opacity={hoveredId != null && hoveredId !== r.id ? 0.4 : 1}
+                    />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+              <div>
+                <div className="text-11 uppercase tracking-wider text-fg-subtle">Total</div>
+                <div className="mt-0.5 text-15 font-semibold tabular-nums text-fg">
+                  {mdCurrencyCompact(total)}
+                </div>
+                <div className="text-11 text-fg-subtle">across {rows.length}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT — scrollable ranked legend. Categories can go to ~15+ so
+              the list scrolls inside the card rather than pushing it taller
+              than the neighbouring BranchFeedback panel. */}
+          <div className="min-w-0 flex-1">
+            <ul className="max-h-[260px] space-y-1 overflow-y-auto pr-1">
+              {rows.map((r) => (
+                <li
+                  key={r.id}
+                  onMouseEnter={() => setHoveredId(r.id)}
+                  className="grid cursor-default grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 text-12p5 transition-colors hover:bg-elevated-2"
+                >
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ background: r.color }}
+                    aria-hidden
+                  />
+                  <span
+                    className="truncate font-medium text-fg-muted"
+                    title={r.name}
+                  >
+                    {r.name}
+                  </span>
+                  <span className="tabular-nums font-semibold text-fg">
+                    {mdCurrencyCompact(r.total)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       )}
     </MdPanel>
-  );
-}
-
-function CategoryBars({ data, grandTotal }: { data: Row[]; grandTotal: number }) {
-  // Row-height ≈ 28px, cap the panel around 15 rows so bigger scopes don't
-  // push the card taller than its neighbour (BranchFeedback) on Row 4.
-  const height = Math.min(460, Math.max(200, data.length * 28 + 20));
-  const max = Math.max(...data.map((r) => r.total), 1);
-
-  return (
-    <div style={{ height }} className="-mx-1">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={data}
-          layout="vertical"
-          margin={{ top: 4, right: 60, bottom: 4, left: 4 }}
-        >
-          <CartesianGrid
-            horizontal={false}
-            stroke="var(--color-hairline)"
-            strokeDasharray="3 3"
-          />
-          <XAxis
-            type="number"
-            domain={[0, max]}
-            tickFormatter={(v) => mdCurrencyCompact(v)}
-            stroke="var(--color-fg-subtle)"
-            tick={{ fill: 'var(--color-fg-subtle)', fontSize: 11 }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            type="category"
-            dataKey="name"
-            width={140}
-            stroke="var(--color-fg-subtle)"
-            tick={{ fill: 'var(--color-fg-muted)', fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-            interval={0}
-          />
-          <Tooltip
-            content={(props) => (
-              <CategoryTooltip
-                {...(props as unknown as TooltipProps)}
-                grandTotal={grandTotal}
-              />
-            )}
-            cursor={{ fill: 'var(--color-elevated-2)' }}
-          />
-          <Bar dataKey="total" radius={[0, 6, 6, 0]}>
-            {data.map((r) => (
-              <Cell
-                key={r.id}
-                fill={r.id === '__other__' ? 'var(--color-hairline-strong)' : 'var(--color-accent-cyan)'}
-              />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
-interface TooltipProps {
-  active?: boolean;
-  payload?: Array<{ payload: Row }>;
-  grandTotal: number;
-}
-
-function CategoryTooltip({ active, payload, grandTotal }: TooltipProps) {
-  if (!active || !payload?.length) return null;
-  const r = payload[0].payload;
-  const share = grandTotal > 0 ? (r.total / grandTotal) * 100 : 0;
-  return (
-    <div className="rounded-lg border border-hairline bg-elevated px-3 py-2 shadow-md">
-      <div className="text-13 font-medium text-fg">{r.name}</div>
-      <div className="mt-1 flex items-baseline gap-2 text-12">
-        <span className="font-semibold tabular-nums text-accent-cyan">
-          {mdCurrencyFull(r.total)}
-        </span>
-        <span className="tabular-nums text-fg-subtle">· {share.toFixed(1)}%</span>
-      </div>
-    </div>
   );
 }
