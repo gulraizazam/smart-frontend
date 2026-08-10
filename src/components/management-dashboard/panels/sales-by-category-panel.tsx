@@ -11,14 +11,18 @@ import { Skeleton } from '@/components/ui/skeleton';
  * Sales by Service Category — donut chart with legend, matches the
  * Centre-wise Sales / Sales by Gender panels' visual language. Reuses
  * `mdApi.serviceCategoryTrend` (top 15 categories + backend "Other"
- * bucket, both branch-filter-aware from the top bar). Each category's
- * trailing-6-month series is summed to a single headline number so the
- * donut reads correctly.
+ * bucket, both branch-filter-aware from the top bar).
  *
- * Window is trailing 6 months (surfaced in the subtitle) — the trend
- * endpoint is the only category endpoint the SPA already has wired
- * that honours branches; a period-scoped variant would need a new
- * backend endpoint.
+ * Respects the top-bar date filter by client-side aggregation:
+ *   - Request a 24-month trailing window (widest the backend accepts)
+ *   - Filter the returned monthly buckets to those whose month overlaps
+ *     the user's [from, to] range
+ *   - Sum each category's filtered months into a single headline number
+ *
+ * Granularity is MONTHLY (backend returns per-month buckets), so a
+ * partial-month range gets counted as its whole containing month. Honest
+ * label in the subtitle. A period-scoped endpoint would fix this without
+ * approximation, but adds a backend change + deploy — deferred.
  */
 
 interface Row {
@@ -54,26 +58,48 @@ export function SalesByCategoryPanel() {
   const { committed } = useManagementFilters();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
+  // Fetch the widest window the backend allows (24 months). The panel
+  // filters the returned months to the user's date range client-side —
+  // caching this at max width means changing the date filter doesn't
+  // refetch (React Query dedupes on same query key).
   const q = useQuery({
-    queryKey: ['md', 'service-category-trend', committed],
-    queryFn: () => mdApi.serviceCategoryTrend(committed, 6),
+    queryKey: ['md', 'service-category-trend', committed.branches ?? [], 'w=24'],
+    queryFn: () => mdApi.serviceCategoryTrend(committed, 24),
     placeholderData: keepPreviousData,
   });
 
   const rows: Row[] = useMemo(() => {
     const d = q.data;
     if (!d) return [];
+
+    // Which month indices in d.months overlap the user's [from, to] range.
+    // d.months entries are "YYYY-MM"; compare against the same slice of
+    // committed.from / committed.to.
+    const fromMonth = committed.from?.slice(0, 7) ?? '0000-00';
+    const toMonth = committed.to?.slice(0, 7) ?? '9999-99';
+    const activeIdx: number[] = [];
+    d.months.forEach((m, i) => {
+      if (m >= fromMonth && m <= toMonth) activeIdx.push(i);
+    });
+
     const cats: Array<Omit<Row, 'color'>> = d.categories.map((c) => {
       const key = String(c.id);
       const series = d.series[key] ?? [];
-      return { id: key, name: c.name, total: series.reduce((s, n) => s + (n ?? 0), 0) };
+      const total = activeIdx.reduce((s, i) => s + (series[i] ?? 0), 0);
+      return { id: key, name: c.name, total };
     });
-    // "Other" bucket — sum members so nothing is dropped.
+
+    // "Other" bucket — the backend surfaces member totals over the whole
+    // requested window (no monthly split), so we can only add it in when
+    // the user's range covers the full window. When the range is
+    // narrower, dropping "Other" is the honest choice.
+    const usesFullWindow = activeIdx.length === d.months.length && d.months.length > 0;
     const other = d.other_members ?? [];
-    if (other.length > 0) {
+    if (usesFullWindow && other.length > 0) {
       const otherTotal = other.reduce((s, m) => s + (m.total ?? 0), 0);
       if (otherTotal > 0) cats.push({ id: '__other__', name: 'Other', total: otherTotal });
     }
+
     return cats
       .filter((r) => r.total > 0)
       .sort((a, b) => b.total - a.total)
@@ -81,7 +107,7 @@ export function SalesByCategoryPanel() {
         ...r,
         color: r.id === '__other__' ? OTHER_COLOR : PALETTE[i % PALETTE.length],
       }));
-  }, [q.data]);
+  }, [q.data, committed.from, committed.to]);
 
   const total = useMemo(() => rows.reduce((s, r) => s + r.total, 0), [rows]);
 
@@ -89,8 +115,8 @@ export function SalesByCategoryPanel() {
     <MdPanel
       title="Sales by Service Category"
       subtitle={
-        <span className="whitespace-nowrap text-11">
-          Trailing 6 months
+        <span className="whitespace-nowrap text-11" title="Aggregated from monthly buckets — a partial-month range is counted as its whole month.">
+          Selected period · month-level
         </span>
       }
       inlineSubtitle
