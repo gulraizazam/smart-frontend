@@ -3,27 +3,25 @@ import { KpiCardsRowPanel } from '../panels/kpi-cards-row-panel';
 import { CentreWiseSalesPanel, CentreWiseConversionPanel } from '../panels/centre-wise-panels';
 import { CashFlowSnapshotPanel } from '../panels/cash-flow-snapshot-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';
-import { NewReturningPanel } from '../panels/new-returning-panel';
 import { ClientRetentionRatePanel } from '../panels/client-retention-rate-panel';
 import { AtRiskOverviewPanel } from '../panels/at-risk-overview-panel';
-import { RetentionCohortsPanel } from '../panels/retention-cohorts-panel';
 import { BranchFeedbackPanel } from '../panels/branch-feedback-panel';
 import { UtilizationPanel } from '../panels/utilization-panel';
-import { UtilizationHeatmapPanel } from '../panels/utilization-heatmap-panel';
 import { ArrivalRatePanel } from '../panels/arrival-rate-panel';
 import { Gated } from '../shared/gated';
 import { LazyMount } from '@/components/ui/lazy-mount';
 
-// HIDDEN/REMOVED 2026-08-10 (dashboard rework, user directive):
-//   - StatsPanel — its 4 tiles moved into KpiCardsRowPanel (Row 1) and its
-//     nested Sales-by-Centre list moved into CentreWiseSalesPanel (Row 2).
-//     The component itself is still exported for the FDM tab.
-//   - TodayActivitiesPanel — hidden per product ask.
-//   - RevenueHeroPanel — obsolete now that Revenue is one of the 4 big KPI
-//     cards. File deleted; import removed.
-//   - SalesMomentumPanel — removed per product ask.
-//   - AvgValuesPanel — removed per product ask.
-// Un-hide any of the above by re-importing and re-inserting in a grid slot.
+// HIDDEN/REMOVED from Overview per product ask (component files kept
+// intact — re-import from `../panels/<file>` to re-add):
+//   - StatsPanel       — tiles absorbed into KpiCardsRowPanel; centre list
+//                        into CentreWiseSalesPanel. Still used on FDM tab.
+//   - TodayActivitiesPanel   — 2026-08-10
+//   - SalesMomentumPanel     — 2026-08-10
+//   - AvgValuesPanel         — 2026-08-10
+//   - RevenueHeroPanel       — file DELETED (obsolete after Row 1 rework).
+//   - NewReturningPanel      — 2026-08-10
+//   - RetentionCohortsPanel  — 2026-08-10
+//   - UtilizationHeatmapPanel — 2026-08-10
 
 const P = DASHBOARD_PERMS.overview;
 
@@ -77,21 +75,14 @@ export function OverviewSection() {
         <Gated gate={P.utilization}><LazyMount className="min-h-[360px]"><UtilizationPanel /></LazyMount></Gated>
       </div>
 
-      {/* Acquisition-vs-repeat paired with cash flow snapshot. */}
+      {/* Financial rhythm paired with arrival rates.
+          Was two rows: [NewReturning | CashFlow] then [RetentionCohorts |
+          ArrivalRate]. Those two rows had NewReturning and RetentionCohorts
+          removed 2026-08-10, so the surviving CashFlow + ArrivalRate are
+          now paired here as one flow-and-rate row. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.newReturning}><LazyMount className="min-h-[360px]"><NewReturningPanel /></LazyMount></Gated>
         <Gated gate={P.cashFlow}><LazyMount className="min-h-[360px]"><CashFlowSnapshotPanel /></LazyMount></Gated>
-      </div>
-
-      {/* Long-horizon retention paired with arrival rates. */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Gated gate={P.retentionCohorts}><LazyMount className="min-h-[360px]"><RetentionCohortsPanel /></LazyMount></Gated>
         <Gated gate={P.arrivalRate}><LazyMount className="min-h-[360px]"><ArrivalRatePanel /></LazyMount></Gated>
-      </div>
-
-      {/* Capacity heatmap, full width. */}
-      <div className="grid grid-cols-1 gap-4">
-        <Gated gate={P.utilizationHeatmap}><LazyMount className="min-h-[420px]"><UtilizationHeatmapPanel /></LazyMount></Gated>
       </div>
     </div>
   );
