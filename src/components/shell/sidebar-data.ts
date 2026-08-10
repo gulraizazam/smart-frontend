@@ -19,7 +19,6 @@ import {
   Syringe,
   Layers,
   Package,
-  Crown,
   Percent,
   Star,
   FileText,
@@ -27,14 +26,15 @@ import {
   DollarSign,
   Wallet,
   CreditCard,
-  Tag,
-  ShoppingCart,
   BarChart3,
   Briefcase,
   Stethoscope,
   Shield,
   Settings,
   Boxes,
+  // Crown / Tag / ShoppingCart — used by items that are HIDDEN 2026-08-10
+  // (Memberships, Membership Types, Vouchers, Voucher Types, Inventory).
+  // Re-add these imports when un-hiding those entries.
 } from 'lucide-react';
 
 export type NavLeaf = {
@@ -104,11 +104,14 @@ export const NAV: NavItem[] = [
         { label: 'Services', to: '/services', icon: Package, implemented: true, permission: 'services.list.view' },
         { label: 'Bundles', to: '/bundles', icon: Boxes, implemented: true, permission: 'bundles.list.view' },
         { label: 'Packages', to: '/packages', icon: Package, implemented: true, permission: 'packages.list.view' },
-        { label: 'Memberships', to: '/memberships', icon: Crown, implemented: true, permission: 'memberships.list.view' },
-        { label: 'Membership Types', to: '/membership-types', icon: Crown, implemented: true, permission: 'membership_types.list.view' },
+        // HIDDEN 2026-08-10 — memberships/vouchers hidden from sidebar per
+        // product ask. Routes stay wired in main.tsx (direct URLs still work);
+        // remove the leading comment markers to bring the entries back.
+        // { label: 'Memberships', to: '/memberships', icon: Crown, implemented: true, permission: 'memberships.list.view' },
+        // { label: 'Membership Types', to: '/membership-types', icon: Crown, implemented: true, permission: 'membership_types.list.view' },
         { label: 'Discounts', to: '/discounts', icon: Percent, implemented: true, permission: 'discounts.list.view' },
-        { label: 'Vouchers', to: '/vouchers', icon: Tag, implemented: true, permission: 'vouchers.list.view' },
-        { label: 'Voucher Types', to: '/voucher-types', icon: Tag, implemented: true, permission: 'voucher_types.list.view' },
+        // { label: 'Vouchers', to: '/vouchers', icon: Tag, implemented: true, permission: 'vouchers.list.view' },
+        // { label: 'Voucher Types', to: '/voucher-types', icon: Tag, implemented: true, permission: 'voucher_types.list.view' },
         { label: 'Doctor Ratings', to: '/doctor-ratings', icon: Star, implemented: true, permission: 'feedbacks_manage' },
       ],
     },
@@ -167,6 +170,10 @@ export const NAV: NavItem[] = [
   },
 
   // ── INVENTORY ─────────────────────────────────────────────────────────
+  // HIDDEN 2026-08-10 — entire Inventory section hidden from sidebar per
+  // product ask. /inventory/* routes stay wired in main.tsx (direct URLs
+  // still work); remove the block-comment wrappers to bring the section back.
+  /*
   {
     type: 'group',
     group: {
@@ -180,6 +187,7 @@ export const NAV: NavItem[] = [
       ],
     },
   },
+  */
 
   // ── REPORTS ───────────────────────────────────────────────────────────
   // Collapsed 2026-08-10: the 18 individual report leaves live at

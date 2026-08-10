@@ -281,15 +281,14 @@ describe('filterNavByPermissions', () => {
     expect(filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow')).toBeUndefined();
   });
 
-  it('shows only Orders in Inventory for an FDM (inventory.manage + inventory.order.view)', () => {
-    const fdm = new Set(['inventory.manage', 'inventory.order.view']);
-    const filtered = filterNavByPermissions(NAV, (g) => fdm.has(g));
-    const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
-    expect(inventory).toBeTruthy();
-    if (inventory?.type === 'group') {
-      const labels = inventory.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toEqual(['Orders']);
-    }
+  it('Inventory section is HIDDEN 2026-08-10 — no inventory group appears in the sidebar for anyone', () => {
+    // The entire Inventory group is commented out of NAV per product ask.
+    // /inventory/* routes still work directly (main.tsx unchanged). If you
+    // un-hide the section, restore the two prior tests (FDM sees Orders
+    // only; stock-keeper sees Brands+Products) — they were pinning subtle
+    // permission-OR behavior worth keeping.
+    const filtered = filterNavByPermissions(NAV, () => true);
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'inventory')).toBeUndefined();
   });
 
   it('uses concise labels; no leaf label collisions across sections', () => {
@@ -303,16 +302,19 @@ describe('filterNavByPermissions', () => {
     expect(new Set(leafLabels).size).toBe(leafLabels.length);
   });
 
-  it('shows Brands + Products (not Orders) to a stock-keeper holding the granular view perms', () => {
-    const stocks = new Set(['inventory.brand.view', 'inventory.product.view']);
-    const filtered = filterNavByPermissions(NAV, (g) => stocks.has(g));
-    const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
-    expect(inventory).toBeTruthy();
-    if (inventory?.type === 'group') {
-      const labels = inventory.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toContain('Brands');
-      expect(labels).toContain('Products');
-      expect(labels).not.toContain('Orders');
+  it('Catalog HIDDEN items (Memberships / Membership Types / Vouchers / Voucher Types) do not appear in the sidebar', () => {
+    // HIDDEN 2026-08-10 per product ask. Routes still wired for direct URLs.
+    const filtered = filterNavByPermissions(NAV, () => true);
+    const catalog = filtered.find((n) => n.type === 'group' && n.group.key === 'catalog');
+    const labels = catalog?.type === 'group'
+      ? catalog.group.items.map((i) => !isSubsection(i) && i.label)
+      : [];
+    for (const hidden of ['Memberships', 'Membership Types', 'Vouchers', 'Voucher Types']) {
+      expect(labels, `hidden leaf ${hidden}`).not.toContain(hidden);
+    }
+    // Sanity: Catalog isn't entirely gone — the surviving leaves are still there.
+    for (const kept of ['Services', 'Bundles', 'Packages', 'Discounts', 'Doctor Ratings']) {
+      expect(labels, `kept leaf ${kept}`).toContain(kept);
     }
   });
 });

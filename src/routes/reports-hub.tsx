@@ -11,7 +11,8 @@ import {
   Users,
   Calendar,
   Activity,
-  Package,
+  // Package — used by the HIDDEN 2026-08-10 Inventory Report card. Re-add
+  // when un-hiding that entry.
   UserX,
   Star,
   MessageSquare,
@@ -172,13 +173,17 @@ const SECTIONS: Section[] = [
         icon: Activity,
         permission: 'activity_logs_report',
       },
-      {
-        label: 'Inventory Report',
-        to: '/reports/inventory',
-        description: 'Stock movement and low-stock alerts',
-        icon: Package,
-        permission: 'inventory_report_manage',
-      },
+      // HIDDEN 2026-08-10 — Inventory Report hidden per product ask (the
+      // whole Inventory module is hidden from the sidebar too). Route stays
+      // wired in main.tsx (direct URL still works); remove the comment
+      // markers to bring the card back.
+      // {
+      //   label: 'Inventory Report',
+      //   to: '/reports/inventory',
+      //   description: 'Stock movement and low-stock alerts',
+      //   icon: Package,
+      //   permission: 'inventory_report_manage',
+      // },
       {
         label: 'Staff Wise Arrival',
         to: '/reports/staff-arrival',

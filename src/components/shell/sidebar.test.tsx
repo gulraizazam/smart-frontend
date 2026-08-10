@@ -75,7 +75,8 @@ describe('Sidebar — flat sectioned tree', () => {
 
     // Sanity: a handful of items from different sections are all present
     // immediately, proving nothing is hidden behind an accordion.
-    for (const label of ['Dashboard', 'Patients', 'Invoices', 'Products']) {
+    // 'Products' removed 2026-08-10 — Inventory section is hidden.
+    for (const label of ['Dashboard', 'Patients', 'Invoices', 'Refunds']) {
       expect(screen.getByRole('link', { name: new RegExp(`^${label}$`) })).toBeInTheDocument();
     }
   });
