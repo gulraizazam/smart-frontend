@@ -14,14 +14,21 @@ import { Skeleton } from '@/components/ui/skeleton';
  * bucket, both branch-filter-aware from the top bar).
  *
  * Respects the top-bar date filter by client-side aggregation:
- *   - Request a 24-month trailing window (widest the backend accepts)
- *   - Filter the returned monthly buckets to those whose month overlaps
- *     the user's [from, to] range
- *   - Sum each category's filtered months into a single headline number
+ *   - Request N months sized to the user's [from, to] range (clamped
+ *     3..24 — the backend's own limits). Sizing the request to the
+ *     user's window is critical: the backend picks its top-15 by total
+ *     within the requested window, so a fixed 24-month request skews
+ *     top-15 toward high-lump-sum categories (memberships) and buries
+ *     smaller categories that DO have activity in the user's window
+ *     inside the "Other" bucket.
+ *   - Filter the returned monthly buckets to those whose "YYYY-MM"
+ *     overlaps the user's range (still needed because the backend's
+ *     minimum window is 3 months even when the user picked 1).
+ *   - Sum each category's filtered months into a single headline number.
  *
  * Granularity is MONTHLY (backend returns per-month buckets), so a
  * partial-month range gets counted as its whole containing month. Honest
- * label in the subtitle. A period-scoped endpoint would fix this without
+ * label in the subtitle. A day-precise endpoint would fix this without
  * approximation, but adds a backend change + deploy — deferred.
  */
 
@@ -58,13 +65,29 @@ export function SalesByCategoryPanel() {
   const { committed } = useManagementFilters();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  // Fetch the widest window the backend allows (24 months). The panel
-  // filters the returned months to the user's date range client-side —
-  // caching this at max width means changing the date filter doesn't
-  // refetch (React Query dedupes on same query key).
+  // Size the backend request to the user's date range so top-15 reflects
+  // categories active WITHIN that window (not a 24-month rolling cumulative).
+  // Backend enforces 3..24; a 1-month user range still gets a 3-month
+  // window from the backend, then the client filter narrows to the user's
+  // month(s).
+  const requestMonths = useMemo(() => {
+    const fromMonth = (committed.from ?? '').slice(0, 7);
+    const toMonth = (committed.to ?? '').slice(0, 7);
+    if (!fromMonth || !toMonth) return 3;
+    const [fy, fm] = fromMonth.split('-').map(Number);
+    const [ty, tm] = toMonth.split('-').map(Number);
+    const span = (ty - fy) * 12 + (tm - fm) + 1;
+    return Math.max(3, Math.min(24, span));
+  }, [committed.from, committed.to]);
+
   const q = useQuery({
-    queryKey: ['md', 'service-category-trend', committed.branches ?? [], 'w=24'],
-    queryFn: () => mdApi.serviceCategoryTrend(committed, 24),
+    queryKey: [
+      'md', 'service-category-trend',
+      committed.branches ?? [],
+      committed.from, committed.to,
+      `m=${requestMonths}`,
+    ],
+    queryFn: () => mdApi.serviceCategoryTrend(committed, requestMonths),
     placeholderData: keepPreviousData,
   });
 
