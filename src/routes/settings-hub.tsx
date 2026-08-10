@@ -17,6 +17,8 @@ import {
   Cpu,
   Package,
   FileText,
+  Users,
+  Target,
   type LucideIcon,
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -147,6 +149,13 @@ const SECTIONS: Section[] = [
         icon: Building2,
         permission: 'locations_manage',
       },
+      {
+        label: 'Centre Targets',
+        to: '/centre-targets',
+        description: 'Monthly revenue and treatment targets per centre',
+        icon: Target,
+        permission: 'centre_targets_manage',
+      },
     ],
   },
   {
@@ -194,6 +203,13 @@ const SECTIONS: Section[] = [
         description: 'Rooms, machines and other bookable resources',
         icon: Package,
         permission: 'resources_manage',
+      },
+      {
+        label: 'User Types',
+        to: '/user-types',
+        description: 'Employee-type classifications (Doctor, Nurse, FDM, …)',
+        icon: Users,
+        permission: 'user_types_manage',
       },
     ],
   },

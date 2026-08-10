@@ -282,9 +282,11 @@ export const NAV: NavItem[] = [
         { label: 'Application Users', to: '/users', icon: Users, implemented: true, permission: 'users_manage' },
         { label: 'Roles', to: '/roles', icon: Shield, implemented: true, permission: 'roles_manage' },
         { label: 'Permissions', to: '/permissions', icon: Shield, implemented: true, permission: 'permissions_manage' },
-        { label: 'User Types', to: '/user-types', icon: Users, implemented: true, permission: 'user_types_manage' },
+        // MOVED 2026-08-10 → Settings Hub: User Types now lives in the
+        // Taxonomies tab (it's a classification), Centre Targets in the
+        // Locations tab (targets per centre). Routes stay at /user-types
+        // and /centre-targets in main.tsx.
         { label: 'Doctors', to: '/doctors', icon: Stethoscope, implemented: true, permission: 'doctors_manage' },
-        { label: 'Centre Targets', to: '/centre-targets', icon: BarChart3, implemented: true, permission: 'centre_targets_manage' },
       ],
     },
   },
@@ -324,12 +326,14 @@ export const NAV: NavItem[] = [
             'cities_manage',
             'towns_manage',
             'locations_manage',
+            'centre_targets_manage',
             'lead_sources_manage',
             'lead_statuses_manage',
             'leads.departments.manage',
             'appointment_statuses_manage',
             'machineType_manage',
             'resources_manage',
+            'user_types_manage',
             'custom_forms_manage',
           ],
         },
