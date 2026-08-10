@@ -165,6 +165,15 @@ export const NAV: NavItem[] = [
   },
 
   // ── REPORTS ───────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: the 18 individual report leaves live at
+  // /reports/* (still wired in main.tsx for deep links / bookmarks). The
+  // sidebar now points at the hub page /reports which groups them by
+  // audience (Clinical / Financial / Operations). See routes/reports-hub.tsx.
+  //
+  // The single hub leaf uses an OR of every report gate so the section
+  // stays visible if the user can open ANY report — the hub itself hides
+  // reports the user lacks access to. This matches the pre-hub behavior:
+  // a user with no report gates saw no Reports section at all.
   {
     type: 'group',
     group: {
@@ -172,24 +181,34 @@ export const NAV: NavItem[] = [
       label: 'Reports',
       icon: BarChart3,
       items: [
-        { label: 'General Sales', to: '/reports/general-sales', icon: BarChart3, implemented: true, permission: 'finance_general_revenue_reports_manage' },
-        { label: 'Tax Calculation', to: '/reports/tax', icon: BarChart3, implemented: true, permission: 'operations_reports_operations_tax_calculation_report' },
-        { label: 'Membership Reports', to: '/reports/memberships', icon: BarChart3, implemented: true, permission: 'operations_reports_manage' },
-        { label: 'Doctor Incentive', to: '/reports/doctor-incentive', icon: BarChart3, implemented: true, permission: 'doctor_incentive_report' },
-        { label: 'Appointments', to: '/reports/appointments', icon: BarChart3, implemented: true, permission: 'appointment_reports_manage' },
-        { label: 'CSR Dashboard', to: '/reports/csr', icon: BarChart3, implemented: true, permission: 'csr_dashboard_report' },
-        { label: 'Non-Converted', to: '/reports/non-converted', icon: BarChart3, implemented: true, permission: 'non_converted_customers_manage' },
-        { label: 'Conversion', to: '/reports/conversion', icon: BarChart3, implemented: true, permission: 'conversion_report_manage' },
-        { label: 'Activity Logs', to: '/reports/activity-logs', icon: BarChart3, implemented: true, permission: 'activity_logs_report' },
-        { label: 'Staff Arrival', to: '/reports/staff-arrival', icon: BarChart3, implemented: true, permission: ['staff_wise_arrival_manage', 'reports_staff_arrival_manage'] },
-        { label: 'Follow Up', to: '/reports/follow-up', icon: BarChart3, implemented: true, permission: 'follow_up_manage' },
-        { label: 'Inventory Report', to: '/reports/inventory', icon: BarChart3, implemented: true, permission: 'inventory_report_manage' },
-        { label: 'Doctor Ratings Report', to: '/reports/feedback-detail', icon: BarChart3, implemented: true, permission: 'feedbacks_manage' },
-        { label: 'Future Treatments', to: '/reports/future-treatments', icon: BarChart3, implemented: true, permission: 'followuppatient_manage' },
-        { label: 'Doctors Upselling', to: '/reports/upselling', icon: BarChart3, implemented: true, permission: 'upselling_report' },
-        { label: 'Consultants Revenue', to: '/reports/consultant-revenue', icon: BarChart3, implemented: true, permission: 'consultant_revenue_report' },
-        { label: 'Doctor Revenue', to: '/reports/doctor-revenue', icon: BarChart3, implemented: true, permission: ['doctor_revenue_manage', 'finance_doctor_revenue_manage'] },
-        { label: 'Celebrations', to: '/reports/celebrations', icon: BarChart3, implemented: true, permission: 'hr_employees_view' },
+        {
+          label: 'Reports Hub',
+          to: '/reports',
+          icon: BarChart3,
+          implemented: true,
+          permission: [
+            'finance_general_revenue_reports_manage',
+            'operations_reports_operations_tax_calculation_report',
+            'operations_reports_manage',
+            'doctor_incentive_report',
+            'appointment_reports_manage',
+            'csr_dashboard_report',
+            'non_converted_customers_manage',
+            'conversion_report_manage',
+            'activity_logs_report',
+            'staff_wise_arrival_manage',
+            'reports_staff_arrival_manage',
+            'follow_up_manage',
+            'inventory_report_manage',
+            'feedbacks_manage',
+            'followuppatient_manage',
+            'upselling_report',
+            'consultant_revenue_report',
+            'doctor_revenue_manage',
+            'finance_doctor_revenue_manage',
+            'hr_employees_view',
+          ],
+        },
       ],
     },
   },

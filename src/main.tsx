@@ -93,6 +93,7 @@ const DoctorFeedbackDetailPage = lazy(() => import('@/routes/reports-doctor-feed
 const DoctorRevenueReportPage = lazy(() => import('@/routes/reports-doctor-revenue'));
 const InventoryReportPage = lazy(() => import('@/routes/reports-inventory'));
 const TaxCalculationReportPage = lazy(() => import('@/routes/reports-tax'));
+const ReportsHubPage = lazy(() => import('@/routes/reports-hub'));
 const CelebrationsReportPage = lazy(() => import('@/routes/reports-celebrations'));
 const RefundsPage = lazy(() => import('@/routes/refunds'));
 const PatientRefundsPage = lazy(() => import('@/routes/patient-refunds'));
@@ -267,6 +268,7 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
       { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
       { path: 'cashflow/staff', element: <Navigate to="/cashflow/movements" replace /> },
       { path: 'doctor-ratings', element: <FeedbacksManagePage /> },
+      { path: 'reports', element: <ReportsHubPage /> },
       { path: 'reports/feedbacks', element: <Navigate to="/doctor-ratings" replace /> },
       { path: 'reports/feedbacks/:doctorId', element: <DoctorFeedbackDetailPage /> },
       { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },

@@ -153,39 +153,36 @@ describe('filterNavByPermissions', () => {
     expect(filterNavByPermissions(synthetic, () => false)).toEqual([]);
   });
 
-  it('shows only the reports the user is permitted for (FDM-style)', () => {
+  it('Reports section shows the single Hub leaf if the user has ANY report gate (FDM-style)', () => {
+    // 2026-08-10 hub reorg: the sidebar no longer lists individual reports —
+    // it points at /reports (the hub page), which does the per-report gating
+    // itself. So any user with any one report permission sees the Hub leaf.
     const filtered = filterNavByPermissions(NAV, (g) => g === 'conversion_report_manage');
     const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
     expect(reports).toBeTruthy();
     if (reports?.type === 'group') {
       const labels = reports.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toEqual(['Conversion']);
+      expect(labels).toEqual(['Reports Hub']);
     }
   });
 
-  it('gates Doctor Incentive on its own doctor_incentive_report permission', () => {
-    const shown = filterNavByPermissions(NAV, (g) => g === 'doctor_incentive_report');
-    const reports = shown.find((n) => n.type === 'group' && n.group.key === 'reports');
+  it('Reports Hub link surfaces on ANY single report gate (doctor_incentive_report / staff_wise_arrival_manage)', () => {
+    for (const gate of ['doctor_incentive_report', 'staff_wise_arrival_manage']) {
+      const filtered = filterNavByPermissions(NAV, (g) => g === gate);
+      const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
+      expect(reports).toBeTruthy();
+      if (reports?.type === 'group') {
+        const labels = reports.group.items.map((i) => !isSubsection(i) && i.label);
+        expect(labels).toEqual(['Reports Hub']);
+      }
+    }
+  });
+
+  it('Reports Hub points at /reports, not any individual report path', () => {
+    const reports = NAV.find((n) => n.type === 'group' && n.group.key === 'reports');
     expect(reports?.type === 'group'
-      ? reports.group.items.map((i) => !isSubsection(i) && i.label)
-      : []).toEqual(['Doctor Incentive']);
-
-    const arrivalOnly = filterNavByPermissions(NAV, (g) => g === 'staff_wise_arrival_manage');
-    const arrivalReports = arrivalOnly.find((n) => n.type === 'group' && n.group.key === 'reports');
-    expect(arrivalReports?.type === 'group'
-      ? arrivalReports.group.items.map((i) => !isSubsection(i) && i.label)
-      : []).not.toContain('Doctor Incentive');
-  });
-
-  it('does not list a standalone Gender-wise Sales entry (folded into General Sales)', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'finance_general_revenue_reports_manage');
-    const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
-    expect(reports).toBeTruthy();
-    if (reports?.type === 'group') {
-      const labels = reports.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toContain('General Sales');
-      expect(labels).not.toContain('Gender-wise Sales');
-    }
+      ? reports.group.items.map((i) => !isSubsection(i) && i.to)
+      : []).toEqual(['/reports']);
   });
 
   it('prunes the entire Reports section when the user has no report gates', () => {
@@ -313,14 +310,10 @@ describe('filterNavByPermissions', () => {
   });
 });
 
-describe('report menu entries gate on the real catalog slug (2026-06-19 QA #16)', () => {
-  const permissionFor = (to: string) => allLeaves().find((l) => l.to === to)?.permission;
-
-  it('Appointments gates on appointment_reports_manage', () => {
-    expect(permissionFor('/reports/appointments')).toBe('appointment_reports_manage');
-  });
-
-  it('Activity Logs gates on activity_logs_report', () => {
-    expect(permissionFor('/reports/activity-logs')).toBe('activity_logs_report');
-  });
-});
+/**
+ * The per-report permission slugs (originally pinned here as a QA regression
+ * after 2026-06-19 QA #16) now live in `src/routes/reports-hub.tsx` because
+ * that's where the individual report cards render and enforce their gates.
+ * The sidebar only carries the umbrella `/reports` hub link — see the tests
+ * above. If a report ever moves back into the sidebar, add its slug-pin back.
+ */
