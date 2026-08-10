@@ -204,14 +204,25 @@ describe('filterNavByPermissions', () => {
     expect(filtered.find((n) => n.type === 'group' && n.group.key === 'access')).toBeUndefined();
   });
 
-  it('gates HR → Leave Applications on hr_leave_view', () => {
+  it('HR section shows the HR Hub link when the user has ANY HR gate (e.g. hr_leave_view)', () => {
+    // 2026-08-10 hub reorg: HR sidebar collapsed to one /hr Hub link.
+    // Per-area gating (Leave Applications etc.) now happens on the hub
+    // page itself (routes/hr-hub.tsx); the sidebar just shows/hides the
+    // Hub entry based on ANY HR gate.
     const filtered = filterNavByPermissions(NAV, (g) => g === 'hr_leave_view');
     const hr = filtered.find((n) => n.type === 'group' && n.group.key === 'hr');
     expect(hr).toBeTruthy();
     if (hr?.type === 'group') {
       const labels = hr.group.items.map((i) => !isSubsection(i) && i.label);
-      expect(labels).toContain('Leave Applications');
+      expect(labels).toEqual(['HR Hub']);
     }
+  });
+
+  it('HR Hub points at /hr, not any individual /hr/* path', () => {
+    const hr = NAV.find((n) => n.type === 'group' && n.group.key === 'hr');
+    expect(hr?.type === 'group'
+      ? hr.group.items.map((i) => !isSubsection(i) && i.to)
+      : []).toEqual(['/hr']);
   });
 
   it('shows the full HR + Access + all settings-* sections when every gate is granted (admin)', () => {

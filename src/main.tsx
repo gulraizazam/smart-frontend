@@ -94,6 +94,7 @@ const DoctorRevenueReportPage = lazy(() => import('@/routes/reports-doctor-reven
 const InventoryReportPage = lazy(() => import('@/routes/reports-inventory'));
 const TaxCalculationReportPage = lazy(() => import('@/routes/reports-tax'));
 const ReportsHubPage = lazy(() => import('@/routes/reports-hub'));
+const HrHubPage = lazy(() => import('@/routes/hr-hub'));
 const CelebrationsReportPage = lazy(() => import('@/routes/reports-celebrations'));
 const RefundsPage = lazy(() => import('@/routes/refunds'));
 const PatientRefundsPage = lazy(() => import('@/routes/patient-refunds'));
@@ -216,6 +217,7 @@ const router = wrapCreateBrowserRouter(createBrowserRouter)([
       { path: 'permissions', element: <PermissionsPage /> },
       { path: 'doctors', element: <DoctorsPage /> },
       { path: 'user-types', element: <UserTypesPage /> },
+      { path: 'hr', element: <HrHubPage /> },
       { path: 'hr/dashboard', element: <HrDashboardPage /> },
       { path: 'hr/employees', element: <HrEmployeesPage /> },
       { path: 'hr/employees/new', element: <HrEmployeeEditPage mode="create" /> },

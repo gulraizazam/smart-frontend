@@ -214,6 +214,13 @@ export const NAV: NavItem[] = [
   },
 
   // ── HR ────────────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: 8 HR sidebar leaves fold into one /hr hub link
+  // that groups by People + Leaves. Individual /hr/* routes stay wired in
+  // main.tsx for deep links / bookmarks. See routes/hr-hub.tsx.
+  //
+  // The hub leaf uses an OR of every HR view gate so the section stays
+  // visible if the user can open ANY HR area — matches the pre-hub
+  // prune behaviour where every leaf was individually gated.
   {
     type: 'group',
     group: {
@@ -221,14 +228,20 @@ export const NAV: NavItem[] = [
       label: 'HR',
       icon: Briefcase,
       items: [
-        { label: 'HR Dashboard', to: '/hr/dashboard', icon: LayoutDashboard, implemented: true, permission: 'hr_dashboard_view' },
-        { label: 'Employees', to: '/hr/employees', icon: Users, implemented: true, permission: 'hr_employees_view' },
-        { label: 'Departments', to: '/hr/departments', icon: Briefcase, implemented: true, permission: 'hr_departments_view' },
-        { label: 'Designations', to: '/hr/designations', icon: Briefcase, implemented: true, permission: 'hr_designations_view' },
-        { label: 'Leave Types', to: '/hr/leave-types', icon: ClipboardList, implemented: true, permission: 'hr_leave_view' },
-        { label: 'Leave Balances', to: '/hr/leave-balances', icon: ClipboardList, implemented: true, permission: 'hr_leave_view' },
-        { label: 'Leave Applications', to: '/hr/leave-applications', icon: ClipboardList, implemented: true, permission: 'hr_leave_view' },
-        { label: 'Recruitment', to: '/hr/recruitment', icon: Briefcase, implemented: true, permission: 'hr_recruitment_view' },
+        {
+          label: 'HR Hub',
+          to: '/hr',
+          icon: Briefcase,
+          implemented: true,
+          permission: [
+            'hr_dashboard_view',
+            'hr_employees_view',
+            'hr_departments_view',
+            'hr_designations_view',
+            'hr_leave_view',
+            'hr_recruitment_view',
+          ],
+        },
       ],
     },
   },
