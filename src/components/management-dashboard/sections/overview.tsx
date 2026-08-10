@@ -1,6 +1,6 @@
 import { DASHBOARD_PERMS } from '@/lib/management-dashboard/permissions';
 import { KpiCardsRowPanel } from '../panels/kpi-cards-row-panel';
-import { CentreWiseSalesPanel } from '../panels/centre-wise-panels';
+import { CentreWiseSalesPanel } from '../panels/centre-wise-sales-panel';
 import { DoctorConversionByCentrePanel } from '../panels/doctor-conversion-by-centre-panel';
 import { CashFlowSnapshotPanel } from '../panels/cash-flow-snapshot-panel';
 import { GenderRevenuePanel } from '../panels/gender-revenue-panel';

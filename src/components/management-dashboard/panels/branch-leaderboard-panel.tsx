@@ -417,11 +417,12 @@ const DOCTOR_GRID_FLUID = 'grid-cols-[1.25rem_minmax(0,1fr)_5rem_4rem_4.5rem_4.5
 
 /**
  * Per-doctor breakdown table (header + ranked rows). Shared by the branch
- * hover card (`maxRows` cap, compact widths) and the inline single-branch
- * "Sales by Practitioner" view (`fluid`, all rows). Sorts by the active
- * metric so the ranking matches the selected pill.
+ * hover card (`maxRows` cap, compact widths), the inline single-branch
+ * "Sales by Practitioner" view (`fluid`, all rows), and (2026-08-10) the
+ * new donut-based CentreWiseSalesPanel's hover-drilldown. Sorts by the
+ * active metric so the ranking matches the selected pill.
  */
-function DoctorBreakdownTable({
+export function DoctorBreakdownTable({
   rows,
   metric,
   maxRows,
