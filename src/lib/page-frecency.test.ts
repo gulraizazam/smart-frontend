@@ -7,7 +7,7 @@ import {
   subscribeFrecency,
 } from './page-frecency';
 
-const STORAGE_KEY_USER_42 = 'cutera.page-frecency.v1:42';
+const STORAGE_KEY_USER_42 = 'smart.page-frecency.v1:42';
 const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
@@ -157,8 +157,8 @@ describe('per-user isolation', () => {
     expect(getTopPaths(5)).toEqual(['/patients']);
 
     // Both users' stores coexist under distinct keys.
-    expect(localStorage.getItem('cutera.page-frecency.v1:42')).toBeTruthy();
-    expect(localStorage.getItem('cutera.page-frecency.v1:99')).toBeTruthy();
+    expect(localStorage.getItem('smart.page-frecency.v1:42')).toBeTruthy();
+    expect(localStorage.getItem('smart.page-frecency.v1:99')).toBeTruthy();
   });
 
   it('clearFrecency wipes only the current user’s key, leaving others intact', () => {
@@ -167,8 +167,8 @@ describe('per-user isolation', () => {
     recordVisit('/leads'); // user 99
 
     clearFrecency(); // clears only user 99
-    expect(localStorage.getItem('cutera.page-frecency.v1:99')).toBeNull();
-    expect(localStorage.getItem('cutera.page-frecency.v1:42')).toBeTruthy();
+    expect(localStorage.getItem('smart.page-frecency.v1:99')).toBeNull();
+    expect(localStorage.getItem('smart.page-frecency.v1:42')).toBeTruthy();
 
     // Confirm from the 42 side.
     setFrecencyUser(42);
@@ -177,11 +177,11 @@ describe('per-user isolation', () => {
 
   it('clearFrecency no-ops when no user is bound', () => {
     setFrecencyUser(null);
-    localStorage.setItem('cutera.page-frecency.v1:42', '{"/x":{"score":1,"lastBoosted":0}}');
+    localStorage.setItem('smart.page-frecency.v1:42', '{"/x":{"score":1,"lastBoosted":0}}');
     clearFrecency();
     // The unrelated user 42 entry should still be there — null-bound clear
     // must not touch anyone's data.
-    expect(localStorage.getItem('cutera.page-frecency.v1:42')).toBeTruthy();
+    expect(localStorage.getItem('smart.page-frecency.v1:42')).toBeTruthy();
   });
 });
 

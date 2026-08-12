@@ -11,7 +11,7 @@ import { clearFrecency, setFrecencyUser } from './page-frecency';
  *   • `login()` POSTs `{ email, password, client: 'web' }` — the
  *     backend establishes a web session and does NOT issue a token.
  *   • User state hydrates from `GET /api/user` on boot; a cached
- *     `cutera.user` in sessionStorage is used as the initial render
+ *     `smart.user` in sessionStorage is used as the initial render
  *     value to avoid a flash of "not authenticated".
  *   • `logout()` POSTs `/api/logout` so the server invalidates the
  *     session. Idempotent — also clears local state.
@@ -88,12 +88,19 @@ const AuthContext = createContext<AuthContextValue | null>(null);
  * never a token. Auth credentials are server-managed (Sanctum cookie)
  * or in sessionStorage (bearer/passport) and unaffected by this.
  */
-const USER_CACHE_KEY = 'cutera.user';
+const USER_CACHE_KEY = 'smart.user';
+// Legacy key: pre-rename tabs cached the user profile under this name. Read
+// as fallback so a warm-boot survives the rename; clear on next write so the
+// migration completes silently on the first login/refresh.
+const LEGACY_USER_CACHE_KEY = 'cutera.user';
 
 function readUserCache(): AuthUser | null {
   try {
     const raw =
-      localStorage.getItem(USER_CACHE_KEY) ?? sessionStorage.getItem(USER_CACHE_KEY);
+      localStorage.getItem(USER_CACHE_KEY) ??
+      sessionStorage.getItem(USER_CACHE_KEY) ??
+      localStorage.getItem(LEGACY_USER_CACHE_KEY) ??
+      sessionStorage.getItem(LEGACY_USER_CACHE_KEY);
     return raw ? (JSON.parse(raw) as AuthUser) : null;
   } catch {
     return null;
@@ -112,6 +119,9 @@ function writeUserCache(user: AuthUser): void {
   } catch {
     /* storage full / disabled — best effort */
   }
+  // Best-effort migration: drop the legacy copies so they don't drift.
+  try { localStorage.removeItem(LEGACY_USER_CACHE_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(LEGACY_USER_CACHE_KEY); } catch { /* ignore */ }
 }
 
 function clearUserCache(): void {
@@ -125,6 +135,8 @@ function clearUserCache(): void {
   } catch {
     /* ignore */
   }
+  try { localStorage.removeItem(LEGACY_USER_CACHE_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(LEGACY_USER_CACHE_KEY); } catch { /* ignore */ }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

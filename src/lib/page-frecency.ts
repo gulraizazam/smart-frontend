@@ -19,7 +19,11 @@
  * returns an empty store so we never crash navigation.
  */
 
-const STORAGE_PREFIX = 'cutera.page-frecency.v1';
+const STORAGE_PREFIX = 'smart.page-frecency.v1';
+// Legacy prefix: pre-rename entries were namespaced under this. On
+// setFrecencyUser() we migrate any surviving legacy blob to the new key so
+// admins keep their nav history through the rename.
+const LEGACY_STORAGE_PREFIX = 'cutera.page-frecency.v1';
 const HALF_LIFE_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 const MAX_ENTRIES = 100; // cap so the store can't grow unbounded
 
@@ -27,7 +31,7 @@ type Entry = { score: number; lastBoosted: number };
 type Store = Record<string, Entry>;
 
 /* Event fired after recordVisit so open UIs can re-rank live. */
-const UPDATED_EVENT = 'cutera:frecency-updated';
+const UPDATED_EVENT = 'smart:frecency-updated';
 
 /* Current user's namespaced storage key. Bound by setFrecencyUser() on
    login/boot and cleared on logout. While null, all reads/writes no-op
@@ -38,6 +42,21 @@ let currentKey: string | null = null;
 
 export function setFrecencyUser(userId: number | string | null): void {
   currentKey = userId == null ? null : `${STORAGE_PREFIX}:${userId}`;
+  // One-shot migration: if the pre-rename entry exists at the legacy key
+  // for this user and the new key is empty, hoist it over so this admin
+  // keeps their nav history. Idempotent (checks-before-write).
+  if (userId != null) {
+    try {
+      const legacyKey = `${LEGACY_STORAGE_PREFIX}:${userId}`;
+      const legacyRaw = localStorage.getItem(legacyKey);
+      if (legacyRaw && !localStorage.getItem(currentKey as string)) {
+        localStorage.setItem(currentKey as string, legacyRaw);
+      }
+      if (legacyRaw) localStorage.removeItem(legacyKey);
+    } catch {
+      /* private mode / quota — best effort. */
+    }
+  }
   try {
     window.dispatchEvent(new Event(UPDATED_EVENT));
   } catch {

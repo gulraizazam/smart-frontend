@@ -8,7 +8,7 @@ Shahid is a **Business Analyst, not a developer**. Keep replies short, plain, an
 
 ## What this repo is
 
-A standalone React + Vite + TypeScript SPA (`cutera-admin-spa`). It is the **frontend layer only** for the Cutera admin CRM. The backend is a separate Laravel app.
+A standalone React + Vite + TypeScript SPA (`smart-admin-spa`). It is the **frontend layer only** for the Smart Aesthetics admin CRM. The backend is a separate Laravel app.
 
 - Frontend dev: `http://localhost:5173/` (`npm run dev`)
 - Backend: `http://backend.test/` (Laravel, Herd)
@@ -30,7 +30,7 @@ The SPA (**crm3**) went live on prod (~2026-05-30) and now **coexists with the l
 
 Three distinct things — keep them straight:
 
-**1. Code organization (still split).** This repo (`frontend`) contains **only frontend code**. Backend code lives in the sibling Laravel repo at `/Users/shah4moon/Documents/cutera/backend`.
+**1. Code organization (still split).** This repo (`frontend`) contains **only frontend code**. Backend code lives in the sibling Laravel repo (`smart-api/` alongside this one).
 
 - Nothing server-side belongs in *this* tree: no Laravel, PHP, Blade, Eloquent models, DB migrations, queue workers, mail templates, or server-rendered views.
 - Don't symlink, copy, or hardcode paths between the two repos.
@@ -191,7 +191,7 @@ improvements/refactors on `shahid`** ("nothing obviously breaks" is not an exemp
 
 ## Invariant map — re-read before editing
 
-Several feature areas have hard rules pinned in memory (`~/.claude/projects/-Users-shah4moon-Documents-cutera-frontend/memory/`). Re-read the listed memory files before changing code in the corresponding paths — these are areas where regressions have already happened or where the rule isn't obvious from the code alone.
+Several feature areas have hard rules pinned in memory (see the auto-memory directory in `~/.claude/projects/<project-slug>/memory/`). Re-read the listed memory files before changing code in the corresponding paths — these are areas where regressions have already happened or where the rule isn't obvious from the code alone.
 
 | Touching… | Re-read first |
 |---|---|

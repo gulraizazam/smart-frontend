@@ -219,7 +219,7 @@ export default function LeadsPage() {
   // phone | lead_status_id | city_id | location_id | region_id | gender_id |
   // created_by | created_at. Source filter is NOT supported server-side —
   // adding it here would silently no-op, so we leave it out until the
-  // service grows that case. CUTERA-REVIEW: add lead_source_id filter to
+  // service grows that case. REVIEW: add lead_source_id filter to
   // LeadService::buildWhereConditions if product wants the source pill.
   //
   // Smart search — one box, three targets. Routed by shape:

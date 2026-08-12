@@ -30,7 +30,7 @@ export function notificationFor(
   };
 }
 
-/** Tab title with an unread-count prefix, e.g. "(3) Cutera". 0 → base unchanged. */
+/** Tab title with an unread-count prefix, e.g. "(3) Smart Aesthetics". 0 → base unchanged. */
 export function unreadTitle(base: string, count: number): string {
   const clean = base.replace(/^\(\d+\)\s*/, '');
   return count > 0 ? `(${count}) ${clean}` : clean;

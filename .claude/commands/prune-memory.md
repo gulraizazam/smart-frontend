@@ -2,7 +2,7 @@
 description: Audit and prune the project's memory files for staleness
 ---
 
-Audit and prune the memory files in `/Users/shah4moon/.claude/projects/-Users-shah4moon-Documents-cutera-frontend/memory/`.
+Audit and prune the memory files in the auto-memory directory for this project (usually under `~/.claude/projects/<project-slug>/memory/`).
 
 ## Process
 
@@ -10,7 +10,7 @@ Audit and prune the memory files in `/Users/shah4moon/.claude/projects/-Users-sh
 2. **Read each memory file** referenced in the index.
 3. **Verify each verifiable claim** against current code:
    - File paths, function names, line numbers cited in memory bodies — do they still exist?
-   - Claims like "X is implemented" / "X is still open" / "Y migration shipped" — verify by reading the current code in `/Users/shah4moon/Documents/cutera/frontend/` (SPA) and `/Users/shah4moon/Documents/cutera/backend/` (Laravel backend).
+   - Claims like "X is implemented" / "X is still open" / "Y migration shipped" — verify by reading the current code in the SPA repo and its sibling Laravel backend repo.
    - Claims about completion stages ("Stage 1 done, Stages 2-4 pending") — check if more stages have shipped since the memory was written.
 4. **Categorize each memory:**
    - **KEEP** — claim still accurate, no edit needed

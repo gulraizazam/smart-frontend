@@ -47,9 +47,9 @@ describe('notificationFor', () => {
 
 describe('unreadTitle', () => {
   it('prefixes the count and strips any prior prefix', () => {
-    expect(unreadTitle('Cutera', 3)).toBe('(3) Cutera');
-    expect(unreadTitle('(2) Cutera', 5)).toBe('(5) Cutera');
-    expect(unreadTitle('(2) Cutera', 0)).toBe('Cutera');
-    expect(unreadTitle('Cutera', 0)).toBe('Cutera');
+    expect(unreadTitle('Smart', 3)).toBe('(3) Smart');
+    expect(unreadTitle('(2) Smart', 5)).toBe('(5) Smart');
+    expect(unreadTitle('(2) Smart', 0)).toBe('Smart');
+    expect(unreadTitle('Smart', 0)).toBe('Smart');
   });
 });

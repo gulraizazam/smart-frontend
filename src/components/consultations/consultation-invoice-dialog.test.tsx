@@ -57,7 +57,7 @@ const FRESH_INVOICE = {
   discounts: null,
   patient: { id: 5, name: 'Foo Bar' },
   doctor: { id: 2, name: 'Dr X' },
-  account: { id: 1, name: 'Cutera' },
+  account: { id: 1, name: 'Smart Aesthetics' },
 };
 
 const PENDING_CONSULTATION = {

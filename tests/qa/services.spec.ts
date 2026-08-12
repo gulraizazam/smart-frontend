@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * End-to-end QA for the /services module.
  *
- * Auth is bypassed by seeding `sessionStorage['cutera.token']` with a
+ * Auth is bypassed by seeding `sessionStorage['smart.token']` with a
  * Sanctum PAT before any navigation runs (see `seedAuth`). The SPA's
  * `api.ts` reads the token from there and attaches `Authorization:
  * Bearer …` to every request — so once the token is injected, every
@@ -16,7 +16,7 @@ import { test, expect, type Page } from '@playwright/test';
  *     App\\Models\\User::find(217229)->createToken('qa',['*'],now()->addMinutes(30))->plainTextToken;"
  */
 
-const TOKEN = process.env.CUTERA_QA_TOKEN;
+const TOKEN = process.env.SMART_QA_TOKEN ?? process.env.CUTERA_QA_TOKEN;
 
 // Bearer-mode suite needs a Sanctum PAT injected into the context's
 // sessionStorage (see `seedAuth`). Tests that don't use seedAuth
@@ -36,8 +36,8 @@ async function seedAuth(page: Page) {
   await page.addInitScript(
     (payload) => {
       try {
-        sessionStorage.setItem('cutera.token', payload.token);
-        sessionStorage.setItem('cutera.user', JSON.stringify(payload.user));
+        sessionStorage.setItem('smart.token', payload.token);
+        sessionStorage.setItem('smart.user', JSON.stringify(payload.user));
       } catch {
         // first navigation hasn't happened yet on some flows
       }

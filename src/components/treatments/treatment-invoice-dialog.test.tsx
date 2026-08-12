@@ -52,7 +52,7 @@ const FRESH_INVOICE = {
   patient: { id: 5, name: 'Foo Bar' },
   doctor: { id: 2, name: 'Dr X' },
   location_info: { id: 1, name: 'Centre' },
-  account: { id: 1, name: 'Cutera' },
+  account: { id: 1, name: 'Smart Aesthetics' },
 };
 
 const PLAN_INFO = {

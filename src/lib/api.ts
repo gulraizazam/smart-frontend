@@ -50,7 +50,11 @@ export const AUTH_MODE: AuthMode =
  */
 const CREDENTIALS: RequestCredentials = AUTH_MODE === 'cookie' ? 'include' : 'omit';
 
-const TOKEN_KEY = 'cutera.token';
+const TOKEN_KEY = 'smart.token';
+// Legacy key: pre-rename tabs stored the PAT under this name. Read as a
+// fallback so live sessions survive the rename; cleared on next set()/clear()
+// so the migration completes silently on first write.
+const LEGACY_TOKEN_KEY = 'cutera.token';
 
 /**
  * Bearer PAT lives in localStorage so a new tab of the same origin picks up
@@ -66,21 +70,35 @@ const TOKEN_KEY = 'cutera.token';
  */
 export const tokenStore = {
   get(): string | null {
-    return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
+    return (
+      localStorage.getItem(TOKEN_KEY) ??
+      sessionStorage.getItem(TOKEN_KEY) ??
+      localStorage.getItem(LEGACY_TOKEN_KEY) ??
+      sessionStorage.getItem(LEGACY_TOKEN_KEY)
+    );
   },
   set(token: string): void {
     localStorage.setItem(TOKEN_KEY, token);
     sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
   },
   clear(): void {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
   },
 };
 
-const PASSPORT_ACCESS_KEY = 'cutera.passport.access';
-const PASSPORT_REFRESH_KEY = 'cutera.passport.refresh';
-const PASSPORT_EXPIRES_KEY = 'cutera.passport.expires';
+const PASSPORT_ACCESS_KEY = 'smart.passport.access';
+const PASSPORT_REFRESH_KEY = 'smart.passport.refresh';
+const PASSPORT_EXPIRES_KEY = 'smart.passport.expires';
+// Legacy passport keys — read as fallback so an in-flight OAuth session
+// survives the rename. Cleared on next set()/clear().
+const LEGACY_PASSPORT_ACCESS_KEY = 'cutera.passport.access';
+const LEGACY_PASSPORT_REFRESH_KEY = 'cutera.passport.refresh';
+const LEGACY_PASSPORT_EXPIRES_KEY = 'cutera.passport.expires';
 
 export type PassportTokens = {
   accessToken: string;
@@ -91,9 +109,15 @@ export type PassportTokens = {
 
 export const passportTokenStore = {
   get(): PassportTokens | null {
-    const accessToken = sessionStorage.getItem(PASSPORT_ACCESS_KEY);
-    const refreshToken = sessionStorage.getItem(PASSPORT_REFRESH_KEY);
-    const expiresAtRaw = sessionStorage.getItem(PASSPORT_EXPIRES_KEY);
+    const accessToken =
+      sessionStorage.getItem(PASSPORT_ACCESS_KEY) ??
+      sessionStorage.getItem(LEGACY_PASSPORT_ACCESS_KEY);
+    const refreshToken =
+      sessionStorage.getItem(PASSPORT_REFRESH_KEY) ??
+      sessionStorage.getItem(LEGACY_PASSPORT_REFRESH_KEY);
+    const expiresAtRaw =
+      sessionStorage.getItem(PASSPORT_EXPIRES_KEY) ??
+      sessionStorage.getItem(LEGACY_PASSPORT_EXPIRES_KEY);
     if (!accessToken || !refreshToken || !expiresAtRaw) return null;
     const expiresAt = Number.parseInt(expiresAtRaw, 10);
     if (!Number.isFinite(expiresAt)) return null;
@@ -103,11 +127,17 @@ export const passportTokenStore = {
     sessionStorage.setItem(PASSPORT_ACCESS_KEY, tokens.accessToken);
     sessionStorage.setItem(PASSPORT_REFRESH_KEY, tokens.refreshToken);
     sessionStorage.setItem(PASSPORT_EXPIRES_KEY, String(tokens.expiresAt));
+    sessionStorage.removeItem(LEGACY_PASSPORT_ACCESS_KEY);
+    sessionStorage.removeItem(LEGACY_PASSPORT_REFRESH_KEY);
+    sessionStorage.removeItem(LEGACY_PASSPORT_EXPIRES_KEY);
   },
   clear(): void {
     sessionStorage.removeItem(PASSPORT_ACCESS_KEY);
     sessionStorage.removeItem(PASSPORT_REFRESH_KEY);
     sessionStorage.removeItem(PASSPORT_EXPIRES_KEY);
+    sessionStorage.removeItem(LEGACY_PASSPORT_ACCESS_KEY);
+    sessionStorage.removeItem(LEGACY_PASSPORT_REFRESH_KEY);
+    sessionStorage.removeItem(LEGACY_PASSPORT_EXPIRES_KEY);
   },
 };
 

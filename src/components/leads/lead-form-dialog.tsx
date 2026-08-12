@@ -44,7 +44,7 @@ import { Select } from '@/components/ui/select';
  * Centre + Source aren't strictly DB-required, but the legacy admin form
  * marks them required and downstream reports rely on them being populated.
  *
- * CUTERA-REVIEW (backend): align StoreLeadRequest with the schema by
+ * REVIEW (backend): align StoreLeadRequest with the schema by
  * making service_id required, OR change LeadService::createLead to skip
  * the leads_services insert when no service is supplied. Until then, this
  * stricter SPA validation prevents the 500 error path. */

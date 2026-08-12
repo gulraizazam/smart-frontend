@@ -169,7 +169,7 @@ export default function DesignSystemPage() {
           <SubBlock title="Disabled">
             <div className="space-y-1.5">
               <Label htmlFor="ds-disabled">Email</Label>
-              <Input id="ds-disabled" defaultValue="locked@cutera.com" disabled />
+              <Input id="ds-disabled" defaultValue="locked@example.com" disabled />
             </div>
           </SubBlock>
           <SubBlock title="Select">

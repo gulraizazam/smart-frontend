@@ -32,7 +32,13 @@ FRONTEND="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$FRONTEND"
 
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-frontend}"
-SSH_KEY="${SSH_KEY:-$HOME/.ssh/cuteraesthetics_hostinger}"
+SSH_KEY="${SSH_KEY:-$HOME/.ssh/smartaesthetics_hostinger}"
+# Backwards-compat: pre-rename local keys were named cuteraesthetics_hostinger.
+# If the new-name key is not on disk yet but the legacy one is, keep using
+# the legacy one so this deploy keeps working through the rename period.
+if [ ! -f "$SSH_KEY" ] && [ -f "$HOME/.ssh/cuteraesthetics_hostinger" ]; then
+  SSH_KEY="$HOME/.ssh/cuteraesthetics_hostinger"
+fi
 SSH_PORT="${SSH_PORT:-65002}"
 SSH_HOST="${SSH_HOST:-u572390775@156.67.66.146}"
 SPA_DIR="${SPA_DIR:-/home/u572390775/domains/portal.smartaesthetics.pk/spa}"

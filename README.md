@@ -1,4 +1,4 @@
-# Cutera Admin SPA
+# Smart Aesthetics Admin SPA
 
 Standalone React SPA that consumes the Laravel API (`/api/*`) from
 `backend/`. Lives as its own repo in a sibling directory — the
@@ -10,7 +10,7 @@ Expected layout on disk:
 ```
 laragon/www/
 ├── backend/   ← Laravel app
-└── cutera-admin-spa/     ← this repo
+└── smart-admin-spa/      ← this repo
 ```
 
 > Sprint 1 ships **Login → Dashboard → Leads → Design system** as the proof
@@ -75,7 +75,7 @@ Sprint 1 dev avoids CORS via the Vite proxy. When the SPA later runs on a
 different host/port, set this in the Laravel `.env`:
 
 ```env
-CORS_ALLOWED_ORIGINS=https://admin.cutera.test
+CORS_ALLOWED_ORIGINS=https://admin.example.test
 ```
 
 `config/cors.php` already reads this comma-separated list. Bearer-token auth
@@ -86,7 +86,7 @@ means no `supports_credentials` flag is needed.
 ## Auth flow
 
 1. `POST /api/login` with `{ email, password }` → returns `{ data: { ...user, api_token } }` in the standard envelope.
-2. Token stored in **`sessionStorage`** under `cutera.token`. A cached user record sits at `cutera.user`.
+2. Token stored in **`localStorage`** under `smart.token` (the legacy `cutera.token` key is still read as a migration fallback). A cached user record sits at `smart.user`.
 3. Every request injects `Authorization: Bearer <token>` via `src/lib/api.ts`.
 4. A `401` response triggers a global `auth:expired` event → token cleared → redirect to `/login`.
 
@@ -143,7 +143,7 @@ src/
 The SPA expects an authenticated session. Either:
 
 - **Use the SPA login** — `/login` accepts the same admin credentials as the legacy Blade login. The Sanctum personal access token created here is independent of the Blade web session.
-- **Reuse a token** — `php artisan tinker` then `User::find(1)->createToken('dev')->plainTextToken`, paste into DevTools `sessionStorage.setItem('cutera.token', '<token>')` and refresh.
+- **Reuse a token** — `php artisan tinker` then `User::find(1)->createToken('dev')->plainTextToken`, paste into DevTools `localStorage.setItem('smart.token', '<token>')` and refresh.
 
 ---
 
