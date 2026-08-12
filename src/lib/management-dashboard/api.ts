@@ -29,6 +29,7 @@ import type {
   NewReturningRow,
   OverviewResponse,
   PatientsResponse,
+  SalesByCategoryResponse,
   ServiceCategoryTrendResponse,
   ServiceInterestRow,
   TodayActivitiesResponse,
@@ -165,6 +166,11 @@ export const mdApi = {
   serviceCategoryTrend: (f: FilterParams, months = 6) =>
     api.get<ServiceCategoryTrendResponse>(
       `${BASE}/service-category-trend${filterQuery(f, { months })}`,
+    ),
+
+  salesByServiceCategory: (f: FilterParams) =>
+    api.get<SalesByCategoryResponse>(
+      `${BASE}/sales-by-service-category${filterQuery(f)}`,
     ),
 
   serviceSalesTrend: (f: FilterParams, months = 6) =>

@@ -9,39 +9,34 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 /**
  * Sales by Service Category — donut chart with legend, matches the
- * Centre-wise Sales / Sales by Gender panels' visual language. Reuses
- * `mdApi.serviceCategoryTrend` (top 15 categories + backend "Other"
- * bucket, both branch-filter-aware from the top bar).
+ * Centre-wise Sales / Sales by Gender panels' visual language.
  *
- * Respects the top-bar date filter by client-side aggregation:
- *   - Request N months sized to the user's [from, to] range (clamped
- *     3..24 — the backend's own limits). Sizing the request to the
- *     user's window is critical: the backend picks its top-15 by total
- *     within the requested window, so a fixed 24-month request skews
- *     top-15 toward high-lump-sum categories (memberships) and buries
- *     smaller categories that DO have activity in the user's window
- *     inside the "Other" bucket.
- *   - Filter the returned monthly buckets to those whose "YYYY-MM"
- *     overlaps the user's range (still needed because the backend's
- *     minimum window is 3 months even when the user picked 1).
- *   - Sum each category's filtered months into a single headline number.
+ * Backed by the new `mdApi.salesByServiceCategory` endpoint (SPA-side
+ * new 2026-08-11). Server-side it reads `invoices` + `invoice_details`
+ * so every paid service in the period counts — one-off treatments,
+ * package deliveries, memberships — not just payments tied to a
+ * `package_advance`. That fixed the "Memberships only in Last Month"
+ * bug the earlier `serviceCategoryTrend`-backed panel had (that source
+ * only sees package-tied payments, which for demo data biased hard
+ * toward Memberships).
  *
- * Granularity is MONTHLY (backend returns per-month buckets), so a
- * partial-month range gets counted as its whole containing month. Honest
- * label in the subtitle. A day-precise endpoint would fix this without
- * approximation, but adds a backend change + deploy — deferred.
+ * Filter contract:
+ *   - date range: honoured DAY-precise (backend `whereBetween`)
+ *   - branches: honoured (default: user's assigned centres; top-bar
+ *     pill narrows further)
  */
 
 interface Row {
-  id: string;
+  id: number;
   name: string;
   total: number;
   color: string;
 }
 
 // Distinct hue palette tuned for a donut on a light card — top categories
-// take the strongest colors; muted grey reserved for the aggregate "Other"
-// slice so it visually reads as an aggregate.
+// take the strongest colors; muted grey reserved for anything we ever
+// choose to aggregate as "Other" (currently we surface every category
+// with non-zero total, so the aggregate isn't in use).
 const PALETTE = [
   '#5145CD', // indigo primary
   '#F472B6', // pink
@@ -59,88 +54,34 @@ const PALETTE = [
   '#FACC15',
   '#C084FC',
 ];
-const OTHER_COLOR = '#94A3B8'; // slate — reads as an aggregate, not a peer
 
 export function SalesByCategoryPanel() {
   const { committed } = useManagementFilters();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-
-  // Size the backend request to the user's date range so top-15 reflects
-  // categories active WITHIN that window (not a 24-month rolling cumulative).
-  // Backend enforces 3..24; a 1-month user range still gets a 3-month
-  // window from the backend, then the client filter narrows to the user's
-  // month(s).
-  const requestMonths = useMemo(() => {
-    const fromMonth = (committed.from ?? '').slice(0, 7);
-    const toMonth = (committed.to ?? '').slice(0, 7);
-    if (!fromMonth || !toMonth) return 3;
-    const [fy, fm] = fromMonth.split('-').map(Number);
-    const [ty, tm] = toMonth.split('-').map(Number);
-    const span = (ty - fy) * 12 + (tm - fm) + 1;
-    return Math.max(3, Math.min(24, span));
-  }, [committed.from, committed.to]);
+  const [hoveredId, setHoveredId] = useState<number | null>(null);
 
   const q = useQuery({
-    queryKey: [
-      'md', 'service-category-trend',
-      committed.branches ?? [],
-      committed.from, committed.to,
-      `m=${requestMonths}`,
-    ],
-    queryFn: () => mdApi.serviceCategoryTrend(committed, requestMonths),
+    queryKey: ['md', 'sales-by-service-category', committed],
+    queryFn: () => mdApi.salesByServiceCategory(committed),
     placeholderData: keepPreviousData,
   });
 
   const rows: Row[] = useMemo(() => {
-    const d = q.data;
-    if (!d) return [];
+    const list = q.data?.categories ?? [];
+    return list.map((c, i) => ({
+      id: c.id,
+      name: c.name,
+      total: c.total,
+      color: PALETTE[i % PALETTE.length],
+    }));
+  }, [q.data]);
 
-    // Which month indices in d.months overlap the user's [from, to] range.
-    // d.months entries are "YYYY-MM"; compare against the same slice of
-    // committed.from / committed.to.
-    const fromMonth = committed.from?.slice(0, 7) ?? '0000-00';
-    const toMonth = committed.to?.slice(0, 7) ?? '9999-99';
-    const activeIdx: number[] = [];
-    d.months.forEach((m, i) => {
-      if (m >= fromMonth && m <= toMonth) activeIdx.push(i);
-    });
-
-    const cats: Array<Omit<Row, 'color'>> = d.categories.map((c) => {
-      const key = String(c.id);
-      const series = d.series[key] ?? [];
-      const total = activeIdx.reduce((s, i) => s + (series[i] ?? 0), 0);
-      return { id: key, name: c.name, total };
-    });
-
-    // "Other" bucket — the backend surfaces member totals over the whole
-    // requested window (no monthly split), so we can only add it in when
-    // the user's range covers the full window. When the range is
-    // narrower, dropping "Other" is the honest choice.
-    const usesFullWindow = activeIdx.length === d.months.length && d.months.length > 0;
-    const other = d.other_members ?? [];
-    if (usesFullWindow && other.length > 0) {
-      const otherTotal = other.reduce((s, m) => s + (m.total ?? 0), 0);
-      if (otherTotal > 0) cats.push({ id: '__other__', name: 'Other', total: otherTotal });
-    }
-
-    return cats
-      .filter((r) => r.total > 0)
-      .sort((a, b) => b.total - a.total)
-      .map((r, i) => ({
-        ...r,
-        color: r.id === '__other__' ? OTHER_COLOR : PALETTE[i % PALETTE.length],
-      }));
-  }, [q.data, committed.from, committed.to]);
-
-  const total = useMemo(() => rows.reduce((s, r) => s + r.total, 0), [rows]);
+  const total = q.data?.total ?? 0;
 
   return (
     <MdPanel
       title="Sales by Service Category"
       subtitle={
-        <span className="whitespace-nowrap text-11" title="Aggregated from monthly buckets — a partial-month range is counted as its whole month.">
-          Selected period · month-level
-        </span>
+        <span className="whitespace-nowrap text-11">Selected period</span>
       }
       inlineSubtitle
     >
@@ -192,9 +133,9 @@ export function SalesByCategoryPanel() {
             </div>
           </div>
 
-          {/* RIGHT — scrollable ranked legend. Categories can go to ~15+ so
-              the list scrolls inside the card rather than pushing it taller
-              than the neighbouring BranchFeedback panel. */}
+          {/* RIGHT — scrollable ranked legend. Categories can go into the
+              teens+ so the list scrolls inside the card rather than pushing
+              it taller than the neighbouring BranchFeedback panel. */}
           <div className="min-w-0 flex-1">
             <ul className="max-h-[260px] space-y-1 overflow-y-auto pr-1">
               {rows.map((r) => (
