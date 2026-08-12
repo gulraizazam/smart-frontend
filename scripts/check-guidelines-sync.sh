@@ -27,7 +27,7 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cutera="$(cd "$here/../.." 2>/dev/null && pwd || true)"   # scripts/ -> repo root -> cutera/
+parent_dir="$(cd "$here/../.." 2>/dev/null && pwd || true)"   # scripts/ -> repo root -> parent dir
 
 # Files whose shared (marked) block must match across the two repos.
 PAIRS="GUIDELINES.md TESTING.md"
@@ -37,8 +37,8 @@ extract() { awk '/SYNC:BEGIN/{f=1;next} /SYNC:END/{f=0} f' "$1"; }
 
 rc=0
 for f in $PAIRS; do
-  fe="$cutera/frontend/$f"
-  be="$cutera/backend/$f"
+  fe="$parent_dir/frontend/$f"
+  be="$parent_dir/backend/$f"
 
   if [ ! -f "$fe" ] || [ ! -f "$be" ]; then
     echo "guidelines-sync: SKIP $f -- a sibling copy is not present (need both repos side by side)."

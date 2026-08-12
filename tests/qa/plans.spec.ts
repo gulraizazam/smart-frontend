@@ -8,19 +8,19 @@ import { test, expect, type Page } from '@playwright/test';
  * write flow will land in a dedicated follow-up.
  */
 
-const TOKEN = process.env.CUTERA_QA_TOKEN;
+const TOKEN = process.env.SMART_QA_TOKEN ?? process.env.CUTERA_QA_TOKEN;
 
 test.skip(({ viewport }) => (viewport?.width ?? 0) < 768, 'Desktop-only flows');
 test.beforeEach(async ({ }, testInfo) => {
-  if (!TOKEN) testInfo.skip(true, 'CUTERA_QA_TOKEN not set');
+  if (!TOKEN) testInfo.skip(true, 'SMART_QA_TOKEN (or CUTERA_QA_TOKEN) not set');
 });
 
 async function seedAuth(page: Page) {
   await page.addInitScript(
     (payload) => {
       try {
-        sessionStorage.setItem('cutera.token', payload.token);
-        sessionStorage.setItem('cutera.user', JSON.stringify(payload.user));
+        sessionStorage.setItem('smart.token', payload.token);
+        sessionStorage.setItem('smart.user', JSON.stringify(payload.user));
       } catch {
         /* first-nav edge case */
       }

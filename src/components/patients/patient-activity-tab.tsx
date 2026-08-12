@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
  *
  * Security note: description comes straight from server-rendered audit
  * trails; the only HTML is hand-written by ActivityLogger. Treat it as
- * trusted server output. CUTERA-REVIEW: if user-supplied content ever
+ * trusted server output. REVIEW: if user-supplied content ever
  * reaches the description field, escape it server-side or sanitize here.
  */
 

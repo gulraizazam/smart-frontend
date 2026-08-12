@@ -11,23 +11,23 @@ import { test, expect, type Page } from '@playwright/test';
  * Hits the Vite dev server at http://localhost:5173 (so unbuilt SPA changes
  * are exercised). Requires:
  *   - `VITE_AUTH_MODE=bearer npm run dev` running in this repo
- *   - CUTERA_QA_TOKEN env set to a fresh Sanctum PAT for user 217229
+ *   - SMART_QA_TOKEN env set to a fresh Sanctum PAT for user 217229
  */
 
 const DEV_URL = 'http://localhost:5173';
-const TOKEN = process.env.CUTERA_QA_TOKEN;
+const TOKEN = process.env.SMART_QA_TOKEN ?? process.env.CUTERA_QA_TOKEN;
 
 test.beforeEach(async ({}, testInfo) => {
   if (!TOKEN) {
-    testInfo.skip(true, 'CUTERA_QA_TOKEN not set');
+    testInfo.skip(true, 'SMART_QA_TOKEN (or CUTERA_QA_TOKEN) not set');
   }
 });
 
 async function seedAuth(page: Page) {
   await page.addInitScript((token: string) => {
-    sessionStorage.setItem('cutera.token', token);
+    sessionStorage.setItem('smart.token', token);
     sessionStorage.setItem(
-      'cutera.user',
+      'smart.user',
       JSON.stringify({ id: 217229, name: 'QA Admin', email: 'shahid@redsignal.net' }),
     );
   }, TOKEN!);

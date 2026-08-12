@@ -25,7 +25,7 @@ function Probe() {
   return <div>{isBooting ? 'BOOTING' : isAuthenticated ? 'APP' : 'LOGIN'}</div>;
 }
 
-const CACHE_KEY = 'cutera.user';
+const CACHE_KEY = 'smart.user';
 
 afterEach(() => {
   getMock.mockReset();

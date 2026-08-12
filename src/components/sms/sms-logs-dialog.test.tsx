@@ -13,7 +13,7 @@ import { SmsLogsDialog } from './sms-logs-dialog';
  */
 
 const LONG_BODY =
-  'Dear Rizwan, your appointment at Cutera with Dr Hira Nazir is confirmed.\n\nDate: Saturday, May 30, 2026\nTime: 05:00 PM';
+  'Dear Rizwan, your appointment at the clinic with Dr Hira Nazir is confirmed.\n\nDate: Saturday, May 30, 2026\nTime: 05:00 PM';
 
 const apiGet = vi.fn();
 vi.mock('@/lib/api', () => ({

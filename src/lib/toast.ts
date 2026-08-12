@@ -28,15 +28,18 @@ type Listener = (items: ToastItem[]) => void;
 
 // Stash the state on globalThis so Vite HMR doesn't fork it into two
 // separate module instances (Toaster subscribed to one, dispatch sent to
-// another → nothing renders).
-const GLOBAL_KEY = '__cuteraToastStore__';
+// another → nothing renders). Legacy key checked so a hot-reload spanning
+// the rename doesn't lose in-flight toasts.
+const GLOBAL_KEY = '__smartToastStore__';
+const LEGACY_GLOBAL_KEY = '__cuteraToastStore__';
 type StoreState = { items: ToastItem[]; listeners: Set<Listener> };
+const globals = globalThis as unknown as Record<string, StoreState>;
 const store: StoreState =
-  (globalThis as unknown as Record<string, StoreState>)[GLOBAL_KEY] ??
-  ((globalThis as unknown as Record<string, StoreState>)[GLOBAL_KEY] = {
-    items: [],
-    listeners: new Set(),
-  });
+  globals[GLOBAL_KEY] ??
+  globals[LEGACY_GLOBAL_KEY] ??
+  (globals[GLOBAL_KEY] = { items: [], listeners: new Set() });
+// Anchor the store under the new key so subsequent module loads find it there.
+globals[GLOBAL_KEY] = store;
 
 function emit() {
   for (const listener of store.listeners) listener(store.items);

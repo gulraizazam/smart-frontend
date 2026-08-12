@@ -61,7 +61,7 @@ test('foundation — fresh UI login lands authenticated, no bearer token in sess
   expect(hasXsrf).toBe(true);
 
   // Cookie mode must NOT pollute sessionStorage with a bearer token.
-  const tokenInStorage = await page.evaluate(() => sessionStorage.getItem('cutera.token'));
+  const tokenInStorage = await page.evaluate(() => sessionStorage.getItem('smart.token'));
   expect(tokenInStorage).toBeNull();
 });
 

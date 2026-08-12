@@ -15,8 +15,8 @@ describe('tokenStore', () => {
     // never sessionStorage (per-tab). A prior version stored it in
     // sessionStorage, which logged admins out when they opened a module
     // in a new tab.
-    expect(localStorage.getItem('cutera.token')).toBe('abc123');
-    expect(sessionStorage.getItem('cutera.token')).toBeNull();
+    expect(localStorage.getItem('smart.token')).toBe('abc123');
+    expect(sessionStorage.getItem('smart.token')).toBeNull();
     tokenStore.clear();
     expect(tokenStore.get()).toBeNull();
   });
@@ -25,14 +25,35 @@ describe('tokenStore', () => {
     // Existing signed-in tabs from before the fix keep their token in
     // sessionStorage; the store must still find it so those tabs don't
     // silently sign out until the user re-logs.
-    sessionStorage.setItem('cutera.token', 'legacy');
+    sessionStorage.setItem('smart.token', 'legacy');
     expect(tokenStore.get()).toBe('legacy');
   });
 
-  it('clear() wipes both localStorage and sessionStorage copies', () => {
-    localStorage.setItem('cutera.token', 'new');
-    sessionStorage.setItem('cutera.token', 'legacy');
+  it('reads a pre-rename token stored under the legacy cutera.token key', () => {
+    // Live sessions minted before the cutera→smart rename still have their
+    // PAT under localStorage['cutera.token']. The store falls back to it so
+    // admins with an active session are not silently logged out by the rename.
+    localStorage.setItem('cutera.token', 'legacy-name');
+    expect(tokenStore.get()).toBe('legacy-name');
+  });
+
+  it('set() migrates a legacy-key token onto the new key and clears the old', () => {
+    // First write after the rename should hoist the legacy blob over so the
+    // legacy key does not linger as a stale mirror.
+    localStorage.setItem('cutera.token', 'legacy-name');
+    tokenStore.set('fresh');
+    expect(localStorage.getItem('smart.token')).toBe('fresh');
+    expect(localStorage.getItem('cutera.token')).toBeNull();
+  });
+
+  it('clear() wipes both new-key and legacy-key copies (both storages)', () => {
+    localStorage.setItem('smart.token', 'new-a');
+    sessionStorage.setItem('smart.token', 'new-b');
+    localStorage.setItem('cutera.token', 'legacy-a');
+    sessionStorage.setItem('cutera.token', 'legacy-b');
     tokenStore.clear();
+    expect(localStorage.getItem('smart.token')).toBeNull();
+    expect(sessionStorage.getItem('smart.token')).toBeNull();
     expect(localStorage.getItem('cutera.token')).toBeNull();
     expect(sessionStorage.getItem('cutera.token')).toBeNull();
   });

@@ -6,7 +6,11 @@ import { useDocumentTitle } from '@/lib/use-document-title';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 
-const COLLAPSED_KEY = 'cutera.sidebar.collapsed';
+const COLLAPSED_KEY = 'smart.sidebar.collapsed';
+// Pre-rename tabs stored the same 0/1 flag under this key. Read as a
+// one-shot fallback so admins keep their collapsed/expanded preference
+// through the rename; overwritten with the new key on next toggle.
+const LEGACY_COLLAPSED_KEY = 'cutera.sidebar.collapsed';
 
 /* Sidebar collapse state lives here — both the fixed-position aside and
    the main content's left offset need to read it so they stay in sync.
@@ -27,11 +31,17 @@ export function Shell() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; }
+    try {
+      const v = localStorage.getItem(COLLAPSED_KEY) ?? localStorage.getItem(LEGACY_COLLAPSED_KEY);
+      return v === '1';
+    } catch { return false; }
   });
 
   useEffect(() => {
-    try { localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0'); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0');
+      localStorage.removeItem(LEGACY_COLLAPSED_KEY);
+    } catch { /* ignore */ }
   }, [collapsed]);
 
   return (

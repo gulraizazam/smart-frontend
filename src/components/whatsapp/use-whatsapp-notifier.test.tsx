@@ -47,7 +47,7 @@ const signal = (count: number, messageId: number, preview = 'Hi', profile: strin
 beforeEach(() => {
   vi.stubGlobal('Notification', MockNotification);
   instances.length = 0;
-  document.title = 'Cutera';
+  document.title = 'Smart';
 });
 
 afterEach(() => {
@@ -75,7 +75,7 @@ describe('useWhatsappNotifier', () => {
     unreadMock.mockReturnValue(signal(3, 7));
     renderHook(() => useWhatsappNotifier(), { wrapper });
 
-    expect(document.title).toBe('(3) Cutera');
+    expect(document.title).toBe('(3) Smart');
   });
 
   it('does not re-notify when the latest message id is unchanged', () => {
