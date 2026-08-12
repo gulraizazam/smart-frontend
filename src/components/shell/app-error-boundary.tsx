@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { captureError } from '@/lib/monitoring';
 import { isChunkLoadError, reloadForStaleChunk } from '@/lib/chunk-error';
 
 /**
@@ -29,15 +28,13 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
     return { error };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
+  componentDidCatch(error: Error, _info: ErrorInfo): void {
     // A stale-chunk error that escaped the router (e.g. a lazy import outside a
     // route) — auto-reload to the new build, same as RouteErrorBoundary.
     if (isChunkLoadError(error)) {
       reloadForStaleChunk();
       return;
     }
-    // Report to Sentry (no-op until initMonitoring runs with a DSN).
-    captureError(error, { componentStack: info.componentStack });
     // Local dev: the dev overlay already shows the stack, so we don't double-log.
     if (import.meta.env.DEV) {
       // eslint-disable-next-line no-console

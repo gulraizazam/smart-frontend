@@ -3,9 +3,6 @@ import { type ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { AppErrorBoundary } from './app-error-boundary';
 
-const captureError = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/monitoring', () => ({ captureError }));
-
 // Spy on the reload helper but keep the real isChunkLoadError detection.
 const reloadForStaleChunk = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/chunk-error', async (orig) => ({
@@ -22,12 +19,11 @@ const ChunkBoom = (): ReactNode => {
 };
 
 beforeEach(() => {
-  captureError.mockClear();
   reloadForStaleChunk.mockClear();
 });
 
 describe('AppErrorBoundary', () => {
-  it('reports a caught render error to monitoring and shows the fallback', () => {
+  it('shows the fallback UI on a caught render error', () => {
     // React logs the caught error to console.error; silence it for a clean run.
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
@@ -37,10 +33,6 @@ describe('AppErrorBoundary', () => {
     );
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-    expect(captureError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({ componentStack: expect.anything() }),
-    );
     spy.mockRestore();
   });
 
@@ -52,7 +44,6 @@ describe('AppErrorBoundary', () => {
       </AppErrorBoundary>,
     );
     expect(reloadForStaleChunk).toHaveBeenCalledTimes(1);
-    expect(captureError).not.toHaveBeenCalled(); // chunk path skips error reporting
     expect(screen.getByText('Update available')).toBeInTheDocument();
     spy.mockRestore();
   });
@@ -64,6 +55,5 @@ describe('AppErrorBoundary', () => {
       </AppErrorBoundary>,
     );
     expect(screen.getByText('all good')).toBeInTheDocument();
-    expect(captureError).not.toHaveBeenCalled();
   });
 });

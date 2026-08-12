@@ -199,11 +199,10 @@ export function TreatmentInvoiceDialog({ treatmentId, onOpenChange }: Props) {
     }),
     enabled: open && !!selectedPlanId && !!selectedServiceId,
     staleTime: 0,
-    // The picked service can be deleted out from under us (plan edited or
-    // consumed elsewhere — incl. crm2 on the shared DB) between loading the
-    // plan and pricing it. A 404 here is that expected data race, handled in
-    // the UI below — keep it out of Sentry (see query-client isMetaExpected).
-    meta: { expectedStatuses: [404] },
+    // The picked service can be deleted out from under us between loading the
+    // plan and pricing it. A 404 here is that expected data race, handled by
+    // `serviceGone` below (prompts a plan reload instead of leaving a dead
+    // price panel).
   });
 
   // A 404 means the picked service no longer exists; prompt a plan reload

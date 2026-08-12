@@ -10,7 +10,6 @@ import { RequireAuth } from '@/lib/require-auth';
 import { Shell } from '@/components/shell/shell';
 import { AppErrorBoundary } from '@/components/shell/app-error-boundary';
 import { RouteErrorBoundary } from '@/components/shell/route-error-boundary';
-import { initMonitoring, wrapCreateBrowserRouter } from '@/lib/monitoring';
 import LoginPage from '@/routes/login';
 import './styles/globals.css';
 
@@ -125,10 +124,6 @@ const SchedulingShiftsRepeatingPage = lazy(() => import('@/routes/scheduling-shi
 // again, the basename follows it automatically. BASE_URL always ends with a slash.
 const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
-// Error + light-tracing monitoring. No-op without VITE_SENTRY_DSN. Init before
-// the tree renders so the global error/rejection handlers catch first-paint errors.
-initMonitoring();
-
 // NOTE: stale-chunk recovery (a deploy replacing hashed route chunks under an
 // open tab) is handled by a single path — the RouteErrorBoundary errorElement
 // below, with AppErrorBoundary as the outer net. We deliberately do NOT add a
@@ -136,7 +131,7 @@ initMonitoring();
 // failed import to those boundaries, and a second listener-driven reload only
 // races them (showing a "reload" prompt while a reload is already in flight).
 
-const router = wrapCreateBrowserRouter(createBrowserRouter)([
+const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   // Forgot/reset are public so an unauthenticated user from a reset
   // email link can land here. Backend endpoints (/api/password/email
