@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useRouteError } from 'react-router';
-import { captureError } from '@/lib/monitoring';
 import { isChunkLoadError, reloadForStaleChunk } from '@/lib/chunk-error';
 
 /**
@@ -21,9 +20,7 @@ export function RouteErrorBoundary() {
   useEffect(() => {
     if (chunk) {
       if (!reloadForStaleChunk()) setReloading(false);
-      return;
     }
-    captureError(error instanceof Error ? error : new Error(String(error)));
   }, [chunk, error]);
 
   if (chunk && reloading) {

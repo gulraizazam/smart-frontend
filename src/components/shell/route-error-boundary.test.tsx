@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-const { useRouteErrorMock, isChunkLoadErrorMock, reloadMock, captureErrorMock } = vi.hoisted(() => ({
+const { useRouteErrorMock, isChunkLoadErrorMock, reloadMock } = vi.hoisted(() => ({
   useRouteErrorMock: vi.fn(),
   isChunkLoadErrorMock: vi.fn(),
   reloadMock: vi.fn(),
-  captureErrorMock: vi.fn(),
 }));
 
 vi.mock('react-router', () => ({ useRouteError: useRouteErrorMock }));
@@ -13,7 +12,6 @@ vi.mock('@/lib/chunk-error', () => ({
   isChunkLoadError: isChunkLoadErrorMock,
   reloadForStaleChunk: reloadMock,
 }));
-vi.mock('@/lib/monitoring', () => ({ captureError: captureErrorMock }));
 
 import { RouteErrorBoundary } from './route-error-boundary';
 
@@ -29,7 +27,6 @@ describe('RouteErrorBoundary', () => {
 
     expect(reloadMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Updating to the latest version/)).toBeInTheDocument();
-    expect(captureErrorMock).not.toHaveBeenCalled();
   });
 
   it('shows a manual reload prompt when the loop-guard suppressed the reload', () => {
@@ -43,14 +40,13 @@ describe('RouteErrorBoundary', () => {
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
   });
 
-  it('reports a non-chunk error and shows a generic message without reloading', () => {
+  it('shows a generic error message on a non-chunk error without reloading', () => {
     useRouteErrorMock.mockReturnValue(new Error('boom'));
     isChunkLoadErrorMock.mockReturnValue(false);
 
     render(<RouteErrorBoundary />);
 
     expect(reloadMock).not.toHaveBeenCalled();
-    expect(captureErrorMock).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Something went wrong')).toBeInTheDocument();
   });
 });
