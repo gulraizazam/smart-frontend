@@ -233,10 +233,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
+        // Bearer mode: naming the device tells the backend (AuthController::login)
+        // to mint a Sanctum PAT and echo it as `api_token` on the response — the
+        // idiomatic Sanctum pattern. Without device_name the backend still returns
+        // 200 with the user payload but no token, and the check below throws
+        // "Server did not return an auth token." (surfaced as "Network error.").
         const payload =
           AUTH_MODE === 'cookie'
             ? { ...credPart, ...captchaField, client: 'web' }
-            : { ...credPart, ...captchaField };
+            : AUTH_MODE === 'bearer'
+              ? { ...credPart, ...captchaField, device_name: 'web-spa' }
+              : { ...credPart, ...captchaField };
         const data = await api.post<LoginResponse>('/api/login', payload);
 
         if (AUTH_MODE === 'bearer') {
