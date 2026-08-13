@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
-import { ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { WhatsAppNavBadge } from '@/components/whatsapp/nav-badge';
 import { WhatsAppNotifier } from '@/components/whatsapp/use-whatsapp-notifier';
@@ -8,14 +8,11 @@ import { useAuth } from '@/lib/auth';
 import { usePermissions } from '@/lib/permissions';
 import { recordVisit } from '@/lib/page-frecency';
 import { UserAvatar } from '@/components/ui/user-avatar';
-import { NAV, activeGroupForPath, filterNavByPermissions, isSubsection, type NavItem, type NavLeaf, type NavSubsection } from './sidebar-data';
+import { NAV, filterNavByPermissions, isSubsection, type NavItem, type NavLeaf, type NavSubsection } from './sidebar-data';
 
 interface SidebarProps {
   mobileOpen: boolean;
   onMobileClose: () => void;
-  /* Collapsed state is owned by Shell so the main content's left offset
-     can track the sidebar width. The sidebar renders based on the
-     incoming value and asks the parent to toggle it. */
   collapsed: boolean;
   onCollapsedChange: (next: boolean) => void;
 }
@@ -24,33 +21,11 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const searchRef = useRef<HTMLInputElement>(null);
 
-  const [openGroup, setOpenGroup] = useState<string>(() => activeGroupForPath(location.pathname));
   // Search box is currently commented out in the markup; `query` stays an
-  // empty constant so the menu filter is a no-op. Restore `setQuery` (and the
-  // `Search` import) when re-enabling the filter input.
+  // empty constant so the menu filter is a no-op. Restore state when re-enabling.
   const [query] = useState('');
 
-  useEffect(() => {
-    setOpenGroup(activeGroupForPath(location.pathname));
-  }, [location.pathname]);
-
-  // ⌘K / Ctrl+K focuses the menu search.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  // Permission filter runs BEFORE the search filter so users never even
-  // see entries they can't open (sidebar, ⌘K search, or otherwise). The
-  // route guards still need to enforce — direct URL nav skips this.
   const { has } = usePermissions();
   const permitted = useMemo(() => filterNavByPermissions(NAV, has), [has]);
   const filtered = useMemo(() => filterNav(permitted, query.trim().toLowerCase()), [permitted, query]);
@@ -58,9 +33,15 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
   const userRole = typeof user?.role === 'string' ? user.role : 'Member';
   const userName = typeof user?.name === 'string' ? user.name : 'User';
 
+  // Auto-close mobile drawer on route change so tapping a link doesn't
+  // leave the overlay open.
+  useEffect(() => {
+    if (mobileOpen) onMobileClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
   return (
     <>
-      {/* App-wide WhatsApp alerting (renders nothing); permission-gated inside. */}
       <WhatsAppNotifier />
       {mobileOpen && (
         <div
@@ -72,36 +53,34 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
       <aside
         aria-label="Primary navigation"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex flex-col bg-gradient-to-b from-[#222c3b] to-[#1a212e] text-fg-on-dark transition-[width,transform] duration-200 ease-out',
+          'fixed inset-y-0 left-0 z-50 flex flex-col bg-brand-gradient text-fg-on-dark transition-[width,transform] duration-200 ease-out',
           collapsed ? 'w-[68px]' : 'w-[260px]',
-          'border-r border-white/[0.06]',
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
         )}
       >
         {/* Brand */}
         <div className={cn(
-          'flex h-14 shrink-0 items-center border-b border-white/5',
+          'flex h-16 shrink-0 items-center',
           collapsed ? 'justify-center px-2' : 'justify-between px-4',
         )}>
-          {/* Collapsed state shows a compact "S" mark; expanded shows the
-              "Smart Aesthetics" wordmark as white text on the dark rail. */}
           {collapsed ? (
             <div
               aria-label="Smart"
-              className="flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-11 font-bold text-brand-navy shadow-sm shadow-accent-cyan/20"
+              className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-13 font-bold text-white shadow-lg shadow-accent-cyan/30"
             >
-              S
+              SA
             </div>
           ) : (
-            <NavLink to="/" className="inline-flex items-center gap-2" aria-label="Smart Aesthetics home">
+            <NavLink to="/" className="inline-flex items-center gap-3" aria-label="Smart Aesthetics home">
               <span
                 aria-hidden
-                className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-12 font-bold text-brand-navy shadow-sm shadow-accent-cyan/20"
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent-cyan to-accent-cyan-hover text-13 font-bold text-white shadow-lg shadow-accent-cyan/30"
               >
-                S
+                SA
               </span>
-              <span className="select-none text-15 font-semibold tracking-tight text-white">
-                Smart <span className="text-accent-cyan">Aesthetics</span>
+              <span className="flex flex-col leading-tight">
+                <span className="text-15 font-semibold tracking-tight text-white">Smart Aesthetics</span>
+                <span className="text-11 text-white/45">Admin</span>
               </span>
             </NavLink>
           )}
@@ -110,164 +89,107 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
             onClick={() => onCollapsedChange(!collapsed)}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-pressed={collapsed}
-            className="hidden size-8 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue lg:inline-flex"
+            className="hidden size-8 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan lg:inline-flex"
           >
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </button>
         </div>
 
-        {/* Search */}
-        {/* {!collapsed && (
-          <div className="px-3 pb-3.5 pt-3">
-            <label className="group flex items-center gap-2 rounded-sm bg-[#1e2633] px-2.5 py-2 ring-1 ring-inset ring-white/10 transition-colors focus-within:bg-black/30 focus-within:ring-accent-cyan/50">
-              <Search className="size-3.5 text-white/40 transition-colors group-focus-within:text-accent-cyan" aria-hidden />
-              <input
-                ref={searchRef}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter menu…"
-                className="min-w-0 flex-1 bg-transparent text-13 text-white/90 placeholder:text-white/40 focus:outline-none"
-                aria-label="Filter menu"
-              />
-            </label>
-          </div>
-        )} */}
-
-        {/* Menu */}
+        {/* Menu — flat sections with uppercase headers */}
         <nav
-          className="flex-1 overflow-y-auto overflow-x-hidden px-2 pt-3 pb-3 [scrollbar-width:thin] [scrollbar-color:rgb(255_255_255/0.12)_transparent]"
+          className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 [scrollbar-width:thin] [scrollbar-color:rgb(255_255_255/0.12)_transparent]"
           aria-label="Main menu"
         >
-          {filtered.map((item) => {
+          {filtered.map((item, i) => {
             if (item.type === 'link') {
-              const Icon = item.icon;
-              const active = location.pathname === item.to;
               return (
-                <NavLink
+                <TopLink
                   key={item.to}
                   to={item.to}
-                  end
-                  onClick={() => {
-                    if (collapsed) onCollapsedChange(false);
-                    if (item.implemented !== false) recordVisit(item.to);
-                    onMobileClose();
-                  }}
-                  className={cn(
-                    "group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-13 font-medium text-white/70 transition-all hover:bg-white/[0.06] hover:text-white",
-                    active && "bg-[#3f4e64] text-white shadow-sm before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-accent-cyan before:content-['']",
-                    collapsed && 'justify-center px-2',
-                  )}
-                  title={collapsed ? item.label : undefined}
-                >
-                  <Icon className={cn('size-[18px] shrink-0 transition-colors', active ? 'text-accent-cyan' : 'text-white/55 group-hover:text-white/90')} />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                  {!collapsed && item.to === '/whatsapp' && <WhatsAppNavBadge />}
-                  {!collapsed && item.implemented === false && <SoonPill />}
-                </NavLink>
+                  icon={item.icon}
+                  label={item.label}
+                  implemented={item.implemented}
+                  collapsed={collapsed}
+                  onNavigate={onMobileClose}
+                  onExpand={() => onCollapsedChange(false)}
+                />
               );
             }
-
             const g = item.group;
-            const Icon = g.icon;
-            // When a search is active, auto-expand every surviving group
-            // so the matching sub-menu items are visible — otherwise the
-            // user types "invoice", sees only the collapsed "Finance"
-            // parent, and has to click to discover where the match is.
-            const isFiltering = query.trim().length > 0;
-            const isOpen = !collapsed && (isFiltering || openGroup === g.key);
-            const groupHasActive = activeGroupForPath(location.pathname) === g.key;
-
             return (
-              <div key={g.key} className="mt-0.5">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => {
-                    if (collapsed) {
-                      onCollapsedChange(false);
-                      setOpenGroup(g.key);
-                    } else {
-                      setOpenGroup(openGroup === g.key ? '' : g.key);
-                    }
-                  }}
-                  className={cn(
-                    'group flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-13 font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white',
-                    (isOpen || groupHasActive) && 'text-white',
-                    collapsed && 'justify-center px-2',
-                  )}
-                  title={collapsed ? g.label : undefined}
-                >
-                  <Icon className={cn('size-[18px] shrink-0 transition-colors', groupHasActive ? 'text-accent-cyan' : 'text-white/55 group-hover:text-white/90')} />
-                  {!collapsed && (
-                    <>
-                      <span className="flex-1 truncate text-start">{g.label}</span>
-                      <ChevronRight
-                        className={cn('size-3.5 text-white/40 transition-transform', isOpen && 'rotate-90 text-white/70')}
-                        aria-hidden
-                      />
-                    </>
-                  )}
-                </button>
-
+              <div key={g.key} className={cn('flex flex-col', i > 0 && 'mt-2')}>
                 {!collapsed && (
-                  <div
-                    className={cn(
-                      'overflow-hidden transition-[max-height] duration-300 ease-out',
-                      isOpen ? 'max-h-[2400px]' : 'max-h-0',
-                    )}
-                  >
-                    <div className="mt-0.5">
-                      {g.items.map((sub, i) =>
-                        isSubsection(sub) ? (
-                          <div key={`sub-${i}`}>
-                            <div className="px-3 pb-1 pt-3 text-11 font-semibold uppercase tracking-[0.1em] text-white/30">
-                              {sub.label}
-                            </div>
-                            {sub.items.map((leaf) => (
-                              <SubLink key={leaf.to} leaf={leaf} onNavigate={onMobileClose} navigate={navigate} />
-                            ))}
-                          </div>
-                        ) : (
-                          <SubLink key={sub.to} leaf={sub} onNavigate={onMobileClose} navigate={navigate} />
-                        ),
-                      )}
-                    </div>
+                  <div className="px-3 pb-1.5 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/40">
+                    {g.label}
                   </div>
                 )}
+                {collapsed && i > 0 && (
+                  <div className="mx-2 mb-1 mt-2 h-px bg-white/10" aria-hidden />
+                )}
+                <div className="flex flex-col gap-0.5">
+                  {g.items.map((sub, j) =>
+                    isSubsection(sub) ? (
+                      <div key={`sub-${j}`}>
+                        {!collapsed && (
+                          <div className="px-3 pb-1 pt-2 text-11 font-semibold text-white/35">
+                            {sub.label}
+                          </div>
+                        )}
+                        {sub.items.map((leaf) => (
+                          <LeafLink
+                            key={leaf.to}
+                            leaf={leaf}
+                            collapsed={collapsed}
+                            onNavigate={onMobileClose}
+                            onExpand={() => onCollapsedChange(false)}
+                            navigate={navigate}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <LeafLink
+                        key={sub.to}
+                        leaf={sub}
+                        collapsed={collapsed}
+                        onNavigate={onMobileClose}
+                        onExpand={() => onCollapsedChange(false)}
+                        navigate={navigate}
+                      />
+                    ),
+                  )}
+                </div>
               </div>
             );
           })}
 
           {filtered.length === 0 && (
             <div className="px-3 py-6 text-center text-12 text-white/40">
-              No menu matches “{query}”
+              No menu matches
             </div>
           )}
         </nav>
 
         {/* User card */}
-        <div className={cn('shrink-0 border-t border-white/[0.06] p-2', collapsed && 'px-2')}>
+        <div className={cn('shrink-0 border-t border-white/[0.06] p-3', collapsed && 'px-2')}>
           <div
             className={cn(
-              'flex items-center gap-2.5 rounded-xl bg-white/[0.04] px-2.5 py-2 ring-1 ring-inset ring-white/[0.06] transition-colors hover:bg-white/[0.07]',
+              'flex items-center gap-2.5 rounded-xl bg-white/[0.05] px-3 py-2.5 ring-1 ring-inset ring-white/[0.06] transition-colors hover:bg-white/[0.08]',
               collapsed && 'justify-center px-1.5',
             )}
           >
-            <UserAvatar className="size-8 shrink-0 ring-2 ring-accent-cyan/40" name={userName} />
+            <UserAvatar className="size-8 shrink-0" name={userName} />
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <div className="truncate text-12p5 font-semibold text-white">{userName}</div>
-                <div className="truncate text-11 text-accent-cyan/80">{userRole}</div>
+                <div className="truncate text-11 text-white/55">{userRole}</div>
               </div>
             )}
           </div>
         </div>
 
-        {/* Build provenance — what commit is live. deploy-crm3.sh stamps the
-            git short SHA (VITE_COMMIT); a plain local build shows 'dev'. */}
+        {/* Build provenance */}
         {!collapsed && (
-          <div className="shrink-0 px-3 pb-2 text-11 text-white/25" title="Deployed build">
+          <div className="shrink-0 px-4 pb-2 text-11 text-white/25" title="Deployed build">
             build {__APP_COMMIT__}
           </div>
         )}
@@ -278,22 +200,71 @@ export function Sidebar({ mobileOpen, onMobileClose, collapsed, onCollapsedChang
 
 function SoonPill() {
   return (
-    <span className="ml-auto rounded-full bg-accent-cyan/15 px-1.5 py-px text-11 font-semibold uppercase tracking-wide text-accent-cyan">
+    <span className="ml-auto rounded-full bg-accent-cyan/20 px-2 py-0.5 text-10 font-semibold uppercase tracking-wide text-accent-cyan">
       Soon
     </span>
   );
 }
 
-function SubLink({
+/** Top-level `type: 'link'` items — currently unused in the flat tree,
+ *  kept for back-compat if the data ever contains a bare link. */
+function TopLink({
+  to,
+  icon: Icon,
+  label,
+  implemented,
+  collapsed,
+  onNavigate,
+  onExpand,
+}: {
+  to: string;
+  icon: NavItem extends { type: 'link' } ? never : any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  label: string;
+  implemented?: boolean;
+  collapsed: boolean;
+  onNavigate: () => void;
+  onExpand: () => void;
+}) {
+  return (
+    <NavLink
+      to={to}
+      end
+      onClick={() => {
+        if (collapsed) onExpand();
+        if (implemented !== false) recordVisit(to);
+        onNavigate();
+      }}
+      className={({ isActive }) =>
+        cn(
+          'group flex items-center gap-3 rounded-lg px-3 py-2 text-13 font-medium text-white/75 transition-all hover:bg-white/[0.06] hover:text-white',
+          isActive && 'bg-accent-cyan text-white shadow-lg shadow-accent-cyan/30',
+          collapsed && 'justify-center px-2',
+        )
+      }
+      title={collapsed ? label : undefined}
+    >
+      <Icon className="size-[18px] shrink-0" />
+      {!collapsed && <span className="truncate">{label}</span>}
+      {!collapsed && implemented === false && <SoonPill />}
+    </NavLink>
+  );
+}
+
+function LeafLink({
   leaf,
+  collapsed,
   navigate,
   onNavigate,
+  onExpand,
 }: {
   leaf: NavLeaf;
+  collapsed: boolean;
   navigate: ReturnType<typeof useNavigate>;
   onNavigate: () => void;
+  onExpand: () => void;
 }) {
   const handleClick = (e: React.MouseEvent) => {
+    if (collapsed) onExpand();
     onNavigate();
     if (leaf.implemented === false) {
       e.preventDefault();
@@ -302,6 +273,7 @@ function SubLink({
     }
     recordVisit(leaf.to);
   };
+  const Icon = leaf.icon;
   return (
     <NavLink
       to={leaf.to}
@@ -309,14 +281,21 @@ function SubLink({
       onClick={handleClick}
       className={({ isActive }) =>
         cn(
-          'group relative flex items-center gap-2 rounded-md py-1.5 pl-9 pr-2.5 text-12p5 text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white',
-          isActive && leaf.implemented !== false && 'bg-[#3f4e64] font-medium text-white',
+          'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-13 font-medium text-white/70 transition-all hover:bg-white/[0.06] hover:text-white',
+          isActive && leaf.implemented !== false && 'bg-accent-cyan text-white shadow-md shadow-accent-cyan/30',
+          collapsed && 'justify-center px-2',
         )
       }
+      title={collapsed ? leaf.label : undefined}
     >
-      <span className="absolute left-5 size-1 rounded-full bg-current opacity-40" aria-hidden />
-      <span className="truncate">{leaf.label}</span>
-      {leaf.implemented === false && <SoonPill />}
+      {Icon ? (
+        <Icon className="size-[18px] shrink-0" />
+      ) : (
+        <span className="ml-0.5 size-1.5 shrink-0 rounded-full bg-current opacity-40" aria-hidden />
+      )}
+      {!collapsed && <span className="truncate">{leaf.label}</span>}
+      {!collapsed && leaf.to === '/whatsapp' && <WhatsAppNavBadge />}
+      {!collapsed && leaf.implemented === false && <SoonPill />}
     </NavLink>
   );
 }

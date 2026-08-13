@@ -194,6 +194,17 @@ export type ServiceCategoryTrendResponse = {
   other_members: { id?: string | number; name: string; total: number }[];
 };
 
+/**
+ * Sales by top-level service category — flat snapshot for any date range.
+ * Backed by `invoices` + `invoice_details` (all paid services, not just
+ * package-tied payments). Categories sorted by total desc; totals in the
+ * account currency (no cents formatting, do it at render).
+ */
+export type SalesByCategoryResponse = {
+  categories: { id: number; name: string; total: number }[];
+  total: number;
+};
+
 export type AvgSeriesPoint = { month: string; atv?: number; acv?: number };
 export type AvgValueResponse = {
   series: AvgSeriesPoint[];

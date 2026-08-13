@@ -2,37 +2,43 @@ import { describe, expect, it } from 'vitest';
 import { DASHBOARD_PERMS, DASHBOARD_TAB_GATES, tabHasAccess } from './permissions';
 
 /**
- * The FDM "Today's Activities" panel gate must match the backend permission
- * name exactly — a drift here silently hides the panel (fail-closed). Pins
- * the contract on the SPA side; the backend seeder test pins it server-side.
+ * FDM dashboard tab was retired 2026-08-10 (product ask). The whole set
+ * of FDM-side dashboard permission mappings came out of `DASHBOARD_PERMS`
+ * and `DASHBOARD_TAB_GATES` since nothing on the SPA consumes them any
+ * more. Backend permission rows stay live (additive vs crm2 and still
+ * used by the FDM cash page + future tools). These tests pin the
+ * SPA-side removal — the `fdm` key must NOT come back to DASHBOARD_PERMS
+ * without an explicit product decision.
  */
-describe('dashboard FDM permissions', () => {
-  it("exposes the Today's Activities gate matching the backend permission", () => {
-    expect(DASHBOARD_PERMS.fdm.todayActivities).toBe('dashboard.fdm.today_activities.view');
-    expect(DASHBOARD_TAB_GATES.fdm).toContain('dashboard.fdm.today_activities.view');
+describe('dashboard permission tabs (post-FDM removal)', () => {
+  it('exposes exactly the three active tabs (overview / practitioners / marketing)', () => {
+    expect(Object.keys(DASHBOARD_TAB_GATES).sort()).toEqual(
+      ['marketing', 'overview', 'practitioners'],
+    );
+    expect(Object.keys(DASHBOARD_PERMS).sort()).toEqual(
+      ['marketing', 'overview', 'practitioners'],
+    );
   });
 
-  it('grants FDM tab access to a user holding only the gate', () => {
-    expect(tabHasAccess(['dashboard.fdm.today_activities.view'], 'fdm')).toBe(true);
-    expect(tabHasAccess(['dashboard.overview.stats.view'], 'fdm')).toBe(false);
+  it('does not carry an fdm key on DASHBOARD_PERMS (retired 2026-08-10)', () => {
+    expect((DASHBOARD_PERMS as Record<string, unknown>).fdm).toBeUndefined();
+    expect((DASHBOARD_TAB_GATES as Record<string, unknown>).fdm).toBeUndefined();
   });
 
-  it('drops the removed panels (Utilization, New-vs-Returning, Retention Cohorts, Capacity Heatmap, Today Status Board, No-Show Trend, Target Pacing) from the FDM gate', () => {
-    // Those panels were removed from the FDM tab, so their fdm permission keys
-    // came out of DASHBOARD_PERMS.fdm and no longer gate the tab. (The backend
-    // permission rows stay — additive vs crm2.) Re-adding any key fails this.
-    for (const removed of [
-      'dashboard.fdm.utilization.view',
-      'dashboard.fdm.new_returning.view',
-      'dashboard.fdm.retention_cohorts.view',
-      'dashboard.fdm.utilization_heatmap.view',
-      'dashboard.fdm.today_status_board.view',
-      'dashboard.fdm.no_show_trend.view',
-      'dashboard.fdm.target_pacing.view',
-    ]) {
-      expect(DASHBOARD_TAB_GATES.fdm).not.toContain(removed);
-    }
-    // A user holding ONLY a removed gate no longer gets FDM-tab access.
-    expect(tabHasAccess(['dashboard.fdm.utilization.view'], 'fdm')).toBe(false);
+  it('tabHasAccess returns true when the user holds any single panel gate in the tab', () => {
+    expect(tabHasAccess(['dashboard.overview.stats.view'], 'overview')).toBe(true);
+    expect(tabHasAccess(['dashboard.marketing.leads_overview.view'], 'marketing')).toBe(true);
+    expect(tabHasAccess(['dashboard.practitioners.list.view'], 'practitioners')).toBe(true);
+  });
+
+  it('tabHasAccess returns false when the user holds only unrelated gates', () => {
+    expect(tabHasAccess(['some.unrelated.perm'], 'overview')).toBe(false);
+    expect(tabHasAccess(['dashboard.overview.stats.view'], 'marketing')).toBe(false);
+  });
+
+  it('tabHasAccess fails open when permissions is undefined (legacy install)', () => {
+    expect(tabHasAccess(undefined, 'overview')).toBe(true);
+    expect(tabHasAccess(undefined, 'marketing')).toBe(true);
+    expect(tabHasAccess(undefined, 'practitioners')).toBe(true);
   });
 });

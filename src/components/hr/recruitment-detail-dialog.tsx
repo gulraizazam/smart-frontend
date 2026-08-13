@@ -135,7 +135,7 @@ export function RecruitmentDetailDialog({
         )}
         {c && (
           <div className="flex items-start gap-3 border-b border-hairline bg-surface/30 px-5 py-3">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-cyan text-brand-navy text-14 font-semibold shadow-sm">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-cyan text-white text-14 font-semibold shadow-sm">
               {initials(c.name)}
             </div>
             <div className="min-w-0 flex-1">

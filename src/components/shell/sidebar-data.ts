@@ -1,49 +1,57 @@
 /**
- * Sidebar information architecture — single source of truth for the
- * navigation tree. Started as a mirror of
- * `resources/views/admin/partials/sidebar-v2.blade.php` (same 8 groups, same
- * order) but now intentionally diverges (2026-06-10 IA clean-up):
- * - labels: Consultations, plural Inventory, no "Report" suffix, Front Desk
- *   Cash, Closed Periods / Working Days
- * - placement: Plans sits in Clinic (patient purchases, not catalog);
- *   Working Days / Closed Periods / Scheduling Shifts sit in Settings →
- *   Scheduling (clinic-time configuration, not daily work)
+ * Sidebar information architecture — flat sections with uppercase headers
+ * (2026-08-10 reskin). Previous version used 8 nested `type: 'group'` accordions
+ * with `type: 'subsection'` children; this version promotes subsections to
+ * their own top-level sections and drops the accordion in favor of always-
+ * visible flat items under each section header. Routes and permission gates
+ * are unchanged — only the tree ordering / grouping moved.
  *
  * `to` is a SPA route. `implemented: false` items render with a "Soon" pill
- * and route to /coming-soon — Sprint 1 only ships Dashboard + Leads.
- *
- * Sprint 2 follow-up: replace this static list with a server response from
- * `/api/me/navigation` so permissions + branch scoping become authoritative.
+ * and route to /coming-soon.
  */
 
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard,
-  // MessageCircle, // WhatsApp nav entry commented out (2026-06-20)
-  Stethoscope,
-  Layers,
-  Wallet,
-  Banknote,
-  Warehouse,
-  BarChart3,
   Users,
+  UserPlus,
+  MessageCircle,
+  Syringe,
+  Layers,
+  Package,
+  Percent,
+  Star,
+  FileText,
+  Undo2,
+  DollarSign,
+  Wallet,
+  CreditCard,
+  BarChart3,
+  Briefcase,
+  Stethoscope,
+  Shield,
   Settings,
+  Boxes,
+  // Crown / Tag / ShoppingCart — used by items that are HIDDEN 2026-08-10
+  // (Memberships, Membership Types, Vouchers, Voucher Types, Inventory).
+  // Re-add these imports when un-hiding those entries.
 } from 'lucide-react';
 
 export type NavLeaf = {
   label: string;
   to: string;
+  icon?: LucideIcon;
   implemented?: boolean;
   /**
    * Optional permission gate(s) — names mirror Laravel's `Gate::allows`.
    * Single string = required gate; string[] = user needs ANY of them.
    * Omit to make the item visible to every authenticated user (default).
-   * The page itself must still enforce; this only hides menu/cmd-palette
-   * surfaces for users who'd otherwise see entries they can't open.
    */
   permission?: string | string[];
 };
 
+/** Kept as a distinct type for back-compat with any consumer that
+ *  imported the union — no group in the new tree renders subsections. */
 export type NavSubsection = {
   type: 'subsection';
   label: string;
@@ -61,67 +69,55 @@ export type NavItem =
   | { type: 'link'; label: string; to: string; icon: LucideIcon; implemented?: boolean; permission?: string | string[] }
   | { type: 'group'; group: NavGroup };
 
-/** Type guard — TS can't narrow NavLeaf vs NavSubsection without a shared
- * discriminant on NavLeaf, so we test for the absence of `type`. */
+/** Type guard — unchanged for back-compat, always returns false in the new tree. */
 export function isSubsection(item: NavLeaf | NavSubsection): item is NavSubsection {
   return (item as NavSubsection).type === 'subsection';
 }
 
 export const NAV: NavItem[] = [
-  {
-    type: 'link',
-    label: 'Dashboard',
-    to: '/',
-    icon: LayoutDashboard,
-    implemented: true,
-  },
-  // WhatsApp hidden from the sidebar for all users (2026-06-20). Re-enable by
-  // un-commenting this entry and the `MessageCircle` icon import above.
-  // {
-  //   type: 'link',
-  //   label: 'WhatsApp',
-  //   to: '/whatsapp',
-  //   icon: MessageCircle,
-  //   implemented: true,
-  //   permission: 'whatsapp.inbox.view',
-  // },
+  // ── MAIN ──────────────────────────────────────────────────────────────
   {
     type: 'group',
     group: {
-      key: 'clinic',
-      label: 'Clinic',
-      icon: Stethoscope,
+      key: 'main',
+      label: 'Main',
+      icon: LayoutDashboard,
       items: [
-        { label: 'Patients', to: '/patients', implemented: true, permission: 'patients.list.view' },
-        { label: 'Leads', to: '/leads', implemented: true, permission: 'leads.list.view' },
-        { label: 'Consultations', to: '/consultancies', implemented: true, permission: 'consultations.list.view' },
-        { label: 'Treatments', to: '/treatments', implemented: true, permission: 'treatments.list.view' },
-        // Plans live here, not Catalog: a plan is a patient's purchase
-        // (package_advances), part of the daily clinical/sales flow —
-        // Catalog holds only the sellable definitions.
-        { label: 'Plans', to: '/plans', implemented: true, permission: 'plans.list.view' },
+        { label: 'Dashboard', to: '/', icon: LayoutDashboard, implemented: true },
+        { label: 'Patients', to: '/patients', icon: Users, implemented: true, permission: 'patients.list.view' },
+        { label: 'Leads', to: '/leads', icon: UserPlus, implemented: true, permission: 'leads.list.view' },
+        { label: 'Consultations', to: '/consultancies', icon: MessageCircle, implemented: true, permission: 'consultations.list.view' },
+        { label: 'Treatments', to: '/treatments', icon: Syringe, implemented: true, permission: 'treatments.list.view' },
+        { label: 'Plans', to: '/plans', icon: Layers, implemented: true, permission: 'plans.list.view' },
       ],
     },
   },
+
+  // ── CATALOG ───────────────────────────────────────────────────────────
   {
     type: 'group',
     group: {
       key: 'catalog',
       label: 'Catalog',
-      icon: Layers,
+      icon: Package,
       items: [
-        { label: 'Services', to: '/services', implemented: true, permission: 'services.list.view' },
-        { label: 'Bundles', to: '/bundles', implemented: true, permission: 'bundles.list.view' },
-        { label: 'Packages', to: '/packages', implemented: true, permission: 'packages.list.view' },
-        { label: 'Discounts', to: '/discounts', implemented: true, permission: 'discounts.list.view' },
-        { label: 'Voucher Types', to: '/voucher-types', implemented: true, permission: 'voucher_types.list.view' },
-        { label: 'Vouchers', to: '/vouchers', implemented: true, permission: 'vouchers.list.view' },
-        { label: 'Membership Types', to: '/membership-types', implemented: true, permission: 'membership_types.list.view' },
-        { label: 'Memberships', to: '/memberships', implemented: true, permission: 'memberships.list.view' },
-        { label: 'Doctor Ratings', to: '/doctor-ratings', implemented: true, permission: 'feedbacks_manage' },
+        { label: 'Services', to: '/services', icon: Package, implemented: true, permission: 'services.list.view' },
+        { label: 'Bundles', to: '/bundles', icon: Boxes, implemented: true, permission: 'bundles.list.view' },
+        { label: 'Packages', to: '/packages', icon: Package, implemented: true, permission: 'packages.list.view' },
+        // HIDDEN 2026-08-10 — memberships/vouchers hidden from sidebar per
+        // product ask. Routes stay wired in main.tsx (direct URLs still work);
+        // remove the leading comment markers to bring the entries back.
+        // { label: 'Memberships', to: '/memberships', icon: Crown, implemented: true, permission: 'memberships.list.view' },
+        // { label: 'Membership Types', to: '/membership-types', icon: Crown, implemented: true, permission: 'membership_types.list.view' },
+        { label: 'Discounts', to: '/discounts', icon: Percent, implemented: true, permission: 'discounts.list.view' },
+        // { label: 'Vouchers', to: '/vouchers', icon: Tag, implemented: true, permission: 'vouchers.list.view' },
+        // { label: 'Voucher Types', to: '/voucher-types', icon: Tag, implemented: true, permission: 'voucher_types.list.view' },
+        { label: 'Doctor Ratings', to: '/doctor-ratings', icon: Star, implemented: true, permission: 'feedbacks_manage' },
       ],
     },
   },
+
+  // ── FINANCE ───────────────────────────────────────────────────────────
   {
     type: 'group',
     group: {
@@ -129,76 +125,80 @@ export const NAV: NavItem[] = [
       label: 'Finance',
       icon: Wallet,
       items: [
-        { label: 'Invoices', to: '/invoices', implemented: true, permission: 'invoices.list.view' },
-        { label: 'Refunds', to: '/refunds', implemented: true, permission: 'refunds.list.view' },
-        { label: 'Payment Modes', to: '/payment-modes', implemented: true, permission: 'payment_modes.list.view' },
+        { label: 'Invoices', to: '/invoices', icon: FileText, implemented: true, permission: 'invoices.list.view' },
+        { label: 'Refunds', to: '/refunds', icon: Undo2, implemented: true, permission: 'refunds.list.view' },
+        { label: 'Payment Modes', to: '/payment-modes', icon: CreditCard, implemented: true, permission: 'payment_modes.list.view' },
       ],
     },
   },
+
+  // ── CASH FLOW ─────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: the 5 individual cashflow leaves live at
+  // /cashflow/* (still wired in main.tsx for deep links / bookmarks). The
+  // sidebar now points at the hub page /cashflow which shows a card grid
+  // of every area the user can open. See routes/cashflow-hub.tsx.
+  //
+  // The single hub leaf uses an OR of every cashflow gate so the section
+  // stays visible if the user can open ANY cashflow area — the hub itself
+  // hides cards the user lacks access to. This matches the pre-hub
+  // behaviour: a user with no cashflow gates saw no Cash Flow section.
   {
     type: 'group',
     group: {
       key: 'cashflow',
       label: 'Cash Flow',
-      icon: Banknote,
+      icon: DollarSign,
       items: [
-        // Each Cash Flow screen has its own view gate (defined in
-        // `2026_06_09_120000_add_cashflow_module_permissions` + CashFlowPolicy).
-        // `cashflow.manage` is the admin override that grants every screen —
-        // pass both as an array so `filterNavByPermissions` uses any-of
-        // semantics. A user with zero cashflow permissions sees no items
-        // here, and `filterNavByPermissions` then prunes the entire Cash
-        // Flow group so the section header disappears too.
-        { label: 'Payments', to: '/cashflow/payments', implemented: true, permission: ['cashflow.expense.view', 'cashflow.manage'] },
-        // Cash Movements is the unified home for Transfers + Staff Advances +
-        // Staff Returns + Staff-to-Staff handovers. The legacy
-        // /cashflow/transfers and /cashflow/staff paths still resolve (they
-        // redirect to /cashflow/movements via main.tsx) so any stale
-        // bookmarks land here.
-        { label: 'Cash Movements', to: '/cashflow/movements', implemented: true, permission: ['cashflow.transfer.view', 'cashflow.staff_advance.view', 'cashflow.manage'] },
-        { label: 'Vendors', to: '/cashflow/vendors', implemented: true, permission: ['cashflow.vendor.view', 'cashflow.vendor.manage', 'cashflow.manage'] },
-        // Front Desk Cash — the branch-cash screen FDMs live in. Mirrors the
-        // Blade `admin.cashflow.fdm` item ("FDM View") gated on `cashflow_fdm_view`
-        // (→ dotted `cashflow.fdm.view`). Without it an FDM — whose ONLY
-        // cashflow perm is `cashflow.fdm.view` — saw no Cash Flow menu at
-        // all in the SPA while Blade showed them this item.
-        { label: 'Front Desk Cash', to: '/cashflow/fdm', implemented: true, permission: ['cashflow.fdm.view', 'cashflow.manage'] },
-        // Settings is deliberately gated on `cashflow.settings.manage` ALONE —
-        // the module-wide `cashflow.manage` override does NOT grant it (backend
-        // `routes/cashflow.php` settings group + inline
-        // `Gate::denies('cashflow.settings.manage')` enforce the narrower slug).
-        // Including `cashflow.manage` here showed the item to managers who then
-        // hit "not authorized" inside — the gate must mirror the backend so the
-        // item is hidden, not shown-then-blocked.
-        { label: 'Settings', to: '/cashflow/settings', implemented: true, permission: 'cashflow.settings.manage' },
+        {
+          label: 'Cash Flow Hub',
+          to: '/cashflow',
+          icon: DollarSign,
+          implemented: true,
+          permission: [
+            'cashflow.expense.view',
+            'cashflow.transfer.view',
+            'cashflow.staff_advance.view',
+            'cashflow.vendor.view',
+            'cashflow.vendor.manage',
+            'cashflow.fdm.view',
+            'cashflow.manage',
+            'cashflow.settings.manage',
+          ],
+        },
       ],
     },
   },
+
+  // ── INVENTORY ─────────────────────────────────────────────────────────
+  // HIDDEN 2026-08-10 — entire Inventory section hidden from sidebar per
+  // product ask. /inventory/* routes stay wired in main.tsx (direct URLs
+  // still work); remove the block-comment wrappers to bring the section back.
+  /*
   {
     type: 'group',
     group: {
       key: 'inventory',
       label: 'Inventory',
-      icon: Warehouse,
+      icon: Package,
       items: [
-        // Each item gates on its OWN view perm only — mirroring the
-        // backend, which gates Brand/Product/Order on `brand_manage` /
-        // `product_manage` / `order_manage` (BrandsController etc.), and
-        // matching the Blade sidebar. `inventory.manage` is NOT an
-        // admin-all override here: roles hold it for group visibility
-        // (the dotted twin of crm2's `inventory_manage`) while lacking the
-        // specific item access — e.g. FDM has `inventory.manage` +
-        // `inventory.order.view` but no brand/product perms, so it must
-        // see Order only. Including `inventory.manage` here previously
-        // showed Brand + Product to FDM (then 403'd on click), diverging
-        // from Blade. Every role that should see Brand/Product holds the
-        // granular `inventory.*.view` perm, so this hides nothing it shouldn't.
-        { label: 'Brands', to: '/inventory/brands', implemented: true, permission: 'inventory.brand.view' },
-        { label: 'Products', to: '/inventory/products', implemented: true, permission: 'inventory.product.view' },
-        { label: 'Orders', to: '/inventory/orders', implemented: true, permission: 'inventory.order.view' },
+        { label: 'Brands', to: '/inventory/brands', icon: Tag, implemented: true, permission: 'inventory.brand.view' },
+        { label: 'Products', to: '/inventory/products', icon: Package, implemented: true, permission: 'inventory.product.view' },
+        { label: 'Orders', to: '/inventory/orders', icon: ShoppingCart, implemented: true, permission: 'inventory.order.view' },
       ],
     },
   },
+  */
+
+  // ── REPORTS ───────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: the 18 individual report leaves live at
+  // /reports/* (still wired in main.tsx for deep links / bookmarks). The
+  // sidebar now points at the hub page /reports which groups them by
+  // audience (Clinical / Financial / Operations). See routes/reports-hub.tsx.
+  //
+  // The single hub leaf uses an OR of every report gate so the section
+  // stays visible if the user can open ANY report — the hub itself hides
+  // reports the user lacks access to. This matches the pre-hub behavior:
+  // a user with no report gates saw no Reports section at all.
   {
     type: 'group',
     group: {
@@ -206,84 +206,102 @@ export const NAV: NavItem[] = [
       label: 'Reports',
       icon: BarChart3,
       items: [
-        // Each item's `permission` mirrors the gate the page itself enforces
-        // (the `has(...)` in the matching src/routes/reports-*.tsx). The page
-        // stays authoritative; this just stops roles like FDM seeing menu
-        // entries for reports they can't open. Array = any-of.
-        { label: 'General Sales', to: '/reports/general-sales', implemented: true, permission: 'finance_general_revenue_reports_manage' },
-        // Gender-wise and Services Sold are tabs inside General Sales Report
-        // (/reports/general-sales → Gender-wise / Services Sold), so neither is
-        // a separate sidebar item. Their routes (/reports/gender-wise-sales,
-        // /reports/services-sold) stay wired so deep links / the tabs work.
-        { label: 'Tax Calculation', to: '/reports/tax', implemented: true, permission: 'operations_reports_operations_tax_calculation_report' },
-        // Keeps the "Reports" suffix — a bare "Memberships" would duplicate
-        // the Catalog → Memberships item in the menu + filter search.
-        { label: 'Membership Reports', to: '/reports/memberships', implemented: true, permission: 'operations_reports_manage' },
-        { label: 'Doctor Incentive', to: '/reports/doctor-incentive', implemented: true, permission: 'doctor_incentive_report' },
-        { label: 'Appointments', to: '/reports/appointments', implemented: true, permission: 'appointment_reports_manage' },
-        { label: 'CSR Dashboard', to: '/reports/csr', implemented: true, permission: 'csr_dashboard_report' },
-        { label: 'Non-Converted Customers', to: '/reports/non-converted', implemented: true, permission: 'non_converted_customers_manage' },
-        { label: 'Conversion', to: '/reports/conversion', implemented: true, permission: 'conversion_report_manage' },
-        { label: 'Activity Logs', to: '/reports/activity-logs', implemented: true, permission: 'activity_logs_report' },
-        { label: 'Staff Wise Arrival', to: '/reports/staff-arrival', implemented: true, permission: ['staff_wise_arrival_manage', 'reports_staff_arrival_manage'] },
-        { label: 'Follow Up', to: '/reports/follow-up', implemented: true, permission: 'follow_up_manage' },
-        { label: 'Inventory', to: '/reports/inventory', implemented: true, permission: 'inventory_report_manage' },
-        // Keeps the "Report" suffix — a bare "Doctor Ratings" would duplicate
-        // the Catalog → Doctor Ratings item in the menu + filter search.
-        { label: 'Doctor Ratings Report', to: '/reports/feedback-detail', implemented: true, permission: 'feedbacks_manage' },
-        { label: 'Future Treatments', to: '/reports/future-treatments', implemented: true, permission: 'followuppatient_manage' },
-        { label: 'Doctors Upselling', to: '/reports/upselling', implemented: true, permission: 'upselling_report' },
-        { label: 'Consultants Revenue', to: '/reports/consultant-revenue', implemented: true, permission: 'consultant_revenue_report' },
-        { label: 'Doctor Revenue', to: '/reports/doctor-revenue', implemented: true, permission: ['doctor_revenue_manage', 'finance_doctor_revenue_manage'] },
-        { label: 'Celebrations', to: '/reports/celebrations', implemented: true, permission: 'hr_employees_view' },
+        {
+          label: 'Reports Hub',
+          to: '/reports',
+          icon: BarChart3,
+          implemented: true,
+          permission: [
+            'finance_general_revenue_reports_manage',
+            'operations_reports_operations_tax_calculation_report',
+            'operations_reports_manage',
+            'doctor_incentive_report',
+            'appointment_reports_manage',
+            'csr_dashboard_report',
+            'non_converted_customers_manage',
+            'conversion_report_manage',
+            'activity_logs_report',
+            'staff_wise_arrival_manage',
+            'reports_staff_arrival_manage',
+            'follow_up_manage',
+            'inventory_report_manage',
+            'feedbacks_manage',
+            'followuppatient_manage',
+            'upselling_report',
+            'consultant_revenue_report',
+            'doctor_revenue_manage',
+            'finance_doctor_revenue_manage',
+            'hr_employees_view',
+          ],
+        },
       ],
     },
   },
+
+  // ── HR ────────────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: 8 HR sidebar leaves fold into one /hr hub link
+  // that groups by People + Leaves. Individual /hr/* routes stay wired in
+  // main.tsx for deep links / bookmarks. See routes/hr-hub.tsx.
+  //
+  // The hub leaf uses an OR of every HR view gate so the section stays
+  // visible if the user can open ANY HR area — matches the pre-hub
+  // prune behaviour where every leaf was individually gated.
   {
     type: 'group',
     group: {
-      key: 'people',
-      label: 'People',
-      icon: Users,
+      key: 'hr',
+      label: 'HR',
+      icon: Briefcase,
       items: [
         {
-          type: 'subsection',
-          label: 'HR',
-          items: [
-            // Gates mirror the in-controller `Gate::allows('hr_*_view')` checks
-            // (DashboardController, EmployeeController, …). This whole HRM
-            // section is admin-facing — in Blade it's the "HRM" module FDM
-            // and other non-HR staff have NO access to. Self-service "my
-            // leaves" (view own + apply) lives in the profile menu → My
-            // Leaves (`/my/leaves`), NOT here, matching Blade. So
-            // `Leave Applications` is gated on `hr_leave_view` like the rest
-            // — leaving it ungated showed the admin leave screen (People
-            // module) to FDM, who has no HRM access in Blade.
-            { label: 'Dashboard', to: '/hr/dashboard', implemented: true, permission: 'hr_dashboard_view' },
-            { label: 'Employees', to: '/hr/employees', implemented: true, permission: 'hr_employees_view' },
-            { label: 'Departments', to: '/hr/departments', implemented: true, permission: 'hr_departments_view' },
-            { label: 'Designations', to: '/hr/designations', implemented: true, permission: 'hr_designations_view' },
-            { label: 'Leave Types', to: '/hr/leave-types', implemented: true, permission: 'hr_leave_view' },
-            { label: 'Leave Balances', to: '/hr/leave-balances', implemented: true, permission: 'hr_leave_view' },
-            { label: 'Leave Applications', to: '/hr/leave-applications', implemented: true, permission: 'hr_leave_view' },
-            { label: 'Recruitment', to: '/hr/recruitment', implemented: true, permission: 'hr_recruitment_view' },
-          ],
-        },
-        {
-          type: 'subsection',
-          label: 'Access',
-          items: [
-            { label: 'Application Users', to: '/users', implemented: true, permission: 'users_manage' },
-            { label: 'Roles', to: '/roles', implemented: true, permission: 'roles_manage' },
-            { label: 'Permissions', to: '/permissions', implemented: true, permission: 'permissions_manage' },
-            { label: 'User Types', to: '/user-types', implemented: true, permission: 'user_types_manage' },
-            { label: 'Doctors', to: '/doctors', implemented: true, permission: 'doctors_manage' },
-            { label: 'Centre Targets', to: '/centre-targets', implemented: true, permission: 'centre_targets_manage' },
+          label: 'HR Hub',
+          to: '/hr',
+          icon: Briefcase,
+          implemented: true,
+          permission: [
+            'hr_dashboard_view',
+            'hr_employees_view',
+            'hr_departments_view',
+            'hr_designations_view',
+            'hr_leave_view',
+            'hr_recruitment_view',
           ],
         },
       ],
     },
   },
+
+  // ── ACCESS & TEAM ─────────────────────────────────────────────────────
+  {
+    type: 'group',
+    group: {
+      key: 'access',
+      label: 'Access & Team',
+      icon: Shield,
+      items: [
+        { label: 'Application Users', to: '/users', icon: Users, implemented: true, permission: 'users_manage' },
+        { label: 'Roles', to: '/roles', icon: Shield, implemented: true, permission: 'roles_manage' },
+        { label: 'Permissions', to: '/permissions', icon: Shield, implemented: true, permission: 'permissions_manage' },
+        // MOVED 2026-08-10 → Settings Hub: User Types now lives in the
+        // Taxonomies tab (it's a classification), Centre Targets in the
+        // Locations tab (targets per centre). Routes stay at /user-types
+        // and /centre-targets in main.tsx.
+        { label: 'Doctors', to: '/doctors', icon: Stethoscope, implemented: true, permission: 'doctors_manage' },
+      ],
+    },
+  },
+
+  // ── SETTINGS ──────────────────────────────────────────────────────────
+  // Collapsed 2026-08-10: 5 sidebar sections (General / Scheduling /
+  // Locations / Taxonomies / Forms — 19 leaves total) fold into one
+  // /settings hub link that groups them by the same section names in tabs.
+  // Individual /settings/* routes stay wired in main.tsx for deep links.
+  // Global Settings moved from /settings to /settings/general so /settings
+  // could host the hub itself. See routes/settings-hub.tsx.
+  //
+  // The hub leaf uses an OR of every settings gate so the section stays
+  // visible if the user can open ANY settings area — the hub itself hides
+  // cards the user lacks access to. This matches the pre-hub behaviour.
   {
     type: 'group',
     group: {
@@ -292,56 +310,31 @@ export const NAV: NavItem[] = [
       icon: Settings,
       items: [
         {
-          type: 'subsection',
-          label: 'General',
-          items: [
-            { label: 'Global Settings', to: '/settings', implemented: true, permission: 'settings_manage' },
-            { label: 'Operator Settings', to: '/settings/operators', implemented: true, permission: 'user_operator_settings_manage' },
-            { label: 'SMS Templates', to: '/settings/sms', implemented: true, permission: 'sms_templates_manage' },
-            { label: 'Google Reviews', to: '/settings/google-reviews', implemented: false, permission: 'settings_manage' },
-          ],
-        },
-        {
-          type: 'subsection',
-          label: 'Scheduling',
-          items: [
-            // Set-and-forget clinic-time configuration, moved out of Clinic
-            // (2026-06-10) so that group stays daily-work only. Order: the
-            // weekly open pattern, then closure exceptions, then staff rotas.
-            { label: 'Working Days', to: '/business-working-days', implemented: true, permission: ['business_working_days.list.view', 'business_working_days.edit'] },
-            { label: 'Closed Periods', to: '/business-closures', implemented: true, permission: 'business_closures.list.view' },
-            { label: 'Scheduling Shifts', to: '/scheduling-shifts', implemented: true, permission: 'scheduling_shifts.list.view' },
-          ],
-        },
-        {
-          type: 'subsection',
-          label: 'Locations',
-          items: [
-            { label: 'Regions', to: '/settings/regions', implemented: true, permission: 'regions_manage' },
-            { label: 'Cities', to: '/settings/cities', implemented: true, permission: 'cities_manage' },
-            { label: 'Towns', to: '/settings/towns', implemented: true, permission: 'towns_manage' },
-            { label: 'Centres', to: '/settings/centres', implemented: true, permission: 'locations_manage' },
-          ],
-        },
-        {
-          type: 'subsection',
-          label: 'Taxonomies',
-          items: [
-            { label: 'Lead Sources', to: '/settings/lead-sources', implemented: true, permission: 'lead_sources_manage' },
-            { label: 'Lead Statuses', to: '/settings/lead-statuses', implemented: true, permission: 'lead_statuses_manage' },
-            { label: 'Appointment Statuses', to: '/settings/appointment-statuses', implemented: true, permission: 'appointment_statuses_manage' },
-            // `machineType_manage` is camelCase in the seed catalog — keep it
-            // verbatim or the gate never matches.
-            { label: 'Machine Type', to: '/settings/machine-types', implemented: true, permission: 'machineType_manage' },
-            { label: 'Resource', to: '/settings/resources', implemented: true, permission: 'resources_manage' },
-          ],
-        },
-        {
-          type: 'subsection',
-          label: 'Forms',
-          items: [
-            { label: 'Custom Forms', to: '/settings/custom-forms', implemented: false, permission: 'custom_forms_manage' },
-            { label: 'Custom Form Feedbacks', to: '/settings/form-feedbacks', implemented: false, permission: 'custom_forms_manage' },
+          label: 'Settings Hub',
+          to: '/settings',
+          icon: Settings,
+          implemented: true,
+          permission: [
+            'settings_manage',
+            'user_operator_settings_manage',
+            'sms_templates_manage',
+            'business_working_days.list.view',
+            'business_working_days.edit',
+            'business_closures.list.view',
+            'scheduling_shifts.list.view',
+            'regions_manage',
+            'cities_manage',
+            'towns_manage',
+            'locations_manage',
+            'centre_targets_manage',
+            'lead_sources_manage',
+            'lead_statuses_manage',
+            'leads.departments.manage',
+            'appointment_statuses_manage',
+            'machineType_manage',
+            'resources_manage',
+            'user_types_manage',
+            'custom_forms_manage',
           ],
         },
       ],
@@ -351,13 +344,7 @@ export const NAV: NavItem[] = [
 
 /**
  * Filter NAV to only the items the current user is allowed to see, based
- * on each leaf's optional `permission` gate. Leaves without a `permission`
- * field stay visible to everyone. Empty subsections and empty groups are
- * pruned so the sidebar doesn't render hollow chevrons.
- *
- * `has(gate)` is the same predicate `usePermissions` exposes — passing it
- * in (rather than calling the hook here) keeps this file framework-free
- * so it can be unit-tested without a React tree.
+ * on each leaf's optional `permission` gate. Empty groups are pruned.
  */
 export function filterNavByPermissions(
   items: NavItem[],
@@ -392,18 +379,29 @@ export function filterNavByPermissions(
   return out;
 }
 
-/** Resolve which group key owns a given path so the sidebar auto-expands it. */
+/** Resolve which group key owns a given path (used to highlight the section).
+ * Picks the group whose matching leaf has the LONGEST `to` — so a leaf at
+ * `/settings/regions` wins over one at `/settings` (the bare Global Settings
+ * leaf). Without this, any /settings/* URL is claimed by whichever group
+ * happens to hold `/settings` first. */
 export function activeGroupForPath(pathname: string): string {
+  let bestKey = '';
+  let bestLen = -1;
+  const consider = (leafTo: string, key: string) => {
+    if ((pathname === leafTo || pathname.startsWith(leafTo + '/')) && leafTo.length > bestLen) {
+      bestLen = leafTo.length;
+      bestKey = key;
+    }
+  };
   for (const item of NAV) {
-    if (item.type === 'group') {
-      const matches = item.group.items.some((sub) => {
-        if (isSubsection(sub)) {
-          return sub.items.some((leaf) => pathname === leaf.to || pathname.startsWith(leaf.to + '/'));
-        }
-        return pathname === sub.to || pathname.startsWith(sub.to + '/');
-      });
-      if (matches) return item.group.key;
+    if (item.type !== 'group') continue;
+    for (const sub of item.group.items) {
+      if (isSubsection(sub)) {
+        for (const leaf of sub.items) consider(leaf.to, item.group.key);
+      } else {
+        consider(sub.to, item.group.key);
+      }
     }
   }
-  return '';
+  return bestKey;
 }

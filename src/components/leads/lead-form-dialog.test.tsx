@@ -4,22 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 /**
- * Pins the lead-create centre scoping. The lead LIST only shows leads whose
- * location_id is in the user's assigned-centre set (backend
- * ResourceScopeResolver / `forBranches`). So the New Lead form's Centre
- * dropdown must offer the SAME set — otherwise a restricted user picks a
- * centre they aren't assigned to, the lead saves ("Lead created."), and then
- * never appears in their (correctly scoped) list. Reproduced against real
- * data: leads created at out-of-scope centres were invisible to their creator.
- *
- *   - restricted user (assigned subset) → only assigned centres are pickable
- *   - company-wide user (assigned ids = null) → every centre is pickable
+ * Pins the lead-create centre scoping: the frontend trusts the backend's
+ * `/api/appointments/load-locations` response, which is already scoped by
+ * `ACL::getUserCentres()` on the server. Every centre returned by the API
+ * must appear as a pickable option — no client-side re-filter against the
+ * cached `assigned_centre_ids`, because that cache goes stale (see the demo
+ * superadmin case where every centre got dropped from an ACL-clean response).
  */
-
-const assignedCentresMock = vi.fn();
-vi.mock('@/lib/use-assigned-centres', () => ({
-  useAssignedCentres: () => assignedCentresMock(),
-}));
 
 const apiGetMock = vi.fn();
 const apiPostMock = vi.fn();
@@ -51,7 +42,8 @@ const CREATE_FORM = {
 
 const STATUS_FLAGS = [{ value: 1, text: 'Open' }];
 
-// City 7 has two centres: 54 (assigned to the test user) and 99 (not).
+// City 7 has two centres — both must appear because the server already
+// scoped them to the current user's ACL.
 const CITY_7_CENTRES = { dropdown: { '54': 'Allowed Centre', '99': 'Other Centre' } };
 
 function wrap(children: ReactNode) {
@@ -65,7 +57,6 @@ beforeEach(() => {
   apiGetMock.mockReset();
   apiPostMock.mockReset();
   apiPutMock.mockReset();
-  assignedCentresMock.mockReset();
 
   apiGetMock.mockImplementation((url: string) => {
     if (url === '/api/leads/create') return Promise.resolve(CREATE_FORM);
@@ -102,30 +93,30 @@ function centreOptionLabels(): string[] {
 }
 
 describe('LeadFormDialog — centre scoping', () => {
-  it('offers only the user’s assigned centres to a restricted user', async () => {
-    assignedCentresMock.mockReturnValue({
-      ids: [54],
-      singleCentreId: 54,
-      isSingleCentre: true,
-    });
-
-    await renderFormAndPickCity();
-
-    // Assigned centre is pickable; the out-of-scope one is filtered out.
-    await waitFor(() => expect(centreOptionLabels()).toContain('Allowed Centre'));
-    expect(centreOptionLabels()).not.toContain('Other Centre');
-  });
-
-  it('offers every centre to a company-wide (null) user', async () => {
-    assignedCentresMock.mockReturnValue({
-      ids: null,
-      singleCentreId: null,
-      isSingleCentre: false,
-    });
-
+  it('renders every centre the backend returned (no client-side re-filter)', async () => {
     await renderFormAndPickCity();
 
     await waitFor(() => expect(centreOptionLabels()).toContain('Allowed Centre'));
     expect(centreOptionLabels()).toContain('Other Centre');
+  });
+
+  // Regression: the demo superadmin's /api/user payload carried an
+  // assigned_centre_ids that didn't intersect the ACL-scoped location list.
+  // The old client-side filter emptied the dropdown even though the server
+  // had returned the correct centres. Simulate that by returning a centre
+  // whose id wouldn't match any cached assignment — it must still appear.
+  it('does not drop centres when a stale cached assignment would exclude them', async () => {
+    apiPostMock.mockImplementation((url: string) => {
+      if (url === '/api/appointments/load-locations') {
+        return Promise.resolve({ dropdown: { '1': 'Smart Aesthetics islampura lahore' } });
+      }
+      return Promise.reject(new Error(`Unexpected api.post: ${url}`));
+    });
+
+    await renderFormAndPickCity();
+
+    await waitFor(() =>
+      expect(centreOptionLabels()).toContain('Smart Aesthetics islampura lahore'),
+    );
   });
 });

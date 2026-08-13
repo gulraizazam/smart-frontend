@@ -45,7 +45,7 @@ export function Shell() {
   }, [collapsed]);
 
   return (
-    <div className="min-h-full bg-[#1e2633]">
+    <div className="min-h-full bg-surface">
       <Sidebar
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}

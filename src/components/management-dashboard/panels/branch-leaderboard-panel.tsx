@@ -45,9 +45,26 @@ type MetricKey = 'net_revenue' | 'conversion_rate' | 'avg_value';
  * Both queries are declared unconditionally and gated with `enabled` so
  * only the in-scope one fetches (no wasted request, no conditional hook).
  */
-export function SalesByCentreSection() {
+/**
+ * Optional props (2026-08-10):
+ *  - `lockedMetric` — when set, the pill toggle is hidden and the section
+ *    renders that metric only. Used by CentreWiseSalesPanel /
+ *    CentreWiseConversionPanel to split this section into two dedicated
+ *    dashboard cards.
+ *  - `hideHeader` — hides the inline `<h3>` header + toggle row entirely
+ *    (used when a wrapping MdPanel already provides the title).
+ */
+export function SalesByCentreSection({
+  lockedMetric,
+  hideHeader = false,
+}: {
+  lockedMetric?: MetricKey;
+  hideHeader?: boolean;
+} = {}) {
   const { committed, singleBranchId, isBranchScope } = useSingleBranchScope();
-  const [metric, setMetric] = useState<MetricKey>('net_revenue');
+  const [pickedMetric, setPickedMetric] = useState<MetricKey>('net_revenue');
+  const metric: MetricKey = lockedMetric ?? pickedMetric;
+  const setMetric = lockedMetric ? () => { /* locked */ } : setPickedMetric;
 
   const branchesQ = useQuery({
     queryKey: ['md', 'branches', committed],
@@ -89,21 +106,25 @@ export function SalesByCentreSection() {
 
   return (
     <section>
-      <header className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
-          {isBranchScope ? 'Sales by Centre' : 'Sales by Practitioner'}
-        </h3>
-        <ViewToggle<MetricKey>
-          value={metric}
-          onChange={setMetric}
-          options={[
-            { value: 'net_revenue', label: 'Sales' },
-            { value: 'conversion_rate', label: 'Conversion' },
-            { value: 'avg_value', label: 'Avg value' },
-          ]}
-          ariaLabel={isBranchScope ? 'Per-branch metric' : 'Per-practitioner metric'}
-        />
-      </header>
+      {!hideHeader && (
+        <header className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="text-11 font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+            {isBranchScope ? 'Sales by Centre' : 'Sales by Practitioner'}
+          </h3>
+          {!lockedMetric && (
+            <ViewToggle<MetricKey>
+              value={metric}
+              onChange={setMetric}
+              options={[
+                { value: 'net_revenue', label: 'Sales' },
+                { value: 'conversion_rate', label: 'Conversion' },
+                { value: 'avg_value', label: 'Avg value' },
+              ]}
+              ariaLabel={isBranchScope ? 'Per-branch metric' : 'Per-practitioner metric'}
+            />
+          )}
+        </header>
+      )}
       {isBranchScope ? (
         branchesQ.isLoading ? (
           <BreakdownSkeleton />
@@ -396,11 +417,12 @@ const DOCTOR_GRID_FLUID = 'grid-cols-[1.25rem_minmax(0,1fr)_5rem_4rem_4.5rem_4.5
 
 /**
  * Per-doctor breakdown table (header + ranked rows). Shared by the branch
- * hover card (`maxRows` cap, compact widths) and the inline single-branch
- * "Sales by Practitioner" view (`fluid`, all rows). Sorts by the active
- * metric so the ranking matches the selected pill.
+ * hover card (`maxRows` cap, compact widths), the inline single-branch
+ * "Sales by Practitioner" view (`fluid`, all rows), and (2026-08-10) the
+ * new donut-based CentreWiseSalesPanel's hover-drilldown. Sorts by the
+ * active metric so the ranking matches the selected pill.
  */
-function DoctorBreakdownTable({
+export function DoctorBreakdownTable({
   rows,
   metric,
   maxRows,

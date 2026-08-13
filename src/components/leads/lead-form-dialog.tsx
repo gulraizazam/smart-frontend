@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { Loader2, UserRound } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useFormDialogMutation } from '@/lib/use-form-dialog-mutation';
-import { useAssignedCentres } from '@/lib/use-assigned-centres';
 import {
   Dialog,
   DialogContent,
@@ -60,6 +59,9 @@ const schema = z.object({
   lead_status_id: z.string().optional(),
   child_service_id: z.string().optional(),
   referred_by: z.string().optional(),
+  // Optional per plan §Lead form: department is a display-only segmentation
+  // for the Marketing dashboard; existing leads may not have one.
+  department_id: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -92,6 +94,8 @@ type LeadDetail = {
   lead_status?: Named | null;
   lead_source?: Named | null;
   lead_service?: Array<{ service?: Named | null; child_service_id?: number | null }>;
+  department?: Named | null;
+  department_id?: number | null;
 };
 
 type Mode = 'create' | 'edit';
@@ -105,13 +109,6 @@ interface LeadFormDialogProps {
 }
 
 export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDialogProps) {
-  // The user's ACL-scoped centres — mirrors the backend ResourceScopeResolver
-  // (null = company-wide, array = explicit subset). The lead list only shows
-  // leads whose location_id is in this set, so the centre picker must offer
-  // the SAME set: otherwise a user picks a centre they aren't assigned to, the
-  // lead saves fine, and then vanishes from their (correctly scoped) list.
-  const { ids: assignedCentreIds } = useAssignedCentres();
-
   // Single fetch for all primary lookups.
   const formData = useQuery({
     queryKey: ['leads', 'create-form-data'],
@@ -139,6 +136,16 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
     queryKey: ['leads', 'detail', leadId],
     queryFn: () => api.get<{ lead: LeadDetail }>(`/api/leads/detail/${leadId}`),
     enabled: open && mode === 'edit' && leadId != null,
+  });
+
+  // Medical / service departments — feeds the Marketing dashboard's
+  // Department split. Cached for 5 minutes so the dropdown is instant
+  // on repeat opens.
+  const departments = useQuery({
+    queryKey: ['leads', 'departments-lookup'],
+    queryFn: () => api.get<Array<{ id: number; name: string }>>('/api/lead-departments/lookup'),
+    enabled: open,
+    staleTime: 5 * 60_000,
   });
 
   const {
@@ -211,6 +218,9 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
         child_service_id: l.lead_service?.[0]?.child_service_id != null
           ? String(l.lead_service[0].child_service_id) : '',
         referred_by: l.referred_by != null ? String(l.referred_by) : '',
+        department_id: l.department?.id != null
+          ? String(l.department.id)
+          : (l.department_id != null ? String(l.department_id) : ''),
       });
     }
   }, [open, mode, detail.data, formData.data, reset]);
@@ -260,6 +270,7 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
         child_service_id: num(values.child_service_id),
         location_id: num(values.location_id),
         referred_by: num(values.referred_by),
+        department_id: num(values.department_id),
       };
       return mode === 'create'
         ? api.post('/api/leads', body)
@@ -300,15 +311,12 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
   const statuses = optionsFrom(formData.data?.lead_statuses)
     .filter((s) => !flaggedStatusIds.has(String(s.value)));
   const employees = optionsFrom(formData.data?.employees);
-  // Scope the city's centres to the user's assigned set (null = company-wide,
-  // show all). Keeps the picker in lock-step with the list's branch scoping so
-  // every lead created here is visible to its creator.
-  const centresOpts = useMemo(() => {
-    const all = optionsFrom(centres.data?.dropdown);
-    if (!assignedCentreIds) return all;
-    const allowed = new Set(assignedCentreIds.map(String));
-    return all.filter((c) => allowed.has(c.value));
-  }, [centres.data?.dropdown, assignedCentreIds]);
+  // Trust the backend response. `/api/appointments/load-locations` already
+  // scopes by `ACL::getUserCentres()`, so any centre in the response is one
+  // the user is allowed to pick. A previous client-side re-filter against the
+  // cached `assigned_centre_ids` dropped every option whenever that cache
+  // diverged from server ACL — including the demo superadmin case.
+  const centresOpts = optionsFrom(centres.data?.dropdown);
   const childServicesOpts = optionsFrom(childServices.data?.dropdown);
 
   const isLoading = (mode === 'edit' && detail.isLoading) || formData.isLoading;
@@ -392,6 +400,21 @@ export function LeadFormDialog({ mode, leadId, open, onOpenChange }: LeadFormDia
                     ))}
                   </Select>
                 </FormField>
+
+                {/* Department is optional segmentation for the Marketing
+                    dashboard's Department split — no forced value. Empty
+                    list is silently hidden so tenants that haven't
+                    seeded any departments don't see a stray empty picker. */}
+                {(departments.data?.length ?? 0) > 0 && (
+                  <FormField label="Department" description="Segmentation for the Marketing dashboard" error={errors.department_id?.message}>
+                    <Select {...register('department_id')} className="h-9">
+                      <option value="">—</option>
+                      {(departments.data ?? []).map((d) => (
+                        <option key={d.id} value={String(d.id)}>{d.name}</option>
+                      ))}
+                    </Select>
+                  </FormField>
+                )}
 
                 <FormField label="Source" required error={errors.lead_source_id?.message}>
                   <Select {...register('lead_source_id')} className="h-9">

@@ -19,7 +19,7 @@ export function Table({ className, ...props }: React.ComponentProps<'table'>) {
 export function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
-      className={cn('sticky top-0 z-10 border-b border-hairline bg-[#313c4b]', className)}
+      className={cn('sticky top-0 z-10 border-b border-hairline bg-elevated-2', className)}
       {...props}
     />
   );

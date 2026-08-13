@@ -3,6 +3,7 @@ import { Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { useDocumentTitle } from '@/lib/use-document-title';
+import { PrintBrandHeader } from './_print/print-brand-header';
 
 /**
  * Printable plan/package invoice. Single-page Tailwind layout that
@@ -383,24 +384,8 @@ export default function PlanPrintPage() {
       `}</style>
 
       <div className="mx-auto max-w-[820px] px-8 py-6 print:px-0 print:py-0">
-        {/* ── Header: brand + contact strip ─────────────────────── */}
-        <header>
-          <div className="mb-4 text-2xl font-bold tracking-tight text-black">
-            Smart Aesthetics
-          </div>
-          <p className="text-12 font-semibold leading-snug">
-            {loc?.address ?? ''}
-          </p>
-          <p className="mt-0.5 text-11 font-semibold leading-snug text-neutral-700">
-            <span>Phone. {loc?.fdo_phone ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>Email. {acc?.email ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>NTN. {loc?.ntn ?? ''}</span>
-            <span className="px-2">|</span>
-            <span>STN. {loc?.stn ?? ''}</span>
-          </p>
-        </header>
+        {/* ── Shared brand header ─────────────────────────────── */}
+        <PrintBrandHeader location={loc} account={acc} />
 
         {/* ── Customer / Plan# ──────────────────────────────────── */}
         <section className="mt-6 space-y-0.5 text-15">

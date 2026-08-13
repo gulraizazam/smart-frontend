@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
- * Pins the menu-filter auto-expand behavior. Before the 2026-05-14 fix,
- * typing into the sidebar search left matching groups collapsed — users
- * saw only the parent label and had to click to reveal which child
- * matched. The fix forces groups open while a search is active so the
- * matching sub-menu items are immediately visible.
+ * The flat-sectioned sidebar (2026-08-10 reskin) always renders every leaf
+ * of every permitted section — no accordion collapse, no click-to-expand.
+ * We assert here that a representative sample of section headers and leaves
+ * are visible to an admin (has: () => true), so a regression that hides
+ * items behind an accordion again would fail immediately.
  */
 
 vi.mock('@/lib/auth', () => ({
@@ -34,19 +33,16 @@ vi.mock('@/lib/page-frecency', () => ({
 import { Sidebar } from './sidebar';
 
 function wrap(children: React.ReactNode) {
-  // QueryClientProvider: the WhatsApp nav badge (2026-06-10) polls the
-  // unread count via React Query, same as the app shell provides.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/dashboard']}>{children}</MemoryRouter>
+      <MemoryRouter initialEntries={['/']}>{children}</MemoryRouter>
     </QueryClientProvider>
   );
 }
 
-describe('Sidebar — menu filter', () => {
-  it('auto-expands matching groups (aria-expanded flips true) so submenu items show', async () => {
-    const user = userEvent.setup();
+describe('Sidebar — flat sectioned tree', () => {
+  it('renders every permitted section header as always-visible (no accordion)', () => {
     render(
       wrap(
         <Sidebar
@@ -58,21 +54,48 @@ describe('Sidebar — menu filter', () => {
       ),
     );
 
-    const search = await screen.findByPlaceholderText(/Filter menu/i);
+    // Section labels — small uppercase text. Grep the rendered DOM for the
+    // labels of a representative slice of sections.
+    for (const label of ['Main', 'Catalog', 'Finance', 'Cash Flow', 'Reports']) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
 
-    // "Finance" group is the parent of the "Invoices" submenu. Its
-    // toggle button starts with aria-expanded="false" (collapsed)
-    // since /dashboard isn't a Finance route.
-    const financeToggle = screen.getByRole('button', { name: /^Finance$/i });
-    expect(financeToggle).toHaveAttribute('aria-expanded', 'false');
+  it('renders every leaf as a link WITHOUT requiring a click to expand', () => {
+    render(
+      wrap(
+        <Sidebar
+          collapsed={false}
+          onCollapsedChange={() => {}}
+          mobileOpen
+          onMobileClose={() => {}}
+        />,
+      ),
+    );
 
-    await user.type(search, 'invoices');
+    // Sanity: a handful of items from different sections are all present
+    // immediately, proving nothing is hidden behind an accordion.
+    // 'Products' removed 2026-08-10 — Inventory section is hidden.
+    for (const label of ['Dashboard', 'Patients', 'Invoices', 'Refunds']) {
+      expect(screen.getByRole('link', { name: new RegExp(`^${label}$`) })).toBeInTheDocument();
+    }
+  });
 
-    // After filtering, the Finance group auto-expands so the matching
-    // "Invoices" child is revealed without a click. aria-expanded
-    // flipping is the semantic signal; the accordion class flip is
-    // what makes the children actually visible.
-    expect(financeToggle).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByRole('link', { name: /^Invoices$/i })).toBeInTheDocument();
+  it('marks the current route with an active pill class', () => {
+    render(
+      wrap(
+        <Sidebar
+          collapsed={false}
+          onCollapsedChange={() => {}}
+          mobileOpen
+          onMobileClose={() => {}}
+        />,
+      ),
+    );
+
+    // Router entry is '/', so the Dashboard link is the active one.
+    const dashboard = screen.getByRole('link', { name: /^Dashboard$/ });
+    // The active class carries `bg-accent-cyan` — the indigo pill fill.
+    expect(dashboard.className).toContain('bg-accent-cyan');
   });
 });

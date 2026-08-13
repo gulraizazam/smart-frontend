@@ -1,20 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { ManagementFiltersProvider } from '@/lib/management-dashboard/filter-context';
 import { ManagementTopBar } from '@/components/management-dashboard/top-bar';
 import { OverviewSection } from '@/components/management-dashboard/sections/overview';
 import { PractitionersSection } from '@/components/management-dashboard/sections/practitioners';
 import { MarketingSection } from '@/components/management-dashboard/sections/marketing';
-import { FdmSection } from '@/components/management-dashboard/sections/fdm';
-import { FdmBranchPicker } from '@/components/management-dashboard/sections/fdm-branch-picker';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { tabHasAccess } from '@/lib/management-dashboard/permissions';
-import { fetchFdmBranches, type FdmBranch } from '@/lib/cashflow-api';
 import { usePermissions } from '@/lib/permissions';
-import { Skeleton } from '@/components/ui/skeleton';
 
-type DashboardSection = 'overview' | 'practitioners' | 'marketing' | 'fdm';
+type DashboardSection = 'overview' | 'practitioners' | 'marketing';
 
 /**
  * Admin dashboard. Tab visibility is permission-driven: a tab trigger
@@ -24,6 +19,10 @@ type DashboardSection = 'overview' | 'practitioners' | 'marketing' | 'fdm';
  * have rights to. Section state is preserved in `?section` for deep-
  * linking; if the URL points at a tab the user can't access, the page
  * falls back to the first available tab.
+ *
+ * The FDM tab was retired 2026-08-10 (product ask). The multi-branch
+ * scope it provided moved into the shared top-bar CentresPill so the
+ * remaining tabs can each be scoped to one or more centres.
  */
 export default function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -34,23 +33,26 @@ export default function DashboardPage() {
   // Super admins bypass per-tab gating to mirror backend Gate::before.
   const availableTabs = useMemo<DashboardSection[]>(() => {
     const out: DashboardSection[] = [];
-    const allow = (tab: 'overview' | 'practitioners' | 'marketing' | 'fdm') =>
+    const allow = (tab: 'overview' | 'practitioners' | 'marketing') =>
       isSuperAdmin || tabHasAccess(permissions, tab);
     if (allow('overview')) out.push('overview');
     if (allow('practitioners')) out.push('practitioners');
     if (allow('marketing')) out.push('marketing');
-    if (allow('fdm')) out.push('fdm');
     return out;
   }, [permissions, isSuperAdmin]);
 
   const raw = searchParams.get('section');
   const requested: DashboardSection =
-    raw === 'practitioners' || raw === 'marketing' || raw === 'fdm'
+    raw === 'practitioners' || raw === 'marketing'
       ? raw
       : raw === 'people'
         ? // Back-compat: old URLs used `?section=people`. Keep them working.
           'practitioners'
-        : 'overview';
+        : raw === 'fdm'
+          ? // The FDM tab was retired 2026-08-10; land old ?section=fdm
+            // URLs on Overview instead of a 404-like empty state.
+            'overview'
+          : 'overview';
   // If the requested section isn't accessible, fall back to the first
   // tab the user can see. Empty list = no dashboard access at all.
   const section: DashboardSection | null = availableTabs.includes(requested)
@@ -69,35 +71,9 @@ export default function DashboardPage() {
     );
   };
 
-  // FDM branch state lives at the page level (not inside FdmSection)
-  // so the picker can render in the page top-bar alongside the date
-  // filter. Branches are fetched only when the FDM tab is accessible
-  // to the user — avoids spurious requests for non-FDM roles.
-  //
-  // The FDM dashboard is intentionally single-branch only: the panels
-  // (cash, target pacing, no-show trend, etc.) are meaningful only
-  // when scoped to one front-desk's data. The section is *not*
-  // mounted until a branch has been resolved — otherwise every
-  // panel would fan out a no-branch ("all centres") query first and
-  // refetch as soon as the picker landed on the first branch.
-  const fdmBranchesQ = useQuery({
-    queryKey: ['cashflow', 'fdm-branches'],
-    queryFn: ({ signal }) => fetchFdmBranches(signal),
-    enabled: availableTabs.includes('fdm'),
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
-    retry: false,
-  });
-  const fdmBranches = fdmBranchesQ.data ?? [];
-  const [fdmSelectedBranchId, setFdmSelectedBranchId] = useState<number | null>(null);
-  // Derive the effective selection synchronously (no useEffect gap)
-  // so the picker and the section both see the same branch on the
-  // very first render after the list resolves.
-  const effectiveFdmBranchId = fdmSelectedBranchId ?? fdmBranches[0]?.id ?? null;
-
   // Legacy keybindings — "g o" → Overview, "g p" → Practitioners,
-  // "g m" → Marketing, "g f" → FDM. Ignore while typing; ignore
-  // destinations the user can't access.
+  // "g m" → Marketing. Ignore while typing; ignore destinations the user
+  // can't access. (FDM shortcut "g f" retired with the tab.)
   const lastKey = useRef<{ key: string; at: number } | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -105,7 +81,7 @@ export default function DashboardPage() {
       if (['input', 'textarea', 'select'].includes(tag)) return;
       const now = Date.now();
       if (lastKey.current?.key === 'g' && now - lastKey.current.at < 1500) {
-        const map: Record<string, DashboardSection> = { o: 'overview', p: 'practitioners', m: 'marketing', f: 'fdm' };
+        const map: Record<string, DashboardSection> = { o: 'overview', p: 'practitioners', m: 'marketing' };
         const next = map[e.key];
         if (next && availableTabs.includes(next)) {
           e.preventDefault();
@@ -143,21 +119,10 @@ export default function DashboardPage() {
                 {availableTabs.includes('marketing') && (
                   <TabsTrigger value="marketing">Marketing</TabsTrigger>
                 )}
-                {availableTabs.includes('fdm') && (
-                  <TabsTrigger value="fdm">FDM</TabsTrigger>
-                )}
               </TabsList>
             </Tabs>
           )}
           <div className="ml-auto flex flex-wrap items-center gap-3">
-            {section === 'fdm' && (
-              <FdmBranchPicker
-                branches={fdmBranches}
-                selectedBranchId={effectiveFdmBranchId}
-                onChange={setFdmSelectedBranchId}
-                loading={fdmBranchesQ.isLoading}
-              />
-            )}
             <ManagementTopBar />
           </div>
         </header>
@@ -169,18 +134,6 @@ export default function DashboardPage() {
             {section === 'overview' && <OverviewSection />}
             {section === 'marketing' && <MarketingSection />}
             {section === 'practitioners' && <PractitionersSection />}
-            {section === 'fdm' &&
-              (fdmBranchesQ.isLoading || effectiveFdmBranchId == null ? (
-                <FdmBootstrapState
-                  loading={fdmBranchesQ.isLoading}
-                  branches={fdmBranches}
-                />
-              ) : (
-                <FdmSection
-                  branches={fdmBranches}
-                  selectedBranchId={effectiveFdmBranchId}
-                />
-              ))}
           </>
         )}
       </div>
@@ -194,45 +147,6 @@ function NoDashboardAccess() {
       <div className="mx-auto max-w-md text-13p5 text-fg-subtle">
         You don't have permission to view any dashboard sections. Ask an
         administrator to grant access on your role.
-      </div>
-    </div>
-  );
-}
-
-/**
- * Placeholder shown while the FDM branch list is in flight (or when the
- * user has no branches assigned). Holding off on the FdmSection mount
- * keeps every panel from firing a no-branch ("all centres") request
- * that would refetch as soon as the picker resolves to the first
- * branch — which is what the user saw flash on the retention panel.
- */
-function FdmBootstrapState({
-  loading,
-  branches,
-}: {
-  loading: boolean;
-  branches: FdmBranch[];
-}) {
-  if (!loading && branches.length === 0) {
-    return (
-      <div className="rounded-xl border border-hairline bg-surface px-6 py-8 text-center">
-        <div className="mx-auto max-w-md text-13 text-fg-subtle">
-          No branches assigned. Ask an administrator to attach you to one.
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Skeleton className="h-44 rounded-xl" />
-        <Skeleton className="h-44 rounded-xl" />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Skeleton className="h-32 rounded-xl" />
-        <Skeleton className="h-32 rounded-xl" />
-        <Skeleton className="h-32 rounded-xl" />
-        <Skeleton className="h-32 rounded-xl" />
       </div>
     </div>
   );

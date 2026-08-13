@@ -34,7 +34,7 @@ async function seedAuth(page: Page) {
     },
     {
       token: TOKEN!,
-      user: { id: 217229, name: 'QA Admin', email: 'shahid@redsignal.net' },
+      user: { id: 217229, name: 'QA Admin', email: 'qa@example.test' },
     },
   );
 }

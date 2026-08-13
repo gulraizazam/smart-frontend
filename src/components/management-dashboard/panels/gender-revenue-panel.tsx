@@ -61,11 +61,13 @@ export function GenderRevenuePanel() {
 
   return (
     <MdPanel title="Sales by Gender" subtitle={<span className="whitespace-nowrap text-11">{periodLabel(state.from, state.to)}</span>} inlineSubtitle>
-      <div className="flex items-center gap-4">
-        <div className="size-28 shrink-0">
+      <div className="flex flex-col items-center gap-4 py-2">
+        {/* Donut centered horizontally, bumped to size-44 (176px) so the
+            chart is a proper focal point rather than a small side widget. */}
+        <div className="size-44">
           <ResponsiveContainer>
             <PieChart>
-              <Pie data={chartData} dataKey="value" innerRadius={34} outerRadius={52} strokeWidth={0}>
+              <Pie data={chartData} dataKey="value" innerRadius={52} outerRadius={82} strokeWidth={0}>
                 {chartData.map((_, i) => (
                   <Cell key={i} fill={COLORS[i]} />
                 ))}
@@ -77,7 +79,7 @@ export function GenderRevenuePanel() {
             </PieChart>
           </ResponsiveContainer>
         </div>
-        <div className="min-w-0 flex-1 text-12p5">
+        <div className="text-center text-12p5">
           <div className="text-lg font-semibold tracking-tight text-fg">
             {domShare.toFixed(1)}% {domLabel}
           </div>
@@ -85,8 +87,9 @@ export function GenderRevenuePanel() {
             {otherShare.toFixed(1)}% {otherLabel}
             {unknownShare >= 5 && <span> · {unknownShare.toFixed(1)}% unknown</span>}
           </div>
-          <div className="mt-1 text-12 text-fg-subtle">Avg {mdCurrencyCompact(data.female.avg_per_patient)}/F</div>
-          <div className="text-12 text-fg-subtle">Avg {mdCurrencyCompact(data.male.avg_per_patient)}/M</div>
+          <div className="mt-1 text-12 text-fg-subtle">
+            Avg {mdCurrencyCompact(data.female.avg_per_patient)}/F · {mdCurrencyCompact(data.male.avg_per_patient)}/M
+          </div>
         </div>
       </div>
     </MdPanel>

@@ -11,8 +11,16 @@ import { usePermissions } from '@/lib/permissions';
  * paired row ends up with one hidden side, the visible panel just
  * stretches the available column.
  */
-export function Gated({ gate, children }: { gate: string; children: ReactNode }) {
+export function Gated({
+  gate,
+  fallback = null,
+  children,
+}: {
+  gate: string;
+  fallback?: ReactNode;
+  children: ReactNode;
+}) {
   const { has } = usePermissions();
-  if (!has(gate)) return null;
+  if (!has(gate)) return <>{fallback}</>;
   return <>{children}</>;
 }

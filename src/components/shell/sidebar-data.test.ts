@@ -2,69 +2,108 @@ import { describe, it, expect } from 'vitest';
 import { Stethoscope } from 'lucide-react';
 import { NAV, activeGroupForPath, filterNavByPermissions, isSubsection } from './sidebar-data';
 
-describe('sidebar IA', () => {
-  it('Dashboard is the only top-level link, rest are groups', () => {
-    const links = NAV.filter((n) => n.type === 'link');
-    const groups = NAV.filter((n) => n.type === 'group');
-    // WhatsApp was hidden from the sidebar for all users 2026-06-20 (its NAV
-    // entry is commented out), leaving Dashboard as the only top-level link.
-    expect(links.map((l) => l.type === 'link' && l.label)).toEqual(['Dashboard']);
-    expect(groups.length).toBe(8); // Clinic, Catalog, Finance, Cash Flow, Inventory, Reports, People, Settings
-  });
+/**
+ * Sidebar is a flat sectioned tree (2026-08-10 reskin) — every NAV entry is
+ * a `type: 'group'`, no top-level links, no nested subsections. Section keys:
+ * main / catalog / finance / cashflow / inventory / reports / hr / access /
+ * settings.
+ *
+ * The Reports / HR / Cash Flow / Settings sections were later collapsed
+ * to a single hub link each — per-area gating (Scheduling / Locations /
+ * Taxonomies / Forms / …) now lives inside the hub pages, not the sidebar.
+ * See `routes/reports-hub.tsx`, `hr-hub.tsx`, `cashflow-hub.tsx`,
+ * `settings-hub.tsx`.
+ */
 
-  it('WhatsApp is hidden from the sidebar (entry commented out 2026-06-20)', () => {
-    const whatsapp = NAV.find((n) => n.type === 'link' && n.to === '/whatsapp');
-    expect(whatsapp).toBeUndefined();
-  });
+/** Flatten every leaf in NAV so per-leaf assertions don't care about nesting. */
+function allLeaves(): Array<{ to?: string; label: string; implemented?: boolean; permission?: string | string[] }> {
+  const leaves: Array<{ to?: string; label: string; implemented?: boolean; permission?: string | string[] }> = [];
+  for (const n of NAV) {
+    if (n.type === 'link') { leaves.push(n); continue; }
+    for (const item of n.group.items) {
+      if (isSubsection(item)) leaves.push(...item.items);
+      else leaves.push(item);
+    }
+  }
+  return leaves;
+}
 
-  /**
-   * /cashflow is a permission-aware redirector (cashflow-index.tsx →
-   * first allowed child), not a real page — surfacing it as a menu
-   * entry duplicates the destination and confuses users. Pinned after
-   * a 2026-05-12 regression where a merge re-introduced the entry.
-   */
-  it('Cash Flow group has no "Dashboard" entry pointing at /cashflow', () => {
-    const cashflow = NAV.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow).toBeTruthy();
-    if (cashflow?.type === 'group') {
-      const dashEntry = cashflow.group.items.find(
-        (i) => !isSubsection(i) && (i as { to: string }).to === '/cashflow',
-      );
-      expect(dashEntry).toBeUndefined();
+/** Get the leaf labels inside a given group key (flat, ignoring any subsections). */
+function labelsIn(key: string): string[] {
+  const g = NAV.find((n) => n.type === 'group' && n.group.key === key);
+  if (!g || g.type !== 'group') return [];
+  return g.group.items.flatMap((i) => (isSubsection(i) ? i.items.map((l) => l.label) : [i.label]));
+}
+
+describe('sidebar IA — flat sectioned tree', () => {
+  it('every NAV entry is a group; no top-level links or nested subsections', () => {
+    const nonGroups = NAV.filter((n) => n.type !== 'group');
+    expect(nonGroups).toEqual([]);
+    for (const item of NAV) {
+      if (item.type === 'group') {
+        for (const sub of item.group.items) {
+          expect(isSubsection(sub)).toBe(false);
+        }
+      }
     }
   });
 
-  it('Leads is implemented in the Clinic group', () => {
-    const clinic = NAV.find((n) => n.type === 'group' && n.group.key === 'clinic');
-    expect(clinic).toBeTruthy();
-    if (clinic?.type === 'group') {
-      const leads = clinic.group.items.find(
-        (i) => !isSubsection(i) && i.label === 'Leads',
-      );
-      expect(leads).toBeTruthy();
-      expect(leads && !isSubsection(leads) && leads.implemented).toBe(true);
-    }
+  it('Dashboard is the first leaf in the Main section', () => {
+    const main = labelsIn('main');
+    expect(main[0]).toBe('Dashboard');
+  });
+
+  it('WhatsApp is hidden from the sidebar', () => {
+    expect(allLeaves().find((l) => l.to === '/whatsapp')).toBeUndefined();
+  });
+
+  it('Cash Flow section is a single Hub link pointing at /cashflow', () => {
+    // 2026-08-10 hub reorg: the 5 Cash Flow leaves collapsed into one
+    // /cashflow hub page. The old cashflow-index redirector was removed
+    // together with its firstAllowedCashflowChild helper.
+    expect(labelsIn('cashflow')).toEqual(['Cash Flow Hub']);
+    const hubLeaf = allLeaves().find((l) => l.to === '/cashflow');
+    expect(hubLeaf).toBeTruthy();
+    expect(hubLeaf?.label).toBe('Cash Flow Hub');
+  });
+
+  it('Leads is implemented and lives in Main', () => {
+    const leads = allLeaves().find((l) => l.to === '/leads');
+    expect(leads).toBeTruthy();
+    expect(leads?.implemented).toBe(true);
+    expect(labelsIn('main')).toContain('Leads');
+  });
+
+  it('Plans lives in Main (patient purchase — not a catalog definition)', () => {
+    expect(labelsIn('main')).toContain('Plans');
+    expect(labelsIn('catalog')).not.toContain('Plans');
   });
 });
 
 describe('activeGroupForPath', () => {
-  it('returns the owning group key for a leaf path', () => {
-    expect(activeGroupForPath('/leads')).toBe('clinic');
-    expect(activeGroupForPath('/plans')).toBe('clinic');
-    expect(activeGroupForPath('/scheduling-shifts')).toBe('settings');
-    expect(activeGroupForPath('/business-working-days')).toBe('settings');
-    expect(activeGroupForPath('/cashflow/payments')).toBe('cashflow');
-    expect(activeGroupForPath('/hr/employees')).toBe('people');
+  it('returns the owning section key for a leaf path (hub links only for reports/hr/cashflow/settings)', () => {
+    expect(activeGroupForPath('/leads')).toBe('main');
+    expect(activeGroupForPath('/plans')).toBe('main');
+    // Reports / HR / Cash Flow / Settings sections point at their hubs;
+    // individual leaf routes only appear in the sidebar via the hub link,
+    // so their `activeGroupForPath` result is '' unless we hit the hub path.
+    expect(activeGroupForPath('/reports')).toBe('reports');
+    expect(activeGroupForPath('/hr')).toBe('hr');
+    expect(activeGroupForPath('/cashflow')).toBe('cashflow');
+    expect(activeGroupForPath('/settings')).toBe('settings');
+    expect(activeGroupForPath('/settings/general')).toBe('settings');
     expect(activeGroupForPath('/settings/regions')).toBe('settings');
+    expect(activeGroupForPath('/users')).toBe('access');
+    expect(activeGroupForPath('/doctors')).toBe('access');
   });
 
-  it('returns empty string for unmatched paths', () => {
-    expect(activeGroupForPath('/')).toBe('');
+  it('returns "main" for the dashboard root and empty for unknown paths', () => {
+    expect(activeGroupForPath('/')).toBe('main');
     expect(activeGroupForPath('/totally-fake-path')).toBe('');
   });
 
   it('matches subpaths of a leaf (e.g. /leads/123)', () => {
-    expect(activeGroupForPath('/leads/123')).toBe('clinic');
+    expect(activeGroupForPath('/leads/123')).toBe('main');
   });
 });
 
@@ -77,72 +116,37 @@ describe('isSubsection type guard', () => {
 
 describe('filterNavByPermissions', () => {
   /**
-   * Pins the gate on Scheduling Shifts (now under Settings → Scheduling —
-   * 2026-06-10 IA clean-up). FDM and other roles without
-   * `scheduling_shifts.list.view` reported the entry was visible despite
-   * the underlying page returning the "you don't have permission" panel —
-   * the menu must hide it up-front.
+   * 2026-08-10 hub reorg: Settings sections (General / Scheduling /
+   * Locations / Taxonomies / Forms) collapsed to one /settings Hub link.
+   * Per-area gating now lives in routes/settings-hub.tsx — the sidebar
+   * just shows/hides the Settings section based on ANY settings gate.
    */
-  it('hides Scheduling Shifts when scheduling_shifts.list.view is missing', () => {
-    // Grant a settings perm so the Settings group itself survives pruning.
-    const granted = new Set(['settings_manage']);
-    const filtered = filterNavByPermissions(NAV, (g) => granted.has(g));
-    const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
-    expect(settings).toBeTruthy();
-    if (settings?.type === 'group') {
-      const leaves = settings.group.items.flatMap((i) => (isSubsection(i) ? i.items : [i]));
-      expect(leaves.map((l) => l.label)).not.toContain('Scheduling Shifts');
-      // Sanity: entries the user does hold survive.
-      expect(leaves.map((l) => l.label)).toContain('Global Settings');
-    }
-  });
-
-  it('keeps Scheduling Shifts (Settings → Scheduling) when scheduling_shifts.list.view is granted', () => {
-    const filtered = filterNavByPermissions(
-      NAV,
-      (g) => g === 'scheduling_shifts.list.view',
-    );
-    const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
-    expect(settings).toBeTruthy();
-    if (settings?.type === 'group') {
-      const scheduling = settings.group.items.find(
-        (i) => isSubsection(i) && i.label === 'Scheduling',
-      );
-      expect(scheduling).toBeTruthy();
-      if (scheduling && isSubsection(scheduling)) {
-        expect(scheduling.items.map((l) => l.label)).toEqual(['Scheduling Shifts']);
+  it('Settings section stays visible when the user has ANY settings gate (e.g. settings_manage or scheduling_shifts.list.view)', () => {
+    for (const gate of ['settings_manage', 'scheduling_shifts.list.view', 'regions_manage']) {
+      const filtered = filterNavByPermissions(NAV, (g) => g === gate);
+      const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
+      expect(settings, `gate ${gate}`).toBeTruthy();
+      if (settings?.type === 'group') {
+        const labels = settings.group.items.map((i) => !isSubsection(i) && i.label);
+        expect(labels, `gate ${gate}`).toEqual(['Settings Hub']);
       }
     }
   });
 
-  /**
-   * 2026-06-10 IA clean-up, pinned so a merge can't drift items back:
-   * - Plans = a patient's purchase (package_advances), so it lives in
-   *   Clinic with the rest of the daily patient flow — NOT in Catalog,
-   *   which holds only sellable definitions.
-   * - Working Days / Closed Periods / Scheduling Shifts are clinic-time
-   *   configuration → Settings → Scheduling, keeping Clinic daily-work only.
-   */
-  it('homes Plans in Clinic and the schedule config in Settings → Scheduling', () => {
-    const group = (key: string) =>
-      NAV.find((n) => n.type === 'group' && n.group.key === key);
-    const labelsOf = (key: string) => {
-      const g = group(key);
-      return g?.type === 'group'
-        ? g.group.items.flatMap((i) => (isSubsection(i) ? i.items.map((l) => l.label) : [i.label]))
-        : [];
-    };
-
-    expect(labelsOf('clinic')).toContain('Plans');
-    expect(labelsOf('catalog')).not.toContain('Plans');
-    for (const moved of ['Working Days', 'Closed Periods', 'Scheduling Shifts']) {
-      expect(labelsOf('clinic')).not.toContain(moved);
-      expect(labelsOf('settings')).toContain(moved);
+  it('homes Plans in Main (patient purchase — not a catalog definition)', () => {
+    expect(labelsIn('main')).toContain('Plans');
+    expect(labelsIn('catalog')).not.toContain('Plans');
+    // The old schedule-config leaves (Working Days / Closed Periods /
+    // Scheduling Shifts) are no longer in the sidebar at all — they live
+    // in the Settings hub's Scheduling tab. Their permission gates are
+    // pinned in the hub file, not here.
+    for (const leaf of ['Working Days', 'Closed Periods', 'Scheduling Shifts']) {
+      expect(labelsIn('main')).not.toContain(leaf);
+      expect(labelsIn('settings')).not.toContain(leaf);
     }
   });
 
   it('prunes a group when every item is gated out', () => {
-    // Build a synthetic NAV slice where the entire group is gated.
     const synthetic = [
       {
         type: 'group' as const,
@@ -160,313 +164,165 @@ describe('filterNavByPermissions', () => {
     expect(filterNavByPermissions(synthetic, () => false)).toEqual([]);
   });
 
-  /**
-   * Reports are gated per-page; the menu must mirror that. Regression:
-   * an FDM user saw every report entry even though the pages return the
-   * "no permission" panel. Each Reports item now carries the same gate
-   * its route enforces.
-   */
-  it('shows only the reports the user is permitted for (FDM-style)', () => {
-    // FDM-style: holds exactly one report gate.
+  it('Reports section shows the single Hub leaf if the user has ANY report gate (FDM-style)', () => {
+    // 2026-08-10 hub reorg: the sidebar no longer lists individual reports —
+    // it points at /reports (the hub page), which does the per-report gating
+    // itself. So any user with any one report permission sees the Hub leaf.
     const filtered = filterNavByPermissions(NAV, (g) => g === 'conversion_report_manage');
     const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
     expect(reports).toBeTruthy();
     if (reports?.type === 'group') {
-      const labels = reports.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).toEqual(['Conversion']);
+      const labels = reports.group.items.map((i) => !isSubsection(i) && i.label);
+      expect(labels).toEqual(['Reports Hub']);
     }
   });
 
-  /**
-   * Doctor Incentive has its own dedicated gate (`doctor_incentive_report`)
-   * so a role's access to it can be toggled independently of Staff Wise
-   * Arrival. It previously shared `staff_wise_arrival_manage`, which meant
-   * revoking one revoked both. Pinned both directions: the new gate reveals
-   * it, and the old shared gate no longer does.
-   */
-  it('gates Doctor Incentive on its own doctor_incentive_report permission', () => {
-    const shown = filterNavByPermissions(NAV, (g) => g === 'doctor_incentive_report');
-    const reports = shown.find((n) => n.type === 'group' && n.group.key === 'reports');
-    expect(reports?.type === 'group'
-      ? reports.group.items.filter((i) => !isSubsection(i)).map((i) => (i as { label: string }).label)
-      : []).toEqual(['Doctor Incentive']);
-
-    // Staff Wise Arrival's gate must no longer surface Doctor Incentive.
-    const arrivalOnly = filterNavByPermissions(NAV, (g) => g === 'staff_wise_arrival_manage');
-    const arrivalReports = arrivalOnly.find((n) => n.type === 'group' && n.group.key === 'reports');
-    expect(arrivalReports?.type === 'group'
-      ? arrivalReports.group.items.filter((i) => !isSubsection(i)).map((i) => (i as { label: string }).label)
-      : []).not.toContain('Doctor Incentive');
-  });
-
-  /**
-   * Gender-wise Sales is a tab inside the General Sales report, so the
-   * standalone "Gender-wise Sales" sidebar entry was removed as redundant. Its
-   * route (/reports/gender-wise-sales) stays wired for deep links, but the
-   * menu shows only General Sales. Pinned so a merge can't re-add it.
-   */
-  it('does not list a standalone Gender-wise Sales entry (folded into General Sales)', () => {
-    const filtered = filterNavByPermissions(
-      NAV,
-      (g) => g === 'finance_general_revenue_reports_manage',
-    );
-    const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
-    expect(reports).toBeTruthy();
-    if (reports?.type === 'group') {
-      const labels = reports.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).toContain('General Sales');
-      expect(labels).not.toContain('Gender-wise Sales');
-    }
-  });
-
-  it('prunes the entire Reports group when the user has no report gates', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients.card.view');
-    expect(
-      filtered.find((n) => n.type === 'group' && n.group.key === 'reports'),
-    ).toBeUndefined();
-  });
-
-  /**
-   * Settings is admin-only. Pinned 2026-05-22 — every entry under Settings
-   * now carries its backend Gate slug (settings_manage, regions_manage,
-   * sms_templates_manage, etc.). An FDM-style user (none of those gates) must
-   * see the entire Settings group disappear, not just individual rows. The
-   * previous behaviour shipped every Settings child to every authenticated
-   * user; pages then 403'd, which was a worse UX than just hiding them.
-   */
-  it('prunes the entire Settings group when the user has no settings gates', () => {
-    const filtered = filterNavByPermissions(NAV, () => false);
-    expect(
-      filtered.find((n) => n.type === 'group' && n.group.key === 'settings'),
-    ).toBeUndefined();
-  });
-
-  /**
-   * People (HR + Access) is the admin "HRM" module — every entry is gated on
-   * the matching backend slug (`hr_*_view`, `users_manage`, …), including
-   * `Leave Applications` (`hr_leave_view`). Self-service "my leaves" lives in
-   * the profile menu → My Leaves (`/my/leaves`), NOT here, so a user with no
-   * HR/Access permission (e.g. FDM) sees no People group at all — matching the
-   * Blade HRM module, which FDM can't access.
-   */
-  it('hides the entire People group for a user with no HR/Access permissions (FDM-style)', () => {
-    const filtered = filterNavByPermissions(NAV, () => false);
-    const people = filtered.find((n) => n.type === 'group' && n.group.key === 'people');
-    expect(people).toBeUndefined();
-  });
-
-  it('gates People → Leave Applications on hr_leave_view', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'hr_leave_view');
-    const people = filtered.find((n) => n.type === 'group' && n.group.key === 'people');
-    expect(people).toBeTruthy();
-    if (people?.type === 'group') {
-      const hr = people.group.items.find(
-        (i) => isSubsection(i) && (i as { label: string }).label === 'HR',
-      );
-      expect(hr && isSubsection(hr) ? hr.items.map((l) => l.label) : []).toContain('Leave Applications');
-    }
-  });
-
-  it('shows the full People + Settings groups when every gate is granted (admin)', () => {
-    const filtered = filterNavByPermissions(NAV, () => true);
-    const people = filtered.find((n) => n.type === 'group' && n.group.key === 'people');
-    const settings = filtered.find((n) => n.type === 'group' && n.group.key === 'settings');
-    expect(people).toBeTruthy();
-    expect(settings).toBeTruthy();
-    if (settings?.type === 'group') {
-      const subs = settings.group.items.filter(isSubsection).map((s) => s.label);
-      expect(subs).toEqual(['General', 'Scheduling', 'Locations', 'Taxonomies', 'Forms']);
-    }
-  });
-
-  /**
-   * Cash Movements is the unified surface for Transfers + Staff Advances +
-   * Staff Returns + Staff-to-Staff handovers. The legacy menu items were
-   * retired 2026-05-13. Their routes remain registered (main.tsx) so direct
-   * bookmarks keep working, but the sidebar shows only the one entry.
-   */
-  it('shows Cash Movements as the only cashflow-movement menu entry (legacy entries retired)', () => {
-    const filtered = filterNavByPermissions(NAV, () => true);
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow).toBeTruthy();
-    if (cashflow?.type === 'group') {
-      const labels = cashflow.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).toContain('Cash Movements');
-      expect(labels).not.toContain('Transfers');
-      expect(labels).not.toContain('Staff Advances');
-    }
-  });
-
-  /**
-   * The sidebar gate for each Cash Flow leaf must mirror the backend's
-   * authorization (routes/cashflow.php). The module-wide `cashflow.manage`
-   * override grants Payments / Movements / Vendors — but NOT Settings, which
-   * the backend gates on `cashflow.settings.manage` alone. A user holding only
-   * `cashflow.manage` (e.g. the FDM role) must therefore NOT see the Settings
-   * item: showing it leads to a "not authorized" message inside the page.
-   */
-  it('hides Cash Flow → Settings for a cashflow.manage-only user (matches backend)', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.manage');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow).toBeTruthy();
-    if (cashflow?.type === 'group') {
-      const labels = cashflow.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      // manage grants these screens server-side…
-      expect(labels).toContain('Payments');
-      expect(labels).toContain('Vendors');
-      // …but NOT Settings (needs cashflow.settings.manage).
-      expect(labels).not.toContain('Settings');
-    }
-  });
-
-  it('shows Cash Flow → Settings only for cashflow.settings.manage holders', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.settings.manage');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow?.type === 'group' ? cashflow.group.items
-      .filter((i) => !isSubsection(i))
-      .map((i) => (i as { label: string }).label) : []).toContain('Settings');
-  });
-
-  it('surfaces Cash Flow → Vendors for a vendor-manager (cashflow.vendor.manage)', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.vendor.manage');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow?.type === 'group' ? cashflow.group.items
-      .filter((i) => !isSubsection(i))
-      .map((i) => (i as { label: string }).label) : []).toContain('Vendors');
-  });
-
-  /**
-   * Coexistence with Blade: an FDM holds `cashflow.fdm.view` only (no
-   * `cashflow.manage`/expense/etc.), so the SPA must show the Cash Flow →
-   * Front Desk Cash item — mirroring the Blade `admin.cashflow.fdm` entry
-   * (labelled "FDM View" there). Pre-fix the SPA had no such item, so an
-   * FDM saw no Cash Flow menu.
-   */
-  it('shows Cash Flow → Front Desk Cash to an FDM (cashflow.fdm.view only)', () => {
-    const filtered = filterNavByPermissions(NAV, (g) => g === 'cashflow.fdm.view');
-    const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
-    expect(cashflow).toBeTruthy();
-    if (cashflow?.type === 'group') {
-      const labels = cashflow.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).toEqual(['Front Desk Cash']);
-    }
-  });
-
-  /**
-   * Coexistence with Blade: an FDM holds `inventory.manage` (group-visibility
-   * twin of crm2's `inventory_manage`) + `inventory.order.view`, but NO
-   * brand/product perms. It must see ONLY Orders — matching Blade and the
-   * backend (which gates Brand/Product on brand_manage/product_manage).
-   * Pre-fix `inventory.manage` was an item-level OR, so Brands + Products
-   * showed too (then 403'd on click).
-   */
-  it('shows only Orders in Inventory for an FDM (inventory.manage + inventory.order.view)', () => {
-    const fdm = new Set(['inventory.manage', 'inventory.order.view']);
-    const filtered = filterNavByPermissions(NAV, (g) => fdm.has(g));
-    const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
-    expect(inventory).toBeTruthy();
-    if (inventory?.type === 'group') {
-      const labels = inventory.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).toEqual(['Orders']);
-    }
-  });
-
-  /**
-   * Naming clean-up (2026-06-10): menu labels are concise — "Consultations"
-   * (not the misnomer "Consultancies"), no "Business" prefix on Closed
-   * Periods / Working Days, plural Inventory items, "Front Desk Cash" (not
-   * the jargon "FDM View"), and no "Report(s)" suffix inside the Reports
-   * group. The ONLY suffixed reports are the two whose bare name would
-   * duplicate a Catalog item (Doctor Ratings, Memberships) — two identical
-   * labels in the menu/filter would be worse than the suffix. Pinned so a
-   * merge from the Blade-mirroring era can't silently restore old labels
-   * or introduce a duplicate.
-   */
-  it('uses concise labels; "Report(s)" suffix survives only to avoid duplicate menu entries', () => {
-    const leafLabels: string[] = [];
-    for (const item of NAV) {
-      if (item.type !== 'group') continue;
-      for (const sub of item.group.items) {
-        if (isSubsection(sub)) leafLabels.push(...sub.items.map((l) => l.label));
-        else leafLabels.push(sub.label);
+  it('Reports Hub link surfaces on ANY single report gate (doctor_incentive_report / staff_wise_arrival_manage)', () => {
+    for (const gate of ['doctor_incentive_report', 'staff_wise_arrival_manage']) {
+      const filtered = filterNavByPermissions(NAV, (g) => g === gate);
+      const reports = filtered.find((n) => n.type === 'group' && n.group.key === 'reports');
+      expect(reports).toBeTruthy();
+      if (reports?.type === 'group') {
+        const labels = reports.group.items.map((i) => !isSubsection(i) && i.label);
+        expect(labels).toEqual(['Reports Hub']);
       }
     }
+  });
 
-    expect(leafLabels).toContain('Consultations');
-    expect(leafLabels).toContain('Closed Periods');
-    expect(leafLabels).toContain('Working Days');
-    expect(leafLabels).not.toContain('Consultancies');
-    expect(leafLabels).not.toContain('FDM View');
-
+  it('Reports Hub points at /reports, not any individual report path', () => {
     const reports = NAV.find((n) => n.type === 'group' && n.group.key === 'reports');
-    const reportLabels =
-      reports?.type === 'group'
-        ? reports.group.items.filter((i) => !isSubsection(i)).map((i) => (i as { label: string }).label)
-        : [];
-    const suffixed = reportLabels.filter((l) => / Reports?$/.test(l)).sort();
-    expect(suffixed).toEqual(['Doctor Ratings Report', 'Membership Reports']);
+    expect(reports?.type === 'group'
+      ? reports.group.items.map((i) => !isSubsection(i) && i.to)
+      : []).toEqual(['/reports']);
+  });
 
-    // No two menu entries may share a label — the invariant behind the
-    // two suffix exceptions above.
+  it('prunes the entire Reports section when the user has no report gates', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients.card.view');
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'reports')).toBeUndefined();
+  });
+
+  it('prunes the Settings section when the user has no settings gates', () => {
+    const filtered = filterNavByPermissions(NAV, () => false);
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'settings')).toBeUndefined();
+  });
+
+  it('Settings section is a single Hub link pointing at /settings', () => {
+    const settings = NAV.find((n) => n.type === 'group' && n.group.key === 'settings');
+    expect(settings?.type === 'group'
+      ? settings.group.items.map((i) => !isSubsection(i) && i.to)
+      : []).toEqual(['/settings']);
+  });
+
+  it('hides HR + Access sections for a user with no HR/Access permissions (FDM-style)', () => {
+    const filtered = filterNavByPermissions(NAV, () => false);
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'hr')).toBeUndefined();
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'access')).toBeUndefined();
+  });
+
+  it('HR section shows the HR Hub link when the user has ANY HR gate (e.g. hr_leave_view)', () => {
+    // 2026-08-10 hub reorg: HR sidebar collapsed to one /hr Hub link.
+    // Per-area gating (Leave Applications etc.) now happens on the hub
+    // page itself (routes/hr-hub.tsx); the sidebar just shows/hides the
+    // Hub entry based on ANY HR gate.
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'hr_leave_view');
+    const hr = filtered.find((n) => n.type === 'group' && n.group.key === 'hr');
+    expect(hr).toBeTruthy();
+    if (hr?.type === 'group') {
+      const labels = hr.group.items.map((i) => !isSubsection(i) && i.label);
+      expect(labels).toEqual(['HR Hub']);
+    }
+  });
+
+  it('HR Hub points at /hr, not any individual /hr/* path', () => {
+    const hr = NAV.find((n) => n.type === 'group' && n.group.key === 'hr');
+    expect(hr?.type === 'group'
+      ? hr.group.items.map((i) => !isSubsection(i) && i.to)
+      : []).toEqual(['/hr']);
+  });
+
+  it('shows HR + Access + Settings + Reports + Cash Flow hub sections when every gate is granted (admin)', () => {
+    const filtered = filterNavByPermissions(NAV, () => true);
+    const keys = ['hr', 'access', 'settings', 'reports', 'cashflow'];
+    for (const k of keys) {
+      expect(filtered.find((n) => n.type === 'group' && n.group.key === k), `key ${k}`).toBeTruthy();
+    }
+  });
+
+  /**
+   * 2026-08-10 hub reorg: Cash Flow sidebar collapsed to one /cashflow Hub
+   * link. Per-area permission gating (Payments / Cash Movements / Vendors /
+   * Front Desk Cash / Cash Flow Settings) now lives in routes/cashflow-hub.tsx
+   * — the sidebar just decides whether to show the Hub entry at all, based
+   * on an OR of every Cash Flow gate.
+   */
+  it('shows the Cash Flow Hub link for ANY single Cash Flow gate', () => {
+    for (const gate of [
+      'cashflow.expense.view',
+      'cashflow.transfer.view',
+      'cashflow.staff_advance.view',
+      'cashflow.vendor.view',
+      'cashflow.vendor.manage',
+      'cashflow.fdm.view',
+      'cashflow.manage',
+      'cashflow.settings.manage',
+    ]) {
+      const filtered = filterNavByPermissions(NAV, (g) => g === gate);
+      const cashflow = filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow');
+      expect(cashflow, `gate ${gate}`).toBeTruthy();
+      if (cashflow?.type === 'group') {
+        const labels = cashflow.group.items.map((i) => !isSubsection(i) && i.label);
+        expect(labels, `gate ${gate}`).toEqual(['Cash Flow Hub']);
+      }
+    }
+  });
+
+  it('prunes the Cash Flow section when the user has no Cash Flow gates', () => {
+    const filtered = filterNavByPermissions(NAV, (g) => g === 'patients.card.view');
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'cashflow')).toBeUndefined();
+  });
+
+  it('Inventory section is HIDDEN 2026-08-10 — no inventory group appears in the sidebar for anyone', () => {
+    // The entire Inventory group is commented out of NAV per product ask.
+    // /inventory/* routes still work directly (main.tsx unchanged). If you
+    // un-hide the section, restore the two prior tests (FDM sees Orders
+    // only; stock-keeper sees Brands+Products) — they were pinning subtle
+    // permission-OR behavior worth keeping.
+    const filtered = filterNavByPermissions(NAV, () => true);
+    expect(filtered.find((n) => n.type === 'group' && n.group.key === 'inventory')).toBeUndefined();
+  });
+
+  it('uses concise labels; no leaf label collisions across sections', () => {
+    const leafLabels = allLeaves().map((l) => l.label);
+    expect(leafLabels).toContain('Consultations');
+    expect(leafLabels).not.toContain('Consultancies');
+    // Closed Periods / Working Days / Scheduling Shifts / FDM View / etc.
+    // live inside hub pages now, not the sidebar — they're pinned in the
+    // hub route files, not here.
+    // Every leaf label in the sidebar must be unique.
     expect(new Set(leafLabels).size).toBe(leafLabels.length);
   });
 
-  it('shows Brands + Products (not Orders) to a stock-keeper holding the granular view perms', () => {
-    const stocks = new Set(['inventory.brand.view', 'inventory.product.view']);
-    const filtered = filterNavByPermissions(NAV, (g) => stocks.has(g));
-    const inventory = filtered.find((n) => n.type === 'group' && n.group.key === 'inventory');
-    expect(inventory).toBeTruthy();
-    if (inventory?.type === 'group') {
-      const labels = inventory.group.items
-        .filter((i) => !isSubsection(i))
-        .map((i) => (i as { label: string }).label);
-      expect(labels).toContain('Brands');
-      expect(labels).toContain('Products');
-      expect(labels).not.toContain('Orders');
+  it('Catalog HIDDEN items (Memberships / Membership Types / Vouchers / Voucher Types) do not appear in the sidebar', () => {
+    // HIDDEN 2026-08-10 per product ask. Routes still wired for direct URLs.
+    const filtered = filterNavByPermissions(NAV, () => true);
+    const catalog = filtered.find((n) => n.type === 'group' && n.group.key === 'catalog');
+    const labels = catalog?.type === 'group'
+      ? catalog.group.items.map((i) => !isSubsection(i) && i.label)
+      : [];
+    for (const hidden of ['Memberships', 'Membership Types', 'Vouchers', 'Voucher Types']) {
+      expect(labels, `hidden leaf ${hidden}`).not.toContain(hidden);
+    }
+    // Sanity: Catalog isn't entirely gone — the surviving leaves are still there.
+    for (const kept of ['Services', 'Bundles', 'Packages', 'Discounts', 'Doctor Ratings']) {
+      expect(labels, `kept leaf ${kept}`).toContain(kept);
     }
   });
 });
 
-describe('report menu entries gate on the real catalog slug (2026-06-19 QA #16)', () => {
-  // Flatten nav leaves (top links + group items + one level of subsection items)
-  // so a report entry's permission is assertable regardless of nesting.
-  function allLeaves(): Array<{ to?: string; permission?: string | string[] }> {
-    const leaves: Array<{ to?: string; permission?: string | string[] }> = [];
-    for (const n of NAV) {
-      if (n.type === 'link') {
-        leaves.push(n);
-        continue;
-      }
-      for (const item of n.group.items) {
-        if (isSubsection(item)) {
-          for (const sub of item.items) leaves.push(sub);
-        } else {
-          leaves.push(item);
-        }
-      }
-    }
-    return leaves;
-  }
-
-  const permissionFor = (to: string) => allLeaves().find((l) => l.to === to)?.permission;
-
-  it('Appointments gates on appointment_reports_manage (was the catalog-absent plural typo)', () => {
-    expect(permissionFor('/reports/appointments')).toBe('appointment_reports_manage');
-  });
-
-  it('Activity Logs gates on activity_logs_report (was the catalog-absent activity_logs_manage)', () => {
-    expect(permissionFor('/reports/activity-logs')).toBe('activity_logs_report');
-  });
-});
+/**
+ * The per-report permission slugs (originally pinned here as a QA regression
+ * after 2026-06-19 QA #16) now live in `src/routes/reports-hub.tsx` because
+ * that's where the individual report cards render and enforce their gates.
+ * The sidebar only carries the umbrella `/reports` hub link — see the tests
+ * above. If a report ever moves back into the sidebar, add its slug-pin back.
+ */

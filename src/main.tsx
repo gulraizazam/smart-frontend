@@ -23,6 +23,7 @@ const PatientsPage = lazy(() => import('@/routes/patients'));
 const PatientDetailPage = lazy(() => import('@/routes/patient-detail'));
 const LeadSourcesPage = lazy(() => import('@/routes/lead-sources'));
 const LeadStatusesPage = lazy(() => import('@/routes/lead-statuses'));
+const LeadDepartmentsPage = lazy(() => import('@/routes/lead-departments'));
 const ServicesPage = lazy(() => import('@/routes/services'));
 const BundlesPage = lazy(() => import('@/routes/bundles'));
 const DiscountsPage = lazy(() => import('@/routes/discounts'));
@@ -61,7 +62,7 @@ const InvoicesPage = lazy(() => import('@/routes/invoices'));
 const SMSTemplatesPage = lazy(() => import('@/routes/sms-templates'));
 const PackagesPage = lazy(() => import('@/routes/packages'));
 const ConsultationsPage = lazy(() => import('@/routes/consultations'));
-const CashFlowIndexPage = lazy(() => import('@/routes/cashflow-index'));
+const CashflowHubPage = lazy(() => import('@/routes/cashflow-hub'));
 const CashFlowSettingsPage = lazy(() => import('@/routes/cashflow-settings'));
 const CashFlowExpensesPage = lazy(() => import('@/routes/cashflow-expenses'));
 const CashFlowMovementsPage = lazy(() => import('@/routes/cashflow-movements'));
@@ -91,6 +92,9 @@ const DoctorFeedbackDetailPage = lazy(() => import('@/routes/reports-doctor-feed
 const DoctorRevenueReportPage = lazy(() => import('@/routes/reports-doctor-revenue'));
 const InventoryReportPage = lazy(() => import('@/routes/reports-inventory'));
 const TaxCalculationReportPage = lazy(() => import('@/routes/reports-tax'));
+const ReportsHubPage = lazy(() => import('@/routes/reports-hub'));
+const HrHubPage = lazy(() => import('@/routes/hr-hub'));
+const SettingsHubPage = lazy(() => import('@/routes/settings-hub'));
 const CelebrationsReportPage = lazy(() => import('@/routes/reports-celebrations'));
 const RefundsPage = lazy(() => import('@/routes/refunds'));
 const PatientRefundsPage = lazy(() => import('@/routes/patient-refunds'));
@@ -188,6 +192,7 @@ const router = createBrowserRouter([
       { path: 'patients/:id', element: <PatientDetailPage /> },
       { path: 'settings/lead-sources', element: <LeadSourcesPage /> },
       { path: 'settings/lead-statuses', element: <LeadStatusesPage /> },
+      { path: 'settings/lead-departments', element: <LeadDepartmentsPage /> },
       { path: 'services', element: <ServicesPage /> },
       { path: 'bundles', element: <BundlesPage /> },
       { path: 'discounts', element: <DiscountsPage /> },
@@ -208,6 +213,7 @@ const router = createBrowserRouter([
       { path: 'permissions', element: <PermissionsPage /> },
       { path: 'doctors', element: <DoctorsPage /> },
       { path: 'user-types', element: <UserTypesPage /> },
+      { path: 'hr', element: <HrHubPage /> },
       { path: 'hr/dashboard', element: <HrDashboardPage /> },
       { path: 'hr/employees', element: <HrEmployeesPage /> },
       { path: 'hr/employees/new', element: <HrEmployeeEditPage mode="create" /> },
@@ -223,7 +229,12 @@ const router = createBrowserRouter([
       { path: 'hr/leave-balances', element: <HrLeaveBalancesPage /> },
       { path: 'hr/recruitment', element: <HrRecruitmentPage /> },
       { path: 'business-closures', element: <BusinessClosuresPage /> },
-      { path: 'settings', element: <GlobalSettingsPage /> },
+      { path: 'settings', element: <SettingsHubPage /> },
+      // Global Settings moved from /settings to /settings/general (2026-08-10)
+      // so /settings could host the hub. Old bookmarks landing at /settings
+      // now hit the hub, which surfaces Global Settings as a card — a soft
+      // migration path without a hard redirect.
+      { path: 'settings/general', element: <GlobalSettingsPage /> },
       { path: 'business-working-days', element: <BusinessWorkingDaysPage /> },
       { path: 'settings/operators', element: <OperatorSettingsPage /> },
       { path: 'payment-modes', element: <PaymentModesPage /> },
@@ -242,7 +253,7 @@ const router = createBrowserRouter([
       { path: 'treatments', element: <TreatmentsPage /> },
       { path: 'scheduling-shifts', element: <SchedulingShiftsPage /> },
       { path: 'scheduling-shifts/repeating', element: <SchedulingShiftsRepeatingPage /> },
-      { path: 'cashflow', element: <CashFlowIndexPage /> },
+      { path: 'cashflow', element: <CashflowHubPage /> },
       { path: 'cashflow/settings', element: <CashFlowSettingsPage /> },
       { path: 'cashflow/payments', element: <CashFlowExpensesPage /> },
       // Legacy redirect — the route was renamed from /cashflow/expenses to
@@ -260,6 +271,7 @@ const router = createBrowserRouter([
       { path: 'cashflow/fdm', element: <CashFlowFdmPage /> },
       { path: 'cashflow/staff', element: <Navigate to="/cashflow/movements" replace /> },
       { path: 'doctor-ratings', element: <FeedbacksManagePage /> },
+      { path: 'reports', element: <ReportsHubPage /> },
       { path: 'reports/feedbacks', element: <Navigate to="/doctor-ratings" replace /> },
       { path: 'reports/feedbacks/:doctorId', element: <DoctorFeedbackDetailPage /> },
       { path: 'reports/general-sales', element: <GeneralSalesReportPage /> },

@@ -10,6 +10,11 @@
  * Single source of truth on the SPA — keep names in sync with the
  * migration. If a name drifts, the gate silently denies (UI hides),
  * which is the correct fail-closed direction.
+ *
+ * The `fdm` key was retired 2026-08-10 with the FDM dashboard tab —
+ * per-panel slugs seeded by the original migration stay live on the
+ * backend (FDM cash page and future tools may still gate on them), but
+ * the SPA-side keys are gone since nothing here consumes them anymore.
  */
 
 export const DASHBOARD_PERMS = {
@@ -33,31 +38,26 @@ export const DASHBOARD_PERMS = {
     list: 'dashboard.practitioners.list.view',
   },
   marketing: {
+    // Legacy panels (kept alongside the new leads dashboard until the
+    // retired-panel cleanup pass — see the plan file's "open items").
     serviceInterest: 'dashboard.marketing.service_interest.view',
     leadConversion: 'dashboard.marketing.lead_conversion.view',
     serviceCategoryTrend: 'dashboard.marketing.service_category_trend.view',
     salesConcentration: 'dashboard.marketing.sales_concentration.view',
-  },
-  fdm: {
-    cash: 'dashboard.fdm.cash.view',
-    todayActivities: 'dashboard.fdm.today_activities.view',
-    stats: 'dashboard.fdm.stats.view',
-    genderRevenue: 'dashboard.fdm.gender_revenue.view',
-    salesMomentum: 'dashboard.fdm.sales_momentum.view',
-    avgValues: 'dashboard.fdm.avg_values.view',
-    arrivalRate: 'dashboard.fdm.arrival_rate.view',
-    atRisk: 'dashboard.fdm.at_risk.view',
-    clientRetention: 'dashboard.fdm.client_retention.view',
-    branchFeedback: 'dashboard.fdm.branch_feedback.view',
+    // Leads reporting dashboard (new panels — seeded by
+    // 2026_08_04_140200_add_leads_dashboard_permissions).
+    leadsOverview: 'dashboard.marketing.leads_overview.view',
+    leadsLeaderboard: 'dashboard.marketing.leads_leaderboard.view',
+    leadsRevenue: 'dashboard.marketing.leads_revenue.view',
+    leadsFunnel: 'dashboard.marketing.leads_funnel.view',
   },
 } as const;
 
 /** Flat list of all panel gates per tab — used for "any permission in this tab" checks. */
-export const DASHBOARD_TAB_GATES: Record<'overview' | 'practitioners' | 'marketing' | 'fdm', readonly string[]> = {
+export const DASHBOARD_TAB_GATES: Record<'overview' | 'practitioners' | 'marketing', readonly string[]> = {
   overview: Object.values(DASHBOARD_PERMS.overview),
   practitioners: Object.values(DASHBOARD_PERMS.practitioners),
   marketing: Object.values(DASHBOARD_PERMS.marketing),
-  fdm: Object.values(DASHBOARD_PERMS.fdm),
 };
 
 /**

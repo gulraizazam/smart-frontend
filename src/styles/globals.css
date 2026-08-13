@@ -4,108 +4,180 @@
    fight on order). Self-host with woff2 in a follow-up. */
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   Smart Aesthetics UI — Design tokens (CSS-first config, Tailwind v4 @theme)
-   DARK theme: near-black neutral canvas, light text, amber accent.
+   Smart Aesthetics UI — Design tokens (Tailwind v4 @theme, LIGHT default + DARK
+   override, with OS preference fallback).
 
-   Brand:
-     Canvas #0B0C0F  app surface — a neutral near-black (no blue tint)
-     Rail   #14161A  sidebar — a hair lifted off the canvas so it reads as a panel
-     Amber  #FFB600  brand accent + hovers + active/focus emphasis
+   Primary: indigo. Sidebar: deep navy in both themes. Canvas: lavender-white
+   (light) / near-black indigo (dark). Radii bumped up (16–20 on cards) for
+   a modern professional feel.
 
-   Type: Inter (variable). Headings tracking-tight; body 14–15px.
-   Radius: lg (8) on inputs/buttons, xl (12) on cards, full on chips.
-   Shadows: hairline + xs at rest; sm on hover. No heavy drop shadows.
+   Naming kept for compatibility with the ~180-file token consumer base:
+     --color-surface / --color-elevated / --color-hairline* / --color-fg*
+     --color-accent-cyan* (historical name, VALUE is indigo now)
+     --color-brand-blue*  (historical alias, VALUE is indigo now)
+     --color-brand-navy*  (sidebar rail bg — dark in both themes)
+
+   The single semantic change: `text-brand-navy` (24 uses, all "dark text on
+   primary fill") was swept to `text-white` because indigo primary is too dark
+   for dark-text contrast. `bg-brand-navy` / `bg-brand-gradient` retained for
+   the sidebar rail + auth pages (both stay dark).
    ───────────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* Brand — sidebar rail. Kept dark: `text-brand-navy` is ALSO the dark
-     foreground we drop onto solid amber fills, so this MUST stay near-black.
-     The rail sits one step lighter than the canvas so it reads as a panel. */
-  --color-brand-navy: #202630;        /* rail top — lifted off the canvas */
-  --color-brand-navy-2: #1d2634;      /* rail bottom — settles toward the canvas */
+  /* ── Surfaces (LIGHT default — canvas is a soft lavender-white, cards white) ── */
+  --color-surface: #F5F5FB;
+  --color-elevated: #FFFFFF;
+  --color-elevated-2: #FAFAFE;
+  --color-hairline: #E8E8F0;
+  --color-hairline-strong: #D5D6E2;
 
-  /* `brand-blue` is the historical name for the secondary accent (links, focus
-     rings, decorative gradient partner). Re-pointed to a deeper amber so NO blue
-     remains; the name is kept to avoid a ~58-file rename. It is a light fill, so
-     pair it with dark text — never `text-white`. */
-  --color-brand-blue: #FF9500;        /* deep amber */
-  --color-brand-blue-hover: #FFB347;
-  --color-brand-blue-soft: #2A1B05;   /* dark amber wash */
+  /* ── Text (dark on light) ── */
+  --color-fg: #1A1D2E;
+  --color-fg-muted: #5A6084;
+  --color-fg-subtle: #8E92AB;
+  --color-fg-on-dark: #FFFFFF;
 
-  /* Brand accent — amber (#FFB600). The token keeps its historical `accent-cyan`
-     name (used in ~180 files) so this single value edit re-themes the whole app
-     without a mass rename. NOTE: amber is a light fill — put dark
-     (text-brand-navy) foreground on solid `bg-accent-cyan`, never `text-white`. */
-  --color-accent-cyan: #FFB600;
-  --color-accent-cyan-hover: #FFC94D;   /* brightens on hover against the dark UI */
-  --color-accent-cyan-soft: #2A2007;    /* dark amber wash */
+  /* ── Sidebar rail — deep navy, always dark in BOTH themes ── */
+  --color-brand-navy: #141631;
+  --color-brand-navy-2: #0A0C1E;
 
-  /* Surfaces — DARK theme (neutral near-black base, no blue tint). Page is the
-     deepest layer, cards (elevated) sit one step lighter so they lift; borders
-     are a soft neutral hairline (shadows read poorly on dark, so separation is
-     the border). */
-  --color-surface: #0B0C0F;          /* page bg */
-  --color-elevated: #29313d;          /* card bg — lifts off the page */
-  --color-hairline: #3A4452;          /* 1px borders — sits ABOVE the elevated
-                                         surface so field/card edges read as a
-                                         soft visible line, not a black recess */
-  --color-hairline-strong: #4C596B;   /* stronger edge for hover/emphasis */
+  /* ── Primary accent — indigo. Historical token names preserved. ── */
+  --color-accent-cyan: #5145CD;
+  --color-accent-cyan-hover: #6455E0;
+  --color-accent-cyan-soft: #EEECFA;
 
-  /* Text — light on dark */
-  --color-fg: #F1F5F9;                /* primary */
-  --color-fg-muted: #B6C4D6;          /* secondary */
-  --color-fg-subtle: #aeb8c5;         /* tertiary */
-  --color-fg-on-dark: #F1F5F9;        /* text on brand-navy/gradient (already dark) */
+  --color-brand-blue: #5145CD;
+  --color-brand-blue-hover: #6455E0;
+  --color-brand-blue-soft: #EEECFA;
 
-  /* Semantic — vivid mains stay; soft washes become dark tints for dark cards */
-  --color-success: #34D399;
-  --color-success-soft: #0E2A20;
-  --color-warning: #FBBF24;
-  --color-warning-soft: #2C2410;
-  --color-danger: #F87171;
-  --color-danger-soft: #2E1518;
-  --color-info: #22D3EE;
-  --color-info-soft: #08272F;
+  /* ── Semantic — LIGHT soft washes for chips/badges on light bg ── */
+  --color-success: #10B981;
+  --color-success-soft: #D1FAE5;
+  --color-warning: #F59E0B;
+  --color-warning-soft: #FEF3C7;
+  --color-danger: #EF4444;
+  --color-danger-soft: #FEE2E2;
+  --color-info: #3B82F6;
+  --color-info-soft: #DBEAFE;
 
-  /* Type */
+  /* ── Type ── */
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 
-  /* Type scale — the single source for every font size in the app.
-     Each token is its design px value scaled by --type-scale, so ONE
-     number controls overall readability everywhere. The `Npx` in each
-     token name is the *base* (unscaled) size; the rendered size is
-     base * --type-scale. `p` reads as a decimal point (text-12p5 = 12.5px).
-     To make all text bigger/smaller everywhere, edit --type-scale ONLY —
-     never re-sweep components. To restyle one size, edit its base here. */
-  --type-scale: 1.14;                               /* +14% — doctor readability feedback (2026-06-14) */
-  --text-11: calc(11px * var(--type-scale));        /* readability floor — ~12.5px */
+  --type-scale: 1.14;
+  --text-11: calc(11px * var(--type-scale));
   --text-11p5: calc(11.5px * var(--type-scale));
   --text-12: calc(12px * var(--type-scale));
   --text-12p5: calc(12.5px * var(--type-scale));
   --text-13: calc(13px * var(--type-scale));
   --text-13p5: calc(13.5px * var(--type-scale));
-  --text-14: calc(14px * var(--type-scale));        /* body — ~16px */
+  --text-14: calc(14px * var(--type-scale));
   --text-14p5: calc(14.5px * var(--type-scale));
   --text-15: calc(15px * var(--type-scale));
   --text-16: calc(16px * var(--type-scale));
   --text-17: calc(17px * var(--type-scale));
   --text-18: calc(18px * var(--type-scale));
   --text-20: calc(20px * var(--type-scale));
-  --text-22: calc(22px * var(--type-scale));        /* headings — ~25px */
+  --text-22: calc(22px * var(--type-scale));
 
-  /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-2xl: 18px;
+  /* ── Radius — bumped for the modern professional look ── */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 22px;
 
-  /* Shadows */
-  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
-  --shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.06);
-  --shadow-md: 0 4px 8px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
-  --shadow-lg: 0 12px 24px -8px rgb(15 23 42 / 0.12), 0 4px 8px -4px rgb(15 23 42 / 0.06);
+  /* ── Shadows — subtle, indigo-tinted on light theme ── */
+  --shadow-xs: 0 1px 2px 0 rgb(20 22 49 / 0.04);
+  --shadow-sm: 0 1px 3px 0 rgb(20 22 49 / 0.06), 0 1px 2px -1px rgb(20 22 49 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(20 22 49 / 0.06), 0 2px 6px -2px rgb(20 22 49 / 0.04);
+  --shadow-lg: 0 12px 28px -8px rgb(20 22 49 / 0.10), 0 4px 8px -4px rgb(20 22 49 / 0.05);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   THEME OVERRIDES — order matters. Later blocks win.
+   1) @theme = light defaults (above)
+   2) prefers-color-scheme: dark → dark values IF user hasn't picked a theme
+   3) [data-theme="light"] and [data-theme="dark"] = explicit user pick,
+      overrides the OS preference in both directions.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-surface: #0E1020;
+    --color-elevated: #171B31;
+    --color-elevated-2: #1E2340;
+    --color-hairline: #252A48;
+    --color-hairline-strong: #333960;
+
+    --color-fg: #F1F5F9;
+    --color-fg-muted: #B6C4D6;
+    --color-fg-subtle: #7A80A3;
+    --color-fg-on-dark: #F1F5F9;
+
+    --color-brand-navy: #0A0C1E;
+    --color-brand-navy-2: #050614;
+
+    --color-accent-cyan: #7B70E8;
+    --color-accent-cyan-hover: #8F86F0;
+    --color-accent-cyan-soft: #1E1E42;
+
+    --color-brand-blue: #7B70E8;
+    --color-brand-blue-hover: #8F86F0;
+    --color-brand-blue-soft: #1E1E42;
+
+    --color-success: #34D399;
+    --color-success-soft: #0E2A20;
+    --color-warning: #FBBF24;
+    --color-warning-soft: #2C2410;
+    --color-danger: #F87171;
+    --color-danger-soft: #2A1414;
+    --color-info: #60A5FA;
+    --color-info-soft: #12213D;
+
+    --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.30);
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.40), 0 1px 2px -1px rgb(0 0 0 / 0.30);
+    --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.40), 0 2px 6px -2px rgb(0 0 0 / 0.30);
+    --shadow-lg: 0 12px 28px -8px rgb(0 0 0 / 0.50), 0 4px 8px -4px rgb(0 0 0 / 0.30);
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-surface: #0E1020;
+  --color-elevated: #171B31;
+  --color-elevated-2: #1E2340;
+  --color-hairline: #252A48;
+  --color-hairline-strong: #333960;
+
+  --color-fg: #F1F5F9;
+  --color-fg-muted: #B6C4D6;
+  --color-fg-subtle: #7A80A3;
+  --color-fg-on-dark: #F1F5F9;
+
+  --color-brand-navy: #0A0C1E;
+  --color-brand-navy-2: #050614;
+
+  --color-accent-cyan: #7B70E8;
+  --color-accent-cyan-hover: #8F86F0;
+  --color-accent-cyan-soft: #1E1E42;
+
+  --color-brand-blue: #7B70E8;
+  --color-brand-blue-hover: #8F86F0;
+  --color-brand-blue-soft: #1E1E42;
+
+  --color-success: #34D399;
+  --color-success-soft: #0E2A20;
+  --color-warning: #FBBF24;
+  --color-warning-soft: #2C2410;
+  --color-danger: #F87171;
+  --color-danger-soft: #2A1414;
+  --color-info: #60A5FA;
+  --color-info-soft: #12213D;
+
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.30);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.40), 0 1px 2px -1px rgb(0 0 0 / 0.30);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.40), 0 2px 6px -2px rgb(0 0 0 / 0.30);
+  --shadow-lg: 0 12px 28px -8px rgb(0 0 0 / 0.50), 0 4px 8px -4px rgb(0 0 0 / 0.30);
 }
 
 @layer base {
@@ -113,9 +185,19 @@
     height: 100%;
   }
   html {
-    /* Dark UI — native form controls, scrollbars and the canvas render dark. */
-    color-scheme: dark;
+    /* Native form controls follow the current theme */
+    color-scheme: light;
   }
+  html[data-theme="dark"],
+  html:not([data-theme]) {
+    /* fallback stays dynamic if OS preference is dark */
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme]) { color-scheme: dark; }
+  }
+  html[data-theme="dark"] { color-scheme: dark; }
+  html[data-theme="light"] { color-scheme: light; }
+
   body {
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
@@ -127,16 +209,13 @@
 
   /* Visible focus ring — WCAG 2.2 AA. Hidden on mouse, shown on keyboard. */
   :focus-visible {
-    outline: 2px solid var(--color-brand-blue);
+    outline: 2px solid var(--color-accent-cyan);
     outline-offset: 2px;
     border-radius: var(--radius-md);
   }
 
   /* Restore the v3 default: hand cursor on every clickable affordance.
-     Tailwind v4's preflight drops `cursor: pointer` from <button>, which
-     left a generic arrow cursor on all our chips/icons/row actions —
-     they read as not-clickable even when they are. Scoped to enabled
-     elements so disabled buttons still feel disabled. */
+     Tailwind v4's preflight drops `cursor: pointer` from <button>. */
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [role="tab"]:not([aria-disabled="true"]),
@@ -151,13 +230,11 @@
     cursor: pointer;
   }
 
-  /* Disabled buttons / links keep the "no-go" cue. */
   button:disabled,
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
 
-  /* Honor user motion preferences across all transitions. */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
@@ -169,22 +246,17 @@
 }
 
 @layer utilities {
-  /* Hairline border — 1px slate that reads softer than full slate-200. */
   .border-hairline { border-color: var(--color-hairline); }
-
-  /* Number tabular alignment — for KPI values, tables. */
   .nums-tabular { font-variant-numeric: tabular-nums; }
 
-  /* Sidebar gradient — navy depth. */
+  /* Sidebar gradient — deep navy depth (same values in both themes) */
   .bg-brand-gradient {
     background: linear-gradient(180deg, var(--color-brand-navy) 0%, var(--color-brand-navy-2) 100%);
   }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   Keyframes — used by skeleton shimmer + Radix dialog/drawer transitions.
-   Radix sets data-state="open|closed" on its content nodes; we animate via
-   that attribute so motion responds correctly to programmatic close/escape.
+   Keyframes — skeleton shimmer + Radix dialog/drawer transitions.
    ───────────────────────────────────────────────────────────────────────────── */
 
 @keyframes shimmer {
@@ -192,22 +264,10 @@
   100% { transform: translateX(100%); }
 }
 
-@keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes fade-out {
-  from { opacity: 1; }
-  to   { opacity: 0; }
-}
-@keyframes slide-in-right {
-  from { transform: translateX(100%); }
-  to   { transform: translateX(0); }
-}
-@keyframes slide-out-right {
-  from { transform: translateX(0); }
-  to   { transform: translateX(100%); }
-}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes slide-in-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes slide-out-right { from { transform: translateX(0); } to { transform: translateX(100%); } }
 
 [data-state="open"]   { animation-fill-mode: forwards; }
 [data-state="closed"] { animation-fill-mode: forwards; }
@@ -218,13 +278,8 @@
 [data-radix-dialog-content][data-state="open"]   { animation: fade-in 150ms ease-out; }
 [data-radix-dialog-content][data-state="closed"] { animation: fade-out 120ms ease-in; }
 
-/* Side-anchored drawer (right) */
 [data-radix-dialog-content][data-side="right"][data-state="open"]   { animation: slide-in-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
 
-/* ─────────────────────────────────────────────────────────────────────────────
-   Toasts — slide-in from the right with a soft fade, plus a progress-bar
-   keyframe that counts down alongside the auto-dismiss timer.
-   ───────────────────────────────────────────────────────────────────────────── */
 @keyframes toast-in {
   from { opacity: 0; transform: translateX(24px) scale(0.98); }
   to   { opacity: 1; transform: translateX(0)    scale(1); }
@@ -235,10 +290,6 @@
 }
 [data-radix-dialog-content][data-side="right"][data-state="closed"] { animation: slide-out-right 200ms cubic-bezier(0.32, 0.72, 0, 1); }
 
-/* Hide the browser's native calendar / time picker indicator on inputs that
-   opt-in via `.no-native-picker-icon`. We replace it with a lucide icon
-   positioned on the right, and the whole input surface still opens the
-   native picker on click (Chrome / Edge / Safari). */
 .no-native-picker-icon::-webkit-calendar-picker-indicator {
   opacity: 0;
   width: 100%;
@@ -252,8 +303,6 @@
   display: none;
 }
 
-/* Hide the up/down spinner on `<input type="number">`. Numeric inputs in
-   the app are entered by typing — the spinner adds clutter. */
 .no-spinner::-webkit-inner-spin-button,
 .no-spinner::-webkit-outer-spin-button {
   -webkit-appearance: none;
