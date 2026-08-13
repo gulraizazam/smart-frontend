@@ -17,15 +17,10 @@ vi.mock('@/components/management-dashboard/sections/overview', () => ({
   OverviewSection: () => <div data-testid="overview-content" />,
 }));
 vi.mock('@/components/management-dashboard/sections/practitioners', () => ({ PractitionersSection: () => <div /> }));
-vi.mock('@/components/management-dashboard/sections/marketing', () => ({ MarketingSection: () => <div /> }));
-vi.mock('@/components/management-dashboard/sections/fdm', () => ({
-  FdmSection: () => <div data-testid="fdm-content" />,
-}));
-vi.mock('@/components/management-dashboard/sections/fdm-branch-picker', () => ({
-  FdmBranchPicker: () => <div />,
+vi.mock('@/components/management-dashboard/sections/marketing', () => ({
+  MarketingSection: () => <div data-testid="marketing-content" />,
 }));
 vi.mock('@/components/management-dashboard/top-bar', () => ({ ManagementTopBar: () => <div /> }));
-vi.mock('@/lib/cashflow-api', () => ({ fetchFdmBranches: () => Promise.resolve([]) }));
 
 import DashboardPage from './dashboard';
 
@@ -53,13 +48,15 @@ describe('DashboardPage tab visibility', () => {
   });
 
   it('shows the tab bar when the user can reach TWO OR MORE tabs', () => {
+    // FDM tab was retired 2026-08-10; use Marketing instead to exercise
+    // the "2+ tabs -> tabs render" path.
     permsRef.current = {
-      list: ['dashboard.overview.stats.view', 'dashboard.fdm.today_activities.view'],
+      list: ['dashboard.overview.stats.view', 'dashboard.marketing.leads_overview.view'],
       isSuperAdmin: false,
     };
     renderDash();
     expect(screen.getByRole('tablist')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'FDM' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Marketing' })).toBeInTheDocument();
   });
 });
