@@ -47,7 +47,7 @@ async function seedAuth(page: Page) {
       // RequireAuth gates on `!!user`, not on token-presence. Seed a
       // minimal user so isAuthenticated = true and the dashboard can
       // render. A bad token still fails at the first API call.
-      user: { id: 217229, name: 'QA Admin', email: 'shahid@redsignal.net' },
+      user: { id: 217229, name: 'QA Admin', email: 'qa@example.test' },
     },
   );
 }

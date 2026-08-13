@@ -21,13 +21,13 @@ import { test, expect, type Page } from '@playwright/test';
  * exercises the cookie code path against a local same-origin setup only.
  *
  * Required env:
- *   CUTERA_QA_EMAIL    — admin email (default: shahid@redsignal.net)
+ *   CUTERA_QA_EMAIL    — admin email (default: qa@example.test)
  *   CUTERA_QA_PASSWORD — admin password
  *
  * Run with: `npx playwright test --project=cookie`
  */
 
-const EMAIL = process.env.CUTERA_QA_EMAIL ?? 'shahid@redsignal.net';
+const EMAIL = process.env.CUTERA_QA_EMAIL ?? 'qa@example.test';
 const PASSWORD = process.env.CUTERA_QA_PASSWORD;
 
 // This spec file is shared with the bearer-mode runner via

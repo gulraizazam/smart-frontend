@@ -28,7 +28,7 @@ async function seedAuth(page: Page) {
     sessionStorage.setItem('smart.token', token);
     sessionStorage.setItem(
       'smart.user',
-      JSON.stringify({ id: 217229, name: 'QA Admin', email: 'shahid@redsignal.net' }),
+      JSON.stringify({ id: 217229, name: 'QA Admin', email: 'qa@example.test' }),
     );
   }, TOKEN!);
 }
