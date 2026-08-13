@@ -32,16 +32,14 @@ FRONTEND="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$FRONTEND"
 
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-frontend}"
-SSH_KEY="${SSH_KEY:-$HOME/.ssh/smartaesthetics_hostinger}"
-# Backwards-compat: pre-rename local keys were named cuteraesthetics_hostinger.
-# If the new-name key is not on disk yet but the legacy one is, keep using
-# the legacy one so this deploy keeps working through the rename period.
-if [ ! -f "$SSH_KEY" ] && [ -f "$HOME/.ssh/cuteraesthetics_hostinger" ]; then
-  SSH_KEY="$HOME/.ssh/cuteraesthetics_hostinger"
-fi
+# Auth: SSH_KEY optional. If not set, ssh's normal auth chain runs
+# (ssh-agent, ~/.ssh/config, password prompt). Same shape as deploy-demo.sh.
+# Non-interactive runs (e.g. CI, Claude Code) should use deploy-frontend.py
+# instead — it reads SSH_PASS from an env file and drives paramiko directly.
+SSH_KEY="${SSH_KEY:-}"
 SSH_PORT="${SSH_PORT:-65002}"
-SSH_HOST="${SSH_HOST:-u572390775@156.67.66.146}"
-SPA_DIR="${SPA_DIR:-/home/u572390775/domains/portal.smartaesthetics.pk/spa}"
+SSH_HOST="${SSH_HOST:-u941750079@45.13.255.150}"
+SPA_DIR="${SPA_DIR:-/home/u941750079/domains/smartaesthetics.pk/public_html/portal}"
 SPA_URL="${SPA_URL:-https://portal.smartaesthetics.pk}"
 API_URL="${API_URL:-https://portal.alluraesthetics.pk}"
 
@@ -51,8 +49,9 @@ say()  { printf '\n>> %s\n' "$*"; }
 warn() { printf '   WARN: %s\n' "$*" >&2; }
 die()  { printf '\nREFUSING: %s\n' "$*" >&2; exit 1; }
 
-ssh_prod() { ssh -i "$SSH_KEY" -p "$SSH_PORT" "$SSH_HOST" "$@"; }
-scp_prod() { scp -i "$SSH_KEY" -P "$SSH_PORT" "$@"; }
+SSH_ID_FLAG=(); [ -n "$SSH_KEY" ] && SSH_ID_FLAG=(-i "$SSH_KEY")
+ssh_prod() { ssh "${SSH_ID_FLAG[@]}" -p "$SSH_PORT" "$SSH_HOST" "$@"; }
+scp_prod() { scp "${SSH_ID_FLAG[@]}" -P "$SSH_PORT" "$@"; }
 http()     { curl -skS -o /dev/null -w '%{http_code}' "$1" 2>/dev/null || echo 000; }
 live_commit() { curl -skS -u "$GATE_AUTH" "$SPA_URL/version.json" 2>/dev/null \
                  | sed -n 's/.*"commit"[^"]*"\([^"]*\)".*/\1/p'; }
